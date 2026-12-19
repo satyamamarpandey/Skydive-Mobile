@@ -1,0 +1,163 @@
+// Model adapters: thin streaming HTTP clients, no vendor SDKs (as in
+// Freefall's src/freefall/providers). Each `stream()` is an async generator
+// of text chunks. Keys stay on this device and go only to the provider
+// chosen in Settings.
+
+export const PROVIDERS = {
+  demo: { label: 'Demo (offline, no key)', needsKey: false, defaultModel: 'scripted', images: true },
+  openai: { label: 'OpenAI', needsKey: true, defaultModel: 'gpt-4o-mini', base: 'https://api.openai.com/v1', images: true, keyUrl: 'https://platform.openai.com/api-keys' },
+  anthropic: { label: 'Anthropic', needsKey: true, defaultModel: 'claude-haiku-5-5', base: 'https://api.anthropic.com/v1', images: true, keyUrl: 'https://console.anthropic.com/settings/keys' },
+  gemini: { label: 'Google Gemini', needsKey: true, defaultModel: 'gemini-2.5-flash', base: 'https://generativelanguage.googleapis.com/v1beta', images: true, keyUrl: 'https://aistudio.google.com/apikey' },
+  openrouter: { label: 'OpenRouter', needsKey: true, defaultModel: 'anthropic/claude-haiku-5.5', base: 'https://openrouter.ai/api/v1', images: true, keyUrl: 'https://openrouter.ai/keys' },
+  ollama: { label: 'Ollama (local)', needsKey: false, defaultModel: 'qwen2.5vl', base: 'http://localhost:11434/v1', images: true },
+  custom: { label: 'OpenAI-compatible server', needsKey: false, defaultModel: '', base: 'http://localhost:1234/v1', images: true },
+};
+
+/** Where each provider sends what, for the disclosure before the first request. */
+export function egress(provider, baseUrl) {
+  const p = PROVIDERS[provider];
+  if (!p || provider === 'demo') return 'Nothing leaves this device: the demo model runs here.';
+  const host = safeHost(baseUrl || p.base);
+  return `Your request, the practice screen's element table and any screenshot you share go to ${host}. Your key is kept in this browser only and sent only to ${host}.`;
+}
+
+function safeHost(url) {
+  try { return new URL(url).host; } catch { return url; }
+}
+
+/** Parses a server-sent-events body into `data:` payloads. */
+export async function* readSSE(body) {
+  const reader = body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const event = buf.slice(0, i);
+      buf = buf.slice(i).replace(/^\r?\n\r?\n/, '');
+      const data = event
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => l.slice(5).replace(/^ /, ''))
+        .join('\n');
+      if (data) yield data;
+    }
+  }
+  const tail = buf.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
+  if (tail) yield tail;
+}
+
+async function failure(res, host) {
+  let detail = '';
+  try {
+    const j = await res.json();
+    detail = j?.error?.message || j?.message || JSON.stringify(j).slice(0, 200);
+  } catch {
+    try { detail = (await res.text()).slice(0, 200); } catch { /* ignore */ }
+  }
+  const hint = res.status === 401 || res.status === 403 ? ' Check the key in Settings.' : res.status === 429 ? ' Rate limited; try again shortly.' : '';
+  return new Error(`${host} answered ${res.status}${detail ? `: ${detail}` : ''}.${hint}`);
+}
+
+/**
+ * Streams one reply.
+ * cfg: {provider, model, key, baseUrl}
+ * req: {system, messages: [{role, content}], image: {dataUrl, mime} | null, maxTokens, signal}
+ * The image, when given, is attached to the last user message.
+ */
+export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
+  const p = PROVIDERS[cfg.provider];
+  if (!p) throw new Error(`Unknown provider ${cfg.provider}`);
+  if (p.needsKey && !cfg.key) throw new Error(`${p.label} needs an API key. Add one in Settings, or pick Demo.`);
+  const model = cfg.model || p.defaultModel;
+  const base = (cfg.baseUrl || p.base).replace(/\/+$/, '');
+  const maxTokens = req.maxTokens || 800;
+
+  if (cfg.provider === 'anthropic') {
+    const messages = req.messages.map((m, i) => {
+      if (i === req.messages.length - 1 && req.image && m.role === 'user') {
+        const [, mime, data] = /^data:([^;]+);base64,(.*)$/.exec(req.image.dataUrl) || [];
+        return { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data } }, { type: 'text', text: m.content }] };
+      }
+      return m;
+    });
+    const res = await fetchImpl(`${base}/messages`, {
+      method: 'POST',
+      signal: req.signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': cfg.key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({ model, max_tokens: maxTokens, system: req.system, messages, stream: true }),
+    });
+    if (!res.ok) throw await failure(res, safeHost(base));
+    for await (const data of readSSE(res.body)) {
+      let j;
+      try { j = JSON.parse(data); } catch { continue; }
+      if (j.type === 'content_block_delta' && j.delta?.text) yield j.delta.text;
+      if (j.type === 'error') throw new Error(j.error?.message || 'Anthropic stream error');
+    }
+    return;
+  }
+
+  if (cfg.provider === 'gemini') {
+    const contents = req.messages.map((m, i) => {
+      const parts = [{ text: m.content }];
+      if (i === req.messages.length - 1 && req.image && m.role === 'user') {
+        const [, mime, data] = /^data:([^;]+);base64,(.*)$/.exec(req.image.dataUrl) || [];
+        parts.unshift({ inline_data: { mime_type: mime, data } });
+      }
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+    });
+    const url = `${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      signal: req.signal,
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: req.system }] },
+        contents,
+        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
+      }),
+    });
+    if (!res.ok) throw await failure(res, safeHost(base));
+    for await (const data of readSSE(res.body)) {
+      let j;
+      try { j = JSON.parse(data); } catch { continue; }
+      const text = (j.candidates?.[0]?.content?.parts || []).map((x) => x.text || '').join('');
+      if (text) yield text;
+    }
+    return;
+  }
+
+  // OpenAI, OpenRouter, Ollama, LM Studio, vLLM: Chat Completions, streamed.
+  const messages = [{ role: 'system', content: req.system }].concat(
+    req.messages.map((m, i) => {
+      if (i === req.messages.length - 1 && req.image && m.role === 'user') {
+        return { role: 'user', content: [{ type: 'text', text: m.content }, { type: 'image_url', image_url: { url: req.image.dataUrl } }] };
+      }
+      return m;
+    }),
+  );
+  const headers = { 'content-type': 'application/json' };
+  if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+  if (cfg.provider === 'openrouter') headers['x-title'] = 'Updraft';
+  const body = { model, messages, stream: true, temperature: 0.2 };
+  if (cfg.provider === 'openai') body.max_completion_tokens = maxTokens;
+  else body.max_tokens = maxTokens;
+  const res = await fetchImpl(`${base}/chat/completions`, { method: 'POST', signal: req.signal, headers, body: JSON.stringify(body) });
+  if (!res.ok) throw await failure(res, safeHost(base));
+  for await (const data of readSSE(res.body)) {
+    if (data === '[DONE]') break;
+    let j;
+    try { j = JSON.parse(data); } catch { continue; }
+    if (j.error) throw new Error(j.error.message || 'stream error');
+    const t = j.choices?.[0]?.delta?.content;
+    if (t) yield t;
+  }
+}

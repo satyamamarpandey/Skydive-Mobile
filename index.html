@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Updraft</title>
+  <meta name="description" content="Updraft: a voice and screen agent for your phone. Talk, it taps. Installs from the browser on Android, iPhone, iPad and desktop, with no app store.">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="color-scheme" content="dark light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Updraft">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Updraft</span></div>
+      <div class="top-actions">
+        <button class="pill-btn" id="install-btn" type="button" aria-label="Install the app">⤓ Install</button>
+        <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">⚙︎</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="surface-tabs" role="tablist" aria-label="Screen">
+        <button role="tab" id="tab-phone" aria-selected="true" data-surface="phone" type="button">Practice phone</button>
+        <button role="tab" id="tab-photo" aria-selected="false" data-surface="photo" type="button">Your screenshot</button>
+      </div>
+
+      <div class="surface" id="surface-phone">
+        <div class="device" id="device">
+          <div class="phone-stack" id="phone-stack">
+            <div id="phone"></div>
+            <div id="overlay-phone"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface" id="surface-photo" hidden>
+        <div class="photo-empty" id="photo-empty">
+          <p><b>Ask about any screen.</b> Share a screenshot of any app, or take a photo of a screen, and ask how to do something. Updraft explains it, points and draws on it. It never taps your real apps.</p>
+          <div class="photo-pick">
+            <label class="pill-btn big">📷 Take photo<input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
+            <label class="pill-btn big">🖼 Choose screenshot<input type="file" accept="image/*" id="photo-file" hidden></label>
+          </div>
+        </div>
+        <div class="photo-frame" id="photo-frame" hidden>
+          <img id="photo" alt="Your screenshot">
+          <div id="overlay-photo"></div>
+          <button class="icon-btn photo-close" id="photo-close" type="button" aria-label="Remove screenshot">✕</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="dock" aria-label="Ask Updraft">
+      <div class="bubble" id="bubble" hidden role="status" aria-live="polite"></div>
+      <article class="answer" id="answer" hidden>
+        <button class="icon-btn answer-close" id="answer-close" type="button" aria-label="Close answer">✕</button>
+        <div id="answer-body"></div>
+      </article>
+
+      <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirm-text">
+        <div class="confirm-text"><b id="confirm-text"></b><small id="confirm-reason"></small></div>
+        <div class="confirm-actions">
+          <button type="button" class="pill-btn" id="confirm-no">Cancel</button>
+          <button type="button" class="pill-btn primary" id="confirm-yes">Allow <span id="confirm-count"></span></button>
+        </div>
+      </div>
+
+      <details class="steps" id="steps-box">
+        <summary><span id="status-dot" class="status-dot idle"></span><span id="status-text">Ready</span><span class="steps-count" id="steps-count"></span></summary>
+        <ol id="steps"></ol>
+      </details>
+
+      <div class="modes" role="radiogroup" aria-label="Mode">
+        <button type="button" role="radio" data-mode="dry-run" aria-checked="false" title="Plans every tap and changes nothing">Dry-run</button>
+        <button type="button" role="radio" data-mode="drive" aria-checked="true" title="Taps and types on the practice phone">Drive</button>
+        <button type="button" role="radio" data-mode="guide" aria-checked="false" title="Explains, points and draws; never taps">Guide</button>
+      </div>
+
+      <form class="ask" id="ask-form" autocomplete="off">
+        <button type="button" class="mic" id="mic" aria-label="Hold to talk">🎙</button>
+        <textarea id="ask" rows="1" placeholder="Say or type what you want…" aria-label="Ask Updraft" enterkeyhint="send"></textarea>
+        <button type="submit" class="go" id="go" aria-label="Run">➤</button>
+      </form>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+
+  <dialog id="settings" class="sheet">
+    <form method="dialog" id="settings-form">
+      <h2>Settings</h2>
+      <label>Model provider
+        <select id="s-provider"></select>
+      </label>
+      <label>Model <input id="s-model" type="text" spellcheck="false" autocapitalize="off"></label>
+      <label id="s-key-row">API key <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="Stored on this device only"></label>
+      <p class="hint" id="s-key-hint"></p>
+      <label id="s-base-row">Server URL <input id="s-base" type="url" spellcheck="false" autocapitalize="off"></label>
+      <label>Language you speak <input id="s-lang" type="text" placeholder="auto (e.g. en-US, fr-FR, hi-IN)" autocapitalize="off"></label>
+      <label class="check"><input id="s-speak" type="checkbox"> Speak replies aloud (on this device)</label>
+      <label>Speed
+        <select id="s-pace"><option value="slow">Slow, easy to follow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
+      </label>
+      <p class="hint" id="s-egress"></p>
+      <div class="row">
+        <button type="button" class="pill-btn" id="s-forget">Forget keys</button>
+        <button type="button" class="pill-btn" id="s-reset">Reset practice phone</button>
+      </div>
+      <div class="row end"><button class="pill-btn primary" value="save" id="s-save">Done</button></div>
+      <p class="hint small">Updraft <span id="s-version"></span> · Open source (MIT). Inspired by and ported from <a href="https://github.com/walidboulanouar/freefall" target="_blank" rel="noopener">Freefall</a>.</p>
+    </form>
+  </dialog>
+
+  <dialog id="install" class="sheet">
+    <form method="dialog">
+      <h2>Install Updraft</h2>
+      <p>Updraft is a web app with a manifest: it installs straight from your browser on Android, iPhone, iPad, Windows, Mac, Linux and Chromebook. No APK, no app store, works offline once installed.</p>
+      <button type="button" class="pill-btn primary big" id="install-now" hidden>Install now</button>
+      <ol id="install-steps"></ol>
+      <p class="hint" id="install-done" hidden>✓ Updraft is installed on this device.</p>
+      <p class="hint small"><a href="manifest.webmanifest" download="updraft.webmanifest" id="manifest-link">Download the web app manifest</a> · Share this page's address to install on another device.</p>
+      <div class="row end"><button class="pill-btn" value="close">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="welcome" class="sheet">
+    <form method="dialog">
+      <h2>Talk, it taps.</h2>
+      <p>Updraft is a voice and screen agent. Say what you want and the companion flies to the right spot and does it, on a practice phone you can watch, or explains any screenshot you share.</p>
+      <ul class="modes-help">
+        <li><b>Dry-run</b> plans every tap, changes nothing.</li>
+        <li><b>Drive</b> taps and types on the practice phone.</li>
+        <li><b>Guide</b> explains, points and draws. Never taps.</li>
+      </ul>
+      <p class="hint">Before sending, deleting, paying or signing in, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
+      <div class="row end">
+        <button class="pill-btn" value="later">Later</button>
+        <button class="pill-btn primary" value="demo" id="welcome-demo">See it work first</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="consent" class="sheet">
+    <form method="dialog">
+      <h2>What leaves this device</h2>
+      <p id="consent-text"></p>
+      <div class="row end">
+        <button class="pill-btn" value="no">Not now</button>
+        <button class="pill-btn primary" value="yes">I understand, continue</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

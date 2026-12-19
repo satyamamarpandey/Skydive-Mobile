@@ -1,0 +1,38 @@
+{
+  "name": "Updraft: talk, it taps",
+  "short_name": "Updraft",
+  "description": "A voice and screen agent for your phone. Say what you want: it taps and types on a practice phone, or explains, points and draws on any screenshot you share.",
+  "id": "./",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    { "src": "icons/screenshot-mobile.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Updraft searching the directory on the practice phone" },
+    { "src": "icons/screenshot-wide.png", "sizes": "1600x1000", "type": "image/png", "form_factor": "wide", "label": "Updraft on a desktop browser" }
+  ],
+  "shortcuts": [
+    { "name": "Ask about a screenshot", "short_name": "Screenshot", "url": "./?surface=photo", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Practice phone", "short_name": "Practice", "url": "./?surface=phone", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "files": [{ "name": "image", "accept": ["image/*"] }] }
+  },
+  "launch_handler": { "client_mode": "focus-existing" },
+  "prefer_related_applications": false
+}
