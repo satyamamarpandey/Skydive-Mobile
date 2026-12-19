@@ -181,3 +181,12 @@ The build container has no emulator, so these are the first things a real phone 
 - [ ] **(device)** `adb shell dumpsys package dev.updraft.android` lists exactly the permissions of spec 3.3 and shows `allowBackup=false`; `adb shell dumpsys activity services dev.updraft.android` shows no foreground service.
 - [ ] Decide whether `android/gradle/verification-metadata.xml` should also verify PGP signatures (`verify-signatures`). It checks SHA-256 only today; signature keys for every artifact would need a reviewed key list.
 - [ ] After any change to `js/` or `locales/`, run `node scripts/native/export-golden.mjs && node scripts/native/export-shared.mjs`. `npm test` fails until you do (this is intended); the CI workflow `android.yml` checks it too.
+
+### 14.12 HID-bridge board (firmware F2)
+
+Full list: `firmware/hid-bridge/HARDWARE.md` section 7. The ones that need a decision first:
+
+- [ ] **Irreversible eFuse write.** The release build (`pio run -e esp32s3`) burns a one-time HMAC key into eFuse block KEY5 on first boot, to encrypt the stored pairing secret. It cannot be undone. Use `esp32s3-dev` (plain storage, no eFuse) for all testing, and flash the release build only on boards you intend to ship.
+- [ ] **Flash encryption and secure boot** are off. Both are irreversible; decide before shipping boards.
+- [ ] **USB VID/PID.** The board uses Espressif's VID `0x303A` with a private-use PID `0x4008`. Get your own before distributing boards.
+- [ ] **Power, pairing and stop tests** on a real board and iPhone: USB power from the iPhone, legacy pairing refused, pairing outside the button window refused, a bad command rejected (ATT `0x84`), power cycle never arms, stop-to-release under 100 ms, the typing (Shift) test from spec 9.7 item 1.

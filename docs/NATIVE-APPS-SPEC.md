@@ -968,63 +968,69 @@ If 2 or 4 fail, the controller is not shipped and the iOS product stays the guid
 
 A small board that appears to the iPhone as a mouse, keyboard and consumer-control device and does exactly what authenticated commands from the paired Updraft app say. No screen capture, no AirPlay, no Wi-Fi, no model, no stored sequences. The reference project named in the research (`esp32-iphone-agent`, its `hardware/hid_bridge` part) may be read for ideas; the coder MUST check its licence file before copying any code and MUST NOT take anything from its GPL-licensed AirPlay receiver. Writing the firmware fresh from this spec is the default.
 
-Hardware: any ESP32-S3 board with native USB, one user button (the stop button), one LED (RGB preferred). `HARDWARE.md` lists the tested board, the pins and a wiring picture for a larger external stop button.
+Hardware: any ESP32-S3 board with native USB, one user button (the stop button), one LED (RGB preferred). `firmware/hid-bridge/HARDWARE.md` lists the parts, the pins, the wiring of the stop button and LED and which dev boards work; `FLASHING.md` is the flashing guide. Nothing has been run on a real board yet (owner checklist).
 
 ### 10.2 Structure
 
 | Part | Language | Tested where |
 |---|---|---|
 | `lib/proto`: frame codec, counter and MAC check, command validation, state machine (`IDLE`, `ARMED`, `HOLD`, `STOPPED`, `PAIRING`), move splitter (paced reports), homing sequence, key map for unshifted keys | pure C99, no ESP headers | host (`pio test -e native`, or plain `cc`), with `shared/spec/hid-bridge-vectors.json` |
-| `src/usb_hid.c`: TinyUSB composite device, profiles | ESP-IDF | owner's board |
-| `src/ble_cmd.c`: NimBLE GATT server, security settings | ESP-IDF | owner's board |
+| `lib/proto/glue*.c`: board-independent glue logic: button gestures, LED patterns, event dispatcher and report pump, HID report bytes and descriptors, secret blob, ATT error mapping | pure C99 | host (`make test`) |
+| `src/usb_hid.c`: TinyUSB composite device (one HID interface, report IDs 1 to 3), profiles | ESP-IDF | owner's board |
+| `src/ble_cmd.c`: NimBLE GATT server, security settings, bond handling | ESP-IDF | owner's board |
 | `src/ble_hid.c`: HID-over-GATT profile (phase F3) | ESP-IDF | owner's board |
-| `src/safety.c`: button, LED, watchdog, release-all | ESP-IDF, logic in `lib/proto` | host for logic, board for timing |
+| `src/safety.c`: button interrupt, LED driver, task watchdog, heartbeat timer; `src/secret_nvs.c`: encrypted NVS | ESP-IDF, logic in `lib/proto` | host for logic, board for timing |
+| `src/main.c`: wiring and the bridge task (the only context that runs the core's timers) | ESP-IDF | owner's board |
 
-Wi-Fi is disabled in `sdkconfig` and not linked. No OTA partition. Logging over USB serial is off in release builds and never prints command payloads.
+Wi-Fi is never initialised (ESP-IDF 5.3 cannot leave its driver out of the build; the linker drops it, and `firmware.yml` scans our sources for Wi-Fi, OTA, mass-storage and host-mode symbols). No OTA partition. The release build has no console and no logging (`sdkconfig.release.defaults`); nothing ever prints command payloads.
 
 ### 10.3 Command protocol (`shared/spec/hid-bridge-protocol.md` is the normative text; summary here)
 
-One GATT service with three characteristics (128-bit UUIDs generated once in F1 and pinned in the spec):
+One GATT service with three characteristics (128-bit UUIDs generated once in F1 and pinned in the protocol text). Where this summary and the protocol text differ, the protocol text wins; its section 14 lists every difference, and they are folded in below:
 
 | Characteristic | Properties | Security |
 |---|---|---|
-| `command` | write with response | encrypted, authenticated link required |
-| `event` | notify | encrypted link required |
-| `info` | read | encrypted link required: protocol version, firmware version, build hash, profile, state |
+| `command` | write with response | encrypted link, 16-byte key, bonded; a refused write returns ATT error `0x80 + code` |
+| `event` | notify | encrypted link; a fresh `nonce` event is sent when the client subscribes |
+| `info` | read | encrypted link: 14 bytes, protocol version, firmware version, profile, state, build hash (first 8 bytes of the image SHA-256) |
 
-Frame (little endian, at most 180 bytes): `ver(1) | opcode(1) | counter(4) | payload(n) | mac(8)`, where `mac` is the first 8 bytes of HMAC-SHA-256 over everything before it, keyed with the 32-byte pairing secret. The board accepts a frame only if the version is known, the counter is exactly the last accepted counter plus one (the session's first counter is fixed by a challenge: the board notifies a 16-byte random nonce on connect, and the app's first frame `hello` carries an HMAC over it), and the MAC verifies in constant time. Three bad frames in a row drop the link.
+The permission flags are the *encrypted* ones; the *authenticated* (MITM) flag is not used, because "just works" association cannot produce an authenticated key and would lock every client out. The frame MAC is what authenticates the app (10.4).
+
+Frame (little endian, at most 180 bytes): `ver(1) | opcode(1) | counter(4) | payload(n) | mac(8)`, where `mac` is the first 8 bytes of HMAC-SHA-256 over everything before it, keyed with the 32-byte pairing secret. The board accepts a frame only if the version is known, the counter is exactly the last accepted counter plus one, and the MAC verifies in constant time. The session's first counter is fixed by a challenge: the board notifies a 16-byte random nonce (on connect, again when the client enables notifications, and whenever a session ends); the app's first frame `hello` carries that nonce as its payload, its counter is `C0 = LE32(HMAC(secret, "UPDRAFT-CTR0" || nonce)[0..3])`, and its MAC proves knowledge of the secret. A nonce answers one `hello`. The counter value `0xFFFFFFFF` is never used. Three bad frames in a row (length, version, no secret, MAC, counter, nonce, not armed, or a refused pairing frame) drop the link; an authentic frame refused for content (range, hold, busy) is not a strike and still consumes its counter.
 
 | Opcode | Payload | Effect |
 |---|---|---|
-| `hello` | nonce MAC | starts a session; replies with state |
-| `ping` | none | heartbeat; at least every 500 ms while a run is active. 1.5 s without one: release all, state `IDLE` |
-| `move` | dx, dy (int16), step (uint8), interval ms (uint8) | split into equal relative reports (default 10 counts every 8 ms); at most 4,000 counts per command |
+| `hello` | nonce (16 bytes) | starts a session; replies with a `state` event |
+| `ping` | none | heartbeat; at least every 500 ms while a run is active. 1.5 s without any accepted frame: release all, state `IDLE` |
+| `move` | dx, dy (int16), step (uint8), interval ms (uint8) | split into relative reports (default 10 counts every 8 ms); `\|dx\| + \|dy\|` at most 4,000 and the move at most 3 s |
 | `button` | which, action (down, up, click), hold ms (at most 2,000) | |
 | `wheel` | dy, dx | at most 30 notches per command |
 | `key` | modifiers, usage, action | one key; no auto-repeat; Shift allowed only in profiles marked as working |
 | `text` | up to 64 unshifted characters | typed at a fixed pace |
-| `consumer` | usage | volume, play/pause and similar |
+| `consumer` | usage | one of eight: volume up/down, mute, play/pause, next, previous, menu, AC Home |
 | `home` | none | the homing sequence (horizontal first, then vertical, as in the research) |
-| `hold` / `release` | none | `HOLD`: motion, button and key commands are rejected until `release` |
+| `hold` / `release` | none | `HOLD`: motion, button and key commands are rejected until `release`; `hold` also releases everything and flushes the queue |
 | `release_all` | none | all buttons and keys up, queue flushed |
+| `expect_confirm` | request id (4 bytes), timeout ms (at most 24,000) | the confirm pattern; see below |
+| `pair`, `pair_confirm` | secret (32 bytes); match (1 or 0) | only in `PAIRING`, see 10.4 |
 
-Events: state changes, `stopped` (button pressed), `confirm` (button pressed while the app had sent `expect_confirm`), queue-empty, errors. `expect_confirm` (payload: a 4-byte request id, timeout at most 24 s) lights the LED in the confirm pattern; a single press then sends `confirm(request id)` and does **not** stop. Without a pending request a press always stops.
+Events (unauthenticated: informational, never a grant; a client may use `stopped` only as a fail-safe): `state`, `stopped` (button pressed), `confirm` (button pressed while the app had sent `expect_confirm`), `queue_empty`, `error`, `nonce`, `confirm_timeout`. Authentic frames refused for content also emit `error`. `expect_confirm` (payload: a 4-byte request id, timeout at most 24 s) lights the LED in the confirm pattern; a single press then sends `confirm(request id)` and does **not** stop. Without a pending request a press always stops.
 
-Limits enforced on the board whatever the app says: queue of 64 reports; any command finishes or is dropped within 3 s; every command ends with buttons and keys released unless it is an explicit `down` that the next `ping` window still covers.
+Limits enforced on the board whatever the app says: a look-ahead queue of 64 reports (commands expand into it lazily, so a 64-character `text` is accepted) and 8 commands waiting (the 9th is `E_BUSY`); any command finishes or is dropped within 3 s; every command ends with buttons and keys released unless it is an explicit `down` that the next `ping` window still covers.
 
 ### 10.4 Pairing and bonding
 
 1. **Physical presence.** The board accepts a new pairing only for 60 s after the button is held for 5 s (LED: pairing pattern). Starting a pairing erases the previous bond and secret: there is one slot.
-2. **Link security.** LE Secure Connections only, bonding required, legacy pairing refused. The board has no display, so the link pairing is "just works"; the next step is what authenticates it.
-3. **Pairing secret.** Inside the pairing window the app generates 32 random bytes, writes them to the board over the encrypted link, and stores them in its Keychain (7.4). The board blinks a two-digit check value derived from the secret (tens, pause, ones); the app shows the same number and the user confirms they match. A mismatch erases the secret.
+2. **Link security.** LE Secure Connections only (legacy pairing is not compiled in), bonding required, 16-byte keys, one connection, one bond. The board has no display, so the link pairing is "just works"; the next step is what authenticates it. A link pairing is accepted only while the pairing window is open: a peer that completes pairing outside it is disconnected, and a repeat pairing from the bonded phone is ignored.
+3. **Pairing secret.** Inside the pairing window the app generates 32 random bytes, writes them (`pair`) to the board over the encrypted link, and stores them in its Keychain (7.4). The board blinks a two-digit check value derived from the secret (tens, pause, ones; a zero digit is one long blink); the app shows the same number and the user confirms they match (`pair_confirm`). A mismatch erases the secret and the bond. The secret is stored in encrypted NVS (the release build uses the HMAC-protected key scheme of ESP-IDF, which burns a one-time eFuse key; the development build stores it in plain NVS and says so in its log).
 4. **Why the secret, when the link is already bonded.** On iOS a Bluetooth bond belongs to the phone, not to an app: any app on that iPhone with Bluetooth permission can reach an encrypted characteristic of a bonded accessory. The per-command MAC (H1) is what binds the board to Updraft.
 5. The app refuses a board whose protocol version it does not know and shows firmware version and build hash in Settings.
 
 ### 10.5 Safety requirements (H1 to H4 in 7.2, made concrete)
 
-- **Stop button**: handled in an interrupt; within 100 ms all buttons and keys are released, the queue is flushed, the state is `STOPPED`, the LED is solid red and `stopped` is notified. Leaving `STOPPED` needs a double press on the board. No command, reconnect or reboot-by-command leaves it (a power cycle starts in `IDLE`, not `ARMED`; arming needs an authenticated `hello`).
+- **Stop button**: handled in an interrupt; within 100 ms all buttons and keys are released, the queue is flushed, the state is `STOPPED`, the LED is solid red and `stopped` is notified. Leaving `STOPPED` needs a double press on the board (or the 5 s hold, which opens the pairing window and erases the secret); a mash of presses never counts as a double. No command, reconnect or reboot-by-command leaves it (a power cycle starts in `IDLE`, not `ARMED`; arming needs an authenticated `hello`).
 - **LED** always shows the state: off (`IDLE`), slow green (`ARMED`), amber (`HOLD`), red (`STOPPED`), blue pattern (`PAIRING`), white pulse (confirm pending).
-- **Dead-man**: heartbeat timeout and link loss release everything.
+- **Dead-man**: heartbeat timeout and link loss release everything. An independent 100 ms timer releases everything over USB if the bridge task stalls for 200 ms, and the 2 s task watchdog reboots the board (which starts `IDLE`).
 - **No autonomy**: there is no command that stores, schedules or repeats input.
 - **USB only as a device**: the board never acts as a USB host and exposes no mass storage or serial interface in release builds.
 

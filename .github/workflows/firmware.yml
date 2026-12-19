@@ -1,7 +1,8 @@
 name: Firmware
 
 # Host tests for the HID bridge protocol core (plain C99 + Unity). No board, no toolchain download.
-# The ESP32-S3 target build (PlatformIO) arrives with phase F2 and is not run here.
+# The ESP32-S3 target build (PlatformIO, about 3.5 GB of toolchain downloads) is not run here; it was built by hand
+# in phase F2 (see firmware/hid-bridge/HARDWARE.md section 6).
 
 on:
   push:

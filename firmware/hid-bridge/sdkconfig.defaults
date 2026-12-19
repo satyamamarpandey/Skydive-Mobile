@@ -1,0 +1,46 @@
+# Shared by every environment. Per-environment additions: sdkconfig.release.defaults, sdkconfig.dev.defaults.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# Wi-Fi is never initialised (the driver cannot be left out of the IDF build; the linker drops it).
+# (ESP_WIFI_ENABLED cannot be switched off in ESP-IDF 5.3: the Wi-Fi driver is built but never initialised, see HARDWARE.md)
+
+# Bluetooth LE only, NimBLE host, one connection, one bond, Secure Connections only (no legacy pairing).
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=n
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_MAX_BONDS=1
+CONFIG_BT_NIMBLE_MAX_CCCDS=2
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
+CONFIG_BT_NIMBLE_SM_LEGACY=n
+CONFIG_BT_NIMBLE_SM_SC=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+# A frame is up to 180 bytes: the ATT MTU must reach 183. iOS offers 185.
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247
+
+# USB device with exactly one HID interface. No CDC serial, no mass storage, no other class.
+CONFIG_TINYUSB_HID_COUNT=1
+CONFIG_TINYUSB_CDC_ENABLED=n
+CONFIG_TINYUSB_MSC_ENABLED=n
+CONFIG_TINYUSB_MIDI_COUNT=0
+CONFIG_TINYUSB_VENDOR_COUNT=0
+CONFIG_TINYUSB_NET_MODE_NONE=y
+
+# Task watchdog: 2 s, panic and reboot (a reboot starts IDLE and releases the USB device).
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=2
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# Partition table: one application slot, no OTA data partition.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y

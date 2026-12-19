@@ -11,6 +11,10 @@ void run_commands(void);
 void run_session(void);
 void run_state(void);
 void run_latch(void);
+void run_glue_btn(void);
+void run_glue_led(void);
+void run_glue_hid(void);
+void run_glue_core(void);
 
 int main(void)
 {
@@ -23,5 +27,9 @@ int main(void)
     run_session();
     run_state();
     run_latch();
+    run_glue_btn();
+    run_glue_led();
+    run_glue_hid();
+    run_glue_core();
     return UNITY_END();
 }

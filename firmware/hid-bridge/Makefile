@@ -8,7 +8,7 @@ CFLAGS  ?= -std=c99 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Werror
 INC     = -Ilib/proto -Itest -Itest/vendor
 SAN     = -fsanitize=address,undefined -fno-sanitize-recover=all
 LIB     = $(filter-out lib/proto/vendor/%,$(wildcard lib/proto/*.c))
-TESTS   = $(wildcard test/*.c)
+TESTS   = $(filter-out test/native_check.c,$(wildcard test/*.c))
 B       = build
 
 .PHONY: test test-asan vectors-check all clean

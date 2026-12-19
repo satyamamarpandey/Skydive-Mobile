@@ -241,6 +241,9 @@ void     proto_link_up(proto_t *p, uint32_t now_ms);
 void     proto_link_down(proto_t *p, uint32_t now_ms);
 proto_err_t proto_rx(proto_t *p, uint32_t now_ms, const uint8_t *frame, size_t len);
 void     proto_button(proto_t *p, uint32_t now_ms, proto_btn_t ev);
+/* Run the timers only (heartbeat, confirmation, pairing window, command deadline), without taking a report.
+ * The board calls this every loop, even while its USB endpoint is busy. Calling it before proto_poll is harmless. */
+void     proto_tick(proto_t *p, uint32_t now_ms);
 /* Run timers, then produce the next due report. Returns true and fills *out when a report must be sent now. */
 bool     proto_poll(proto_t *p, uint32_t now_ms, proto_report_t *out);
 bool     proto_event_pop(proto_t *p, proto_event_t *ev);

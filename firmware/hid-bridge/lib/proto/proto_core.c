@@ -184,6 +184,11 @@ static void tick(proto_t *p, uint32_t now_ms)
     }
 }
 
+void proto_tick(proto_t *p, uint32_t now_ms)
+{
+    tick(p, now_ms);
+}
+
 bool proto_poll(proto_t *p, uint32_t now_ms, proto_report_t *out)
 {
     tick(p, now_ms);

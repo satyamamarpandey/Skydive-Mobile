@@ -51,7 +51,9 @@ State kept per board: `secret` (32 bytes, one slot), `session` (bool), `last_cou
 
 1. When a central connects, and whenever a session ends, the board raises a local event; the glue draws 16
    random bytes from the hardware RNG, calls `proto_set_nonce` and notifies them as the `nonce` event (section 8).
-   A nonce answers at most one `hello`.
+   A nonce answers at most one `hello`. A notification can only be sent after the client has enabled notifications
+   on `event`, so the board draws and notifies a fresh nonce again at that moment (when no session is running). A
+   client therefore subscribes to `event` first and uses the **latest** `nonce` event for its `hello`.
 2. `hello` payload is the 16-byte nonce. The `hello` counter MUST be
    `C0 = LE32( HMAC-SHA-256(secret, "UPDRAFT-CTR0" || nonce)[0..3] )` (the ASCII label has no terminator).
    The frame MAC then proves knowledge of the secret and freshness (the nonce is the board's challenge).
@@ -205,6 +207,13 @@ Without a pending request a press always stops.
 `proto_rx` returns `OK` or an error. The glue maps `OK` to ATT success and any error to an ATT error carrying the
 code. Authentic frames refused for content additionally emit the `error` event.
 
+The ATT error code of a refused write is `0x80 + code` (code from section 7, so `E_MAC` is `0x84`), because
+`0x80` to `0x9F` is the range the ATT protocol reserves for application errors and the bare numbers 1 to 19 would
+collide with standard ATT errors (`1` is "invalid handle"). Standard ATT errors mean something else: `0x05`, `0x08`
+and `0x0F` (insufficient authentication, authorization, encryption) mean the link is not paired or not encrypted.
+A write longer than 181 bytes is cut at 181 by the board and is `E_LEN`. A client needs an ATT MTU of at least 183
+to write a 180-byte frame (iOS negotiates 185).
+
 ## 7. Error codes
 
 `0 OK`, `1 E_LEN`, `2 E_VERSION`, `3 E_NOSECRET`, `4 E_MAC`, `5 E_COUNTER`, `6 E_NONCE`, `7 E_NOT_ARMED`,
@@ -239,7 +248,10 @@ the 16 newest events; on overflow the oldest is dropped (the state is always rea
    (this guards against corruption only; the link is the confidentiality). The first `pair` frame wins; a second is
    `E_PAIRING` until the window ends or a mismatch clears it.
 3. The board computes the check value `V = LE16( HMAC-SHA-256(secret, "UPDRAFT-CHECK")[0..1] ) mod 100` and blinks it
-   as tens, a pause, ones. The app computes the same number and shows it; the user compares.
+   as tens, a pause, ones. The app computes the same number and shows it; the user compares. The LED blinks white (200 ms on,
+   250 ms off): a digit 1 to 9 is that many blinks, a digit 0 is one long blink (800 ms). Tens, a 1.5 s pause, ones, a 3 s
+   pause, and again until the window ends or the state changes. 42 is four blinks, pause, two blinks; 05 is one long
+   blink, pause, five blinks.
 4. The app writes `pair_confirm`: counter 1, payload 1 (numbers match) or 0 (they do not), MAC keyed by the candidate.
    1 commits the secret to encrypted NVS (local event `secret_commit`) and returns to `IDLE`; 0 erases everything
    (local event `secret_erase`) and returns to `IDLE`, unpaired.
@@ -288,6 +300,19 @@ These are decisions the summary left open, made in phase F1; the summary should 
 9. `consumer` is an allow-list of eight usages, not "volume, play/pause and similar".
 10. Heartbeat: any accepted frame counts, not only `ping`.
 11. Unknown authentic opcodes are refused without a strike; unauthenticated garbage is a strike.
+
+Decisions made in phase F2 (board glue), also reflected in the summary:
+12. The ATT error of a refused write is `0x80 + code` (section 6).
+13. A fresh `nonce` is notified when the client enables notifications on `event` (section 3).
+14. The `command`, `info` characteristics carry the *encrypted* permission flags with a 16-byte minimum key; the
+    *authenticated* (MITM) flag is not used, because with "just works" association the key is by definition not
+    authenticated and the flag would refuse every client. The per-frame MAC authenticates the app. The board also
+    refuses a link that is not encrypted with a full-size key and bonded, whatever the flags say.
+15. Legacy pairing is not compiled in; LE Secure Connections only. A new link pairing is accepted only in the `PAIRING`
+    window; a stranger who completes pairing outside it is disconnected. One bond slot: starting a pairing erases the
+    bond with the secret, a refused or mismatched pairing erases it again.
+16. The check-value blink code for the digit 0 is a long blink (section 9).
+17. The `info` build hash is the first 8 bytes of the firmware image's SHA-256 (the ESP-IDF application descriptor).
 
 ## 15. Conformance map
 
