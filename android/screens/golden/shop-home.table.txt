@@ -1,0 +1,18 @@
+app: Shop (com.example.shop)
+size: 1080x2400
+flags:
+rows: 7
+#1 textfield "Search products" @ 40,140 760x120
+    idName="search" windowId=1
+#2 button "Cart, 2 items" @ 840,140 120x120
+    idName="cart" windowId=1
+#3 list "" @ 0,300 1080x2000
+    scrollable windowId=1
+#4 button "Product photo Trail shoes $89.00" @ 40,320 480x620
+    listItem merged sens windowId=1
+#5 button "Product photo Rain jacket $120.00" @ 560,320 480x620
+    listItem merged sens windowId=1
+#6 button "Product photo Water bottle $18.50" @ 40,960 480x620
+    listItem merged sens windowId=1
+#7 button "Product photo Headlamp $34.00" @ 560,960 480x620
+    listItem merged sens windowId=1

@@ -1,0 +1,116 @@
+{
+ "id": "notes-editor",
+ "desc": "Notes: a title and a long body text typed by the person.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.notes",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.notes:id/title",
+        "t": "Note",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "t": "Shopping list",
+      "h": "Title",
+      "b": [
+       40,
+       320,
+       1040,
+       440
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "t": "Milk, eggs, flour, two lemons, the good olive oil, dishwasher tablets, birthday candles for Sam",
+      "h": "Note",
+      "b": [
+       40,
+       460,
+       1040,
+       1700
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "focused"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Delete note",
+      "b": [
+       880,
+       144,
+       1000,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

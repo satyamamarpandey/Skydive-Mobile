@@ -1,0 +1,153 @@
+{
+ "id": "mail-message-open",
+ "desc": "An open message with reply, forward and delete.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.mail",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.mail:id/title",
+        "t": "",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Delete",
+      "b": [
+       700,
+       144,
+       800,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Archive",
+      "b": [
+       820,
+       144,
+       920,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.mail:id/subject",
+      "t": "Quarterly numbers",
+      "b": [
+       60,
+       320,
+       1000,
+       420
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Priya N. to me",
+      "b": [
+       60,
+       440,
+       1000,
+       500
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Attached are the figures we discussed on Tuesday. Please check the second sheet.",
+      "b": [
+       60,
+       540,
+       1020,
+       760
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Reply",
+      "b": [
+       60,
+       2060,
+       340,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Forward",
+      "b": [
+       380,
+       2060,
+       660,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

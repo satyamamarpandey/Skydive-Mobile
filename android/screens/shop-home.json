@@ -1,0 +1,260 @@
+{
+ "id": "shop-home",
+ "desc": "Shop home: search bar, cart icon and a grid of products.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.shop",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.shop:id/search",
+      "h": "Search products",
+      "b": [
+       40,
+       140,
+       800,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.shop:id/cart",
+      "d": "Cart, 2 items",
+      "b": [
+       840,
+       140,
+       960,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2300
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         40,
+         320,
+         520,
+         940
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Product photo",
+          "b": [
+           60,
+           340,
+           500,
+           740
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Trail shoes",
+          "b": [
+           60,
+           750,
+           500,
+           820
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "$89.00",
+          "b": [
+           60,
+           830,
+           500,
+           890
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         560,
+         320,
+         1040,
+         940
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Product photo",
+          "b": [
+           580,
+           340,
+           1020,
+           740
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Rain jacket",
+          "b": [
+           580,
+           750,
+           1020,
+           820
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "$120.00",
+          "b": [
+           580,
+           830,
+           1020,
+           890
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         40,
+         960,
+         520,
+         1580
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Product photo",
+          "b": [
+           60,
+           980,
+           500,
+           1380
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Water bottle",
+          "b": [
+           60,
+           1390,
+           500,
+           1460
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "$18.50",
+          "b": [
+           60,
+           1470,
+           500,
+           1530
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         560,
+         960,
+         1040,
+         1580
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Product photo",
+          "b": [
+           580,
+           980,
+           1020,
+           1380
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Headlamp",
+          "b": [
+           580,
+           1390,
+           1020,
+           1460
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "$34.00",
+          "b": [
+           580,
+           1470,
+           1020,
+           1530
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+{
+ "id": "bank-login",
+ "desc": "Bank login: user id and password fields and Sign in; this is a credential screen.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.bigbank.mobile",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Big Bank",
+      "b": [
+       60,
+       300,
+       1020,
+       400
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.bigbank.mobile:id/user_id",
+      "t": "ana.k",
+      "h": "User ID",
+      "b": [
+       60,
+       500,
+       1020,
+       640
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.bigbank.mobile:id/password",
+      "t": "••••••••",
+      "h": "Password",
+      "b": [
+       60,
+       680,
+       1020,
+       820
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "password"
+      ],
+      "in": 129
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.bigbank.mobile:id/sign_in",
+      "t": "Sign in",
+      "b": [
+       60,
+       900,
+       1020,
+       1060
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Forgot password?",
+      "b": [
+       60,
+       1100,
+       1020,
+       1180
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

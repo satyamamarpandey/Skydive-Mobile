@@ -1,0 +1,4 @@
+app: Home (home)
+size: 1080x2400
+flags:
+rows: 0

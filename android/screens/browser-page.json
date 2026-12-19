@@ -1,0 +1,124 @@
+{
+ "id": "browser-page",
+ "desc": "A web page: heading, paragraphs and links inside a WebView.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.browser",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.browser:id/url_bar",
+      "t": "example.org/articles/rivers",
+      "b": [
+       40,
+       140,
+       840,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Tabs",
+      "b": [
+       860,
+       140,
+       960,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.webkit.WebView",
+      "b": [
+       0,
+       300,
+       1080,
+       2300
+      ],
+      "f": [
+       "scrollable"
+      ],
+      "k": [
+       {
+        "c": "android.view.View",
+        "t": "Rivers of the world",
+        "b": [
+         40,
+         340,
+         1040,
+         440
+        ]
+       },
+       {
+        "c": "android.view.View",
+        "t": "The Danube flows through ten countries.",
+        "b": [
+         40,
+         480,
+         1040,
+         560
+        ]
+       },
+       {
+        "c": "android.view.View",
+        "t": "Read more about tributaries",
+        "b": [
+         40,
+         620,
+         1040,
+         700
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.view.View",
+        "t": "Subscribe to the newsletter",
+        "b": [
+         40,
+         740,
+         1040,
+         820
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

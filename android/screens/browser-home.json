@@ -1,0 +1,117 @@
+{
+ "id": "browser-home",
+ "desc": "Browser start page: address bar, tab switcher and shortcuts.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.browser",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.browser:id/url_bar",
+      "h": "Search or type URL",
+      "b": [
+       40,
+       140,
+       840,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.browser:id/tab_switcher",
+      "d": "Tabs",
+      "b": [
+       860,
+       140,
+       960,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Menu",
+      "b": [
+       970,
+       140,
+       1070,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Wikipedia",
+      "b": [
+       60,
+       500,
+       300,
+       740
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Weather",
+      "b": [
+       340,
+       500,
+       580,
+       740
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "News",
+      "b": [
+       620,
+       500,
+       860,
+       740
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

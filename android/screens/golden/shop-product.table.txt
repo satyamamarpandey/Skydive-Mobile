@@ -1,0 +1,18 @@
+app: Shop (com.example.shop)
+size: 1080x2400
+flags:
+rows: 7
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 button "Add to cart" @ 60,2000 460x160
+    idName="add_to_cart" windowId=1
+#3 button "Buy now" @ 560,2000 460x160
+    idName="buy_now" risk="pay" windowId=1
+#4 text "Trail shoes" @ 168,168 592x72
+    idName="title" sens windowId=1
+#5 image "Product photo" @ 40,320 1000x780
+    windowId=1
+#6 text "Trail shoes" @ 60,1140 960x90
+    sens windowId=1
+#7 text "$89.00" @ 60,1240 960x80
+    sens windowId=1

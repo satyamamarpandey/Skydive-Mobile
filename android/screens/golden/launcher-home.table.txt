@@ -1,0 +1,24 @@
+app: Home (home)
+size: 1080x2400
+flags:
+rows: 10
+#1 button "Chat" @ 40,600 200x260
+    opens="com.example.chat" windowId=1
+#2 button "Mail" @ 290,600 200x260
+    opens="com.example.mail" windowId=1
+#3 button "Shop" @ 540,600 200x260
+    opens="com.example.shop" windowId=1
+#4 button "Browser" @ 790,600 200x260
+    opens="com.example.browser" windowId=1
+#5 button "Music" @ 40,930 200x260
+    opens="com.example.music" windowId=1
+#6 button "Maps" @ 290,930 200x260
+    opens="com.example.maps" windowId=1
+#7 button "Notes" @ 540,930 200x260
+    opens="com.example.notes" windowId=1
+#8 button "Clock" @ 790,930 200x260
+    opens="com.google.android.deskclock" windowId=1
+#9 button "Big Bank" @ 40,1260 200x260
+    opens="com.bigbank.mobile" windowId=1
+#10 button "Settings" @ 290,1260 200x260
+    opens="com.android.settings" windowId=1

@@ -1,0 +1,18 @@
+app: Settings (com.android.settings)
+size: 1080x2400
+flags:
+rows: 7
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 switch "Use Wi-Fi" @ 0,320 1080x160 on
+    idName="switch_widget" windowId=1
+#3 button "HomeNet Connected" @ 0,520 1080x180
+    merged sens windowId=1
+#4 button "Guest 5G Saved" @ 0,700 1080x180
+    merged sens windowId=1
+#5 button "Add network" @ 0,880 1080x140
+    merged sens windowId=1
+#6 button "Wi-Fi preferences Wi-Fi turns back on near saved networks" @ 0,1020 1080x200
+    merged sens windowId=1
+#7 text "Wi-Fi" @ 168,168 592x72
+    idName="title" sens windowId=1

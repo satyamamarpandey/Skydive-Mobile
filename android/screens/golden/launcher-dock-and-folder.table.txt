@@ -1,0 +1,12 @@
+app: Home (home)
+size: 1080x2400
+flags:
+rows: 4
+#1 button "Mail" @ 40,600 200x260
+    opens="com.example.mail" windowId=1
+#2 button "Chat" @ 290,600 200x260
+    opens="com.example.chat" windowId=1
+#3 button "Clock" @ 540,600 200x260
+    opens="com.google.android.deskclock" windowId=1
+#4 button "Browser" @ 300,2100 200x260
+    opens="com.example.browser" windowId=1

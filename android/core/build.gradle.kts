@@ -26,7 +26,7 @@ tasks.named<ProcessResources>("processResources") {
     from(rootDir.resolve("../shared/data")) {
         include(
             "unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json", "practice-apps.json", "prompts.json",
-            "locales/*.json", "instant-grammar/*.json", "sensitive-packages.json", "native-locales/*.json",
+            "locales/*.json", "instant-grammar/*.json", "sensitive-packages.json", "app-profiles.json", "native-locales/*.json",
         )
         into("updraft/shared")
     }

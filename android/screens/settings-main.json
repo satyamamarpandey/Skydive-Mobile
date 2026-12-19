@@ -1,0 +1,324 @@
+{
+ "id": "settings-main",
+ "desc": "System Settings top level: search bar and merged title/summary rows.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.settings",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.settings:id/collapsing_toolbar",
+        "t": "Settings",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "h": "Search settings",
+      "b": [
+       40,
+       300,
+       1040,
+       420
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       480,
+       1080,
+       1880
+      ],
+      "f": [
+       "scrollable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         480,
+         1080,
+         680
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Network & internet",
+          "b": [
+           48,
+           504,
+           1032,
+           564
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mobile, Wi-Fi, hotspot",
+          "b": [
+           48,
+           564,
+           1032,
+           656
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         680,
+         1080,
+         880
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Connected devices",
+          "b": [
+           48,
+           704,
+           1032,
+           764
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Bluetooth, pairing",
+          "b": [
+           48,
+           764,
+           1032,
+           856
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         880,
+         1080,
+         1080
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Apps",
+          "b": [
+           48,
+           904,
+           1032,
+           964
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Recent apps, default apps",
+          "b": [
+           48,
+           964,
+           1032,
+           1056
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         1080,
+         1080,
+         1280
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Notifications",
+          "b": [
+           48,
+           1104,
+           1032,
+           1164
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Notification history, conversations",
+          "b": [
+           48,
+           1164,
+           1032,
+           1256
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         1280,
+         1080,
+         1480
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Battery",
+          "b": [
+           48,
+           1304,
+           1032,
+           1364
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "78%",
+          "b": [
+           48,
+           1364,
+           1032,
+           1456
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         1480,
+         1080,
+         1680
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Privacy",
+          "b": [
+           48,
+           1504,
+           1032,
+           1564
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Permissions, account activity, personal data",
+          "b": [
+           48,
+           1564,
+           1032,
+           1656
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.widget.LinearLayout",
+        "b": [
+         0,
+         1680,
+         1080,
+         1880
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Security & privacy",
+          "b": [
+           48,
+           1704,
+           1032,
+           1764
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Screen lock, Find My Device, app security",
+          "b": [
+           48,
+           1764,
+           1032,
+           1856
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

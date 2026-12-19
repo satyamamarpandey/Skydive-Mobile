@@ -1,0 +1,14 @@
+app: Maps (com.example.maps)
+size: 1080x2400
+flags:
+rows: 5
+#1 textfield "Search here" @ 40,140 800x120 value="Pharmacy" focused
+    sens windowId=1
+#2 button "Voice search" @ 860,140 120x120
+    windowId=1
+#3 button "Elm Street Pharmacy Open until 9 pm · 300 m" @ 0,1300 1080x400
+    listItem merged sens windowId=1
+#4 button "Directions" @ 60,1520 340x140
+    windowId=1
+#5 button "Call" @ 440,1520 260x140
+    risk="call" windowId=1

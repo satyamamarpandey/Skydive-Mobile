@@ -7,10 +7,13 @@ import dev.updraft.android.data.FileAuditStore
 import dev.updraft.android.data.FileTextStore
 import dev.updraft.android.data.FrameworkCredential
 import dev.updraft.android.data.KeyVault
+import dev.updraft.android.data.AppScanner
 import dev.updraft.android.data.PackageManagerScanner
 import dev.updraft.android.data.SealedVault
 import dev.updraft.android.data.SystemActions
 import dev.updraft.android.model.Env
+import dev.updraft.android.service.HomeLookup
+import dev.updraft.android.service.WorldFeed
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.policy.SensitiveRules
 import java.io.File
@@ -28,6 +31,14 @@ class AppContainer(private val context: Context) {
         override fun openAppInfo() = Unit
     }
 
+    /** The one file of the permission state, shared by the panel and the service. */
+    val deviceStore: FileTextStore by lazy { FileTextStore(File(context.filesDir, "permissions.json")) }
+    val scanner: AppScanner by lazy { PackageManagerScanner(context.packageManager) }
+    private val rules: SensitiveRules by lazy { SensitiveRules.load() }
+
+    /** What the service reads about the phone; the panel publishes to it after every change (spec 3.2). */
+    val worldFeed: WorldFeed by lazy { WorldFeed(context.packageName, rules, HomeLookup(context.packageManager)::packages) }
+
     private fun vaultFor(locked: Boolean): KeyVault {
         val alias = if (locked) SealedVault.ALIAS_LOCKED else SealedVault.ALIAS
         return SealedVault(File(context.noBackupFilesDir, if (locked) "keys.locked.vault" else SealedVault.FILE_NAME), AndroidKeyProvider(context, alias, userAuthenticated = locked))
@@ -37,17 +48,18 @@ class AppContainer(private val context: Context) {
         ownPackage = context.packageName,
         modelPlannedDrive = Flavor.MODEL_PLANNED_DRIVE,
         settingsStore = FileTextStore(File(context.filesDir, "settings.json")),
-        deviceStore = FileTextStore(File(context.filesDir, "permissions.json")),
+        deviceStore = deviceStore,
         audit = AuditLog(FileAuditStore(FileTextStore(File(context.filesDir, "activity.jsonl"))), AUDIT_RING),
         vaultFor = ::vaultFor,
-        scanner = PackageManagerScanner(context.packageManager),
+        scanner = scanner,
         credential = FrameworkCredential(context),
         system = AndroidSystemStatus(context),
         actions = object : SystemActions {
             override fun openAccessibilitySettings() = actions.openAccessibilitySettings()
             override fun openAppInfo() = actions.openAppInfo()
         },
-        rules = SensitiveRules.load(),
+        rules = rules,
+        onWorld = worldFeed::publish,
         deviceLanguages = { context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } } },
         buildLabel = "(${BuildConfig.FLAVOR})",
     )

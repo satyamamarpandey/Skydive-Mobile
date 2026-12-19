@@ -1,0 +1,170 @@
+{
+ "id": "messenger-arabic",
+ "desc": "A messenger with an Arabic right-to-left interface.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.arabicchat",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.arabicchat:id/title",
+        "t": "المحادثات",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       1800
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         300,
+         1080,
+         490
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "أمي",
+          "b": [
+           560,
+           330,
+           1040,
+           390
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "هل ستأتي يوم الأحد؟",
+          "b": [
+           160,
+           400,
+           1040,
+           460
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         490,
+         1080,
+         680
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "فريق العمل",
+          "b": [
+           560,
+           520,
+           1040,
+           580
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "تم الانتهاء من البناء",
+          "b": [
+           160,
+           590,
+           1040,
+           650
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "h": "اكتب رسالة",
+      "b": [
+       160,
+       2080,
+       860,
+       2200
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "إرسال",
+      "b": [
+       40,
+       2080,
+       140,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

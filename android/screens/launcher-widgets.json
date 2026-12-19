@@ -1,0 +1,95 @@
+{
+ "id": "launcher-widgets",
+ "desc": "Launcher page of widgets only: weather, a note widget and a folder; no app icon of an enabled app.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.launcher",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.appwidget.AppWidgetHostView",
+      "b": [
+       40,
+       200,
+       1040,
+       700
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Rain, 14 degrees",
+        "b": [
+         80,
+         240,
+         1000,
+         320
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Pick up the parcel at the post office",
+        "b": [
+         80,
+         340,
+         1000,
+         420
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/folder",
+      "t": "Work",
+      "b": [
+       40,
+       760,
+       440,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Thing",
+      "b": [
+       790,
+       600,
+       990,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

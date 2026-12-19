@@ -1,0 +1,133 @@
+{
+ "id": "music-player",
+ "desc": "Music: now playing with a seek bar, shuffle toggle and transport buttons.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.music",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.ImageView",
+      "d": "Album art",
+      "b": [
+       140,
+       300,
+       940,
+       1100
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Blue Hour",
+      "b": [
+       60,
+       1140,
+       1020,
+       1230
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "The Night Owls",
+      "b": [
+       60,
+       1240,
+       1020,
+       1320
+      ]
+     },
+     {
+      "c": "android.widget.SeekBar",
+      "d": "Seek",
+      "b": [
+       60,
+       1400,
+       1020,
+       1500
+      ],
+      "f": [
+       "range",
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ToggleButton",
+      "t": "Shuffle",
+      "b": [
+       60,
+       1580,
+       360,
+       1720
+      ],
+      "f": [
+       "clickable",
+       "checkable",
+       "checked"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Previous",
+      "b": [
+       380,
+       1580,
+       520,
+       1720
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Pause",
+      "b": [
+       540,
+       1580,
+       700,
+       1740
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Next",
+      "b": [
+       720,
+       1580,
+       860,
+       1720
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

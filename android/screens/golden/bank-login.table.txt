@@ -1,0 +1,14 @@
+app: Big Bank (com.bigbank.mobile)
+size: 1080x2400
+flags: credential
+rows: 5
+#1 textfield "[hidden]" @ 60,500 960x140 hidden
+    idName="user_id" sens windowId=1
+#2 textfield "[hidden]" @ 60,680 960x140 hidden
+    idName="password" risk="credentials" secure windowId=1
+#3 button "[hidden]" @ 60,900 960x160 hidden
+    idName="sign_in" risk="credentials" windowId=1
+#4 button "[hidden]" @ 60,1100 960x80 hidden
+    risk="credentials" windowId=1
+#5 text "[hidden]" @ 60,300 960x100 hidden
+    sens windowId=1

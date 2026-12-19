@@ -1,0 +1,137 @@
+{
+ "id": "launcher-dock-and-folder",
+ "desc": "Launcher with a dock row and an open folder; the same app appears in the folder and in the dock.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.launcher",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Mail",
+      "b": [
+       40,
+       600,
+       240,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Chat",
+      "b": [
+       290,
+       600,
+       490,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Clock",
+      "b": [
+       540,
+       600,
+       740,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Game",
+      "b": [
+       790,
+       600,
+       990,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/hotseat_icon",
+      "t": "Chat",
+      "b": [
+       40,
+       2100,
+       240,
+       2360
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/hotseat_icon",
+      "t": "Browser",
+      "b": [
+       300,
+       2100,
+       500,
+       2360
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/hotseat_icon",
+      "t": "Chat, 3 notifications",
+      "b": [
+       560,
+       2100,
+       760,
+       2360
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

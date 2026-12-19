@@ -1,0 +1,200 @@
+{
+ "id": "messenger-contact-info",
+ "desc": "Contact info page: call, video, block and delete chat controls.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.chat",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/title",
+        "t": "Contact info",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageView",
+      "d": "Profile photo",
+      "b": [
+       340,
+       320,
+       740,
+       720
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Mum",
+      "b": [
+       200,
+       740,
+       880,
+       840
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.example.chat:id/action_call",
+      "t": "Call",
+      "b": [
+       60,
+       900,
+       520,
+       1040
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.example.chat:id/action_video",
+      "t": "Video",
+      "b": [
+       560,
+       900,
+       1020,
+       1040
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       1100,
+       1080,
+       1260
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Block contact",
+        "b": [
+         48,
+         1136,
+         1032,
+         1224
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       1260,
+       1080,
+       1420
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Delete chat",
+        "b": [
+         48,
+         1296,
+         1032,
+         1384
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       1420,
+       1080,
+       1620
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Mute notifications",
+        "b": [
+         48,
+         1444,
+         1032,
+         1504
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Off",
+        "b": [
+         48,
+         1504,
+         1032,
+         1596
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

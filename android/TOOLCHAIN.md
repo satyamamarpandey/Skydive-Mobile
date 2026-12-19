@@ -75,3 +75,35 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
 * **Hand-kept shared data used by the shell:** `shared/data/sensitive-packages.json` (protected and sensitive packages and patterns,
   recommended categories) and `shared/data/native-locales/en.json` (strings that exist only on the phone). Both are copied into
   `:core`'s resources by `processResources`, next to the generated files.
+
+## Phase A7 additions (service, read side)
+
+* **No new dependency and no manifest change.** `verifyDeps` and `ManifestSurfaceTest` are unchanged. The service config XML is as in A0
+  (no event types, no package filter); the three states are set at run time with `setServiceInfo` (`service/ServiceCore.kt`).
+* **Where things are.** Pure and JVM-tested in `:core`, package `dev.updraft.core.screen`: `UiNode`/`UiWindow`/`UiWindows` (the read side of
+  the tree), `ScreenReader` (= `AccessibilityEyes`, the `Eyes` of the Android driver), `NodeLabeller`, `ProtectedSurfaces`, `FakeUiNode` and
+  `RecordedScreens` (JSON to fakes); plus `policy/DeviceWorld.kt` (the immutable snapshot: `DeviceRegistry` from A6, permissions, launchers).
+  In `:app`, package `dev.updraft.android.service`: `AndroidUiNode`/`AndroidUiWindows` (thin wrappers), `AndroidScreenState`, `HomeLookup`,
+  `ServicePlans`/`EventGate`/`ServiceCore` (state machine), `WorldFeed` (what the panel and the stored file give the service), `ServiceHost`.
+* **Recorded screens** are in `android/screens/` (46 synthetic trees, `context.json` = the phone, `golden/*.table.txt` = the expected tables).
+  `UPDRAFT_UPDATE_GOLDENS=1 ./gradlew :core:test --tests '*RecordedScreensTest*'` rewrites the goldens; read the diff.
+* `shared/data/app-profiles.json` is new and hand-kept (spec 4.3: curated risk ids of a few messengers). `:core` copies it like
+  `sensitive-packages.json`. `export-shared.mjs` does not touch it (its header lists the hand-kept files; this one is not in that comment).
+* `Screen` got two defaulted fields, `credential` and `truncated`. `AppController` calls `Env.onWorld` after every change to the apps or the
+  permissions; `AppContainer` owns the one `WorldFeed` and the one permission file that the panel and the service share.
+
+### Device items from A7 (for `docs/DEVICE-TEST-CHECKLIST.md`, written in A16)
+
+1. `setServiceInfo` with `eventTypes` 0 and `packageNames` = own package really delivers nothing (dormant), and a package filter with the
+   permitted packages and the launcher delivers `WINDOW_STATE_CHANGED` (and, where it comes at all, `WINDOWS_CHANGED`) on the phone's Android version.
+2. `rootInActiveWindow` and `windows` with `flagRetrieveInteractiveWindows` give the window of a permission dialog, the keyguard and the IME as
+   assumed (type, layer, owner package), on a Pixel and on one vendor skin.
+3. The ids of system prompts in `ProtectedSurfaces` (keyguard, biometric, media-projection consent, device admin) match what SystemUI and
+   Settings really use; add the ones that differ.
+4. `AccessibilityNodeInfo` exposes no IME action: `enterRisk` comes from the profile only. Check whether Android 16 or a vendor adds one.
+5. `FLAG_SECURE` is not in `AccessibilityWindowInfo`. `UiWindow.secure` is false until phase A12 supplies the screenshot probe
+   (`takeScreenshot` failing with a secure-window error); until then a secure window with no password field reads as an ordinary screen.
+6. The profile ids in `shared/data/app-profiles.json` are from public knowledge of those apps and are unverified.
+7. Reader speed on a mid-range phone: 25 ms median, 60 ms p95 for a 400-node tree (spec 4.2). `ScreenReader.read()` is timed by A16's perf log.
+8. Launcher icon labels: badge suffixes ("Chat, 3 notifications") are matched up to the first comma; other launchers' label forms need a look.
+9. `AccessibilityNodeInfo.recycle()` is not called (a no-op from API 33; on 31 and 32 the garbage collector does it).

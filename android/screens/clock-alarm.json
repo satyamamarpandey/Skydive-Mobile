@@ -1,0 +1,197 @@
+{
+ "id": "clock-alarm",
+ "desc": "Clock, alarm tab: two alarms with switches.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.deskclock",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TabWidget",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.deskclock:id/tab",
+        "t": "Alarm",
+        "b": [
+         0,
+         120,
+         360,
+         288
+        ],
+        "f": [
+         "clickable",
+         "selected"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Clock",
+        "b": [
+         360,
+         120,
+         720,
+         288
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Timer",
+        "b": [
+         720,
+         120,
+         1080,
+         288
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       320,
+       1080,
+       640
+      ],
+      "f": [
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "7:00 AM",
+        "b": [
+         60,
+         340,
+         600,
+         460
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Mon, Tue, Wed, Thu, Fri",
+        "b": [
+         60,
+         470,
+         800,
+         540
+        ]
+       },
+       {
+        "c": "android.widget.Switch",
+        "t": "Alarm on",
+        "b": [
+         780,
+         380,
+         1040,
+         520
+        ],
+        "f": [
+         "clickable",
+         "checkable",
+         "checked"
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       660,
+       1080,
+       980
+      ],
+      "f": [
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "9:30 AM",
+        "b": [
+         60,
+         680,
+         600,
+         800
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Sat",
+        "b": [
+         60,
+         810,
+         800,
+         880
+        ]
+       },
+       {
+        "c": "android.widget.Switch",
+        "t": "Alarm on",
+        "b": [
+         780,
+         720,
+         1040,
+         860
+        ],
+        "f": [
+         "clickable",
+         "checkable"
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Add alarm",
+      "b": [
+       880,
+       2180,
+       1040,
+       2340
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

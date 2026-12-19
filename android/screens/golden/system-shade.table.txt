@@ -1,0 +1,14 @@
+app: System UI (com.android.systemui)
+size: 1080x2400
+flags:
+rows: 5
+#1 switch "Internet" @ 40,200 480x160 off
+    windowId=1
+#2 switch "Bluetooth" @ 560,200 480x160 off
+    windowId=1
+#3 switch "Flashlight" @ 40,380 480x160 on
+    windowId=1
+#4 switch "Do Not Disturb" @ 560,380 480x160 off
+    windowId=1
+#5 button "Chat Mum: Are you coming on Sunday?" @ 0,600 1080x240
+    merged sens windowId=1

@@ -1,0 +1,16 @@
+app: Chat (com.example.chat)
+size: 1080x2400
+flags:
+rows: 6
+#1 button "Cancel" @ 500,1260 200x100 in dialog "Delete chat"
+    idName="button2" risk="delete" windowId=1
+#2 button "Delete" @ 740,1260 200x100 in dialog "Delete chat"
+    idName="button1" risk="delete" windowId=1
+#3 text "Chats" @ 168,168 592x72
+    idName="title" sens windowId=1
+#4 other "Delete chat" @ 80,800 920x600 in dialog "Delete chat"
+    windowId=1
+#5 text "Delete this chat?" @ 140,840 800x100 in dialog "Delete chat"
+    idName="alertTitle" sens windowId=1
+#6 text "Messages will be removed from this device." @ 140,960 800x140 in dialog "Delete chat"
+    idName="message" sens windowId=1

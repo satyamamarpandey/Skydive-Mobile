@@ -1,0 +1,14 @@
+app: Notes (com.example.notes)
+size: 1080x2400
+flags:
+rows: 5
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 button "Delete note" @ 880,144 120x120
+    risk="delete" windowId=1
+#3 textfield "Title" @ 40,320 1000x120 value="Shopping list"
+    sens windowId=1
+#4 textfield "Note" @ 40,460 1000x1240 value="Milk, eggs, flour, two lemons, the good olive oil, dishwasher tablets, birthday " focused
+    sens windowId=1
+#5 text "Note" @ 168,168 592x72
+    idName="title" sens windowId=1

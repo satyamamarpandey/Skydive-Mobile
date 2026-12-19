@@ -1,0 +1,4 @@
+app: com.unknown.stranger (com.unknown.stranger)
+size: 1080x2400
+flags:
+rows: 0

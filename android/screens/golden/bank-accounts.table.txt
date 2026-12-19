@@ -1,0 +1,14 @@
+app: Big Bank (com.bigbank.mobile)
+size: 1080x2400
+flags:
+rows: 5
+#1 button "Everyday account $2,431.18" @ 0,320 1080x240
+    listItem merged sens windowId=1
+#2 button "Savings $9,870.00" @ 0,580 1080x240
+    listItem merged sens windowId=1
+#3 button "Transfer money" @ 60,900 460x140
+    risk="pay" windowId=1
+#4 button "Pay a bill" @ 560,900 460x140
+    risk="pay" windowId=1
+#5 text "Accounts" @ 168,168 592x72
+    idName="title" sens windowId=1

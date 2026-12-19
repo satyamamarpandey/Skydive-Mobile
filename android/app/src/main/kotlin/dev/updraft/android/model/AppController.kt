@@ -64,6 +64,8 @@ class Env(
     val clock: () -> Long = System::currentTimeMillis,
     val buildLabel: String = "",
     val stopRun: () -> Unit = {},
+    /** Tells the service what the panel now holds (spec 3.2): called after every change to the installed apps or the permissions. */
+    val onWorld: (DeviceRegistry, Permissions) -> Unit = { _, _ -> },
 )
 
 /**
@@ -470,6 +472,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     private fun saveDevice(next: Permissions) {
         permissions = next
+        env.onWorld(registry, next)
         try {
             env.deviceStore.write(DeviceStateCodec.encode(next, userSensitive))
         } catch (_: java.io.IOException) {

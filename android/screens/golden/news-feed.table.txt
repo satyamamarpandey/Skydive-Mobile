@@ -1,0 +1,12 @@
+app: News (com.example.news)
+size: 1080x2400
+flags:
+rows: 4
+#1 list "" @ 0,300 1080x2000
+    scrollable windowId=1
+#2 button "Council approves new tram line City · 12 min ago" @ 0,300 1080x400
+    listItem merged sens windowId=1
+#3 button "Heatwave to continue through the week Weather · 1 h ago" @ 0,720 1080x400
+    listItem merged sens windowId=1
+#4 text "Top stories" @ 168,168 592x72
+    idName="title" sens windowId=1

@@ -1,0 +1,126 @@
+{
+ "id": "maps-search",
+ "desc": "Maps: search field with results and a Directions button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.maps",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "t": "Pharmacy",
+      "h": "Search here",
+      "b": [
+       40,
+       140,
+       840,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "focused"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Voice search",
+      "b": [
+       860,
+       140,
+       980,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       1300,
+       1080,
+       1700
+      ],
+      "f": [
+       "clickable",
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Elm Street Pharmacy",
+        "b": [
+         60,
+         1320,
+         1020,
+         1400
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Open until 9 pm · 300 m",
+        "b": [
+         60,
+         1410,
+         1020,
+         1480
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Directions",
+        "b": [
+         60,
+         1520,
+         400,
+         1660
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Call",
+        "b": [
+         440,
+         1520,
+         700,
+         1660
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

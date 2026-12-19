@@ -1,0 +1,135 @@
+{
+ "id": "mail-compose",
+ "desc": "Mail compose: To, Subject, body and the Send button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.mail",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.mail:id/title",
+        "t": "Compose",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.mail:id/send",
+      "d": "Send",
+      "b": [
+       880,
+       144,
+       1000,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.mail:id/to",
+      "h": "To",
+      "b": [
+       40,
+       320,
+       1040,
+       440
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ],
+      "in": 33
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.mail:id/subject",
+      "h": "Subject",
+      "b": [
+       40,
+       450,
+       1040,
+       570
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.mail:id/body",
+      "t": "Hi Priya, the figures look right to me. Let me know if you need anything else before the meeting.",
+      "h": "Compose email",
+      "b": [
+       40,
+       590,
+       1040,
+       1700
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "focused"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

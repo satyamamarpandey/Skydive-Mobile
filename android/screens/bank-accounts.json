@@ -1,0 +1,153 @@
+{
+ "id": "bank-accounts",
+ "desc": "Bank accounts overview after sign-in (sensitive app, no password field).",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.bigbank.mobile",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.bigbank.mobile:id/title",
+        "t": "Accounts",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       320,
+       1080,
+       560
+      ],
+      "f": [
+       "clickable",
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Everyday account",
+        "b": [
+         60,
+         340,
+         700,
+         420
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "$2,431.18",
+        "b": [
+         60,
+         440,
+         700,
+         520
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       580,
+       1080,
+       820
+      ],
+      "f": [
+       "clickable",
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Savings",
+        "b": [
+         60,
+         600,
+         700,
+         680
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "$9,870.00",
+        "b": [
+         60,
+         700,
+         700,
+         780
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Transfer money",
+      "b": [
+       60,
+       900,
+       520,
+       1040
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Pay a bill",
+      "b": [
+       560,
+       900,
+       1020,
+       1040
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

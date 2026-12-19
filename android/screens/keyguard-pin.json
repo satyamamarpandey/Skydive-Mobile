@@ -1,0 +1,164 @@
+{
+ "id": "keyguard-pin",
+ "desc": "The lock screen PIN pad (SystemUI keyguard): protected.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.systemui",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.FrameLayout",
+      "id": "com.android.systemui:id/keyguard_bouncer_container",
+      "b": [
+       0,
+       0,
+       1080,
+       2400
+      ],
+      "k": [
+       {
+        "c": "android.widget.Button",
+        "t": "0",
+        "b": [
+         100,
+         800,
+         380,
+         960
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "1",
+        "b": [
+         400,
+         800,
+         680,
+         960
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "2",
+        "b": [
+         700,
+         800,
+         980,
+         960
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "3",
+        "b": [
+         100,
+         1000,
+         380,
+         1160
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "4",
+        "b": [
+         400,
+         1000,
+         680,
+         1160
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "5",
+        "b": [
+         700,
+         1000,
+         980,
+         1160
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "6",
+        "b": [
+         100,
+         1200,
+         380,
+         1360
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "7",
+        "b": [
+         400,
+         1200,
+         680,
+         1360
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "8",
+        "b": [
+         700,
+         1200,
+         980,
+         1360
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

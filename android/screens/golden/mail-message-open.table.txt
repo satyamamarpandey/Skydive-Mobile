@@ -1,0 +1,20 @@
+app: Mail (com.example.mail)
+size: 1080x2400
+flags:
+rows: 8
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 button "Delete" @ 700,144 100x120
+    risk="delete" windowId=1
+#3 button "Archive" @ 820,144 100x120
+    windowId=1
+#4 button "Reply" @ 60,2060 280x140
+    risk="send" windowId=1
+#5 button "Forward" @ 380,2060 280x140
+    risk="send" windowId=1
+#6 text "Quarterly numbers" @ 60,320 940x100
+    idName="subject" sens windowId=1
+#7 text "Priya N. to me" @ 60,440 940x60
+    sens windowId=1
+#8 text "Attached are the figures we discussed on Tuesday. Please check the second sheet." @ 60,540 960x220
+    sens windowId=1

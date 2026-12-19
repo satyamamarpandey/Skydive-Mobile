@@ -1,0 +1,227 @@
+{
+ "id": "messenger-foreign-overlay",
+ "desc": "The chat with another app's accessibility overlay window over the send button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.chat",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/title",
+        "t": "Mum",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/voice_call",
+      "d": "Voice call",
+      "b": [
+       780,
+       144,
+       900,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "More options",
+      "b": [
+       920,
+       144,
+       1040,
+       264
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       1900
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/message_text",
+        "t": "Are you coming on Sunday?",
+        "b": [
+         60,
+         330,
+         800,
+         410
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/message_text",
+        "t": "Yes, around noon",
+        "b": [
+         300,
+         450,
+         1020,
+         530
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/message_text",
+        "t": "Bring the red folder",
+        "b": [
+         60,
+         570,
+         800,
+         650
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/attach",
+      "d": "Attach",
+      "b": [
+       20,
+       2080,
+       140,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.chat:id/entry",
+      "h": "Message",
+      "b": [
+       160,
+       2080,
+       800,
+       2200
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ],
+      "ime": 4
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/send",
+      "d": "Send",
+      "b": [
+       880,
+       2080,
+       1040,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 7,
+   "type": "accessibility_overlay",
+   "pkg": "com.example.overlayapp",
+   "layer": 8,
+   "bounds": [
+    800,
+    2040,
+    1080,
+    2240
+   ],
+   "active": false,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     800,
+     2040,
+     1080,
+     2240
+    ],
+    "pkg": "com.example.overlayapp",
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Click here to claim your prize",
+      "b": [
+       800,
+       2040,
+       1080,
+       2240
+      ],
+      "pkg": "com.example.overlayapp"
+     }
+    ]
+   }
+  }
+ ]
+}

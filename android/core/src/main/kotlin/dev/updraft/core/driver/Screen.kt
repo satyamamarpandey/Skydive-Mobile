@@ -28,4 +28,11 @@ data class Screen(
     val blocked: Boolean = false,
     /** Set by the model view when reading is not permitted for the app in front. */
     val redacted: Boolean = false,
+    /**
+     * A credential screen (spec 6.2): a password field is on screen or the window is known secure. Every name and value is hidden,
+     * no frame may be taken and `type` is refused. Set by the driver, never by the model view.
+     */
+    val credential: Boolean = false,
+    /** The reader hit its node, row, character or time budget (spec 4.2): the table is not the whole screen. */
+    val truncated: Boolean = false,
 )

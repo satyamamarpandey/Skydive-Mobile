@@ -1,0 +1,71 @@
+{
+ "id": "updraft-own",
+ "desc": "Updraft's own window (protected).",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "dev.updraft.android",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Apps and permissions",
+      "b": [
+       60,
+       200,
+       1020,
+       300
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Allow once",
+      "b": [
+       560,
+       2000,
+       1020,
+       2160
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Cancel",
+      "b": [
+       60,
+       2000,
+       520,
+       2160
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

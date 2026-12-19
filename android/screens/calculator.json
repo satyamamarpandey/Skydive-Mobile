@@ -1,0 +1,266 @@
+{
+ "id": "calculator",
+ "desc": "Calculator keypad with description-only operator keys.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.calculator",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "id": "com.google.android.calculator:id/formula",
+      "t": "12+30",
+      "b": [
+       40,
+       300,
+       1040,
+       460
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.google.android.calculator:id/result_preview",
+      "t": "42",
+      "b": [
+       40,
+       480,
+       1040,
+       640
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "7",
+      "b": [
+       0,
+       900,
+       240,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "8",
+      "b": [
+       270,
+       900,
+       510,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "9",
+      "b": [
+       540,
+       900,
+       780,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "4",
+      "b": [
+       0,
+       1130,
+       240,
+       1330
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "5",
+      "b": [
+       270,
+       1130,
+       510,
+       1330
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "6",
+      "b": [
+       540,
+       1130,
+       780,
+       1330
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "1",
+      "b": [
+       0,
+       1360,
+       240,
+       1560
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "2",
+      "b": [
+       270,
+       1360,
+       510,
+       1560
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "3",
+      "b": [
+       540,
+       1360,
+       780,
+       1560
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "0",
+      "b": [
+       270,
+       1590,
+       510,
+       1790
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "d": "divide",
+      "b": [
+       810,
+       900,
+       1040,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "d": "multiply",
+      "b": [
+       810,
+       1130,
+       1040,
+       1330
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "d": "minus",
+      "b": [
+       810,
+       1360,
+       1040,
+       1560
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "d": "plus",
+      "b": [
+       810,
+       1590,
+       1040,
+       1790
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "d": "equals",
+      "b": [
+       540,
+       1590,
+       780,
+       1790
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "C",
+      "d": "clear",
+      "b": [
+       0,
+       1590,
+       240,
+       1790
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

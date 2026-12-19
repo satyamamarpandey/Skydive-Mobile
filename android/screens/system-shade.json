@@ -1,0 +1,138 @@
+{
+ "id": "system-shade",
+ "desc": "The notification shade with quick settings tiles (SystemUI is a sensitive pseudo-app).",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.systemui",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.FrameLayout",
+      "id": "com.android.systemui:id/notification_panel",
+      "b": [
+       0,
+       0,
+       1080,
+       2400
+      ],
+      "k": [
+       {
+        "c": "android.widget.Switch",
+        "t": "Internet",
+        "b": [
+         40,
+         200,
+         520,
+         360
+        ],
+        "f": [
+         "clickable",
+         "checkable"
+        ]
+       },
+       {
+        "c": "android.widget.Switch",
+        "t": "Bluetooth",
+        "b": [
+         560,
+         200,
+         1040,
+         360
+        ],
+        "f": [
+         "clickable",
+         "checkable"
+        ]
+       },
+       {
+        "c": "android.widget.Switch",
+        "t": "Flashlight",
+        "b": [
+         40,
+         380,
+         520,
+         540
+        ],
+        "f": [
+         "clickable",
+         "checkable",
+         "checked"
+        ]
+       },
+       {
+        "c": "android.widget.Switch",
+        "t": "Do Not Disturb",
+        "b": [
+         560,
+         380,
+         1040,
+         540
+        ],
+        "f": [
+         "clickable",
+         "checkable"
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         600,
+         1080,
+         840
+        ],
+        "f": [
+         "clickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Chat",
+          "b": [
+           60,
+           620,
+           500,
+           680
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mum: Are you coming on Sunday?",
+          "b": [
+           60,
+           690,
+           1000,
+           760
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

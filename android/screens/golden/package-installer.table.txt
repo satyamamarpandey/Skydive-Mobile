@@ -1,0 +1,4 @@
+app: com.android.packageinstaller (com.android.packageinstaller)
+size: 1080x2400
+flags:
+rows: 0

@@ -1,0 +1,286 @@
+{
+ "id": "messenger-chat-list",
+ "desc": "Chat app list of conversations with unread badges.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.chat",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/title",
+        "t": "Chats",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2200
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         300,
+         1080,
+         490
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Avatar",
+          "b": [
+           40,
+           330,
+           170,
+           460
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mum",
+          "b": [
+           200,
+           330,
+           800,
+           390
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Are you coming on Sunday?",
+          "b": [
+           200,
+           395,
+           900,
+           455
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "2",
+          "b": [
+           940,
+           360,
+           1040,
+           420
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         490,
+         1080,
+         680
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Avatar",
+          "b": [
+           40,
+           520,
+           170,
+           650
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Dev team",
+          "b": [
+           200,
+           520,
+           800,
+           580
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Lena: build is green",
+          "b": [
+           200,
+           585,
+           900,
+           645
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         680,
+         1080,
+         870
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Avatar",
+          "b": [
+           40,
+           710,
+           170,
+           840
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Sam",
+          "b": [
+           200,
+           710,
+           800,
+           770
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Photo",
+          "b": [
+           200,
+           775,
+           900,
+           835
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "1",
+          "b": [
+           940,
+           740,
+           1040,
+           800
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         870,
+         1080,
+         1060
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.ImageView",
+          "d": "Avatar",
+          "b": [
+           40,
+           900,
+           170,
+           1030
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Landlord",
+          "b": [
+           200,
+           900,
+           800,
+           960
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Payment received, thank you",
+          "b": [
+           200,
+           965,
+           900,
+           1025
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/fab",
+      "d": "New chat",
+      "b": [
+       880,
+       2180,
+       1040,
+       2340
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

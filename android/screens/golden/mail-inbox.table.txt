@@ -1,0 +1,16 @@
+app: Mail (com.example.mail)
+size: 1080x2400
+flags:
+rows: 6
+#1 list "" @ 0,300 1080x1700
+    scrollable windowId=1
+#2 button "Priya N. Quarterly numbers Attached are the figures we discussed on Tuesday" @ 0,300 1080x220
+    listItem merged sens windowId=1
+#3 button "Your bank Statement ready Your monthly statement is available online" @ 0,520 1080x220
+    listItem merged sens windowId=1
+#4 button "Lena Lunch? Thai place at one?" @ 0,740 1080x220
+    listItem merged sens windowId=1
+#5 button "Compose" @ 780,2140 260x160
+    idName="compose_button" windowId=1
+#6 text "Inbox" @ 168,168 592x72
+    idName="title" sens windowId=1

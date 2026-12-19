@@ -1,0 +1,16 @@
+app: الدردشة (com.example.arabicchat)
+size: 1080x2400
+flags:
+rows: 6
+#1 list "" @ 0,300 1080x1500
+    scrollable windowId=1
+#2 button "أمي هل ستأتي يوم الأحد؟" @ 0,300 1080x190
+    listItem merged sens windowId=1
+#3 button "فريق العمل تم الانتهاء من البناء" @ 0,490 1080x190
+    listItem merged sens windowId=1
+#4 textfield "اكتب رسالة" @ 160,2080 700x120
+    windowId=1
+#5 button "إرسال" @ 40,2080 100x120
+    risk="send" windowId=1
+#6 text "المحادثات" @ 168,168 592x72
+    idName="title" sens windowId=1

@@ -1,0 +1,58 @@
+{
+ "id": "not-installed-app",
+ "desc": "A package that is not in the scan at all.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.unknown.stranger",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Hello",
+      "b": [
+       60,
+       300,
+       1020,
+       400
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Open",
+      "b": [
+       60,
+       2000,
+       1020,
+       2160
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

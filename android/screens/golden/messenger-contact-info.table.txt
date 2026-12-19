@@ -1,0 +1,22 @@
+app: Chat (com.example.chat)
+size: 1080x2400
+flags:
+rows: 9
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 button "Call" @ 60,900 460x140
+    idName="action_call" risk="call" windowId=1
+#3 button "Video" @ 560,900 460x140
+    idName="action_video" windowId=1
+#4 button "Block contact" @ 0,1100 1080x160
+    merged sens windowId=1
+#5 button "Delete chat" @ 0,1260 1080x160
+    merged risk="delete" sens windowId=1
+#6 button "Mute notifications Off" @ 0,1420 1080x200
+    merged sens windowId=1
+#7 text "Contact info" @ 168,168 592x72
+    idName="title" sens windowId=1
+#8 image "Profile photo" @ 340,320 400x400
+    windowId=1
+#9 text "Mum" @ 200,740 680x100
+    sens windowId=1

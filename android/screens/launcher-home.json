@@ -1,0 +1,282 @@
+{
+ "id": "launcher-home",
+ "desc": "Launcher first page: icons of enabled and not-enabled apps, a calendar widget with private text, a search bar.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.launcher",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.appwidget.AppWidgetHostView",
+      "d": "Calendar widget",
+      "b": [
+       40,
+       200,
+       1040,
+       560
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Meeting with Priya at 3 pm",
+        "b": [
+         80,
+         240,
+         1000,
+         320
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Dentist 5 pm, bring the insurance card",
+        "b": [
+         80,
+         330,
+         1000,
+         410
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Flight AB123 gate 14",
+        "b": [
+         80,
+         420,
+         1000,
+         500
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Chat",
+      "b": [
+       40,
+       600,
+       240,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Mail",
+      "b": [
+       290,
+       600,
+       490,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Shop",
+      "b": [
+       540,
+       600,
+       740,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Browser",
+      "b": [
+       790,
+       600,
+       990,
+       860
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Music",
+      "b": [
+       40,
+       930,
+       240,
+       1190
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Maps",
+      "b": [
+       290,
+       930,
+       490,
+       1190
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Notes",
+      "b": [
+       540,
+       930,
+       740,
+       1190
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Clock",
+      "b": [
+       790,
+       930,
+       990,
+       1190
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Big Bank",
+      "b": [
+       40,
+       1260,
+       240,
+       1520
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Settings",
+      "b": [
+       290,
+       1260,
+       490,
+       1520
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Thing",
+      "b": [
+       540,
+       1260,
+       740,
+       1520
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.example.launcher:id/icon",
+      "t": "Game",
+      "b": [
+       790,
+       1260,
+       990,
+       1520
+      ],
+      "f": [
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.FrameLayout",
+      "id": "com.example.launcher:id/search_container",
+      "b": [
+       40,
+       2080,
+       1040,
+       2220
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Search",
+        "b": [
+         160,
+         2110,
+         800,
+         2190
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

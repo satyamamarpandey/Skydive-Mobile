@@ -1,0 +1,10 @@
+{
+  "note": "Hand-kept (docs/NATIVE-APPS-SPEC.md 4.3). Curated labels for controls whose name carries no risk word. Keys are Android package names; `risk` maps the tail of a view id (the part after `:id/`) to a risk category, `enterSends` lists the view ids of fields whose Enter key sends. Entries are from public knowledge of those apps and are checked on a device (docs/DEVICE-TEST-CHECKLIST.md). A wrong or missing entry only removes a label; the gate's word and structure rules still apply.",
+  "version": 1,
+  "profiles": {
+    "com.whatsapp": { "risk": { "send": "send", "voice_note_btn": "microphone" }, "enterSends": [] },
+    "org.thoughtcrime.securesms": { "risk": { "send_button": "send" }, "enterSends": [] },
+    "com.google.android.apps.messaging": { "risk": { "send_message_button_icon": "send" }, "enterSends": [] },
+    "com.google.android.gm": { "risk": { "send": "send" }, "enterSends": [] }
+  }
+}

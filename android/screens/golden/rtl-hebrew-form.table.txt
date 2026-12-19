@@ -1,0 +1,14 @@
+app: הרשמה (com.example.hebrew)
+size: 1080x2400
+flags:
+rows: 5
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 textfield "שם מלא" @ 60,320 960x120
+    windowId=1
+#3 switch "קבלת עדכונים" @ 60,480 960x140 on
+    windowId=1
+#4 button "שלח" @ 60,2000 960x160
+    windowId=1
+#5 text "הרשמה" @ 168,168 592x72
+    idName="title" sens windowId=1

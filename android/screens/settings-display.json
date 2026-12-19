@@ -1,0 +1,182 @@
+{
+ "id": "settings-display",
+ "desc": "Settings, Display: brightness slider, dark theme switch, adaptive brightness.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.settings",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.settings:id/title",
+        "t": "Display",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.SeekBar",
+      "id": "com.android.settings:id/brightness_slider",
+      "d": "Brightness level",
+      "b": [
+       60,
+       340,
+       1020,
+       460
+      ],
+      "f": [
+       "range",
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "t": "Dark theme",
+      "b": [
+       0,
+       520,
+       1080,
+       680
+      ],
+      "f": [
+       "clickable",
+       "checkable"
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "t": "Adaptive brightness",
+      "b": [
+       0,
+       680,
+       1080,
+       840
+      ],
+      "f": [
+       "clickable",
+       "checkable",
+       "checked"
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       840,
+       1080,
+       1040
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Screen timeout",
+        "b": [
+         48,
+         864,
+         1032,
+         924
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "30 seconds",
+        "b": [
+         48,
+         924,
+         1032,
+         1016
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       1040,
+       1080,
+       1240
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Font size",
+        "b": [
+         48,
+         1064,
+         1032,
+         1124
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Default",
+        "b": [
+         48,
+         1124,
+         1032,
+         1216
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

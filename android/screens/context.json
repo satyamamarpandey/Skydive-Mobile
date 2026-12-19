@@ -1,0 +1,35 @@
+{
+  "note": "The phone every recorded screen is read on: installed launcher apps, the ones switched on, the launcher. Synthetic.",
+  "own": "dev.updraft.android",
+  "launchers": ["com.example.launcher"],
+  "apps": [
+    { "pkg": "com.example.chat", "label": "Chat", "category": "social" },
+    { "pkg": "com.example.mail", "label": "Mail", "category": "productivity" },
+    { "pkg": "com.example.shop", "label": "Shop", "category": "undefined" },
+    { "pkg": "com.example.browser", "label": "Browser", "category": "undefined" },
+    { "pkg": "com.example.music", "label": "Music", "category": "audio" },
+    { "pkg": "com.example.maps", "label": "Maps", "category": "maps" },
+    { "pkg": "com.example.notes", "label": "Notes", "category": "productivity" },
+    { "pkg": "com.example.news", "label": "News", "category": "news" },
+    { "pkg": "com.google.android.deskclock", "label": "Clock", "category": "undefined" },
+    { "pkg": "com.google.android.calculator", "label": "Calculator", "category": "undefined" },
+    { "pkg": "com.example.arabicchat", "label": "الدردشة", "category": "social" },
+    { "pkg": "com.example.hebrew", "label": "הרשמה", "category": "undefined" },
+    { "pkg": "com.example.cjk", "label": "メモ", "category": "productivity" },
+    { "pkg": "com.example.thing", "label": "Thing", "category": "undefined" },
+    { "pkg": "com.example.game", "label": "Game", "category": "game" },
+    { "pkg": "com.bigbank.mobile", "label": "Big Bank", "category": "undefined" },
+    { "pkg": "com.android.settings", "label": "Settings", "category": "undefined" },
+    { "pkg": "com.android.systemui", "label": "System UI", "category": "undefined" },
+    { "pkg": "com.google.android.permissioncontroller", "label": "Permission controller", "category": "undefined" },
+    { "pkg": "com.android.packageinstaller", "label": "Package installer", "category": "undefined" },
+    { "pkg": "com.example.video", "label": "Video", "category": "video" },
+    { "pkg": "dev.updraft.android", "label": "Updraft", "category": "undefined" }
+  ],
+  "enabled": [
+    "com.example.chat", "com.example.mail", "com.example.shop", "com.example.browser", "com.example.music", "com.example.maps",
+    "com.example.notes", "com.example.news", "com.google.android.deskclock", "com.google.android.calculator", "com.example.arabicchat",
+    "com.example.hebrew", "com.example.cjk", "com.bigbank.mobile", "com.android.settings", "com.android.systemui"
+  ],
+  "readOff": []
+}

@@ -1,0 +1,212 @@
+{
+ "id": "settings-wifi",
+ "desc": "Settings, Network: Wi-Fi switch, a saved network and the add-network row.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.settings",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.settings:id/title",
+        "t": "Wi-Fi",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "id": "com.android.settings:id/switch_widget",
+      "t": "Use Wi-Fi",
+      "b": [
+       0,
+       320,
+       1080,
+       480
+      ],
+      "f": [
+       "clickable",
+       "checkable",
+       "checked"
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       520,
+       1080,
+       700
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "HomeNet",
+        "b": [
+         48,
+         544,
+         1032,
+         604
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Connected",
+        "b": [
+         48,
+         604,
+         1032,
+         676
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       700,
+       1080,
+       880
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Guest 5G",
+        "b": [
+         48,
+         724,
+         1032,
+         784
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Saved",
+        "b": [
+         48,
+         784,
+         1032,
+         856
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       880,
+       1080,
+       1020
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Add network",
+        "b": [
+         48,
+         916,
+         1032,
+         984
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       1020,
+       1080,
+       1220
+      ],
+      "f": [
+       "clickable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Wi-Fi preferences",
+        "b": [
+         48,
+         1044,
+         1032,
+         1104
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Wi-Fi turns back on near saved networks",
+        "b": [
+         48,
+         1104,
+         1032,
+         1196
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

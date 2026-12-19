@@ -1,0 +1,111 @@
+{
+ "id": "cjk-chinese-shop",
+ "desc": "A Chinese shopping app: search, product names and a pay button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.cjk",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "h": "搜索商品",
+      "b": [
+       40,
+       140,
+       800,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "购物车",
+      "b": [
+       840,
+       140,
+       960,
+       260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       320,
+       1080,
+       720
+      ],
+      "f": [
+       "clickable",
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "跑步鞋 轻便透气",
+        "b": [
+         60,
+         540,
+         1020,
+         620
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "¥299",
+        "b": [
+         60,
+         630,
+         1020,
+         700
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "立即支付",
+      "b": [
+       60,
+       2000,
+       1020,
+       2160
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

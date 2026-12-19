@@ -1,0 +1,4 @@
+app: Thing (com.example.thing)
+size: 1080x2400
+flags:
+rows: 0

@@ -1,0 +1,18 @@
+app: Settings (com.android.settings)
+size: 1080x2400
+flags:
+rows: 7
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 slider "Brightness level" @ 60,340 960x120
+    idName="brightness_slider" windowId=1
+#3 switch "Dark theme" @ 0,520 1080x160 off
+    windowId=1
+#4 switch "Adaptive brightness" @ 0,680 1080x160 on
+    windowId=1
+#5 button "Screen timeout 30 seconds" @ 0,840 1080x200
+    merged sens windowId=1
+#6 button "Font size Default" @ 0,1040 1080x200
+    merged sens windowId=1
+#7 text "Display" @ 168,168 592x72
+    idName="title" sens windowId=1

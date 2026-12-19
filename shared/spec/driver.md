@@ -138,3 +138,11 @@ phone home and ends the run as `contained`).
 `internal` constructor across modules for a class used by an extension target, so `GatedAction.init` is `fileprivate` inside the
 `GuideCore` module and the one factory is on `ActorBase`. `NullHands.perform` returns `unsupported`; the guide app cannot act.
 Golden parity for `instant` and `prompt` is replayed by `swift test` from the same `shared/golden` files.
+
+## 8. What the Android reader adds to a `Screen` (phase A7)
+
+`Screen` has two flags the driver sets and the model view passes on: `credential` (a password field is on screen, or the window is known
+secure: every name and value is already `[hidden]` in the rows, no frame may be taken, `type` is refused) and `truncated` (a node, row,
+character or time budget was hit). A screen of an app that is not permitted, of a protected surface or of a locked or sleeping phone has
+no rows at all, and the reader did not parse it. The launcher table holds only the icons of apps that are on (`opens` = the package, `app` =
+`home`). A row may carry `covered` (the centre lies under another window that is above the app's window): the Actor refuses a gesture there.

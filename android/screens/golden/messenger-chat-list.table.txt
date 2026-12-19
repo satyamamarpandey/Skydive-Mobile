@@ -1,0 +1,18 @@
+app: Chat (com.example.chat)
+size: 1080x2400
+flags:
+rows: 7
+#1 list "" @ 0,300 1080x1900
+    scrollable windowId=1
+#2 button "Avatar Mum Are you coming on Sunday? 2" @ 0,300 1080x190
+    listItem merged sens windowId=1
+#3 button "Avatar Dev team Lena: build is green" @ 0,490 1080x190
+    listItem merged sens windowId=1
+#4 button "Avatar Sam Photo 1" @ 0,680 1080x190
+    listItem merged sens windowId=1
+#5 button "Avatar Landlord Payment received, thank you" @ 0,870 1080x190
+    listItem merged risk="pay" sens windowId=1
+#6 button "New chat" @ 880,2180 160x160
+    idName="fab" windowId=1
+#7 text "Chats" @ 168,168 592x72
+    idName="title" sens windowId=1

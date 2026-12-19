@@ -1,0 +1,224 @@
+{
+ "id": "shop-cart",
+ "desc": "Cart: two lines with quantity controls and a checkout button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.shop",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.shop:id/title",
+        "t": "Cart",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       320,
+       1080,
+       620
+      ],
+      "f": [
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Trail shoes",
+        "b": [
+         60,
+         340,
+         700,
+         420
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "$89.00",
+        "b": [
+         60,
+         430,
+         700,
+         500
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Decrease quantity",
+        "b": [
+         700,
+         400,
+         800,
+         500
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "1",
+        "b": [
+         810,
+         420,
+         880,
+         480
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Increase quantity",
+        "b": [
+         900,
+         400,
+         1000,
+         500
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Remove",
+        "b": [
+         700,
+         520,
+         1000,
+         600
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.view.ViewGroup",
+      "b": [
+       0,
+       640,
+       1080,
+       940
+      ],
+      "f": [
+       "listItem"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Water bottle",
+        "b": [
+         60,
+         660,
+         700,
+         740
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "$18.50",
+        "b": [
+         60,
+         750,
+         700,
+         820
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Remove",
+        "b": [
+         700,
+         840,
+         1000,
+         920
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Total $107.50",
+      "b": [
+       60,
+       1900,
+       1020,
+       1990
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.example.shop:id/checkout",
+      "t": "Checkout",
+      "b": [
+       60,
+       2060,
+       1020,
+       2220
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
