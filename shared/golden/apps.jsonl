@@ -1,0 +1,399 @@
+{"m":"apps","f":"appName","a":[{"$u":1}],"r":"","h":"22a5a36b61e1d29b"}
+{"m":"apps","f":"appName","a":["zzz"],"r":"zzz","h":"3fc3e1ee29a2b5b3"}
+{"m":"apps","f":"appName","a":[""],"r":"","h":"47042b93dea979c8"}
+{"m":"apps","f":"appName","a":["notes"],"r":"Notes","h":"6d24f77a685b88a3"}
+{"m":"apps","f":"appName","a":["shop"],"r":"Shop","h":"a42d65aa5c4d5ffd"}
+{"m":"apps","f":"appName","a":["messages"],"r":"Messages","h":"bf30900294491e69"}
+{"m":"apps","f":"appName","a":["home"],"r":"Home screen","h":"c173663437c6cc7e"}
+{"m":"apps","f":"appOffers","a":["weather","nope"],"r":false,"h":"0673add60ff02a2c"}
+{"m":"apps","f":"appOffers","a":["directory","act"],"r":true,"h":"0b36baee1efb692a"}
+{"m":"apps","f":"appOffers","a":["weather","send"],"r":false,"h":"0d77e9d8df602c59"}
+{"m":"apps","f":"appOffers","a":["notes","camera"],"r":false,"h":"0eaa23ac7cbd9959"}
+{"m":"apps","f":"appOffers","a":["notes","settings"],"r":false,"h":"1777c187986b5652"}
+{"m":"apps","f":"appOffers","a":["settings","act"],"r":true,"h":"1f0ad4cfe4611d34"}
+{"m":"apps","f":"appOffers","a":["shop","camera"],"r":false,"h":"292adefc72fbc853"}
+{"m":"apps","f":"appOffers","a":["weather","act"],"r":true,"h":"2a9da8088fa33704"}
+{"m":"apps","f":"appOffers","a":["weather","camera"],"r":false,"h":"405be84280ef6219"}
+{"m":"apps","f":"appOffers","a":["directory","nope"],"r":false,"h":"40fef684ba163daa"}
+{"m":"apps","f":"appOffers","a":["weather","delete"],"r":false,"h":"41d4f3fd1f7488cf"}
+{"m":"apps","f":"appOffers","a":["settings","delete"],"r":false,"h":"459490b6fa72456c"}
+{"m":"apps","f":"appOffers","a":["messages","pay"],"r":false,"h":"4cab41a7bbf6f0bd"}
+{"m":"apps","f":"appOffers","a":["weather","microphone"],"r":false,"h":"4e106814d578c37b"}
+{"m":"apps","f":"appOffers","a":["shop","delete"],"r":false,"h":"52847fca1ad91e45"}
+{"m":"apps","f":"appOffers","a":["messages","send"],"r":true,"h":"52c149a5a185817e"}
+{"m":"apps","f":"appOffers","a":["shop","microphone"],"r":false,"h":"555fc5562ada5daf"}
+{"m":"apps","f":"appOffers","a":["settings","settings"],"r":true,"h":"558ebca1702defd9"}
+{"m":"apps","f":"appOffers","a":["notes","delete"],"r":true,"h":"59c5fed4ba92512f"}
+{"m":"apps","f":"appOffers","a":["settings","call"],"r":false,"h":"682e2792ce9db03f"}
+{"m":"apps","f":"appOffers","a":["shop","pay"],"r":true,"h":"68a59dec35daeeec"}
+{"m":"apps","f":"appOffers","a":["settings","nope"],"r":false,"h":"705d52e2a6c6b4af"}
+{"m":"apps","f":"appOffers","a":["directory","pay"],"r":false,"h":"72039e6b6301d879"}
+{"m":"apps","f":"appOffers","a":["weather","read"],"r":false,"h":"72845e139fe15499"}
+{"m":"apps","f":"appOffers","a":["directory","camera"],"r":false,"h":"7821d1ec5ebb52ac"}
+{"m":"apps","f":"appOffers","a":["messages","read"],"r":true,"h":"81ab649973017b6c"}
+{"m":"apps","f":"appOffers","a":["messages","nope"],"r":false,"h":"83da252daa2a30cc"}
+{"m":"apps","f":"appOffers","a":["notes","act"],"r":true,"h":"896c4b52eef752a9"}
+{"m":"apps","f":"appOffers","a":["shop","act"],"r":true,"h":"9148141659cadec3"}
+{"m":"apps","f":"appOffers","a":["settings","camera"],"r":false,"h":"95aa9d59342ad9eb"}
+{"m":"apps","f":"appOffers","a":["settings","microphone"],"r":false,"h":"98821efda649acf7"}
+{"m":"apps","f":"appOffers","a":["notes","call"],"r":false,"h":"98ca741ebcd58103"}
+{"m":"apps","f":"appOffers","a":["messages","call"],"r":false,"h":"a747bf9b70793405"}
+{"m":"apps","f":"appOffers","a":["directory","microphone"],"r":false,"h":"a96c68cd41775221"}
+{"m":"apps","f":"appOffers","a":["notes","pay"],"r":false,"h":"aa005e26c0806d3d"}
+{"m":"apps","f":"appOffers","a":["settings","send"],"r":false,"h":"aa33ffecc3d0db5e"}
+{"m":"apps","f":"appOffers","a":["messages","camera"],"r":true,"h":"afdae0cf86d39e29"}
+{"m":"apps","f":"appOffers","a":["messages","act"],"r":true,"h":"b4ca0ef236bc1bf9"}
+{"m":"apps","f":"appOffers","a":["directory","read"],"r":true,"h":"b8696f3d56213a28"}
+{"m":"apps","f":"appOffers","a":["directory","send"],"r":false,"h":"b956fbe3158caa68"}
+{"m":"apps","f":"appOffers","a":["shop","send"],"r":false,"h":"bd4bbf6076410219"}
+{"m":"apps","f":"appOffers","a":["notes","read"],"r":true,"h":"c42915a89884dbf2"}
+{"m":"apps","f":"appOffers","a":["messages","settings"],"r":false,"h":"c69ec5ccd43fd4b1"}
+{"m":"apps","f":"appOffers","a":["notes","nope"],"r":false,"h":"c91dd3c305473a5f"}
+{"m":"apps","f":"appOffers","a":["settings","pay"],"r":false,"h":"ca3b11596f230ee9"}
+{"m":"apps","f":"appOffers","a":["notes","microphone"],"r":false,"h":"d2c354e7825b721d"}
+{"m":"apps","f":"appOffers","a":["shop","call"],"r":false,"h":"da8260619a4c514c"}
+{"m":"apps","f":"appOffers","a":["shop","read"],"r":false,"h":"dab2ec7793eef835"}
+{"m":"apps","f":"appOffers","a":["messages","delete"],"r":false,"h":"e15f85eb649b1a6d"}
+{"m":"apps","f":"appOffers","a":["notes","send"],"r":false,"h":"e5043ff76f1f9cd8"}
+{"m":"apps","f":"appOffers","a":["shop","settings"],"r":false,"h":"e7e18afa02c15540"}
+{"m":"apps","f":"appOffers","a":["directory","delete"],"r":false,"h":"e81013b5fa48917e"}
+{"m":"apps","f":"appOffers","a":["weather","call"],"r":false,"h":"eb3652bfa94ab6af"}
+{"m":"apps","f":"appOffers","a":["directory","call"],"r":true,"h":"ec2aed4de92e7bce"}
+{"m":"apps","f":"appOffers","a":["shop","nope"],"r":false,"h":"ee6b79764b8c1654"}
+{"m":"apps","f":"appOffers","a":["weather","pay"],"r":false,"h":"f1e95d153aefbceb"}
+{"m":"apps","f":"appOffers","a":["messages","microphone"],"r":true,"h":"f7c9565522b30753"}
+{"m":"apps","f":"appOffers","a":["settings","read"],"r":false,"h":"fa28197373c295b3"}
+{"m":"apps","f":"appOffers","a":["weather","settings"],"r":false,"h":"fb51ceebd2cf8a8e"}
+{"m":"apps","f":"appOffers","a":["directory","settings"],"r":false,"h":"fbc773e08fa17ed1"}
+{"m":"apps","f":"resolveApp","a":["موس"],"r":"weather","h":"003013ce4d7ddd31"}
+{"m":"apps","f":"resolveApp","a":["天気"],"r":"weather","h":"00384c028a5224df"}
+{"m":"apps","f":"resolveApp","a":["LOJA"],"r":"shop","h":"02dfde6823cdabce"}
+{"m":"apps","f":"resolveApp","a":["Ayarlar app"],"r":"settings","h":"046067a7bd950a95"}
+{"m":"apps","f":"resolveApp","a":["Ajustes"],"r":"settings","h":"04bb6e0b2196627a"}
+{"m":"apps","f":"resolveApp","a":["Notes!"],"r":"notes","h":"04f974a6ef5e7044"}
+{"m":"apps","f":"resolveApp","a":["PESAN"],"r":"messages","h":"0562984b49840f93"}
+{"m":"apps","f":"resolveApp","a":["the notes"],"r":"notes","h":"0675751b5403de9e"}
+{"m":"apps","f":"resolveApp","a":["ডিরেক্টরি"],"r":"directory","h":"0749aa1ff554da2e"}
+{"m":"apps","f":"resolveApp","a":["Contatos"],"r":"directory","h":"077e06db879920e4"}
+{"m":"apps","f":"resolveApp","a":["Wetter app"],"r":"weather","h":"077eccfac7e0dd0d"}
+{"m":"apps","f":"resolveApp","a":["MESAJLAR"],"r":"messages","h":"07b80329f905d301"}
+{"m":"apps","f":"resolveApp","a":["WETTER"],"r":"weather","h":"07e9a041410822e5"}
+{"m":"apps","f":"resolveApp","a":["メッセージ app"],"r":"messages","h":"080ab22d1b6a7956"}
+{"m":"apps","f":"resolveApp","a":["Messages"],"r":"messages","h":"09c1e9a45ad5bf0f"}
+{"m":"apps","f":"resolveApp","a":["NOTLAR"],"r":"notes","h":"0a6045f70b781b11"}
+{"m":"apps","f":"resolveApp","a":["Cuaca"],"r":"weather","h":"0a7e8c6329f3b1e7"}
+{"m":"apps","f":"resolveApp","a":["AYARLAR"],"r":"settings","h":"0b544834adcf3ca3"}
+{"m":"apps","f":"resolveApp","a":["directory"],"r":"directory","h":"0c092b8f5ab075ea"}
+{"m":"apps","f":"resolveApp","a":["NOTIZEN"],"r":"notes","h":"0c9b3bd501ad8a2d"}
+{"m":"apps","f":"resolveApp","a":["NOTES"],"r":"notes","h":"0d23ac236d09c937"}
+{"m":"apps","f":"resolveApp","a":[" "],"r":null,"h":"0de83ada1151e15f"}
+{"m":"apps","f":"resolveApp","a":["نوٹ"],"r":"notes","h":"0e5a5703056fb28b"}
+{"m":"apps","f":"resolveApp","a":["Настройки app"],"r":"settings","h":"0e8cfebba712749f"}
+{"m":"apps","f":"resolveApp","a":["Notes"],"r":"notes","h":"0f9d086a1b0e875f"}
+{"m":"apps","f":"resolveApp","a":["Banana"],"r":null,"h":"10836ed717346101"}
+{"m":"apps","f":"resolveApp","a":["বার্তা app"],"r":"messages","h":"121ab5a6e723a2ea"}
+{"m":"apps","f":"resolveApp","a":["ショッ"],"r":"shop","h":"1232a536cc706948"}
+{"m":"apps","f":"resolveApp","a":["settings"],"r":"settings","h":"13dc76bfeae04d22"}
+{"m":"apps","f":"resolveApp","a":["Shop app"],"r":"shop","h":"15b368f5efbaad9a"}
+{"m":"apps","f":"resolveApp","a":["AJUSTES"],"r":"settings","h":"161402f289ec08ba"}
+{"m":"apps","f":"resolveApp","a":["Погода app"],"r":"weather","h":"166236974031155d"}
+{"m":"apps","f":"resolveApp","a":["TIENDA"],"r":"shop","h":"1680080a3c61cf90"}
+{"m":"apps","f":"resolveApp","a":["বার্তা"],"r":"messages","h":"16bb889d864901ec"}
+{"m":"apps","f":"resolveApp","a":["Météo"],"r":"weather","h":"175a40ce155e3ff9"}
+{"m":"apps","f":"resolveApp","a":["দোকান app"],"r":"shop","h":"1776dd847e785d4c"}
+{"m":"apps","f":"resolveApp","a":["Annuaire"],"r":"directory","h":"18339686d43c9b75"}
+{"m":"apps","f":"resolveApp","a":["Notas app"],"r":"notes","h":"1a85638d13bf90c7"}
+{"m":"apps","f":"resolveApp","a":["দোকান"],"r":"shop","h":"1c20b8e96a929fda"}
+{"m":"apps","f":"resolveApp","a":["Aya"],"r":"settings","h":"1ccc090d4ab21bf5"}
+{"m":"apps","f":"resolveApp","a":["नोट्स"],"r":"notes","h":"1ef10fb2963e6547"}
+{"m":"apps","f":"resolveApp","a":["Ein"],"r":"settings","h":"1fe0540210951766"}
+{"m":"apps","f":"resolveApp","a":["Directorio"],"r":"directory","h":"23892bb751c783ba"}
+{"m":"apps","f":"resolveApp","a":["RÉGLAGES"],"r":"settings","h":"24c03277290bd596"}
+{"m":"apps","f":"resolveApp","a":["Tie"],"r":"shop","h":"2687ba218e2fbc33"}
+{"m":"apps","f":"resolveApp","a":["Notes app"],"r":"notes","h":"26d44a99a6e35da9"}
+{"m":"apps","f":"resolveApp","a":["Verzeichnis"],"r":"directory","h":"2705d9afbd0435f8"}
+{"m":"apps","f":"resolveApp","a":["सेट"],"r":"settings","h":"298420120e34212e"}
+{"m":"apps","f":"resolveApp","a":["CLIMA"],"r":"weather","h":"29de61611046f7f0"}
+{"m":"apps","f":"resolveApp","a":["Shop"],"r":"shop","h":"2e876d487f364a9c"}
+{"m":"apps","f":"resolveApp","a":["দোক"],"r":"shop","h":"301012fb6b2cda04"}
+{"m":"apps","f":"resolveApp","a":["天气"],"r":"weather","h":"3032c0e6dd17f456"}
+{"m":"apps","f":"resolveApp","a":["TIEMPO"],"r":"weather","h":"307628e253d558ee"}
+{"m":"apps","f":"resolveApp","a":["Notlar"],"r":"notes","h":"32533c3e9ea1199a"}
+{"m":"apps","f":"resolveApp","a":["MENSAJES"],"r":"messages","h":"32ced2ad233bf340"}
+{"m":"apps","f":"resolveApp","a":["Cat"],"r":"notes","h":"33cfaf1d7a761cfe"}
+{"m":"apps","f":"resolveApp","a":["备忘录"],"r":"notes","h":"34e88b7b6a1e7d7e"}
+{"m":"apps","f":"resolveApp","a":["phonebook"],"r":"directory","h":"36fbd9cb1a70137a"}
+{"m":"apps","f":"resolveApp","a":["الط"],"r":"weather","h":"38563b9d3240f2ed"}
+{"m":"apps","f":"resolveApp","a":["नोट्स app"],"r":"notes","h":"387630655e1b2689"}
+{"m":"apps","f":"resolveApp","a":["الملاحظات"],"r":"notes","h":"394c7c2fd98e1341"}
+{"m":"apps","f":"resolveApp","a":["メモ"],"r":"notes","h":"3ac3ad874249cdcd"}
+{"m":"apps","f":"resolveApp","a":["نوٹس app"],"r":"notes","h":"3b64dbc06445fc30"}
+{"m":"apps","f":"resolveApp","a":["Заметки app"],"r":"notes","h":"3d037e99d4dd99c8"}
+{"m":"apps","f":"resolveApp","a":["备忘录 app"],"r":"notes","h":"3ebbb4203ee2dff0"}
+{"m":"apps","f":"resolveApp","a":["通讯录"],"r":"directory","h":"3f44b759c7456f4c"}
+{"m":"apps","f":"resolveApp","a":["Mensagens"],"r":"messages","h":"401fd400797b2fa0"}
+{"m":"apps","f":"resolveApp","a":["المتجر"],"r":"shop","h":"4134f4d94c634c88"}
+{"m":"apps","f":"resolveApp","a":["DIRECTORY"],"r":"directory","h":"416167e7b0b3a371"}
+{"m":"apps","f":"resolveApp","a":["المتجر app"],"r":"shop","h":"4284b82f789a520b"}
+{"m":"apps","f":"resolveApp","a":["PENGATURAN"],"r":"settings","h":"42930e8f8db61087"}
+{"m":"apps","f":"resolveApp","a":["SETTINGS"],"r":"settings","h":"429717bf09448ef8"}
+{"m":"apps","f":"resolveApp","a":["Pes"],"r":"messages","h":"46420e1d4942d65e"}
+{"m":"apps","f":"resolveApp","a":["Einstellungen app"],"r":"settings","h":"465b0fe857e25543"}
+{"m":"apps","f":"resolveApp","a":["Нас"],"r":"settings","h":"471fbccfa7467ad4"}
+{"m":"apps","f":"resolveApp","a":["Mağ"],"r":"shop","h":"479cf60c682b812a"}
+{"m":"apps","f":"resolveApp","a":["Configurações app"],"r":"settings","h":"47b877d56a3f8735"}
+{"m":"apps","f":"resolveApp","a":["Direktori app"],"r":"directory","h":"4a8bb7199d77f13b"}
+{"m":"apps","f":"resolveApp","a":["Tiempo app"],"r":"weather","h":"4ad316f4cd038ccc"}
+{"m":"apps","f":"resolveApp","a":["Sho"],"r":"shop","h":"4af12af55758becb"}
+{"m":"apps","f":"resolveApp","a":["Пог"],"r":"weather","h":"4c1ccedf2309bf58"}
+{"m":"apps","f":"resolveApp","a":[""],"r":null,"h":"4c2e9defa505dffe"}
+{"m":"apps","f":"resolveApp","a":["Contatos app"],"r":"directory","h":"4d11e621738003af"}
+{"m":"apps","f":"resolveApp","a":["Mesajlar app"],"r":"messages","h":"4d3f1c15d8d9273c"}
+{"m":"apps","f":"resolveApp","a":["नोट"],"r":"notes","h":"4d46b280da252b4a"}
+{"m":"apps","f":"resolveApp","a":["Loja"],"r":"shop","h":"4f8b97b792ba1fd6"}
+{"m":"apps","f":"resolveApp","a":["الد"],"r":"directory","h":"50306564e1bd655c"}
+{"m":"apps","f":"resolveApp","a":["डायरेक्टरी app"],"r":"directory","h":"5200cf145943b58b"}
+{"m":"apps","f":"resolveApp","a":["Tienda app"],"r":"shop","h":"531ba4c3563fd94e"}
+{"m":"apps","f":"resolveApp","a":["设置 app"],"r":"settings","h":"534664d65086e013"}
+{"m":"apps","f":"resolveApp","a":["HAVA DURUMU"],"r":"weather","h":"53fc28efeab1dad1"}
+{"m":"apps","f":"resolveApp","a":["dir"],"r":"directory","h":"563205b65c99d40b"}
+{"m":"apps","f":"resolveApp","a":["Men"],"r":"messages","h":"56ffb0b7b3f6535b"}
+{"m":"apps","f":"resolveApp","a":["الطقس"],"r":"weather","h":"57b57c149cae9644"}
+{"m":"apps","f":"resolveApp","a":["আবহাওয়া"],"r":"weather","h":"59a8a009d63c5b61"}
+{"m":"apps","f":"resolveApp","a":["मौसम app"],"r":"weather","h":"59c3c9bd2d6cfdbe"}
+{"m":"apps","f":"resolveApp","a":["chat"],"r":"messages","h":"5a990a5517a94c71"}
+{"m":"apps","f":"resolveApp","a":["Annuaire app"],"r":"directory","h":"5abcf6c7af98e62a"}
+{"m":"apps","f":"resolveApp","a":["Tok"],"r":"shop","h":"5c4bba08f744fa6d"}
+{"m":"apps","f":"resolveApp","a":["Notas"],"r":"notes","h":"5c7d06deaac16fb3"}
+{"m":"apps","f":"resolveApp","a":["Погода"],"r":"weather","h":"5c834fba16517a35"}
+{"m":"apps","f":"resolveApp","a":["Сообщения app"],"r":"messages","h":"5c9051a979ef4dbd"}
+{"m":"apps","f":"resolveApp","a":["Nachrichten app"],"r":"messages","h":"5d17ed3e76c5484e"}
+{"m":"apps","f":"resolveApp","a":["ترتیبات app"],"r":"settings","h":"5d7ff398b4f312d0"}
+{"m":"apps","f":"resolveApp","a":["cart"],"r":"shop","h":"5f7ccd1661b43839"}
+{"m":"apps","f":"resolveApp","a":["Магазин"],"r":"shop","h":"5fea5e3552a64414"}
+{"m":"apps","f":"resolveApp","a":["x"],"r":null,"h":"6208d747789cffd9"}
+{"m":"apps","f":"resolveApp","a":["CONTATOS"],"r":"directory","h":"6251ae047a733fc9"}
+{"m":"apps","f":"resolveApp","a":["Notizen app"],"r":"notes","h":"63b5d02f4b412b90"}
+{"m":"apps","f":"resolveApp","a":["Settings app"],"r":"settings","h":"6603c3a0115a1c66"}
+{"m":"apps","f":"resolveApp","a":["MAĞAZA"],"r":"shop","h":"661ae6a93c6ec4b3"}
+{"m":"apps","f":"resolveApp","a":["Notizen"],"r":"notes","h":"672d1b33e771656f"}
+{"m":"apps","f":"resolveApp","a":["Pengaturan app"],"r":"settings","h":"67da21c0883de310"}
+{"m":"apps","f":"resolveApp","a":["الرسائل app"],"r":"messages","h":"688a9c947ac2753a"}
+{"m":"apps","f":"resolveApp","a":["Réglages app"],"r":"settings","h":"69031163b73af242"}
+{"m":"apps","f":"resolveApp","a":["Ayarlar"],"r":"settings","h":"6a9f16cbfaacf348"}
+{"m":"apps","f":"resolveApp","a":["सेटिंग्स app"],"r":"settings","h":"6b19399656c47ef6"}
+{"m":"apps","f":"resolveApp","a":["Mağaza app"],"r":"shop","h":"6bb7e01524548fbb"}
+{"m":"apps","f":"resolveApp","a":["Configurações"],"r":"settings","h":"6c5b98ac9cf1fba7"}
+{"m":"apps","f":"resolveApp","a":["Pesan"],"r":"messages","h":"6cedfb70ba08e64d"}
+{"m":"apps","f":"resolveApp","a":["texts"],"r":"messages","h":"6d5d5e9762b96599"}
+{"m":"apps","f":"resolveApp","a":["دکا"],"r":"shop","h":"6e9269e64142a034"}
+{"m":"apps","f":"resolveApp","a":["HOME"],"r":"home","h":"70108a4f1334f54d"}
+{"m":"apps","f":"resolveApp","a":["МАГАЗИН"],"r":"shop","h":"70ef5b3c2f0c9940"}
+{"m":"apps","f":"resolveApp","a":["Заметки"],"r":"notes","h":"719664f8aba39ad5"}
+{"m":"apps","f":"resolveApp","a":["信息"],"r":"messages","h":"722b64c1146c0288"}
+{"m":"apps","f":"resolveApp","a":["СООБЩЕНИЯ"],"r":"messages","h":"729b994393793bf1"}
+{"m":"apps","f":"resolveApp","a":["КОНТАКТЫ"],"r":"directory","h":"74a5d0b5e0b13ff9"}
+{"m":"apps","f":"resolveApp","a":["notes"],"r":"notes","h":"74d314a217f214a6"}
+{"m":"apps","f":"resolveApp","a":["Wetter"],"r":"weather","h":"74dbab16ddbb08e8"}
+{"m":"apps","f":"resolveApp","a":["डाय"],"r":"directory","h":"7591ee09ea36f5c1"}
+{"m":"apps","f":"resolveApp","a":["Mağaza"],"r":"shop","h":"7619a41a8320b125"}
+{"m":"apps","f":"resolveApp","a":["CATATAN"],"r":"notes","h":"76d9acfa8eb11577"}
+{"m":"apps","f":"resolveApp","a":["天気 app"],"r":"weather","h":"7720961a507770b6"}
+{"m":"apps","f":"resolveApp","a":["商店"],"r":"shop","h":"780ce9773388555f"}
+{"m":"apps","f":"resolveApp","a":["Mensajes app"],"r":"messages","h":"7949a133cbb72b72"}
+{"m":"apps","f":"resolveApp","a":["الإ"],"r":"settings","h":"79ac976c5d6f28ee"}
+{"m":"apps","f":"resolveApp","a":["Boutique"],"r":"shop","h":"79dfab6c4b69fdd5"}
+{"m":"apps","f":"resolveApp","a":["people"],"r":"directory","h":"7c0a8695eea7952e"}
+{"m":"apps","f":"resolveApp","a":["nothing like an app"],"r":null,"h":"7cae58c31d7aa89c"}
+{"m":"apps","f":"resolveApp","a":["Tiempo"],"r":"weather","h":"7d0596e63f95df62"}
+{"m":"apps","f":"resolveApp","a":["Einstellungen"],"r":"settings","h":"7d860fd41ee7364a"}
+{"m":"apps","f":"resolveApp","a":["Con"],"r":"directory","h":"7e926a59b9dd0164"}
+{"m":"apps","f":"resolveApp","a":["الدليل app"],"r":"directory","h":"7f9045ab98b6842a"}
+{"m":"apps","f":"resolveApp","a":["پیغامات app"],"r":"messages","h":"8046ebb91769535e"}
+{"m":"apps","f":"resolveApp","a":["sms"],"r":"messages","h":"80f990bda27ccd7a"}
+{"m":"apps","f":"resolveApp","a":["ڈائ"],"r":"directory","h":"81a04fcfc52546ec"}
+{"m":"apps","f":"resolveApp","a":["Météo app"],"r":"weather","h":"82b4e316de11fd99"}
+{"m":"apps","f":"resolveApp","a":["Dir"],"r":"directory","h":"82c4ce5c7db53841"}
+{"m":"apps","f":"resolveApp","a":["Pen"],"r":"settings","h":"843c0bf0b8c05626"}
+{"m":"apps","f":"resolveApp","a":["НАСТРОЙКИ"],"r":"settings","h":"860ade21ff878353"}
+{"m":"apps","f":"resolveApp","a":["contacts"],"r":"directory","h":"8676ac332df8a07e"}
+{"m":"apps","f":"resolveApp","a":["ショップ app"],"r":"shop","h":"86d513ec1e1e6f0d"}
+{"m":"apps","f":"resolveApp","a":["Ajustes app"],"r":"settings","h":"87b7f9c69a3a371e"}
+{"m":"apps","f":"resolveApp","a":["ANNUAIRE"],"r":"directory","h":"87cc347d00ab203e"}
+{"m":"apps","f":"resolveApp","a":["messages"],"r":"messages","h":"87d7aafdca664f62"}
+{"m":"apps","f":"resolveApp","a":["الملاحظات app"],"r":"notes","h":"8877796b3b8d179e"}
+{"m":"apps","f":"resolveApp","a":["Loja app"],"r":"shop","h":"895b442fcc497eee"}
+{"m":"apps","f":"resolveApp","a":["Магазин app"],"r":"shop","h":"8962ad73de1667eb"}
+{"m":"apps","f":"resolveApp","a":["Loj"],"r":"shop","h":"8e6c09fb33e259a8"}
+{"m":"apps","f":"resolveApp","a":["Nac"],"r":"messages","h":"8ec89876f64c934b"}
+{"m":"apps","f":"resolveApp","a":["ডিরেক্টরি app"],"r":"directory","h":"900cd783b4bfb38f"}
+{"m":"apps","f":"resolveApp","a":["zzz"],"r":null,"h":"908d469ea12cdaa3"}
+{"m":"apps","f":"resolveApp","a":["ترت"],"r":"settings","h":"90f86e2943ebd784"}
+{"m":"apps","f":"resolveApp","a":["weather"],"r":"weather","h":"912a863916b42f91"}
+{"m":"apps","f":"resolveApp","a":["CUACA"],"r":"weather","h":"92754d6b9651dcd2"}
+{"m":"apps","f":"resolveApp","a":["Rehber app"],"r":"directory","h":"93fb0cdda68819a5"}
+{"m":"apps","f":"resolveApp","a":["Direktori"],"r":"directory","h":"947938d5e4a44cec"}
+{"m":"apps","f":"resolveApp","a":["メッセージ"],"r":"messages","h":"9487c8293ccb1330"}
+{"m":"apps","f":"resolveApp","a":["Réglages"],"r":"settings","h":"94974a4028d4b700"}
+{"m":"apps","f":"resolveApp","a":["সেট"],"r":"settings","h":"964bbc89361d524d"}
+{"m":"apps","f":"resolveApp","a":["সেটিংস"],"r":"settings","h":"97c881a095a02151"}
+{"m":"apps","f":"resolveApp","a":["সেটিংস app"],"r":"settings","h":"98fa3de68b968b85"}
+{"m":"apps","f":"resolveApp","a":["mes"],"r":"messages","h":"99a20fead4db4213"}
+{"m":"apps","f":"resolveApp","a":["商店 app"],"r":"shop","h":"9b0eb9b33346f919"}
+{"m":"apps","f":"resolveApp","a":["मौसम"],"r":"weather","h":"9ba13c9efa0290b2"}
+{"m":"apps","f":"resolveApp","a":["Ann"],"r":"directory","h":"9d545514d635f5ae"}
+{"m":"apps","f":"resolveApp","a":["MENSAGENS"],"r":"messages","h":"9e1fb3a987ccd412"}
+{"m":"apps","f":"resolveApp","a":["Wet"],"r":"weather","h":"9e39cc2ab3b0ff7a"}
+{"m":"apps","f":"resolveApp","a":["Catatan app"],"r":"notes","h":"9f517a41af8baefd"}
+{"m":"apps","f":"resolveApp","a":["Weather"],"r":"weather","h":"9fddfa61b33817b4"}
+{"m":"apps","f":"resolveApp","a":["CONFIGURAÇÕES"],"r":"settings","h":"a0ede55bbd2eb38c"}
+{"m":"apps","f":"resolveApp","a":["Directorio app"],"r":"directory","h":"a185fbcb6c4f05e5"}
+{"m":"apps","f":"resolveApp","a":["MÉTÉO"],"r":"weather","h":"a2a02c6f6bf2de44"}
+{"m":"apps","f":"resolveApp","a":["ڈائریکٹری"],"r":"directory","h":"a3b9f7df7b9f89e6"}
+{"m":"apps","f":"resolveApp","a":["Messages app"],"r":"messages","h":"a44e6d88e958004b"}
+{"m":"apps","f":"resolveApp","a":["আবহাওয়া app"],"r":"weather","h":"a6928f99eceb9c60"}
+{"m":"apps","f":"resolveApp","a":["WEATHER"],"r":"weather","h":"a782341d81d53f27"}
+{"m":"apps","f":"resolveApp","a":["Зам"],"r":"notes","h":"a7a9260591a35f06"}
+{"m":"apps","f":"resolveApp","a":["Not"],"r":"notes","h":"a94bcb3ee728ba7d"}
+{"m":"apps","f":"resolveApp","a":["Home screen"],"r":"home","h":"aa0fec201fe6fd87"}
+{"m":"apps","f":"resolveApp","a":["Notlar app"],"r":"notes","h":"aa5650ef7cd9a47c"}
+{"m":"apps","f":"resolveApp","a":["Hava durumu"],"r":"weather","h":"aafa7091477216bc"}
+{"m":"apps","f":"resolveApp","a":["Mensajes"],"r":"messages","h":"ab49ded8e9d25213"}
+{"m":"apps","f":"resolveApp","a":["الإعدادات app"],"r":"settings","h":"ab55c24cf56bbc9b"}
+{"m":"apps","f":"resolveApp","a":["Bou"],"r":"shop","h":"acafc062daec7e3b"}
+{"m":"apps","f":"resolveApp","a":["الر"],"r":"messages","h":"acf7c9e45c7d310d"}
+{"m":"apps","f":"resolveApp","a":["設定"],"r":"settings","h":"adc05493b1b38956"}
+{"m":"apps","f":"resolveApp","a":["ডির"],"r":"directory","h":"adcbe98b0439d47b"}
+{"m":"apps","f":"resolveApp","a":["TOKO"],"r":"shop","h":"adfbff6acd2df42a"}
+{"m":"apps","f":"resolveApp","a":["Directory"],"r":"directory","h":"b0752e6a57847da1"}
+{"m":"apps","f":"resolveApp","a":["Cua"],"r":"weather","h":"b18527f5b5302d22"}
+{"m":"apps","f":"resolveApp","a":["Weather app"],"r":"weather","h":"b18afe7167516fca"}
+{"m":"apps","f":"resolveApp","a":["Контакты app"],"r":"directory","h":"b3257fa363a7ef3d"}
+{"m":"apps","f":"resolveApp","a":["メッセ"],"r":"messages","h":"b36a12744c9dc628"}
+{"m":"apps","f":"resolveApp","a":["mensajes app"],"r":"messages","h":"b405385e1f80de17"}
+{"m":"apps","f":"resolveApp","a":["Сообщения"],"r":"messages","h":"b4933dcbab8dfa40"}
+{"m":"apps","f":"resolveApp","a":["天气 app"],"r":"weather","h":"b65083912e5eeaf1"}
+{"m":"apps","f":"resolveApp","a":["home screen"],"r":"home","h":"b780552fe3f8efb8"}
+{"m":"apps","f":"resolveApp","a":["Mes"],"r":"messages","h":"b9bb794d569554b4"}
+{"m":"apps","f":"resolveApp","a":[{"$u":1}],"r":null,"h":"bd250b806ce4eba8"}
+{"m":"apps","f":"resolveApp","a":["Verzeichnis app"],"r":"directory","h":"bdb9ad243abe5445"}
+{"m":"apps","f":"resolveApp","a":["DIRECTORIO"],"r":"directory","h":"be6cd57c2fe690b9"}
+{"m":"apps","f":"resolveApp","a":["मौस"],"r":"weather","h":"bf3db8b28a971ad4"}
+{"m":"apps","f":"resolveApp","a":["Boutique app"],"r":"shop","h":"bf5c11b5363d965a"}
+{"m":"apps","f":"resolveApp","a":["Tienda"],"r":"shop","h":"bfa22343636a3225"}
+{"m":"apps","f":"resolveApp","a":["Настройки"],"r":"settings","h":"c032bb5964ba56ea"}
+{"m":"apps","f":"resolveApp","a":["الرسائل"],"r":"messages","h":"c080ebf9eed11292"}
+{"m":"apps","f":"resolveApp","a":["ПОГОДА"],"r":"weather","h":"c0a1babcc873f7ae"}
+{"m":"apps","f":"resolveApp","a":["Ver"],"r":"directory","h":"c14b88bf41ce063f"}
+{"m":"apps","f":"resolveApp","a":["SHOP"],"r":"shop","h":"c27bd5570354fd1b"}
+{"m":"apps","f":"resolveApp","a":["EINSTELLUNGEN"],"r":"settings","h":"c38e90801e6f72c7"}
+{"m":"apps","f":"resolveApp","a":["پیغ"],"r":"messages","h":"c3b6a38e0e989318"}
+{"m":"apps","f":"resolveApp","a":["Toko app"],"r":"shop","h":"c409fbf2578a9a36"}
+{"m":"apps","f":"resolveApp","a":["डायरेक्टरी"],"r":"directory","h":"c4ccb0e13b8b4d63"}
+{"m":"apps","f":"resolveApp","a":["موسم app"],"r":"weather","h":"c4d0d1301bc6c7b2"}
+{"m":"apps","f":"resolveApp","a":["REHBER"],"r":"directory","h":"c54f34979d57a369"}
+{"m":"apps","f":"resolveApp","a":["Pengaturan"],"r":"settings","h":"c613e51a2e76dcf3"}
+{"m":"apps","f":"resolveApp","a":["दुक"],"r":"shop","h":"c6bf570cd3a8831c"}
+{"m":"apps","f":"resolveApp","a":["Clima app"],"r":"weather","h":"c74c0b29b6874331"}
+{"m":"apps","f":"resolveApp","a":["ڈائریکٹری app"],"r":"directory","h":"c7832a7c30bd436f"}
+{"m":"apps","f":"resolveApp","a":["نوٹس"],"r":"notes","h":"c7b5cf72d96319d2"}
+{"m":"apps","f":"resolveApp","a":["Cuaca app"],"r":"weather","h":"c9ef291872c3c726"}
+{"m":"apps","f":"resolveApp","a":["ترتیبات"],"r":"settings","h":"ca49d4a8fce20b4e"}
+{"m":"apps","f":"resolveApp","a":["NACHRICHTEN"],"r":"messages","h":"ca91cbd310e48eb7"}
+{"m":"apps","f":"resolveApp","a":["Контакты"],"r":"directory","h":"cbae3c986e44aa5e"}
+{"m":"apps","f":"resolveApp","a":["الدليل"],"r":"directory","h":"ccd2eb0745d630bf"}
+{"m":"apps","f":"resolveApp","a":["Directory app"],"r":"directory","h":"cd1030a0b72512f6"}
+{"m":"apps","f":"resolveApp","a":["दुकान"],"r":"shop","h":"d06aeca06702121c"}
+{"m":"apps","f":"resolveApp","a":["VERZEICHNIS"],"r":"directory","h":"d072c0ee639583d1"}
+{"m":"apps","f":"resolveApp","a":["me"],"r":null,"h":"d0b204b618cf4ea9"}
+{"m":"apps","f":"resolveApp","a":["الإعدادات"],"r":"settings","h":"d0ed5b9d8f6f813b"}
+{"m":"apps","f":"resolveApp","a":["BOUTIQUE"],"r":"shop","h":"d3e0f285609c3a5b"}
+{"m":"apps","f":"resolveApp","a":["Mesajlar"],"r":"messages","h":"d406b96993352513"}
+{"m":"apps","f":"resolveApp","a":["বার"],"r":"messages","h":"d40c8e966f968078"}
+{"m":"apps","f":"resolveApp","a":["Aju"],"r":"settings","h":"d46cbb200cb390ef"}
+{"m":"apps","f":"resolveApp","a":["ЗАМЕТКИ"],"r":"notes","h":"d82dda0611a002ea"}
+{"m":"apps","f":"resolveApp","a":["shop"],"r":"shop","h":"d8594dcdf5910538"}
+{"m":"apps","f":"resolveApp","a":["Clima"],"r":"weather","h":"d90230b7685348bd"}
+{"m":"apps","f":"resolveApp","a":["DIREKTORI"],"r":"directory","h":"da44e4080a8ce845"}
+{"m":"apps","f":"resolveApp","a":["store"],"r":"shop","h":"da64a9a048e4b479"}
+{"m":"apps","f":"resolveApp","a":["الم"],"r":"notes","h":"dad1c63750eb31f1"}
+{"m":"apps","f":"resolveApp","a":["settings app"],"r":"settings","h":"db99f7934bd8a38f"}
+{"m":"apps","f":"resolveApp","a":["通讯录 app"],"r":"directory","h":"dba7f452c16efdd5"}
+{"m":"apps","f":"resolveApp","a":["NOTAS"],"r":"notes","h":"dbff2a5c897ef8b6"}
+{"m":"apps","f":"resolveApp","a":["Settings"],"r":"settings","h":"dcf78baed24f80a3"}
+{"m":"apps","f":"resolveApp","a":["Mét"],"r":"weather","h":"e02c26c9067b7944"}
+{"m":"apps","f":"resolveApp","a":["আবহ"],"r":"weather","h":"e09fc152fd5e63cb"}
+{"m":"apps","f":"resolveApp","a":["Reh"],"r":"directory","h":"e228e8c98bab5d54"}
+{"m":"apps","f":"resolveApp","a":["連絡先"],"r":"directory","h":"e2a78bd015c1d76a"}
+{"m":"apps","f":"resolveApp","a":["دکان app"],"r":"shop","h":"e43f99a59686cf98"}
+{"m":"apps","f":"resolveApp","a":["दुकान app"],"r":"shop","h":"e4baf972f3f038e7"}
+{"m":"apps","f":"resolveApp","a":["संदेश"],"r":"messages","h":"e4c931e497d30798"}
+{"m":"apps","f":"resolveApp","a":["Маг"],"r":"shop","h":"e56914df35489218"}
+{"m":"apps","f":"resolveApp","a":["Соо"],"r":"messages","h":"e65f4e632547b835"}
+{"m":"apps","f":"resolveApp","a":["メモ app"],"r":"notes","h":"e742c376406a9795"}
+{"m":"apps","f":"resolveApp","a":["设置"],"r":"settings","h":"e74d72528ab76396"}
+{"m":"apps","f":"resolveApp","a":["Catatan"],"r":"notes","h":"e7bc8ce820317a83"}
+{"m":"apps","f":"resolveApp","a":["নোট app"],"r":"notes","h":"e7ce0ce6dbe155d0"}
+{"m":"apps","f":"resolveApp","a":["ショップ"],"r":"shop","h":"eaa45d9feaf353ba"}
+{"m":"apps","f":"resolveApp","a":["信息 app"],"r":"messages","h":"eb46c76caa0c7665"}
+{"m":"apps","f":"resolveApp","a":["設定 app"],"r":"settings","h":"ec96a56b8aa5eae6"}
+{"m":"apps","f":"resolveApp","a":["Rehber"],"r":"directory","h":"ed5d56f013364f02"}
+{"m":"apps","f":"resolveApp","a":["Rég"],"r":"settings","h":"ed76e5dac3337a1c"}
+{"m":"apps","f":"resolveApp","a":["নোট"],"r":"notes","h":"ef62095f3b385626"}
+{"m":"apps","f":"resolveApp","a":["پیغامات"],"r":"messages","h":"ef7ad2cda308c079"}
+{"m":"apps","f":"resolveApp","a":["Cli"],"r":"weather","h":"ef9f1366830aff42"}
+{"m":"apps","f":"resolveApp","a":["الطقس app"],"r":"weather","h":"f025bd5d58c69065"}
+{"m":"apps","f":"resolveApp","a":["MESSAGES"],"r":"messages","h":"f0762ee63976a498"}
+{"m":"apps","f":"resolveApp","a":["Pesan app"],"r":"messages","h":"f0b669cf696bc644"}
+{"m":"apps","f":"resolveApp","a":["Hava durumu app"],"r":"weather","h":"f1072188a34bd2c3"}
+{"m":"apps","f":"resolveApp","a":["Кон"],"r":"directory","h":"f276dd591d57f8b9"}
+{"m":"apps","f":"resolveApp","a":["संद"],"r":"messages","h":"f2b3df27cc7c0251"}
+{"m":"apps","f":"resolveApp","a":["Toko"],"r":"shop","h":"f36d06992211a89f"}
+{"m":"apps","f":"resolveApp","a":["連絡先 app"],"r":"directory","h":"f703a6f778b74eea"}
+{"m":"apps","f":"resolveApp","a":["open"],"r":null,"h":"f8880ea8106c4bf1"}
+{"m":"apps","f":"resolveApp","a":["Mensagens app"],"r":"messages","h":"f90c71084a1dbb59"}
+{"m":"apps","f":"resolveApp","a":["Nachrichten"],"r":"messages","h":"f97e1584c00a2a1e"}
+{"m":"apps","f":"resolveApp","a":["संदेश app"],"r":"messages","h":"fb8ac9023b3d6f42"}
+{"m":"apps","f":"resolveApp","a":["Hav"],"r":"weather","h":"fb9ba9b73703a163"}
+{"m":"apps","f":"resolveApp","a":["موسم"],"r":"weather","h":"fc39dfff4c5e4156"}
+{"m":"apps","f":"resolveApp","a":["buy"],"r":"shop","h":"fccba8055c17c440"}
+{"m":"apps","f":"resolveApp","a":["دکان"],"r":"shop","h":"fdaba9d2db683158"}
+{"m":"apps","f":"resolveApp","a":["सेटिंग्स"],"r":"settings","h":"ffae74929664aa30"}
+{"m":"apps","f":"resolveApp","a":["home"],"r":"home","h":"ffbb9c5dee02038e"}
+{"m":"apps","f":"slug","a":["Snapchat"],"r":"snapchat","h":"032cd74d981d14aa"}
+{"m":"apps","f":"slug","a":["Health"],"r":"health","h":"0460f0bd2912ee2f"}
+{"m":"apps","f":"slug","a":["x_y z"],"r":"x-y-z","h":"0ab064dc7abf6101"}
+{"m":"apps","f":"slug","a":["  Évernote!! "],"r":"evernote","h":"0d7a317d5cdcc684"}
+{"m":"apps","f":"slug","a":["Gmail"],"r":"gmail","h":"10e3e268da1152e6"}
+{"m":"apps","f":"slug","a":["My bank"],"r":"my-bank","h":"17309556feaef64c"}
+{"m":"apps","f":"slug","a":["Amazon"],"r":"amazon","h":"18eb4b76e858b600"}
+{"m":"apps","f":"slug","a":["WhatsApp"],"r":"whatsapp","h":"1ce6aebc2e749ea5"}
+{"m":"apps","f":"slug","a":["Calendar"],"r":"calendar","h":"1de9c7e1491fb551"}
+{"m":"apps","f":"slug","a":["Wallet / Google Pay / Apple Pay"],"r":"wallet-google-pay-apple-pay","h":"1e03efa130fe4169"}
+{"m":"apps","f":"slug","a":["  --x--  "],"r":"x","h":"31d7341e366ee302"}
+{"m":"apps","f":"slug","a":["Google Maps"],"r":"google-maps","h":"324270ea3eb45956"}
+{"m":"apps","f":"slug","a":["X"],"r":"x","h":"36e0bfcf4be8b42b"}
+{"m":"apps","f":"slug","a":["Telegram"],"r":"telegram","h":"58811d39de57cadc"}
+{"m":"apps","f":"slug","a":[""],"r":"app","h":"59cea28cb7a3fca4"}
+{"m":"apps","f":"slug","a":["Messages (SMS)"],"r":"messages-sms","h":"5ffb4b606ce4134e"}
+{"m":"apps","f":"slug","a":["Ünïcödé"],"r":"unicode","h":"6223bdd36dfeeecd"}
+{"m":"apps","f":"slug","a":["Uber"],"r":"uber","h":"6b1bdca6cf1d52c6"}
+{"m":"apps","f":"slug","a":["日本語"],"r":"app","h":"6bb0428787bb75e2"}
+{"m":"apps","f":"slug","a":["Facebook"],"r":"facebook","h":"6e2bd063e4cef299"}
+{"m":"apps","f":"slug","a":["Camera"],"r":"camera","h":"7bdbac64c3058eee"}
+{"m":"apps","f":"slug","a":["TikTok"],"r":"tiktok","h":"8571c6d5e300e71f"}
+{"m":"apps","f":"slug","a":["Signal"],"r":"signal","h":"86665664a3202784"}
+{"m":"apps","f":"slug","a":["Spotify"],"r":"spotify","h":"8dcfb7cb19e0a1e8"}
+{"m":"apps","f":"slug","a":["YouTube"],"r":"youtube","h":"98d10f3c50fcd503"}
+{"m":"apps","f":"slug","a":["Authenticator"],"r":"authenticator","h":"9d876389edeb39a4"}
+{"m":"apps","f":"slug","a":["Phone settings"],"r":"phone-settings","h":"9f389320b24fe9f2"}
+{"m":"apps","f":"slug","a":["PayPal"],"r":"paypal","h":"a4bdca3b71d10be5"}
+{"m":"apps","f":"slug","a":["Chrome"],"r":"chrome","h":"c7f4878754e23cfe"}
+{"m":"apps","f":"slug","a":["Photos"],"r":"photos","h":"e3b1c68a6a04c111"}
+{"m":"apps","f":"slug","a":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"r":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","h":"e4e20d1a1a79f739"}
+{"m":"apps","f":"slug","a":["Password manager"],"r":"password-manager","h":"e904e0268455fe85"}
+{"m":"apps","f":"slug","a":["Messenger"],"r":"messenger","h":"ee4817a13250aa61"}
+{"m":"apps","f":"slug","a":["Safari"],"r":"safari","h":"f41c3afba5b88136"}
+{"m":"apps","f":"slug","a":["Netflix"],"r":"netflix","h":"f6bea0fba77c82ff"}
+{"m":"apps","f":"slug","a":["Outlook"],"r":"outlook","h":"fa0c6b6b884aaa99"}
+{"m":"apps","f":"slug","a":["Instagram"],"r":"instagram","h":"faa6c9549f0358f9"}

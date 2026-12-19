@@ -1,0 +1,214 @@
+import com.android.build.api.artifact.SingleArtifact
+import org.gradle.api.tasks.testing.Test
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.process.CommandLineArgumentProvider
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "dev.updraft.android"
+    buildToolsVersion = "37.0.0"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "dev.updraft.android"
+        minSdk = 31
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    flavorDimensions += "dist"
+    productFlavors {
+        // full: model-planned Drive. play: deterministic control only (docs/NATIVE-APPS-SPEC.md N6, 7.7).
+        create("full") { dimension = "dist" }
+        create("play") { dimension = "dist" }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        checkReleaseBuilds = true
+        // Dependency-update hints are not a build concern: versions are pinned on purpose (verification metadata).
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Robolectric: the Android framework jars come through Gradle, so they are covered by dependency verification
+// and the tests run offline (robolectric.offline). The coordinates are what Robolectric 4.18.1 asks for.
+// ---------------------------------------------------------------------------------------------------------------
+// One configuration per sdk: two versions of the same module would be conflict-resolved to one.
+val robolectricAndroidAll34 by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+val robolectricAndroidAll37 by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+dependencies {
+    robolectricAndroidAll34(libs.robolectric.android.all.sdk34)
+    robolectricAndroidAll37(libs.robolectric.android.all.sdk37)
+}
+val syncRobolectricJars by tasks.registering(Sync::class) {
+    from(robolectricAndroidAll34)
+    from(robolectricAndroidAll37)
+    into(layout.buildDirectory.dir("robolectric-android-all"))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tests read the merged manifest (docs/NATIVE-APPS-SPEC.md 3.3) and the repository root through system properties.
+// ---------------------------------------------------------------------------------------------------------------
+androidComponents {
+    onVariants { variant ->
+        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val unitTestName = "test${variant.name.replaceFirstChar { it.uppercase() }}UnitTest"
+        tasks.withType<Test>().matching { it.name == unitTestName }.configureEach {
+            inputs.file(manifest).withPropertyName("mergedManifest")
+            jvmArgumentProviders += CommandLineArgumentProvider {
+                listOf("-Dupdraft.mergedManifest=${manifest.get().asFile.absolutePath}")
+            }
+        }
+    }
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricJars)
+    val jars = layout.buildDirectory.dir("robolectric-android-all")
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${jars.get().asFile.absolutePath}",
+            "-Dupdraft.repoRoot=${rootProject.projectDir.parentFile.absolutePath}",
+        )
+    }
+    maxHeapSize = "2g"
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// verifyDeps (docs/NATIVE-APPS-SPEC.md 1.3, N17): the resolved runtime classpath of each release variant must equal
+// gradle/allowed-deps.txt. `./gradlew writeAllowedDeps` rewrites the file; the diff is reviewed by a person.
+// ---------------------------------------------------------------------------------------------------------------
+val checkedClasspaths = listOf("fullReleaseRuntimeClasspath", "playReleaseRuntimeClasspath")
+
+fun resolvedModules(configName: String): Provider<List<String>> =
+    configurations.named(configName).flatMap { conf ->
+        conf.incoming.resolutionResult.rootComponent.map { root ->
+            val seen = LinkedHashSet<String>()
+            val queue = ArrayDeque(listOf(root))
+            val visited = HashSet<ResolvedComponentResult>()
+            while (queue.isNotEmpty()) {
+                val c = queue.removeFirst()
+                if (!visited.add(c)) continue
+                val id = c.id
+                if (id is ModuleComponentIdentifier) seen += "${id.group}:${id.module}:${id.version}"
+                c.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue += it.selected }
+            }
+            seen.sorted()
+        }
+    }
+
+abstract class DepsReport : DefaultTask() {
+    @get:Input abstract val classpaths: MapProperty<String, List<String>>
+    protected fun render(): String = buildString {
+        classpaths.get().toSortedMap().forEach { (name, modules) ->
+            appendLine("# $name")
+            modules.forEach { appendLine(it) }
+            appendLine()
+        }
+    }.trimEnd() + "\n"
+}
+
+abstract class VerifyDeps : DepsReport() {
+    @get:InputFile abstract val allowed: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val expected = allowed.get().asFile.readText().replace("\r\n", "\n")
+        val actual = render()
+        if (expected != actual) {
+            val e = expected.lines().toSet()
+            val a = actual.lines().toSet()
+            val added = (a - e).filter { it.isNotBlank() }
+            val removed = (e - a).filter { it.isNotBlank() }
+            throw GradleException(
+                "verifyDeps: the resolved runtime dependencies differ from ${allowed.get().asFile.name}.\n" +
+                    "  added:   ${added.ifEmpty { listOf("(none; order or section changed)") }.joinToString(", ")}\n" +
+                    "  removed: ${removed.ifEmpty { listOf("(none)") }.joinToString(", ")}\n" +
+                    "A new dependency needs the architect's approval (docs/NATIVE-APPS-SPEC.md 1.3).",
+            )
+        }
+    }
+}
+
+abstract class WriteAllowedDeps : DepsReport() {
+    @get:OutputFile abstract val target: RegularFileProperty
+
+    @TaskAction
+    fun write() {
+        target.get().asFile.writeText(render())
+    }
+}
+
+val allowedDepsFile = rootProject.layout.projectDirectory.file("gradle/allowed-deps.txt")
+
+tasks.register<VerifyDeps>("verifyDeps") {
+    group = "verification"
+    description = "Fails if the resolved release runtime classpaths differ from gradle/allowed-deps.txt."
+    allowed.set(allowedDepsFile)
+    checkedClasspaths.forEach { classpaths.put(it, resolvedModules(it)) }
+}
+tasks.register<WriteAllowedDeps>("writeAllowedDeps") {
+    group = "verification"
+    description = "Rewrites gradle/allowed-deps.txt from the resolved release runtime classpaths (review the diff)."
+    target.set(allowedDepsFile)
+    checkedClasspaths.forEach { classpaths.put(it, resolvedModules(it)) }
+}
+
+tasks.named("check") { dependsOn("verifyDeps") }

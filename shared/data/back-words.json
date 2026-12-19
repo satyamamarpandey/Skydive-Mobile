@@ -1,0 +1,19 @@
+{
+  "note": "Names of a control that only backs out: exact match on the folded name. The English rule lives in safety.js as code and is described in englishPattern for reference.",
+  "englishPattern": "^(cancel|no|not now|don['’]?t\\b.*|keep\\b.*|close|back|dismiss|never mind)$ (case-insensitive); leading words: cancel|not now|never mind|don't|dismiss|close|keep|back|no",
+  "words": {
+    "es": ["cancelar","cerrar","no","ahora no","atras","volver"],
+    "pt": ["cancelar","fechar","nao","agora nao","voltar"],
+    "fr": ["annuler","fermer","non","plus tard","retour"],
+    "de": ["abbrechen","schliessen","nein","zuruck","nicht jetzt"],
+    "id": ["batal","batalkan","tutup","tidak","kembali","nanti"],
+    "tr": ["iptal","vazgec","kapat","hayir","geri"],
+    "hi": ["रद्द करें","बंद करें","नहीं","वापस","अभी नहीं"],
+    "ar": ["الغاء","اغلاق","لا","رجوع","ليس الان"],
+    "ru": ["отмена","отменить","закрыть","нет","назад","не сеичас"],
+    "zh": ["取消","关闭","關閉","否","返回"],
+    "ja": ["キャンセル","閉じる","いいえ","戻る"],
+    "bn": ["বাতিল","বাতিল করুন","বন্ধ করুন","না","ফিরে যান","পিছনে","এখন নয়"],
+    "ur": ["منسوخ","منسوخ كريں","بند كريں","نهيں","واپس","پيچهے","ابهي نهيں"]
+  }
+}

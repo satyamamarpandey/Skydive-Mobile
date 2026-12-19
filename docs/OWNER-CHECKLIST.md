@@ -170,3 +170,14 @@ The firmware's logic is tested on a computer; nothing about a real board or a re
 - [ ] Blocked screens: with the controller running, open Settings, Wallet, your banking app, a password prompt and a permission alert. Updraft must refuse to act on each and say why.
 - [ ] Decide, from those results, whether the controller ships. If accuracy or the broadcast test fails, the iOS product stays the guide app.
 - [ ] Optional hardening before giving a board to anyone else: enable secure boot and flash encryption on it (one-way; follow Espressif's guide, keep the key backup offline), and fit a large external stop button.
+
+### 14.11 Android skeleton and shared export (phases A0 and A1; nothing here blocks the next phases)
+
+The build container has no emulator, so these are the first things a real phone has to confirm. They are also copied into `docs/DEVICE-TEST-CHECKLIST.md` in phase A16.
+
+- [ ] **(device)** Install the debug APK of the `full` flavor (`cd android && ./gradlew :app:assembleFullDebug`) on an Android 12 phone (API 31) and on the newest Android you have. It installs, the launcher shows the Updraft icon, and the app opens to the placeholder screen.
+- [ ] **(device)** Settings, Accessibility: "Updraft" is listed with the plain-words summary and description from `res/values/strings.xml`. Turning it on shows the system's own warning; the service starts and does nothing (no event reaches it: the XML asks for none). On Android 13 and later from a sideloaded APK, note whether "Allow restricted settings" is needed (this is the first real test of 14.7).
+- [ ] **(device)** Quick Settings: the Updraft tile can be added to the panel (it does nothing yet).
+- [ ] **(device)** `adb shell dumpsys package dev.updraft.android` lists exactly the permissions of spec 3.3 and shows `allowBackup=false`; `adb shell dumpsys activity services dev.updraft.android` shows no foreground service.
+- [ ] Decide whether `android/gradle/verification-metadata.xml` should also verify PGP signatures (`verify-signatures`). It checks SHA-256 only today; signature keys for every artifact would need a reviewed key list.
+- [ ] After any change to `js/` or `locales/`, run `node scripts/native/export-golden.mjs && node scripts/native/export-shared.mjs`. `npm test` fails until you do (this is intended); the CI workflow `android.yml` checks it too.

@@ -1,0 +1,83 @@
+{"m":"i18n","f":"isRtl","a":["fa"],"r":true,"h":"21338de61c8137a9"}
+{"m":"i18n","f":"isRtl","a":["ar-SA"],"r":true,"h":"534c1d4fefbb19c2"}
+{"m":"i18n","f":"isRtl","a":["he"],"r":true,"h":"74963a4864ab1871"}
+{"m":"i18n","f":"isRtl","a":["en"],"r":false,"h":"851f7fff724e83d1"}
+{"m":"i18n","f":"isRtl","a":["zh-Hans"],"r":false,"h":"905809f1da568d24"}
+{"m":"i18n","f":"isRtl","a":["ur"],"r":true,"h":"96d969d443e2de8c"}
+{"m":"i18n","f":"isRtl","a":[""],"r":false,"h":"afa63a6b3af67e68"}
+{"m":"i18n","f":"isRtl","a":["ar"],"r":true,"h":"c0fbf8e1ec6ddf73"}
+{"m":"i18n","f":"isRtl","a":["AR"],"r":false,"h":"d0d8a4711adb2f9f"}
+{"m":"i18n","f":"pickLocale","a":["",["ja-JP"]],"r":"ja","h":"050e26741c0b521b"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["ur-PK"]],"r":"ur","h":"06ecbb16cae84cb7"}
+{"m":"i18n","f":"pickLocale","a":["",[5,null,"fr"]],"r":"fr","h":"0c2d60920f2ddc93"}
+{"m":"i18n","f":"pickLocale","a":["",["tr"]],"r":"tr","h":"0f4f912841248d77"}
+{"m":"i18n","f":"pickLocale","a":["zh-Hans",[]],"r":"zh-Hans","h":"138e947de258eb51"}
+{"m":"i18n","f":"pickLocale","a":["ZH-HANS",["en"]],"r":"en","h":"13d2b721c00ddebb"}
+{"m":"i18n","f":"pickLocale","a":["es",["fr"]],"r":"es","h":"222f418b35491493"}
+{"m":"i18n","f":"pickLocale","a":["",["ar-EG"]],"r":"ar","h":"2471735fd756efcb"}
+{"m":"i18n","f":"pickLocale","a":["pt-BR",["fr"]],"r":"pt-BR","h":"38e6fa9ddb96d5f8"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["fr-CA","de"]],"r":"fr","h":"3fe9955f4a4d2a75"}
+{"m":"i18n","f":"pickLocale","a":[null,"en"],"r":"en","h":"4082625f758d2475"}
+{"m":"i18n","f":"pickLocale","a":["",["xx","hi-IN"]],"r":"hi","h":"461ce3322cbd9255"}
+{"m":"i18n","f":"pickLocale","a":[null,["pt"]],"r":"pt-BR","h":"546e0231467eb431"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["pt"]],"r":"pt-BR","h":"58954723aa51ccd0"}
+{"m":"i18n","f":"pickLocale","a":["",["de"]],"r":"de","h":"5af4458381163f3c"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},{"$u":1}],"r":"en","h":"5e5c58278c60645e"}
+{"m":"i18n","f":"pickLocale","a":["xx",["fr-CA","en"]],"r":"fr","h":"5edb21db050366fe"}
+{"m":"i18n","f":"pickLocale","a":["es",[]],"r":"es","h":"64c5490179a065f2"}
+{"m":"i18n","f":"pickLocale","a":["es",["en-US"]],"r":"es","h":"6d8dd69c331564f3"}
+{"m":"i18n","f":"pickLocale","a":["",["ru-RU"]],"r":"ru","h":"7020d7d87902d7b1"}
+{"m":"i18n","f":"pickLocale","a":["EN",["es"]],"r":"es","h":"7b7bd11983961454"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},[5,"bn-BD"]],"r":"bn","h":"8db7ecea21b11a91"}
+{"m":"i18n","f":"pickLocale","a":["pt-BR",[]],"r":"pt-BR","h":"9b20f355b075c509"}
+{"m":"i18n","f":"pickLocale","a":["",["en-GB"]],"r":"en","h":"a42123aa1e9647e7"}
+{"m":"i18n","f":"pickLocale","a":["",["PT-br"]],"r":"pt-BR","h":"a75c0561296e602a"}
+{"m":"i18n","f":"pickLocale","a":["",["es-MX"]],"r":"es","h":"b3c5c4c06152aedd"}
+{"m":"i18n","f":"pickLocale","a":["",["it"]],"r":"en","h":"bd92f3c61f7848ee"}
+{"m":"i18n","f":"pickLocale","a":["",["ur-PK"]],"r":"ur","h":"c43222c05c33d0df"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["EN-us"]],"r":"en","h":"c93a1bad455fd02e"}
+{"m":"i18n","f":"pickLocale","a":["",["id"]],"r":"id","h":"c99ec2ef6d48a7ba"}
+{"m":"i18n","f":"pickLocale","a":["",["bn-BD"]],"r":"bn","h":"cdbec2f6073acb2a"}
+{"m":"i18n","f":"pickLocale","a":["",["pt-PT"]],"r":"pt-BR","h":"cdee43cb422491c1"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["zh-TW"]],"r":"zh-Hans","h":"cf9cebec901ebe14"}
+{"m":"i18n","f":"pickLocale","a":["",["zh-CN"]],"r":"zh-Hans","h":"dc163558c51cbaf9"}
+{"m":"i18n","f":"pickLocale","a":[{"$u":1},["zh-CN"]],"r":"zh-Hans","h":"dfa31a0509669ab6"}
+{"m":"i18n","f":"pickLocale","a":["",["zh"]],"r":"zh-Hans","h":"e35d280e3110f31b"}
+{"m":"i18n","f":"pickLocale","a":["xx",["es-MX","en"]],"r":"es","h":"ecdb920fced2237c"}
+{"m":"i18n","f":"pickLocale","a":["ar",["tr"]],"r":"ar","h":"f237537755e59f46"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.n":{"other":"{n} x"}},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.n"]},"h":"04be787d5b6042c5"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.n":"{count} files"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.n"]},"h":"0f101b2e8035dae7"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.confirm.because":"Asks first because {reason}."}],"r":{"catalog":{"ui.confirm.because":"Asks first because {reason}."},"dropped":[]},"h":"175615b4304ce0a5"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"18ec38774b5bc4d2"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.apps":"Apps","ui.appsAria":"Apps and permissions","ui.install":"⤓ Install","ui.installAria":"Install the app","ui.photo.addApp":"Add an app","ui.photo.app":"Which app is this from?","ui.screen":"Screen","ui.settingsAria":"Settings","ui.skip":"Skip to the ask box","ui.tab.camera":"Camera","ui.tab.phone":"Practice phone","ui.tab.photo":"Your screenshot"}],"r":{"catalog":{"ui.apps":"Apps","ui.appsAria":"Apps and permissions","ui.install":"⤓ Install","ui.installAria":"Install the app","ui.photo.addApp":"Add an app","ui.photo.app":"Which app is this from?","ui.screen":"Screen","ui.settingsAria":"Settings","ui.skip":"Skip to the ask box","ui.tab.camera":"Camera","ui.tab.phone":"Practice phone","ui.tab.photo":"Your screenshot"},"dropped":[]},"h":"22f3acee3ae9e8e1"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":"a‮b"}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"24ccb4487c76e8ad"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola {nombre}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"287e335abe2e5fd4"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"2dd005525a952d9f"}
+{"m":"i18n","f":"validateCatalog","a":[{}],"r":{"catalog":{},"dropped":[]},"h":"3837e8f63b38691b"}
+{"m":"i18n","f":"validateCatalog","a":[{"_meta":{"reviewed":true}}],"r":{"catalog":{},"dropped":[]},"h":"49b30c0ea0558e2a"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola\n{name}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"4e89f6deef64377a"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.c":{"other":"x"}},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.c"]},"h":"6bafd2e217599c96"}
+{"m":"i18n","f":"validateCatalog","a":[[]],"r":{"catalog":{},"dropped":["(not an object)"]},"h":"78b0db9ed32d0d5d"}
+{"m":"i18n","f":"validateCatalog","a":[null],"r":{"catalog":{},"dropped":["(not an object)"]},"h":"7bb2004540d26b70"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola ⁧{name}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"7d84bca12bb2bcd7"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":"Saltar"}],"r":{"catalog":{"ui.skip":"Saltar"},"dropped":[]},"h":"84783926ca146ef0"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola ‮{name}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"888b27d0a3a92daf"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":""}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"9177a9b94f414946"}
+{"m":"i18n","f":"validateCatalog","a":["nope",{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["(not an object)"]},"h":"9d47fa0790684edc"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.n":{"one":"{count} file"}},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.n"]},"h":"a0843b544f7a3fba"}
+{"m":"i18n","f":"validateCatalog","a":[null,{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["(not an object)"]},"h":"a0e83b12e607defb"}
+{"m":"i18n","f":"validateCatalog","a":["x"],"r":{"catalog":{},"dropped":["(not an object)"]},"h":"ac7a4503153da22a"}
+{"m":"i18n","f":"validateCatalog","a":[{"__proto__":{"polluted":true},"_meta":{"reviewed":false},"a.b":"Hola {name}","a.c":"x\u0001y","a.n":{"one":"{count} archivo","other":"{count} archivos"},"constructor":"x","extra.key":"not in English"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{"a.b":"Hola {name}","a.n":{"one":"{count} archivo","other":"{count} archivos"}},"dropped":["a.c","extra.key","__proto__","constructor"]},"h":"b3085904873a68ca"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":null},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"b46a1fda9802f501"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.confirm.because":"Asks first because {other}."}],"r":{"catalog":{},"dropped":["ui.confirm.because"]},"h":"c90d6714d9890cc9"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"Hola {name} {x}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"d0e14cb85bb809a9"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":5},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"d0f234f75dcd1b60"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx{name}"},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"d6e40f88d67add16"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":""},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"de7c99df1435427c"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":5}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"e4fd58b8c8be9e66"}
+{"m":"i18n","f":"validateCatalog","a":[{"zzz.unknown":"x"}],"r":{"catalog":{},"dropped":["zzz.unknown"]},"h":"e935027a38a2c482"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.confirm.because":"no params"}],"r":{"catalog":{},"dropped":["ui.confirm.because"]},"h":"f900f8bb81848c6c"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.n":{"other":"{count} x","several":"{count} y"}},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.n"]},"h":"faab0bee86f25391"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":{"one":"a","other":"b"}}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"fb92bf9376b0e049"}
+{"m":"i18n","f":"validateCatalog","a":[{"a.b":["Hola {name}"]},{"a.b":"Hello {name}","a.c":"Plain","a.n":{"one":"{count} file","other":"{count} files"}}],"r":{"catalog":{},"dropped":["a.b"]},"h":"fccb85b15428a5d7"}
+{"m":"i18n","f":"validateCatalog","a":[{"ui.skip":"bad\u0000char"}],"r":{"catalog":{},"dropped":["ui.skip"]},"h":"fcdf13ec6ed8568a"}

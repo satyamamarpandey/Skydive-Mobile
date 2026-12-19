@@ -1,0 +1,177 @@
+{
+  "lang": "fr",
+  "polite": [
+    "s'il vous plait",
+    "s'il te plait",
+    "svp",
+    "stp",
+    "peux tu",
+    "peux-tu",
+    "pouvez vous",
+    "pouvez-vous",
+    "dis"
+  ],
+  "politeEnd": [
+    "s'il vous plait",
+    "s'il te plait",
+    "svp",
+    "stp",
+    "merci"
+  ],
+  "tasky": [
+    "et",
+    "puis",
+    "ensuite",
+    "dans",
+    "sur",
+    "avec",
+    "pour",
+    "de",
+    "du",
+    "des",
+    "depuis",
+    "a",
+    "au",
+    "aux",
+    "apres",
+    "avant",
+    "jusqu",
+    "que",
+    "qui",
+    "si",
+    "mais",
+    "ou"
+  ],
+  "back": [
+    "retour",
+    "retourne",
+    "reviens",
+    "arriere",
+    "precedent",
+    "en arriere",
+    "reviens en arriere",
+    "retour arriere"
+  ],
+  "home": [
+    "accueil",
+    "ecran d'accueil",
+    "page d'accueil",
+    "va a l'accueil",
+    "retourne a l'accueil",
+    "retour a l'accueil",
+    "aller a l'accueil"
+  ],
+  "open": [
+    "ouvre",
+    "ouvrir",
+    "ouvrez",
+    "lance",
+    "lancer"
+  ],
+  "articles": [
+    "le",
+    "la",
+    "les",
+    "application",
+    "appli",
+    "app"
+  ],
+  "appWord": [
+    "app",
+    "appli",
+    "application"
+  ],
+  "goto": [
+    "va sur",
+    "aller sur"
+  ],
+  "gotoNot": [
+    "dormir",
+    "lit",
+    "travail",
+    "ecole"
+  ],
+  "type": [
+    "ecris",
+    "ecrire",
+    "tape",
+    "taper",
+    "saisis"
+  ],
+  "typeTask": [
+    "a",
+    "un message",
+    "une note",
+    "une reponse",
+    "un mail",
+    "un email"
+  ],
+  "press": [
+    "appuie sur",
+    "appuyez sur",
+    "appuie",
+    "appuyez",
+    "appuyer",
+    "presse"
+  ],
+  "scroll": {
+    "verbs": ["defile","defiler","faire defiler","fais defiler","scroll"],
+    "up": ["haut","en haut","vers le haut"],
+    "down": ["bas","en bas","vers le bas"],
+    "upVerbs": ["monte","monter","remonte"],
+    "downVerbs": ["descends","descendre","baisse"],
+    "little": ["un peu","legerement"],
+    "lot": ["beaucoup","a fond"],
+    "more": ["plus"],
+    "page": ["page","ecran"],
+    "determiners": ["une","un"],
+    "fillers": ["fois","vers","le","la"]
+  },
+  "again": [
+    "encore",
+    "encore une fois",
+    "recommence",
+    "continue",
+    "pareil"
+  ],
+  "more": [
+    "encore un peu",
+    "un peu plus"
+  ],
+  "clear": [
+    "efface",
+    "effacer",
+    "nettoie",
+    "nettoyer",
+    "efface les dessins",
+    "effacer les dessins",
+    "efface tout",
+    "efface l'ecran",
+    "efface les marques"
+  ],
+  "keys": {
+    "enter": ["entree","entrer","valider","enter"],
+    "back": ["retour"],
+    "home": ["accueil"],
+    "backspace": ["effacer","supprimer"],
+    "tab": ["tab","tabulation"],
+    "escape": ["echap","echappe","escape"],
+    "space": ["espace"],
+    "up": ["haut"],
+    "down": ["bas"],
+    "left": ["gauche"],
+    "right": ["droite"]
+  },
+  "numberWords": {
+    "1": ["un","une"],
+    "2": ["deux"],
+    "3": ["trois"],
+    "4": ["quatre"],
+    "5": ["cinq"],
+    "6": ["six"],
+    "7": ["sept"],
+    "8": ["huit"],
+    "9": ["neuf"],
+    "10": ["dix"]
+  }
+}

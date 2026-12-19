@@ -1,0 +1,177 @@
+{"m":"routines","f":"cleanRoutine","a":[{"name":"","task":"t"}],"r":null,"h":"2c2e7a5dd7b439a4"}
+{"m":"routines","f":"cleanRoutine","a":[{}],"r":null,"h":"2fcfb11edb87b672"}
+{"m":"routines","f":"cleanRoutine","a":[null],"r":null,"h":"375b9821ed85e580"}
+{"m":"routines","f":"cleanRoutine","a":[{"id":5,"mode":"dry-run","name":"n","task":"t"}],"r":{"id":null,"mode":"dry-run","name":"n","task":"t"},"h":"3cdaa44911ec8669"}
+{"m":"routines","f":"cleanRoutine","a":[{"name":"n","task":""}],"r":null,"h":"7a8240f3c0173e69"}
+{"m":"routines","f":"cleanRoutine","a":[{"id":"BAD ID","mode":"x","name":"n","task":"t"}],"r":{"id":null,"mode":"drive","name":"n","task":"t"},"h":"809a952a2998fdd6"}
+{"m":"routines","f":"cleanRoutine","a":[[]],"r":null,"h":"86f5bbd6909a04ff"}
+{"m":"routines","f":"cleanRoutine","a":[{"id":"a1b2c3d4e5","name":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","task":"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"}],"r":{"id":"a1b2c3d4e5","mode":"drive","name":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","task":"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"},"h":"8bb1f8d719b64504"}
+{"m":"routines","f":"cleanRoutine","a":[5],"r":null,"h":"902ffc40e173784f"}
+{"m":"routines","f":"cleanRoutine","a":[{"name":"n","task":"t"}],"r":{"id":null,"mode":"drive","name":"n","task":"t"},"h":"bb5e926124f56c0d"}
+{"m":"routines","f":"cleanRoutine","a":[{"id":"abc123","mode":"guide","name":"Morning","task":"open weather"}],"r":{"id":"abc123","mode":"guide","name":"Morning","task":"open weather"},"h":"dcfa7b2a1422591e"}
+{"m":"routines","f":"cleanText","a":["ة",40],"r":"ة","h":"04ece2a1a9cd5914"}
+{"m":"routines","f":"cleanText","a":["ab",40],"r":"a b","h":"0576aa41b40448c3"}
+{"m":"routines","f":"cleanText","a":["㈱",40],"r":"㈱","h":"068518d4b4c23b1f"}
+{"m":"routines","f":"cleanText","a":["Å",40],"r":"Å","h":"08032907eccb5928"}
+{"m":"routines","f":"cleanText","a":["a‍b",40],"r":"a‍b","h":"0bcf2d08222c07ad"}
+{"m":"routines","f":"cleanText","a":["é送😀",40],"r":"é送😀","h":"12b70601c79dfde5"}
+{"m":"routines","f":"cleanText","a":["Straße",40],"r":"Straße","h":"13bbed6f2141f125"}
+{"m":"routines","f":"cleanText","a":["اً",40],"r":"اً","h":"1516233beaa9f5dc"}
+{"m":"routines","f":"cleanText","a":[" ",40],"r":"","h":"16c227ec69a730be"}
+{"m":"routines","f":"cleanText","a":["ㅤ",40],"r":"ㅤ","h":"17cc302ada8bc130"}
+{"m":"routines","f":"cleanText","a":["ISPARTA",40],"r":"ISPARTA","h":"17ec24f94137d063"}
+{"m":"routines","f":"cleanText","a":["①",40],"r":"①","h":"181f77d7afba9b80"}
+{"m":"routines","f":"cleanText","a":["ँ",40],"r":"ँ","h":"18efd12655aa47dc"}
+{"m":"routines","f":"cleanText","a":["می‌خواهم",40],"r":"می‌خواهم","h":"19a490b16a5bc261"}
+{"m":"routines","f":"cleanText","a":["a\r\nb",40],"r":"a b","h":"1a50b309e83e520f"}
+{"m":"routines","f":"cleanText","a":["⁦abc⁩",40],"r":"abc","h":"1b60b9c8ecc31ef8"}
+{"m":"routines","f":"cleanText","a":["ی",40],"r":"ی","h":"1bd19dde0fcbb74a"}
+{"m":"routines","f":"cleanText","a":["",40],"r":"","h":"1d9a8201a759b6b0"}
+{"m":"routines","f":"cleanText","a":["1́",40],"r":"1́","h":"217b26155d1ce67e"}
+{"m":"routines","f":"cleanText","a":[" x y",40],"r":"x y","h":"221d90d5dca4aead"}
+{"m":"routines","f":"cleanText","a":["한 글",40],"r":"한 글","h":"25e12673980c5511"}
+{"m":"routines","f":"cleanText","a":["ﬃ",40],"r":"ﬃ","h":"2632de2169448fe9"}
+{"m":"routines","f":"cleanText","a":["@́",40],"r":"@́","h":"2734942a599936e3"}
+{"m":"routines","f":"cleanText","a":["󠁁󠁂",40],"r":"","h":"2751f6d9b0177b4c"}
+{"m":"routines","f":"cleanText","a":["℃",40],"r":"℃","h":"27fc574123d3ddfe"}
+{"m":"routines","f":"cleanText","a":["ılık",40],"r":"ılık","h":"2ae09c54a7df09c7"}
+{"m":"routines","f":"cleanText","a":["s-e-n-d",40],"r":"s-e-n-d","h":"2b1deec75b55009f"}
+{"m":"routines","f":"cleanText","a":["日́",40],"r":"日́","h":"2ddbb34414d06a63"}
+{"m":"routines","f":"cleanText","a":["\ude00",40],"r":"\ude00","h":"2e01d5f44cc02338"}
+{"m":"routines","f":"cleanText","a":[null,300],"r":"","h":"31834c2f5749950c"}
+{"m":"routines","f":"cleanText","a":["\ud83d",40],"r":"\ud83d","h":"36679dbf70d44977"}
+{"m":"routines","f":"cleanText","a":["Ａｂｃ",40],"r":"Ａｂｃ","h":"36d34b63bb7023c8"}
+{"m":"routines","f":"cleanText","a":["ｓｅｎｄ",40],"r":"ｓｅｎｄ","h":"376431eb9c167eb2"}
+{"m":"routines","f":"cleanText","a":["发  送",40],"r":"发 送","h":"38b8d3d1946f1a3f"}
+{"m":"routines","f":"cleanText","a":[" a ",40],"r":"a","h":"39f66d037ed8abf2"}
+{"m":"routines","f":"cleanText","a":["İstanbul",40],"r":"İstanbul","h":"3d5cf4ecf2395856"}
+{"m":"routines","f":"cleanText","a":["joiner‍kept",300],"r":"joiner‍kept","h":"3f1af90d79b86caf"}
+{"m":"routines","f":"cleanText","a":["Dеlete",40],"r":"Dеlete","h":"3f42cd3694ade490"}
+{"m":"routines","f":"cleanText","a":["́",40],"r":"́","h":"41341032b98e45d5"}
+{"m":"routines","f":"cleanText","a":["مَرْحَبًا",40],"r":"مَرْحَبًا","h":"419059bc28faca49"}
+{"m":"routines","f":"cleanText","a":["sеnd",40],"r":"sеnd","h":"4318417ac78af5a0"}
+{"m":"routines","f":"cleanText","a":["s e n d",40],"r":"s e n d","h":"4523346a3891d97c"}
+{"m":"routines","f":"cleanText","a":[{"$u":1},300],"r":"","h":"45c668c5eddefd08"}
+{"m":"routines","f":"cleanText","a":["a😀b",40],"r":"a😀b","h":"472a8bfedc268567"}
+{"m":"routines","f":"cleanText","a":["s.e.n.d",40],"r":"s.e.n.d","h":"486a6f9701c767e1"}
+{"m":"routines","f":"cleanText","a":["送 信",40],"r":"送 信","h":"48c7031dd9261bae"}
+{"m":"routines","f":"cleanText","a":["हिंदी",40],"r":"हिंदी","h":"49bea7332e10b703"}
+{"m":"routines","f":"cleanText","a":["１２３",40],"r":"１２３","h":"4a25f65dd1e9368f"}
+{"m":"routines","f":"cleanText","a":["ｾﾝﾄﾞ",40],"r":"ｾﾝﾄﾞ","h":"4d6d551e8705eb0f"}
+{"m":"routines","f":"cleanText","a":["؜abc",40],"r":"abc","h":"4f3882a62e2ba7b7"}
+{"m":"routines","f":"cleanText","a":["‮evil",40],"r":"evil","h":"4f57d76628568c37"}
+{"m":"routines","f":"cleanText","a":[5,40],"r":"5","h":"4fc34447ac499698"}
+{"m":"routines","f":"cleanText","a":["x\ud83dy",40],"r":"x\ud83dy","h":"50124bc6645f48dd"}
+{"m":"routines","f":"cleanText","a":["क्‍ष",40],"r":"क्‍ष","h":"503edef65739b1ff"}
+{"m":"routines","f":"cleanText","a":["󰀀",40],"r":"󰀀","h":"51a1cbf209de668d"}
+{"m":"routines","f":"cleanText","a":["U S A",40],"r":"U S A","h":"51eb3778c6ddddfc"}
+{"m":"routines","f":"cleanText","a":["ﾊﾟｽﾜｰﾄﾞ",40],"r":"ﾊﾟｽﾜｰﾄﾞ","h":"52de4068256aca52"}
+{"m":"routines","f":"cleanText","a":["Удaлить",40],"r":"Удaлить","h":"570c08c4c164054c"}
+{"m":"routines","f":"cleanText","a":["क़",40],"r":"क़","h":"57554db703571b0f"}
+{"m":"routines","f":"cleanText","a":["ـــ",40],"r":"ـــ","h":"57f4754ec5ab0e68"}
+{"m":"routines","f":"cleanText","a":["বাংলা",40],"r":"বাংলা","h":"5cf7a19116d18b4e"}
+{"m":"routines","f":"cleanText","a":["ى",40],"r":"ى","h":"5d46002cbac6e071"}
+{"m":"routines","f":"cleanText","a":["a​b‮c\u0000d\ne⁦f",50],"r":"a b c d e f","h":"5e4a545e1150d83a"}
+{"m":"routines","f":"cleanText","a":["ǆ",40],"r":"ǆ","h":"5f0d483dd3549529"}
+{"m":"routines","f":"cleanText","a":["ہ",40],"r":"ہ","h":"601ac8f78d7b2b89"}
+{"m":"routines","f":"cleanText","a":[null,40],"r":"","h":"6091cc71fbaf8648"}
+{"m":"routines","f":"cleanText","a":["a‌b",40],"r":"a‌b","h":"60f6a01211f816bd"}
+{"m":"routines","f":"cleanText","a":["نمی‌روم",50],"r":"نمی‌روم","h":"6199d33b75f10ca7"}
+{"m":"routines","f":"cleanText","a":["Ǆ",40],"r":"Ǆ","h":"62d65f70283d480d"}
+{"m":"routines","f":"cleanText","a":["ﬁle",40],"r":"ﬁle","h":"63b53be5e124fa15"}
+{"m":"routines","f":"cleanText","a":["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",40],"r":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","h":"641a7b6b0059fcfd"}
+{"m":"routines","f":"cleanText","a":["‭abc",40],"r":"abc","h":"64f0785f39ac5135"}
+{"m":"routines","f":"cleanText","a":["发 送",40],"r":"发 送","h":"64f6b12c80a15901"}
+{"m":"routines","f":"cleanText","a":["áb",40],"r":"áb","h":"65e3268751c18e82"}
+{"m":"routines","f":"cleanText","a":["﻿abc",40],"r":"abc","h":"65f9a4c4e4e1544e"}
+{"m":"routines","f":"cleanText","a":["Delete",40],"r":"Delete","h":"69295532af260c54"}
+{"m":"routines","f":"cleanText","a":["😀",40],"r":"😀","h":"6a6c4c878b4d9a1b"}
+{"m":"routines","f":"cleanText","a":["ß",40],"r":"ß","h":"701d0fa22ecb1348"}
+{"m":"routines","f":"cleanText","a":["я́",40],"r":"я́","h":"706590237900ab6a"}
+{"m":"routines","f":"cleanText","a":["1 2 3",40],"r":"1 2 3","h":"7357bfc9ba2f208e"}
+{"m":"routines","f":"cleanText","a":["1a",40],"r":"1a","h":"749b522a7b7c7582"}
+{"m":"routines","f":"cleanText","a":["é̂",40],"r":"é̂","h":"7538d022a94b416a"}
+{"m":"routines","f":"cleanText","a":["ab",40],"r":"a b","h":"77bb620d63d27478"}
+{"m":"routines","f":"cleanText","a":["a1",40],"r":"a1","h":"77effbfef1f9b423"}
+{"m":"routines","f":"cleanText","a":["a󠄀b",40],"r":"a󠄀b","h":"786042f302e0a631"}
+{"m":"routines","f":"cleanText","a":["a­b",40],"r":"a­b","h":"7920cb7d7a91f811"}
+{"m":"routines","f":"cleanText","a":["‮abc",40],"r":"abc","h":"7a0352d11568a586"}
+{"m":"routines","f":"cleanText","a":["a\u0000b",40],"r":"a b","h":"7a1b47c1f7b1e928"}
+{"m":"routines","f":"cleanText","a":["ارسل",40],"r":"ارسل","h":"7a4cc9d4b080cfd5"}
+{"m":"routines","f":"cleanText","a":["Σίσυφος",40],"r":"Σίσυφος","h":"7b09cb00396d08fd"}
+{"m":"routines","f":"cleanText","a":["№",40],"r":"№","h":"7b40b4ae09e44a6c"}
+{"m":"routines","f":"cleanText","a":["a\u0007b",40],"r":"a b","h":"8085df2a6f208928"}
+{"m":"routines","f":"cleanText","a":["  a   b ",40],"r":"a b","h":"83b39201a0a92e61"}
+{"m":"routines","f":"cleanText","a":["삭제",40],"r":"삭제","h":"845af6c3ff539e1a"}
+{"m":"routines","f":"cleanText","a":["a️b",40],"r":"a️b","h":"847bfed0585bb035"}
+{"m":"routines","f":"cleanText","a":["a\tb",40],"r":"a b","h":"8523312023fed22c"}
+{"m":"routines","f":"cleanText","a":["U.S.",40],"r":"U.S.","h":"85675b364187233e"}
+{"m":"routines","f":"cleanText","a":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",40],"r":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","h":"856a784c76776aa5"}
+{"m":"routines","f":"cleanText","a":["  a   b ",300],"r":"a b","h":"8c2fb064bf090a08"}
+{"m":"routines","f":"cleanText","a":["a\nb",40],"r":"a b","h":"8d713d82aef3b737"}
+{"m":"routines","f":"cleanText","a":["Å",40],"r":"Å","h":"9126419cac0663ce"}
+{"m":"routines","f":"cleanText","a":["a󠁁b",40],"r":"a b","h":"935a06f644155ffe"}
+{"m":"routines","f":"cleanText","a":["اردو",40],"r":"اردو","h":"9457bf182ae67c7c"}
+{"m":"routines","f":"cleanText","a":["٣٤٥",40],"r":"٣٤٥","h":"947a41900717db17"}
+{"m":"routines","f":"cleanText","a":["p4ssw0rd",40],"r":"p4ssw0rd","h":"95b73bb4ecdffbbf"}
+{"m":"routines","f":"cleanText","a":["Привет",40],"r":"Привет","h":"97c2775d9c4ba618"}
+{"m":"routines","f":"cleanText","a":["a󠁁b",300],"r":"a b","h":"98a56df6c3fc5860"}
+{"m":"routines","f":"cleanText","a":["ΣΑΣ",40],"r":"ΣΑΣ","h":"98e68fb53bc29146"}
+{"m":"routines","f":"cleanText","a":["l0g1n",40],"r":"l0g1n","h":"99acdddfbedd3260"}
+{"m":"routines","f":"cleanText","a":["ПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПриветПривет",40],"r":"ПриветПриветПриветПриветПриветПриветПрив","h":"9a89f7ed3c9b2e28"}
+{"m":"routines","f":"cleanText","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",300],"r":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","h":"9af5eb4f2e3f0605"}
+{"m":"routines","f":"cleanText","a":[5,300],"r":"5","h":"9bd0477cdaae3fda"}
+{"m":"routines","f":"cleanText","a":["ログ イン",40],"r":"ログ イン","h":"9cdf2ee744fb3713"}
+{"m":"routines","f":"cleanText","a":["ſend",40],"r":"ſend","h":"9e57e0b2c200bfff"}
+{"m":"routines","f":"cleanText","a":["⠀",40],"r":"⠀","h":"a1a45bc083d3be48"}
+{"m":"routines","f":"cleanText","a":["ᅟ",40],"r":"ᅟ","h":"a32f67ef837dd039"}
+{"m":"routines","f":"cleanText","a":["é送😀",300],"r":"é送😀","h":"a33d125d6914422c"}
+{"m":"routines","f":"cleanText","a":["sil",40],"r":"sil","h":"a41485f409dbe3da"}
+{"m":"routines","f":"cleanText","a":["x y z",40],"r":"x y z","h":"af472db5401735fb"}
+{"m":"routines","f":"cleanText","a":["¼",40],"r":"¼","h":"aff766b9268146a7"}
+{"m":"routines","f":"cleanText","a":["🏳️‍🌈",40],"r":"🏳️‍🌈","h":"b01f9c61083c9f65"}
+{"m":"routines","f":"cleanText","a":["a　b",40],"r":"a b","h":"b3502f6d9948f3b9"}
+{"m":"routines","f":"cleanText","a":["‮evil",300],"r":"evil","h":"b4af0dd917937dfe"}
+{"m":"routines","f":"cleanText","a":["",40],"r":"","h":"b4f5ed6942cf2f81"}
+{"m":"routines","f":"cleanText","a":["раy",40],"r":"раy","h":"b67fbb3e00815524"}
+{"m":"routines","f":"cleanText","a":["  a   b  ",40],"r":"a b","h":"bab1fa366d704d9f"}
+{"m":"routines","f":"cleanText","a":["a\u0000b",300],"r":"a b","h":"bb56b3f9c48b66a4"}
+{"m":"routines","f":"cleanText","a":["x󠀠y",40],"r":"x y","h":"be2ec4b8981ca830"}
+{"m":"routines","f":"cleanText","a":["joiner‍kept",40],"r":"joiner‍kept","h":"bee8b8996fb4bede"}
+{"m":"routines","f":"cleanText","a":["ñ",40],"r":"ñ","h":"c040eb3748efe7d4"}
+{"m":"routines","f":"cleanText","a":["ά",40],"r":"ά","h":"c22013377e141d7c"}
+{"m":"routines","f":"cleanText","a":["إرسال",40],"r":"إرسال","h":"c4e786e62623cfab"}
+{"m":"routines","f":"cleanText","a":["é",40],"r":"é","h":"c556993c40d0eeef"}
+{"m":"routines","f":"cleanText","a":["ﾠ",40],"r":"ﾠ","h":"c6809868909af095"}
+{"m":"routines","f":"cleanText","a":[{"$u":1},40],"r":"","h":"c79130cfa6c45400"}
+{"m":"routines","f":"cleanText","a":["ＳＥＮＤ",40],"r":"ＳＥＮＤ","h":"c82822925709a201"}
+{"m":"routines","f":"cleanText","a":["أرسل",40],"r":"أرسل","h":"c8c0f31987c4b80e"}
+{"m":"routines","f":"cleanText","a":["👨‍👩‍👧",40],"r":"👨‍👩‍👧","h":"ca43c9970e236228"}
+{"m":"routines","f":"cleanText","a":["a︀b",40],"r":"a︀b","h":"cb659f50f827c810"}
+{"m":"routines","f":"cleanText","a":["a​b",300],"r":"a b","h":"d37914d489a78560"}
+{"m":"routines","f":"cleanText","a":["ẞ",40],"r":"ẞ","h":"d63bf6a0a0022212"}
+{"m":"routines","f":"cleanText","a":["😀‍",40],"r":"😀‍","h":"d73bd29187314f0f"}
+{"m":"routines","f":"cleanText","a":["\u0000a",40],"r":"a","h":"d7948521100113b4"}
+{"m":"routines","f":"cleanText","a":["ک",40],"r":"ک","h":"d837256aec4e13d8"}
+{"m":"routines","f":"cleanText","a":["‪abc‬",40],"r":"abc","h":"da279a3c9f91713e"}
+{"m":"routines","f":"cleanText","a":["اِرْسَال",40],"r":"اِرْسَال","h":"dcca26482c571db7"}
+{"m":"routines","f":"cleanText","a":["SİL",40],"r":"SİL","h":"dd2d058395ea92bf"}
+{"m":"routines","f":"cleanText","a":["آ",40],"r":"آ","h":"e05242c848a4fcb0"}
+{"m":"routines","f":"cleanText","a":["‎abc‏",40],"r":"abc","h":"e07d392d4dc25b68"}
+{"m":"routines","f":"cleanText","a":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",40],"r":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","h":"e1523be00f67fa06"}
+{"m":"routines","f":"cleanText","a":["१२३",40],"r":"१२३","h":"e420e19e5302dbf6"}
+{"m":"routines","f":"cleanText","a":["²",40],"r":"²","h":"e6048af99ee127e7"}
+{"m":"routines","f":"cleanText","a":["a b",40],"r":"a b","h":"e7dc8c9b0cb7d42c"}
+{"m":"routines","f":"cleanText","a":["",300],"r":"","h":"ee0e56a2aacafa5b"}
+{"m":"routines","f":"cleanText","a":["tab\tnew\nline",40],"r":"tab new line","h":"eea64358252b8b46"}
+{"m":"routines","f":"cleanText","a":["ς",40],"r":"ς","h":"f02452265203437b"}
+{"m":"routines","f":"cleanText","a":["👍🏽",40],"r":"👍🏽","h":"f031737ff7e78dc1"}
+{"m":"routines","f":"cleanText","a":["ऑ",40],"r":"ऑ","h":"f067f24f1cb9b4c2"}
+{"m":"routines","f":"cleanText","a":["a​b",40],"r":"a b","h":"f5865c50515345f2"}
+{"m":"routines","f":"cleanText","a":["$end",40],"r":"$end","h":"f781ae172662218c"}
+{"m":"routines","f":"cleanText","a":["pаy",40],"r":"pаy","h":"f7ddae96e08716a7"}
+{"m":"routines","f":"cleanText","a":["é",40],"r":"é","h":"f7e2ca94d43db05e"}
+{"m":"routines","f":"cleanText","a":["@pp",40],"r":"@pp","h":"f942f5c691ae910e"}
+{"m":"routines","f":"cleanText","a":["a b",40],"r":"a b","h":"f9da34251d7c450e"}
+{"m":"routines","f":"cleanText","a":["STRASSE",40],"r":"STRASSE","h":"fb5eba9095bfe739"}
+{"m":"routines","f":"cleanText","a":["tab\tnew\nline",300],"r":"tab new line","h":"ff20cf85fb853dd6"}

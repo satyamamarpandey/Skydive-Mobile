@@ -1,0 +1,62 @@
+name: Android
+
+# Builds and tests the native Android app (docs/NATIVE-APPS-SPEC.md 12.1). No emulator: JVM and Robolectric tests only.
+# The Gradle wrapper is pinned (distributionSha256Sum), every dependency is checked against
+# android/gradle/verification-metadata.xml, and `verifyDeps` compares the release classpaths with android/gradle/allowed-deps.txt.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'shared/data/**'
+      - 'shared/golden/**'
+      - 'scripts/native/**'
+      - 'js/**'
+      - 'locales/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'shared/data/**'
+      - 'shared/golden/**'
+      - 'scripts/native/**'
+      - 'js/**'
+      - 'locales/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: ${{ github.workspace }}/.android-sdk
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: The shared data and the golden files are current (no npm install is needed)
+        run: |
+          node scripts/native/export-shared.mjs --check
+          node scripts/native/export-golden.mjs --check
+          node --test tests/unit/native-fresh.test.mjs
+      - name: JDK 21 (preinstalled on the runner)
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Android SDK (platform 37.2, build-tools 37.0.0)
+        run: scripts/native/android-sdk.sh
+      - name: Build, unit tests of both flavors, lint, dependency allowlist
+        working-directory: android
+        run: ./gradlew build
+      - name: The build also works offline after one online run
+        working-directory: android
+        run: ./gradlew clean build --offline

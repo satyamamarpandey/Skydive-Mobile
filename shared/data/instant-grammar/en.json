@@ -1,0 +1,144 @@
+{
+  "lang": "en",
+  "polite": [
+    "please",
+    "can you",
+    "could you"
+  ],
+  "politeNamed": [
+    "hey"
+  ],
+  "politeEnd": [
+    "please"
+  ],
+  "tasky": [
+    "and",
+    "then",
+    "in",
+    "into",
+    "on",
+    "onto",
+    "to",
+    "with",
+    "for",
+    "from",
+    "at",
+    "about",
+    "after",
+    "before",
+    "until",
+    "so",
+    "that",
+    "which",
+    "if"
+  ],
+  "back": [
+    "back",
+    "go back"
+  ],
+  "home": [
+    "home",
+    "go home",
+    "home screen",
+    "go home screen"
+  ],
+  "open": [
+    "open",
+    "launch"
+  ],
+  "articles": [
+    "the"
+  ],
+  "appWord": [
+    "app"
+  ],
+  "goto": [
+    "go to"
+  ],
+  "gotoNot": [
+    "sleep",
+    "bed",
+    "work",
+    "school"
+  ],
+  "type": [
+    "type"
+  ],
+  "typeTask": [
+    "a reply",
+    "an reply",
+    "the reply",
+    "my reply",
+    "a message",
+    "the message",
+    "my message",
+    "a note",
+    "the note",
+    "my note",
+    "an email",
+    "the email",
+    "my email",
+    "a email"
+  ],
+  "press": [
+    "press"
+  ],
+  "scroll": {
+    "verbs": ["scroll"],
+    "pageVerbs": ["scroll","go"],
+    "up": ["up"],
+    "down": ["down"],
+    "little": ["a bit","a little","a little bit"],
+    "lot": ["a lot"],
+    "more": ["more"],
+    "page": ["page","screen"],
+    "determiners": ["a","one"],
+    "fillers": ["by","times","notches","steps","lines"]
+  },
+  "again": [
+    "again",
+    "more",
+    "keep going"
+  ],
+  "more": [
+    "a little more"
+  ],
+  "clear": [
+    "clear",
+    "erase",
+    "clear drawings",
+    "clear drawing",
+    "clear the drawings",
+    "clear the drawing",
+    "clear screen",
+    "clear the screen",
+    "clear marks",
+    "clear mark",
+    "clear the marks",
+    "clear the mark",
+    "erase drawings",
+    "erase drawing",
+    "erase the drawings",
+    "erase the drawing",
+    "erase screen",
+    "erase the screen",
+    "erase marks",
+    "erase mark",
+    "erase the marks",
+    "erase the mark"
+  ],
+  "keys": {
+    "enter": ["enter","return","go","submit","search"],
+    "back": ["back"],
+    "home": ["home"],
+    "backspace": ["backspace","del","delete"],
+    "tab": ["tab"],
+    "escape": ["escape","esc"],
+    "space": ["space"],
+    "up": ["up","arrowup"],
+    "down": ["down","arrowdown"],
+    "left": ["left","arrowleft"],
+    "right": ["right","arrowright"]
+  },
+  "numberWords": {}
+}

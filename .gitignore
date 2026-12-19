@@ -3,3 +3,18 @@ node_modules/
 *.log
 test-results/
 dist/
+
+# Native apps (docs/NATIVE-APPS-SPEC.md): build outputs and local machine files stay out of git
+android/build/
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/*.iml
+android/.idea/
+android/captures/
+android/**/.cxx/
+*.keystore
+*.jks
+# the golden recorder's scratch probe (scripts/native, tests/unit/native-fresh.test.mjs)
+tests/fixtures/.native-hook-probe.mjs

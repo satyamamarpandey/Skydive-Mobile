@@ -1,0 +1,112 @@
+package dev.updraft.android
+
+import dev.updraft.android.ManifestSupport.attr
+import dev.updraft.android.ManifestSupport.children
+import dev.updraft.android.ManifestSupport.elements
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * docs/NATIVE-APPS-SPEC.md 3.3: the merged manifest of the variant under test is compared with the list in the spec.
+ * A permission, an exported component or a provider that appears (from this app or from a library) fails here.
+ */
+class ManifestSurfaceTest {
+    private val doc = ManifestSupport.merged()
+
+    private val specPermissions = setOf(
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.VIBRATE",
+    )
+
+    @Test
+    fun permissionsAreExactlyTheListOfSpec33() {
+        val declared = doc.elements("uses-permission").mapNotNull { it.attr("name") }
+        assertEquals("a permission was added or removed (also check library manifests): $declared", specPermissions, declared.toSet())
+        assertEquals("a permission is requested twice", declared.size, declared.toSet().size)
+        assertTrue("no permission may be declared with uses-permission-sdk-23", doc.elements("uses-permission-sdk-23").isEmpty())
+    }
+
+    @Test
+    fun theDeniedPermissionsAreAbsent() {
+        val denied = listOf(
+            "SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "RECEIVE_BOOT_COMPLETED", "BLUETOOTH", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN",
+            "READ_CONTACTS", "WRITE_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE",
+            "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_PHONE_STATE", "CALL_PHONE", "READ_SMS", "SEND_SMS",
+            "READ_CALL_LOG", "CAMERA", "BIND_DEVICE_ADMIN", "REQUEST_INSTALL_PACKAGES", "WAKE_LOCK", "ACCESS_NETWORK_STATE",
+        ).map { "android.permission.$it" }
+        val declared = doc.elements("uses-permission").mapNotNull { it.attr("name") }.toSet()
+        denied.forEach { assertFalse("$it must not be declared", it in declared) }
+    }
+
+    @Test
+    fun onlyTheThreeComponentsOfSpec33AreExported() {
+        val components = listOf("activity", "activity-alias", "service", "receiver", "provider").flatMap { doc.elements(it) }
+        val exported = components.filter { it.attr("exported") == "true" }.map { it.attr("name") }.toSet()
+        assertEquals(
+            setOf("dev.updraft.android.MainActivity", "dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService"),
+            exported,
+        )
+        assertTrue("every component states exported explicitly", components.all { it.attr("exported") != null })
+    }
+
+    @Test
+    fun theServicesAreProtectedByTheirSystemPermissions() {
+        val services = doc.elements("service").associateBy { it.attr("name") }
+        assertEquals(setOf("dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService"), services.keys)
+        assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", services.getValue("dev.updraft.android.UpdraftAccessibilityService").attr("permission"))
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", services.getValue("dev.updraft.android.UpdraftTileService").attr("permission"))
+    }
+
+    @Test
+    fun noProviderNoReceiverNoDeepLink() {
+        assertTrue("no content provider before the FileProvider of A12", doc.elements("provider").isEmpty())
+        assertTrue("no broadcast receiver", doc.elements("receiver").isEmpty())
+        assertTrue("no deep link, no custom scheme, no app link: an intent filter has no <data>", doc.elements("data").isEmpty())
+        val actions = doc.elements("intent-filter").flatMap { it.children("action") }.mapNotNull { it.attr("name") }.toSet()
+        assertEquals(
+            setOf("android.intent.action.MAIN", "android.accessibilityservice.AccessibilityService", "android.service.quicksettings.action.QS_TILE"),
+            actions,
+        )
+    }
+
+    @Test
+    fun applicationFlagsAreStrict() {
+        val app = doc.elements("application").single()
+        assertEquals("false", app.attr("allowBackup"))
+        assertEquals("false", app.attr("usesCleartextTraffic"))
+        assertEquals("@xml/data_extraction_rules", app.attr("dataExtractionRules"))
+        assertEquals("@xml/network_security_config", app.attr("networkSecurityConfig"))
+        // The merged manifest of a debug variant carries debuggable=true from the build; the source manifest must not.
+        assertTrue("the source manifest does not set debuggable", !java.io.File("src/main/AndroidManifest.xml").readText().contains("debuggable"))
+        assertEquals("supportsRtl", "true", app.attr("supportsRtl"))
+    }
+
+    @Test
+    fun queriesAreTheLauncherAndHomeLookupsOnly() {
+        val queries = doc.elements("queries")
+        assertEquals(1, queries.size)
+        assertTrue("no <package> or <provider> query", queries.single().children("package").isEmpty() && queries.single().children("provider").isEmpty())
+        val intents = queries.single().children("intent").map { i ->
+            i.children("action").map { it.attr("name") }.single() to i.children("category").map { it.attr("name") }.single()
+        }.toSet()
+        assertEquals(
+            setOf("android.intent.action.MAIN" to "android.intent.category.LAUNCHER", "android.intent.action.MAIN" to "android.intent.category.HOME"),
+            intents,
+        )
+    }
+
+    @Test
+    fun theSdkLevelsAreTheOnesOfSpec12() {
+        val sdk = doc.elements("uses-sdk").single()
+        assertEquals("31", sdk.attr("minSdkVersion"))
+        assertEquals("37", sdk.attr("targetSdkVersion"))
+    }
+}

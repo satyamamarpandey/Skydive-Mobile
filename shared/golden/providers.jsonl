@@ -1,0 +1,272 @@
+{"m":"providers","f":"egress","a":["openai",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to api.openai.com. Your key is kept in this browser only and sent only to api.openai.com.","h":"02f3b9c5201a371e"}
+{"m":"providers","f":"egress","a":["openai","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to api.openai.com. Your key is kept in this browser only and sent only to api.openai.com.","h":"03bc16d8f9f6db7f"}
+{"m":"providers","f":"egress","a":["openrouter","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"05efd0b84fcade0c"}
+{"m":"providers","f":"egress","a":["gemini","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"0b8c6f8cfec76834"}
+{"m":"providers","f":"egress","a":["openai","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"1c6d59c265322e27"}
+{"m":"providers","f":"egress","a":["gemini","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to generativelanguage.googleapis.com. Your key is kept in this browser only and sent only to generativelanguage.googleapis.com.","h":"1ce5c4d6da89e157"}
+{"m":"providers","f":"egress","a":["openrouter","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to openrouter.ai. Your key is kept in this browser only and sent only to openrouter.ai.","h":"1e50162731e5b163"}
+{"m":"providers","f":"egress","a":["nano","https://x.test/v1",{"camera":true}],"r":"Nothing leaves this device: Chrome's built-in model runs here.","h":"26551803371c43ca"}
+{"m":"providers","f":"egress","a":["ollama","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to localhost:11434. Your key is kept in this browser only and sent only to localhost:11434.","h":"31a63cf73a340b03"}
+{"m":"providers","f":"egress","a":["zzz","https://x.test/v1"],"r":"Nothing leaves this device: the demo model runs here.","h":"476ecb42d080aea8"}
+{"m":"providers","f":"egress","a":["ollama",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to localhost:11434. Your key is kept in this browser only and sent only to localhost:11434.","h":"49d73c7ce9c3ff9e"}
+{"m":"providers","f":"egress","a":["anthropic",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to api.anthropic.com. Your key is kept in this browser only and sent only to api.anthropic.com.","h":"57bf6f97aee8bb41"}
+{"m":"providers","f":"egress","a":["custom","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"5bd179a72fee1cd4"}
+{"m":"providers","f":"egress","a":["openrouter",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to openrouter.ai. Your key is kept in this browser only and sent only to openrouter.ai.","h":"62b2115db167f8d4"}
+{"m":"providers","f":"egress","a":["demo","https://x.test/v1",{"camera":true}],"r":"Nothing leaves this device: the demo model runs here.","h":"6a79390af6d87395"}
+{"m":"providers","f":"egress","a":["nano","https://x.test/v1"],"r":"Nothing leaves this device: Chrome's built-in model runs here.","h":"701213839c6996af"}
+{"m":"providers","f":"egress","a":["gemini","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"790419d69302eb7a"}
+{"m":"providers","f":"egress","a":["nano","",{"camera":true}],"r":"Nothing leaves this device: Chrome's built-in model runs here.","h":"7c93a8b060ead602"}
+{"m":"providers","f":"egress","a":["openrouter","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"8ba7b699824e9452"}
+{"m":"providers","f":"egress","a":["zzz","https://x.test/v1",{"camera":true}],"r":"Nothing leaves this device: the demo model runs here.","h":"96021897e8a6a0e9"}
+{"m":"providers","f":"egress","a":["demo",""],"r":"Nothing leaves this device: the demo model runs here.","h":"a8de1b7d9d20eb70"}
+{"m":"providers","f":"egress","a":["ollama","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"b68aeef7346a9dc6"}
+{"m":"providers","f":"egress","a":["gemini",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to generativelanguage.googleapis.com. Your key is kept in this browser only and sent only to generativelanguage.googleapis.com.","h":"b7c11b126d5d1f7c"}
+{"m":"providers","f":"egress","a":["nano",""],"r":"Nothing leaves this device: Chrome's built-in model runs here.","h":"b9dbe2fe4e18edff"}
+{"m":"providers","f":"egress","a":["custom","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"ba8f46553a45e80a"}
+{"m":"providers","f":"egress","a":["custom","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to localhost:1234. Your key is kept in this browser only and sent only to localhost:1234.","h":"c76d40b32f5a1c37"}
+{"m":"providers","f":"egress","a":["zzz","",{"camera":true}],"r":"Nothing leaves this device: the demo model runs here.","h":"cc8df49a8fe003d8"}
+{"m":"providers","f":"egress","a":["anthropic","https://x.test/v1"],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"cd0b491a5b4d2bc5"}
+{"m":"providers","f":"egress","a":["custom",""],"r":"Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to localhost:1234. Your key is kept in this browser only and sent only to localhost:1234.","h":"e04201c3ea7d4a87"}
+{"m":"providers","f":"egress","a":["demo","https://x.test/v1"],"r":"Nothing leaves this device: the demo model runs here.","h":"e34d3024a304d1b3"}
+{"m":"providers","f":"egress","a":["ollama","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"e6b3f834778ef77f"}
+{"m":"providers","f":"egress","a":["anthropic","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"e6cf175cada10001"}
+{"m":"providers","f":"egress","a":["zzz",""],"r":"Nothing leaves this device: the demo model runs here.","h":"ea2cd19e3072dbfe"}
+{"m":"providers","f":"egress","a":["openai","https://x.test/v1",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to x.test. Your key is kept in this browser only and sent only to x.test.","h":"eeddce0c3432e326"}
+{"m":"providers","f":"egress","a":["anthropic","",{"camera":true}],"r":"Your request, the element table of the practice-phone apps you permitted, any screenshot you share and any camera picture you ask about go to api.anthropic.com. Your key is kept in this browser only and sent only to api.anthropic.com.","h":"f24c1b22d608d065"}
+{"m":"providers","f":"egress","a":["demo","",{"camera":true}],"r":"Nothing leaves this device: the demo model runs here.","h":"f58ddce1fbf7ae33"}
+{"m":"providers","f":"isLocalUrl","a":["https://api.openai.com/v1"],"r":false,"h":"046097588b53c7e0"}
+{"m":"providers","f":"isLocalUrl","a":["https://localhost"],"r":false,"h":"103a22b1fc34e993"}
+{"m":"providers","f":"isLocalUrl","a":["http://localhost:1234/v1"],"r":true,"h":"10971e054d12fc96"}
+{"m":"providers","f":"isLocalUrl","a":["https://résumé.example/"],"r":false,"h":"1c73f75a3ada21a9"}
+{"m":"providers","f":"isLocalUrl","a":["http://[::1]:1"],"r":false,"h":"21021c9f83edd968"}
+{"m":"providers","f":"isLocalUrl","a":["http://192.168.1.5:1234"],"r":false,"h":"290ceed4b5b52154"}
+{"m":"providers","f":"isLocalUrl","a":["http://127.0.0.1:8080"],"r":true,"h":"40cc1e6359667b8e"}
+{"m":"providers","f":"isLocalUrl","a":["https://EXAMPLE.com:8443/path?q=1"],"r":false,"h":"459f64bd3868c79b"}
+{"m":"providers","f":"isLocalUrl","a":["ftp://x"],"r":false,"h":"49b7b8507c688ace"}
+{"m":"providers","f":"isLocalUrl","a":[""],"r":false,"h":"5a7c92d57e4040e3"}
+{"m":"providers","f":"isLocalUrl","a":["not a url"],"r":false,"h":"7e8604dab907f67e"}
+{"m":"providers","f":"isLocalUrl","a":["https://xn--bcher-kva.example/"],"r":false,"h":"9856c33fa1c1896c"}
+{"m":"providers","f":"isLocalUrl","a":["http://user:pw@localhost:1"],"r":false,"h":"b23ac0a721b23821"}
+{"m":"providers","f":"isLocalUrl","a":["http://localhost.evil.test"],"r":false,"h":"f989f69a5dd035bf"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://user:pw@localhost:1"],"r":"localhost:1","h":"0158ce3a0b23828c"}
+{"m":"providers","f":"providerHost","a":["zzz","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"0393647fdab1dbcb"}
+{"m":"providers","f":"providerHost","a":["zzz","not a url"],"r":"not a url","h":"0430e30f4de95d56"}
+{"m":"providers","f":"providerHost","a":["custom","http://user:pw@localhost:1"],"r":"localhost:1","h":"093763d846390318"}
+{"m":"providers","f":"providerHost","a":["local","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"0a306e8dd2a05643"}
+{"m":"providers","f":"providerHost","a":["local","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"0f39df77bb88c9a5"}
+{"m":"providers","f":"providerHost","a":["openai","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"102b0d5fed435078"}
+{"m":"providers","f":"providerHost","a":["local",""],"r":"","h":"123f64e7e93de931"}
+{"m":"providers","f":"providerHost","a":["demo","http://localhost.evil.test"],"r":"localhost.evil.test","h":"146992c8a921fe96"}
+{"m":"providers","f":"providerHost","a":["demo","ftp://x"],"r":"x","h":"16de5ed19c993eee"}
+{"m":"providers","f":"providerHost","a":["openai","not a url"],"r":"not a url","h":"1c62f4321c291fa6"}
+{"m":"providers","f":"providerHost","a":["custom","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"1f460c565b9d3950"}
+{"m":"providers","f":"providerHost","a":["custom","https://api.openai.com/v1"],"r":"api.openai.com","h":"1f7b7ef56d12064c"}
+{"m":"providers","f":"providerHost","a":["openai","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"236d591e06c04da1"}
+{"m":"providers","f":"providerHost","a":["gemini","ftp://x"],"r":"x","h":"243638ef496899cc"}
+{"m":"providers","f":"providerHost","a":["deepseek","not a url"],"r":"not a url","h":"24ad8bdea5b56d62"}
+{"m":"providers","f":"providerHost","a":["demo","http://user:pw@localhost:1"],"r":"localhost:1","h":"25157f589ac899af"}
+{"m":"providers","f":"providerHost","a":["gemini","http://localhost:1234/v1"],"r":"localhost:1234","h":"25ef26e191cdf09d"}
+{"m":"providers","f":"providerHost","a":["gemini","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"280977f838d19c31"}
+{"m":"providers","f":"providerHost","a":["openai","ftp://x"],"r":"x","h":"2bacc0adc15458e5"}
+{"m":"providers","f":"providerHost","a":["deepseek","https://api.openai.com/v1"],"r":"api.openai.com","h":"2c65a871f843e515"}
+{"m":"providers","f":"providerHost","a":["zzz","https://localhost"],"r":"localhost","h":"2cb363ee2b76b513"}
+{"m":"providers","f":"providerHost","a":["deepseek",""],"r":"","h":"2e983a1c887ccf91"}
+{"m":"providers","f":"providerHost","a":["custom","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"30aad9f26aec13fe"}
+{"m":"providers","f":"providerHost","a":["anthropic","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"347bfef7249d42d9"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://localhost:1234/v1"],"r":"localhost:1234","h":"35d9188caa9a0005"}
+{"m":"providers","f":"providerHost","a":["gemini","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"37b32fd856d6d471"}
+{"m":"providers","f":"providerHost","a":["openai","http://user:pw@localhost:1"],"r":"localhost:1","h":"3b1ef313ecb89e51"}
+{"m":"providers","f":"providerHost","a":["openai","http://localhost:1234/v1"],"r":"localhost:1234","h":"3b44c3f1cd0ee26c"}
+{"m":"providers","f":"providerHost","a":["gemini","https://api.openai.com/v1"],"r":"api.openai.com","h":"3c4818842bc39a94"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"4174f29611d28e42"}
+{"m":"providers","f":"providerHost","a":["deepseek","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"424ec89d52c79f9f"}
+{"m":"providers","f":"providerHost","a":["local","http://user:pw@localhost:1"],"r":"localhost:1","h":"461e08b6ec6e4676"}
+{"m":"providers","f":"providerHost","a":["openai","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"48c4f9e76ac8250d"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"508b03f37f3e7ccb"}
+{"m":"providers","f":"providerHost","a":["deepseek","https://localhost"],"r":"localhost","h":"5354a3b76e838c6b"}
+{"m":"providers","f":"providerHost","a":["demo","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"53bd602fa3ba0c1c"}
+{"m":"providers","f":"providerHost","a":["demo","https://api.openai.com/v1"],"r":"api.openai.com","h":"5791b5dcbd528a8c"}
+{"m":"providers","f":"providerHost","a":["deepseek","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"5affed7082a5c95b"}
+{"m":"providers","f":"providerHost","a":["zzz","http://[::1]:1"],"r":"[::1]:1","h":"5cef1f38678685d7"}
+{"m":"providers","f":"providerHost","a":["gemini","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"5d9d084d534d95aa"}
+{"m":"providers","f":"providerHost","a":["anthropic","ftp://x"],"r":"x","h":"66c5220f12833191"}
+{"m":"providers","f":"providerHost","a":["demo","https://localhost"],"r":"localhost","h":"68569c3d08705ec7"}
+{"m":"providers","f":"providerHost","a":["zzz","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"6b969afa08a13dde"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://[::1]:1"],"r":"[::1]:1","h":"6e536f06e9577e72"}
+{"m":"providers","f":"providerHost","a":["demo","http://localhost:1234/v1"],"r":"localhost:1234","h":"7215367e4867d07c"}
+{"m":"providers","f":"providerHost","a":["gemini","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"76d376ff6feaf442"}
+{"m":"providers","f":"providerHost","a":["local","ftp://x"],"r":"x","h":"78c4a87375c51379"}
+{"m":"providers","f":"providerHost","a":["anthropic","https://localhost"],"r":"localhost","h":"78d138f7ee5d1cd9"}
+{"m":"providers","f":"providerHost","a":["custom","ftp://x"],"r":"x","h":"7a7d4b2cf5a33ac9"}
+{"m":"providers","f":"providerHost","a":["local","http://localhost:1234/v1"],"r":"localhost:1234","h":"7bcf244f1fe5439c"}
+{"m":"providers","f":"providerHost","a":["openai","http://[::1]:1"],"r":"[::1]:1","h":"7dd6ab1d44fa30e4"}
+{"m":"providers","f":"providerHost","a":["openai","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"7eda9ff6a1d532f2"}
+{"m":"providers","f":"providerHost","a":["zzz","http://user:pw@localhost:1"],"r":"localhost:1","h":"7fef2794cd9601a0"}
+{"m":"providers","f":"providerHost","a":["demo","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"86ab36a508db8cc0"}
+{"m":"providers","f":"providerHost","a":["zzz",""],"r":"","h":"8766d93fde40dee8"}
+{"m":"providers","f":"providerHost","a":["gemini","not a url"],"r":"not a url","h":"890ebb6a375d7313"}
+{"m":"providers","f":"providerHost","a":["zzz","http://localhost.evil.test"],"r":"localhost.evil.test","h":"89233da39974e88a"}
+{"m":"providers","f":"providerHost","a":["gemini","https://localhost"],"r":"localhost","h":"8bca1dd9040ea7e9"}
+{"m":"providers","f":"providerHost","a":["zzz","http://localhost:1234/v1"],"r":"localhost:1234","h":"9055916609b86b52"}
+{"m":"providers","f":"providerHost","a":["custom",""],"r":"localhost:1234","h":"931b0ef3e8af2ced"}
+{"m":"providers","f":"providerHost","a":["anthropic","https://api.openai.com/v1"],"r":"api.openai.com","h":"93d6fdccced5d6d4"}
+{"m":"providers","f":"providerHost","a":["custom","https://localhost"],"r":"localhost","h":"94e67fce136a6292"}
+{"m":"providers","f":"providerHost","a":["zzz","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"9767bf8a4a9c3f18"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://localhost.evil.test"],"r":"localhost.evil.test","h":"9823b96b2d935ae6"}
+{"m":"providers","f":"providerHost","a":["local","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"992f95d2d4ecf8ce"}
+{"m":"providers","f":"providerHost","a":["custom","http://[::1]:1"],"r":"[::1]:1","h":"99d51d2a23e4b3fa"}
+{"m":"providers","f":"providerHost","a":["anthropic","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"9b1e083277a7b713"}
+{"m":"providers","f":"providerHost","a":["openai",""],"r":"api.openai.com","h":"9b236f3e7131ee7c"}
+{"m":"providers","f":"providerHost","a":["gemini",""],"r":"generativelanguage.googleapis.com","h":"9e348f7fc72a68c3"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"9ebfffeff9d93af5"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://[::1]:1"],"r":"[::1]:1","h":"a013e23707810b81"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://localhost:1234/v1"],"r":"localhost:1234","h":"a050d5a06681a535"}
+{"m":"providers","f":"providerHost","a":["demo","http://[::1]:1"],"r":"[::1]:1","h":"a213db4c815cf0c6"}
+{"m":"providers","f":"providerHost","a":["zzz","https://api.openai.com/v1"],"r":"api.openai.com","h":"a23c6fc2d0193a72"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"a557009a1bde59c3"}
+{"m":"providers","f":"providerHost","a":["custom","http://localhost:1234/v1"],"r":"localhost:1234","h":"a5cc8f9c58bcdae5"}
+{"m":"providers","f":"providerHost","a":["custom","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"a8792ed2fd7a4d0a"}
+{"m":"providers","f":"providerHost","a":["demo","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"a9a5eb5693ce0e16"}
+{"m":"providers","f":"providerHost","a":["gemini","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"ab91fa4b1caf1de9"}
+{"m":"providers","f":"providerHost","a":["deepseek","ftp://x"],"r":"x","h":"ae080fdacad382cc"}
+{"m":"providers","f":"providerHost","a":["local","http://localhost.evil.test"],"r":"localhost.evil.test","h":"af1643b4d4065a6e"}
+{"m":"providers","f":"providerHost","a":["deepseek","http://localhost.evil.test"],"r":"localhost.evil.test","h":"afcf10553e96fb8d"}
+{"m":"providers","f":"providerHost","a":["demo","not a url"],"r":"not a url","h":"b11a73d6ec40fed5"}
+{"m":"providers","f":"providerHost","a":["deepseek","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"b16ce15410572609"}
+{"m":"providers","f":"providerHost","a":["openai","https://localhost"],"r":"localhost","h":"b43ffd109a58798d"}
+{"m":"providers","f":"providerHost","a":["local","not a url"],"r":"not a url","h":"ba110aebc9dfc517"}
+{"m":"providers","f":"providerHost","a":["anthropic","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"bb8fb16b8ffe82cc"}
+{"m":"providers","f":"providerHost","a":["local","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"bd386bda314d7b1c"}
+{"m":"providers","f":"providerHost","a":["custom","https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"c01131311611708d"}
+{"m":"providers","f":"providerHost","a":["anthropic","http://user:pw@localhost:1"],"r":"localhost:1","h":"c3544ef398acc661"}
+{"m":"providers","f":"providerHost","a":["custom","not a url"],"r":"not a url","h":"c844e631505acb0b"}
+{"m":"providers","f":"providerHost","a":["anthropic","not a url"],"r":"not a url","h":"c8cd51e065c6ebd8"}
+{"m":"providers","f":"providerHost","a":["local","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"ca46733704e215d4"}
+{"m":"providers","f":"providerHost","a":["local","http://[::1]:1"],"r":"[::1]:1","h":"ced95fadbd53c3b3"}
+{"m":"providers","f":"providerHost","a":["anthropic",""],"r":"api.anthropic.com","h":"d252596e694a6714"}
+{"m":"providers","f":"providerHost","a":["gemini","http://localhost.evil.test"],"r":"localhost.evil.test","h":"d4de38c43850f6e8"}
+{"m":"providers","f":"providerHost","a":["openai","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"e068742b24ff8755"}
+{"m":"providers","f":"providerHost","a":["zzz","ftp://x"],"r":"x","h":"e35140e6fc07bcff"}
+{"m":"providers","f":"providerHost","a":["gemini","http://[::1]:1"],"r":"[::1]:1","h":"e356db986fb63faa"}
+{"m":"providers","f":"providerHost","a":["local","https://api.openai.com/v1"],"r":"api.openai.com","h":"e5501433e714c3d1"}
+{"m":"providers","f":"providerHost","a":["zzz","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"e9f92d6ce344e797"}
+{"m":"providers","f":"providerHost","a":["demo","http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"ec4fa18daa0323bd"}
+{"m":"providers","f":"providerHost","a":["custom","https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"edbcf2d7ed33fdfd"}
+{"m":"providers","f":"providerHost","a":["zzz","https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"ef76366063fa822c"}
+{"m":"providers","f":"providerHost","a":["openai","https://api.openai.com/v1"],"r":"api.openai.com","h":"f64e06cfe02cc8de"}
+{"m":"providers","f":"providerHost","a":["demo","http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"f6c270b2bbf4d12e"}
+{"m":"providers","f":"providerHost","a":["gemini","http://user:pw@localhost:1"],"r":"localhost:1","h":"f833ac58dae1207f"}
+{"m":"providers","f":"providerHost","a":["custom","http://localhost.evil.test"],"r":"localhost.evil.test","h":"f89e5b9618b2017f"}
+{"m":"providers","f":"providerHost","a":["openai","http://localhost.evil.test"],"r":"localhost.evil.test","h":"fcd07c26a62491f2"}
+{"m":"providers","f":"providerHost","a":["demo",""],"r":"","h":"febfc7a8f664c21d"}
+{"m":"providers","f":"providerHost","a":["local","https://localhost"],"r":"localhost","h":"fff93ae79011d3b4"}
+{"m":"providers","f":"providerLabel","a":["custom"],"r":"Local OpenAI-compatible server (this device)","h":"1157148b0f2c413b"}
+{"m":"providers","f":"providerLabel","a":["openrouter"],"r":"OpenRouter","h":"1ac19f7992ea2fd6"}
+{"m":"providers","f":"providerLabel","a":["demo"],"r":"Demo (offline, no key)","h":"24da56c3dae91da7"}
+{"m":"providers","f":"providerLabel","a":["zzz"],"r":"zzz","h":"559ce3464f96978e"}
+{"m":"providers","f":"providerLabel","a":["openai"],"r":"OpenAI","h":"5ab91e30e337f9f3"}
+{"m":"providers","f":"providerLabel","a":["ollama"],"r":"Ollama (local)","h":"6f35543e7e0e59f4"}
+{"m":"providers","f":"providerLabel","a":["anthropic"],"r":"Anthropic","h":"bd112cafae62be67"}
+{"m":"providers","f":"providerLabel","a":["gemini"],"r":"Google Gemini","h":"c3261d64d558232a"}
+{"m":"providers","f":"providerLabel","a":["nano"],"r":"On this device (Chrome built-in AI)","h":"e0314de6642f8c1a"}
+{"m":"providers","f":"redact","a":["error Bearer abcdefghijkl.mnop end",""],"r":"error [redacted] end","h":"0fe67eb84faa9a3e"}
+{"m":"providers","f":"redact","a":["short abc","abc"],"r":"short abc","h":"23f060cae25cca98"}
+{"m":"providers","f":"redact","a":["error api_key: abcdefghijkl1234 end",""],"r":"error [redacted] end","h":"449d7ba637172726"}
+{"m":"providers","f":"redact","a":["abcabc","abc"],"r":"abcabc","h":"4d8ef32d868eaf3c"}
+{"m":"providers","f":"redact","a":["a b a b","a"],"r":"a b a b","h":"57ed62fdf56a75a5"}
+{"m":"providers","f":"redact","a":["error x-api-key=abcdefghijkl1234 end",""],"r":"error [redacted] end","h":"619ea0f9aae6c71b"}
+{"m":"providers","f":"redact","a":["plain text with sk-short",""],"r":"plain text with sk-short","h":"63ebbd6bbe27eed3"}
+{"m":"providers","f":"redact","a":["special .*+?^${}()|[]\\ chars",".*+?"],"r":"special .*+?^${}()|[]\\ chars","h":"6a030a934a66960d"}
+{"m":"providers","f":"redact","a":["","k"],"r":"","h":"6c6f1ba44232e11c"}
+{"m":"providers","f":"redact","a":["error sk-ant-api03-abcdefghij end",""],"r":"error [redacted] end","h":"89a35830c3b04d72"}
+{"m":"providers","f":"redact","a":["error Authorization: abcdefghijkl1234 end",""],"r":"error [redacted] end","h":"8cd4bd249457a391"}
+{"m":"providers","f":"redact","a":[{"$u":1},"x"],"r":"","h":"a6bd700c2b00358f"}
+{"m":"providers","f":"redact","a":["Bearer abc","abc"],"r":"Bearer abc","h":"ad5fa58f50e524d1"}
+{"m":"providers","f":"redact","a":["oops zzzz-literal-key-1234 here","zzzz-literal-key-1234"],"r":"oops [redacted] here","h":"b1fa7b3313a6de08"}
+{"m":"providers","f":"redact","a":["x",""],"r":"x","h":"b2412823af6ecbd7"}
+{"m":"providers","f":"redact","a":["error sk-or-v1-abcdefghij end",""],"r":"error [redacted] end","h":"b241abbdfc757ed1"}
+{"m":"providers","f":"redact","a":["no key here","sk-abc123"],"r":"no key here","h":"bf3609b08d5aa7e2"}
+{"m":"providers","f":"redact","a":["error AIzaSyabcdefghijklmnopqrstuvwxyz end",""],"r":"error [redacted] end","h":"c263ee8632ab8731"}
+{"m":"providers","f":"redact","a":["key=KEY&x=KEY","KEY"],"r":"key=KEY&x=KEY","h":"d89414ca3c3f88b7"}
+{"m":"providers","f":"redact","a":["é ü","é"],"r":"é ü","h":"da96da8d273bcee1"}
+{"m":"providers","f":"redact","a":["key sk-abc123 in text","sk-abc123"],"r":"key [redacted] in text","h":"df625471185a0242"}
+{"m":"providers","f":"redact","a":["error sk-abcdefghijklmnopqrstuv end",""],"r":"error [redacted] end","h":"f86982c31fe0d383"}
+{"m":"providers","f":"redact","a":["sk-abc","sk-abc123"],"r":"sk-abc","h":"fcf672f2cd3db1a6"}
+{"m":"providers","f":"safeHost","a":["http://localhost.evil.test"],"r":"localhost.evil.test","h":"1e58ad888b16d01e"}
+{"m":"providers","f":"safeHost","a":["https://résumé.example/"],"r":"xn--rsum-bpad.example","h":"35c1ccdf557d78ee"}
+{"m":"providers","f":"safeHost","a":["http://localhost:1234/v1"],"r":"localhost:1234","h":"463cc771d58c1691"}
+{"m":"providers","f":"safeHost","a":["ftp://x"],"r":"x","h":"57d0b897997a9686"}
+{"m":"providers","f":"safeHost","a":["https://localhost"],"r":"localhost","h":"5a35594f964edb52"}
+{"m":"providers","f":"safeHost","a":["https://api.openai.com/v1"],"r":"api.openai.com","h":"6ad84097642c57dd"}
+{"m":"providers","f":"safeHost","a":["http://192.168.1.5:1234"],"r":"192.168.1.5:1234","h":"742a56cd4bed01f3"}
+{"m":"providers","f":"safeHost","a":[""],"r":"","h":"8e5895b512b95722"}
+{"m":"providers","f":"safeHost","a":["http://127.0.0.1:8080"],"r":"127.0.0.1:8080","h":"9484301c0dc3681b"}
+{"m":"providers","f":"safeHost","a":["not a url"],"r":"not a url","h":"a4044b1446ec2d76"}
+{"m":"providers","f":"safeHost","a":["https://EXAMPLE.com:8443/path?q=1"],"r":"example.com:8443","h":"b391c36859d3417f"}
+{"m":"providers","f":"safeHost","a":["http://[::1]:1"],"r":"[::1]:1","h":"b893ba856dc1c209"}
+{"m":"providers","f":"safeHost","a":["https://xn--bcher-kva.example/"],"r":"xn--bcher-kva.example","h":"dae1d099d6e778d7"}
+{"m":"providers","f":"safeHost","a":["http://user:pw@localhost:1"],"r":"localhost:1","h":"e2149b78c40469e2"}
+{"m":"providers","f":"speedHints","a":["openai","deepseek-chat"],"r":{},"h":"0536d7dc1c36da90"}
+{"m":"providers","f":"speedHints","a":["ollama","claude-sonnet"],"r":{},"h":"071abc4b3cd7f1c6"}
+{"m":"providers","f":"speedHints","a":["ollama","deepseek-chat"],"r":{},"h":"0b68fb3b7dde5ce0"}
+{"m":"providers","f":"speedHints","a":["zzz","deepseek-chat"],"r":{},"h":"0ddbc052a957ffee"}
+{"m":"providers","f":"speedHints","a":["gemini","gpt-4o"],"r":{},"h":"1434ff42881cf5e2"}
+{"m":"providers","f":"speedHints","a":["demo","deepseek-chat"],"r":{},"h":"15b0d26b35b94d02"}
+{"m":"providers","f":"speedHints","a":["openai","gpt-4o-mini"],"r":{},"h":"1c74289a8c278a8e"}
+{"m":"providers","f":"speedHints","a":["nano","gemini-2.5-flash"],"r":{},"h":"257203890d4ce69a"}
+{"m":"providers","f":"speedHints","a":["anthropic","claude-haiku-5-5"],"r":{"thinking":{"type":"disabled"}},"h":"262d64017fbdb8a8"}
+{"m":"providers","f":"speedHints","a":["openrouter","x"],"r":{},"h":"26cd85f58f6a5b6e"}
+{"m":"providers","f":"speedHints","a":["anthropic","deepseek-chat"],"r":{"output_config":{"effort":"low"}},"h":"28468f46808911a5"}
+{"m":"providers","f":"speedHints","a":["openai","gpt-4o"],"r":{},"h":"2b8de3d304ca180b"}
+{"m":"providers","f":"speedHints","a":["demo","x"],"r":{},"h":"3282da3a3885e624"}
+{"m":"providers","f":"speedHints","a":["openai","claude-sonnet"],"r":{},"h":"35218996e407b60f"}
+{"m":"providers","f":"speedHints","a":["openai",""],"r":{},"h":"3b66edc006fc3dba"}
+{"m":"providers","f":"speedHints","a":["demo","gpt-4o"],"r":{},"h":"3cad631a21c694ff"}
+{"m":"providers","f":"speedHints","a":["openai","gemini-2.5-flash"],"r":{},"h":"40a0eae7d09dee94"}
+{"m":"providers","f":"speedHints","a":["custom","x"],"r":{},"h":"442f8692a9d75842"}
+{"m":"providers","f":"speedHints","a":["nano","deepseek-chat"],"r":{},"h":"48d7bad13a661c7a"}
+{"m":"providers","f":"speedHints","a":["demo","claude-sonnet"],"r":{},"h":"4c6330beddf1644b"}
+{"m":"providers","f":"speedHints","a":["zzz","x"],"r":{},"h":"509ee00cba83306b"}
+{"m":"providers","f":"speedHints","a":["custom","gpt-4o"],"r":{},"h":"514036ce91027942"}
+{"m":"providers","f":"speedHints","a":["ollama","gpt-5-mini"],"r":{},"h":"5621eb308951b314"}
+{"m":"providers","f":"speedHints","a":["openai","o3-mini"],"r":{"reasoning_effort":"low","temperature":{"$u":1}},"h":"5e30e7f8454d9eed"}
+{"m":"providers","f":"speedHints","a":["ollama","gemini-2.5-flash"],"r":{},"h":"6c9057dcc8e86f37"}
+{"m":"providers","f":"speedHints","a":["demo",""],"r":{},"h":"746ad829c210a736"}
+{"m":"providers","f":"speedHints","a":["openrouter",""],"r":{},"h":"7836fac8461212a2"}
+{"m":"providers","f":"speedHints","a":["anthropic","gpt-4o"],"r":{"output_config":{"effort":"low"}},"h":"7f72466af1c57a84"}
+{"m":"providers","f":"speedHints","a":["openrouter","deepseek-chat"],"r":{},"h":"846881e727be20cd"}
+{"m":"providers","f":"speedHints","a":["gemini","gemini-2.5-pro"],"r":{},"h":"8fcf6b4892df6e49"}
+{"m":"providers","f":"speedHints","a":["anthropic","x"],"r":{"output_config":{"effort":"low"}},"h":"8fe35b12a2394cb0"}
+{"m":"providers","f":"speedHints","a":["zzz","gpt-4o"],"r":{},"h":"91f22ee5fbc5b0b5"}
+{"m":"providers","f":"speedHints","a":["openrouter","gpt-5-mini"],"r":{},"h":"9207d5a56a91730b"}
+{"m":"providers","f":"speedHints","a":["demo","gemini-2.5-flash"],"r":{},"h":"9686e5711ac621a2"}
+{"m":"providers","f":"speedHints","a":["custom",""],"r":{},"h":"991ca730d99de55a"}
+{"m":"providers","f":"speedHints","a":["anthropic","claude-sonnet-5-5"],"r":{"output_config":{"effort":"low"}},"h":"9a5e1d96eb7394b1"}
+{"m":"providers","f":"speedHints","a":["zzz",""],"r":{},"h":"9bb0a89133eda137"}
+{"m":"providers","f":"speedHints","a":["custom","claude-sonnet"],"r":{},"h":"a4c98ca83c1d49f3"}
+{"m":"providers","f":"speedHints","a":["openai","gpt-5-mini"],"r":{"reasoning_effort":"minimal","temperature":{"$u":1}},"h":"a625f633d858116a"}
+{"m":"providers","f":"speedHints","a":["gemini","deepseek-chat"],"r":{},"h":"aaec9883fd6271c8"}
+{"m":"providers","f":"speedHints","a":["anthropic","claude-sonnet"],"r":{"output_config":{"effort":"low"}},"h":"ab66e820af5641be"}
+{"m":"providers","f":"speedHints","a":["nano","gpt-4o"],"r":{},"h":"b2a1c64ef96af8c8"}
+{"m":"providers","f":"speedHints","a":["openrouter","gpt-4o"],"r":{},"h":"b48ea9186b98305d"}
+{"m":"providers","f":"speedHints","a":["gemini","gemini-2.5-flash-lite"],"r":{"generationConfig":{"thinkingConfig":{"thinkingBudget":0}}},"h":"b9bc6936a62439b5"}
+{"m":"providers","f":"speedHints","a":["ollama","x"],"r":{},"h":"bba061ac4367c6f1"}
+{"m":"providers","f":"speedHints","a":["zzz","gemini-2.5-flash"],"r":{},"h":"c1a9eea68782a910"}
+{"m":"providers","f":"speedHints","a":["ollama",""],"r":{},"h":"c232ec771c333753"}
+{"m":"providers","f":"speedHints","a":["zzz","claude-sonnet"],"r":{},"h":"c969b9ff869baf4a"}
+{"m":"providers","f":"speedHints","a":["custom","deepseek-chat"],"r":{},"h":"cf0ef096ff1c3aac"}
+{"m":"providers","f":"speedHints","a":["openrouter","gemini-2.5-flash"],"r":{},"h":"d272ce88c4b43fca"}
+{"m":"providers","f":"speedHints","a":["gemini","gemini-2.5-flash"],"r":{"generationConfig":{"thinkingConfig":{"thinkingBudget":0}}},"h":"d3e6f99d31dd4245"}
+{"m":"providers","f":"speedHints","a":["gemini",""],"r":{},"h":"d669e9668ed2098e"}
+{"m":"providers","f":"speedHints","a":["gemini","claude-sonnet"],"r":{},"h":"d7385dea8bbebf4e"}
+{"m":"providers","f":"speedHints","a":["gemini","x"],"r":{},"h":"df47eba4b1ef7ed3"}
+{"m":"providers","f":"speedHints","a":["nano","x"],"r":{},"h":"e66abc4012118766"}
+{"m":"providers","f":"speedHints","a":["openai","x"],"r":{},"h":"ea40f84495339953"}
+{"m":"providers","f":"speedHints","a":["nano","claude-sonnet"],"r":{},"h":"f1e5b708118b36f4"}
+{"m":"providers","f":"speedHints","a":["ollama","gpt-4o"],"r":{},"h":"f25b42dad5e7ba41"}
+{"m":"providers","f":"speedHints","a":["anthropic",""],"r":{"output_config":{"effort":"low"}},"h":"f319d5b28741d909"}
+{"m":"providers","f":"speedHints","a":["openrouter","claude-sonnet"],"r":{},"h":"f42623313b52fd48"}
+{"m":"providers","f":"speedHints","a":["nano",""],"r":{},"h":"f66f8244c9cebbd9"}
+{"m":"providers","f":"speedHints","a":["custom","gemini-2.5-flash"],"r":{},"h":"f8ee12ac1be75c3e"}
+{"m":"providers","f":"speedHints","a":["anthropic","gemini-2.5-flash"],"r":{"output_config":{"effort":"low"}},"h":"f996854961ab7c2c"}
+{"m":"providers","f":"speedHints","a":["custom","gpt-5-mini"],"r":{},"h":"ff8111049c93101b"}
