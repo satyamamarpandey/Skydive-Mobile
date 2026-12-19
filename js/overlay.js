@@ -29,7 +29,11 @@ export class Overlay {
 
     this.companion = document.createElement('div');
     this.companion.className = 'companion idle';
-    this.companion.innerHTML = '<span class="c-ring"></span><span class="c-core"></span><span class="c-label"></span>';
+    for (const c of ['c-ring', 'c-core', 'c-label']) {
+      const part = document.createElement('span');
+      part.className = c;
+      this.companion.appendChild(part);
+    }
     host.appendChild(this.companion);
     this.setSize(360, 720);
     this.moveTo(300, 640, '', 0);

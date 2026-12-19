@@ -12,7 +12,7 @@ const KEY = 'sk-test-key-abcdef123456';
 test('key with the switch off: not on disk, still sent with a provider call, gone after reload', async () => {
   const { page, context } = await open(browser, srv.url, { settings: customModelSettings('m.test') });
   const bodies = [];
-  await routeModel(context, 'https://m.test/**', ['say "hi"\ndone "ok"\n'], bodies);
+  await routeModel(context, 'http://localhost:1234/**', ['say "hi"\ndone "ok"\n'], bodies);
   await page.click('#settings-btn');
   assert.equal(await page.locator('#s-remember').isChecked(), false);
   assert.match(await page.locator('#s-remember-hint').textContent(), /kept until you close or reload/);
@@ -66,7 +66,7 @@ test('a schema-2 blob with a key starts, migrates, keeps the key and shows the n
   delete old.notices;
   const { page, context, errors } = await open(browser, srv.url, { settings: old });
   const s = await readSettings(page);
-  assert.equal(s.schema, 3);
+  assert.equal(s.schema, 4);
   assert.equal(s.rememberKeys, true);
   assert.equal(s.keys.openai, KEY);
   assert.deepEqual(s.notices, []);
@@ -101,7 +101,7 @@ test('key tips: five items for providers that need a key; hidden for Demo and Ol
 
 test('an error that echoes the key shows it redacted', async () => {
   const { page, context } = await open(browser, srv.url, { settings: customModelSettings('m.test', { keys: { custom: KEY } }) });
-  await context.route('https://m.test/**', async (route) => {
+  await context.route('http://localhost:1234/**', async (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ error: { message: `Incorrect key ${KEY}` } }) });

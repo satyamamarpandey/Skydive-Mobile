@@ -7,24 +7,34 @@
 // (which ends the run), or the turn limit.
 
 import { LineParser, MUTATING, SHOW_VERBS, targetPoint } from './commands.js';
-import { gate, describe } from './safety.js';
+import { gate, describeParts } from './safety.js';
 import { systemPrompt, turnMessage, omitElementTable } from './prompt.js';
 import { InstantMatcher } from './instant.js';
 import { demoPlan, demoStream } from './demo.js';
 import { stream as providerStream } from './providers.js';
 import { viewScreen, accessSummary, appEnabled, can, canGuide } from './permissions.js';
 import { appName } from './apps.js';
+import { fold, displayText } from './textnorm.js';
 import * as auditLog from './audit.js';
 import { auditDescribe } from './audit.js';
 
 export const MAX_TURNS = 8;
 export const MAX_COMMANDS_PER_TURN = 14;
+export const MAX_CONFIRMS_PER_RUN = 3;
+export const TOUCH_LINE = 'the user touched the screen; look at it again';
+const PAUSED = Symbol('paused');
 
 class Stopped extends Error {
   constructor() {
     super('stopped');
     this.name = 'Stopped';
   }
+}
+
+/** True when `text` already appears in the user's own words (after folding), so the model added nothing. */
+export function containedIn(text, task) {
+  const t = fold(text);
+  return !t || fold(task).includes(t);
 }
 
 /** What the user approved, to compare with what is under the command now. */
@@ -53,6 +63,7 @@ export class Agent {
     this.audit = audit;
     this.instant = new InstantMatcher();
     this.running = false;
+    this.paused = false;
   }
 
   setSurface(surface) {
@@ -63,7 +74,41 @@ export class Agent {
     if (!this.running) return;
     this.stopped = true;
     this.abort?.abort();
+    this.turnAbort?.abort();
     this._rejectConfirm?.();
+    this._wake?.(); // Stop works while paused (I9)
+  }
+
+  /**
+   * Pause (P1-11): nothing new runs until resume(). A pending confirmation is cancelled first and
+   * counts as "the screen changed", not as a decline.
+   */
+  pause(reason = 'touch') {
+    if (!this.running || this.paused || this.stopped) return false;
+    this.paused = true;
+    this.pauseReason = reason;
+    this._cancelConfirm?.();
+    this.ui.cancelConfirm?.();
+    this.ui.paused?.(true, reason);
+    return true;
+  }
+
+  /** Never automatic. Drops the rest of the current turn and starts the next one on a fresh snapshot. */
+  resume() {
+    if (!this.paused) return false;
+    this.paused = false;
+    this._discard = true;
+    this._touched = true;
+    this.turnAbort?.abort();
+    this.ui.paused?.(false, this.pauseReason);
+    this._wake?.();
+    return true;
+  }
+
+  async _whenResumed() {
+    while (this.paused && !this.stopped) await new Promise((r) => { this._wake = r; });
+    this._wake = null;
+    this._check();
   }
 
   _check() {
@@ -100,8 +145,13 @@ export class Agent {
     this.stopped = false;
     this.abort = new AbortController();
     this.mode = mode;
+    this.task = task;
     this.notes = [];
     this.blocked = null;
+    this.paused = false;
+    this._discard = false;
+    this._touched = false;
+    this.confirms = 0;
     this.stats = { turns: 0, commands: 0, firstTokenMs: [], started: performance.now() };
     const result = { ok: true, summary: '', turns: 0, commands: 0, instant: false };
     try {
@@ -130,16 +180,26 @@ export class Agent {
           await this._handle(cmds[i], { more: i < cmds.length - 1 });
           if (this.turn.done != null) break;
         }
-        this._summarise(result, mode);
-        result.commands = this.stats.commands;
-        return this._end(result);
+        if (!this._touched) {
+          this._summarise(result, mode);
+          result.commands = this.stats.commands;
+          return this._end(result);
+        }
+        this._discard = false; // touched during an instant command: carry on with the model on a fresh screen
       }
 
       const cfg = this.config();
       const history = [];
       let results = [];
+      if (this._touched) { this._touched = false; results = [TOUCH_LINE]; }
       for (let turn = 0; turn < MAX_TURNS; turn++) {
         this._check();
+        await this._whenResumed(); // never auto-resumes
+        this._discard = false;
+        if (this._touched) { this._touched = false; results = [...results, TOUCH_LINE]; }
+        this.turnAbort = new AbortController();
+        const turnSignal = this.turnAbort.signal;
+        this.abort.signal.addEventListener('abort', () => this.turnAbort.abort(), { once: true });
         const raw = this.surface.snapshot();
         const policy = this._policy();
         const screen = viewScreen(raw, policy);
@@ -157,19 +217,21 @@ export class Agent {
         const t0 = performance.now();
         let first = true;
         const chunks = cfg.provider === 'demo'
-          ? demoStream(demoPlan({ task, screen, turn, mode, results }), { signal: this.abort.signal, delayMs: this.pace ? 12 : 0 })
+          ? demoStream(demoPlan({ task, screen, turn, mode, results }), { signal: turnSignal, delayMs: this.pace ? 12 : 0 })
           : this.streamImpl(
             { provider: cfg.provider, model: cfg.model, key: cfg.key, baseUrl: cfg.baseUrl },
             {
               system: systemPrompt(mode),
               messages: history,
               image: raw.kind === 'photo' ? this.surface.image() : null,
-              signal: this.abort.signal,
+              signal: turnSignal,
               maxTokens: mode === 'guide' ? 1200 : 700,
             },
           );
+        try {
         for await (const chunk of chunks) {
           this._check();
+          if (this._discard) break;
           if (first) { this.stats.firstTokenMs.push(Math.round(performance.now() - t0)); first = false; }
           reply += chunk;
           const batch = parser.feed(chunk);
@@ -180,7 +242,11 @@ export class Agent {
           }
           if (this.turn.done != null || this.turn.count >= MAX_COMMANDS_PER_TURN) break;
         }
-        if (this.turn.done == null) {
+        } catch (e) {
+          // Resume aborts the stream on purpose; anything else is a real failure.
+          if (!(this._discard && !this.stopped && (e?.name === 'AbortError' || e?.name === 'Stopped'))) throw e;
+        }
+        if (this.turn.done == null && !this._discard) {
           const rest = parser.flush();
           for (let i = 0; i < rest.length; i++) { await this._handle(rest[i], { more: i < rest.length - 1 }); if (this.turn.done != null) break; }
         }
@@ -188,6 +254,11 @@ export class Agent {
         history.push({ role: 'assistant', content: reply.trim() || '(no commands)' });
         results = this.turn.results;
 
+        if (this._touched && !this.blocked && !this.turn.failed && this.turn.done == null && turn < MAX_TURNS - 1) {
+          this._touched = false;
+          results = [...this.turn.results, TOUCH_LINE];
+          continue;
+        }
         if (this.blocked) break;
         if (this.turn.failed) { result.ok = false; result.summary = this.turn.failed; break; }
         if (this.turn.done != null) { result.summary = this.turn.done; if (this.turn.declined) result.ok = false; break; }
@@ -284,15 +355,19 @@ export class Agent {
   /** more: another parsed command from the same batch is already waiting, so the post-command pause is skipped. */
   async _handle(cmd, { more = false } = {}) {
     this._check();
+    if (this.paused) await this._whenResumed();
+    if (this._discard) return; // the user touched the screen: what is left of this turn is dropped
     this.turn.count++;
     this.stats.commands++;
     const isPhone = this.kind === 'phone';
     const mutating = !cmd.error && MUTATING.has(cmd.verb);
     const target = mutating && isPhone ? (this.surface.resolve?.(cmd) ?? null) : null;
     const frontApp = isPhone ? (this.surface.currentApp?.() ?? '') : (this.surface.currentApp?.() ?? '');
-    const desc = cmd.error ? cmd.raw : describe(cmd, target);
+    const parts = cmd.error ? [{ name: displayText(cmd.raw).slice(0, 120) }] : describeParts(cmd, target);
+    const desc = parts.map((p) => p.text ?? p.name).join('');
+    const step = (o) => this.ui.step?.({ desc, parts, ...o });
     if (cmd.error) {
-      this.ui.step?.({ desc, status: 'error', detail: cmd.error });
+      step({ status: 'error', detail: cmd.error });
       this.turn.results.push(`${cmd.raw}: not run (${cmd.error})`);
       return;
     }
@@ -309,7 +384,7 @@ export class Agent {
     const entry = (outcome, extra = {}) => this._record({ app: decision.app || frontApp, verb: cmd.verb, risk: decision.risk || '', outcome, confirmed: false, code: decision.code || '', desc: auditDescribe(cmd, target), ...extra });
 
     if (decision.action === 'refuse') {
-      this.ui.step?.({ desc, status: 'refused', detail: decision.reason });
+      step({ status: 'refused', detail: decision.reason });
       this.turn.results.push(`${cmd.raw}: refused (${decision.reason})`);
       this.turn.refused++;
       this.turn.lastRefusal = decision.reason;
@@ -320,7 +395,7 @@ export class Agent {
     if (decision.action === 'simulate') {
       this._state('working', 'Dry run');
       if (point) { await this.overlay?.moveTo(point.x, point.y, 'would tap', this.fly); this.overlay?.pulse?.(); }
-      this.ui.step?.({ desc, status: 'planned', detail: decision.reason });
+      step({ status: 'planned', detail: decision.reason });
       this.turn.results.push(`${cmd.raw}: planned only (dry run)`);
       this.turn.ran++;
       entry('planned');
@@ -333,13 +408,36 @@ export class Agent {
       const focusBefore = this.surface.focused?.() ?? null;
       if (point) await this.overlay?.moveTo(point.x, point.y, undefined, this.fly);
       this._state('paused', 'Waiting for you');
+      if (this.confirms >= MAX_CONFIRMS_PER_RUN) {
+        const why = `Updraft already asked you ${MAX_CONFIRMS_PER_RUN} times in this task, so it stopped. Start a new task to continue.`;
+        step({ status: 'refused', detail: why });
+        this.turn.results.push(`${cmd.raw}: refused (${why})`);
+        this.turn.refused++;
+        entry('refused', { code: 'limit:confirm' });
+        this._block({ app: decision.app, cap: '', code: 'limit:confirm', reason: why });
+        return;
+      }
+      this.confirms++;
+      // The pill shows what is live under the command (the target, or the focused field), never the model's words.
+      const pillTarget = target && target.preview ? target : (this.surface.focused?.() ?? target);
+      // Both what is typed now and the draft it lands on: `type "\n"` sends a draft written earlier.
+      const pending = [cmd.verb === 'type' ? String(cmd.args.text ?? '') : '', String(pillTarget?.draft ?? '')];
+      const modelWritten = pending.some((t) => !!t.trim() && !containedIn(t, this.task));
       const ok = await new Promise((resolve, reject) => {
         this._rejectConfirm = () => reject(new Stopped());
-        Promise.resolve(this.ui.confirm ? this.ui.confirm(cmd, decision, target) : false).then(resolve, reject);
-      }).finally(() => { this._rejectConfirm = null; });
+        this._cancelConfirm = () => resolve(PAUSED);
+        Promise.resolve(this.ui.confirm ? this.ui.confirm(cmd, decision, pillTarget, { modelWritten }) : false).then(resolve, reject);
+      }).finally(() => { this._rejectConfirm = null; this._cancelConfirm = null; });
       this._check();
+      if (ok === PAUSED) {
+        const why = 'the user touched the screen';
+        step({ status: 'refused', detail: why });
+        this.turn.results.push(`${cmd.raw}: not run (${why})`);
+        entry('refused', { code: 'paused' });
+        return;
+      }
       if (!ok) {
-        this.ui.step?.({ desc, status: 'cancelled', detail: 'you said no' });
+        step({ status: 'cancelled', detail: 'you said no' });
         this.turn.results.push(`${cmd.raw}: the user declined`);
         this.ui.say?.('Okay, I did not do that.');
         this.turn.done = 'cancelled: you declined a step';
@@ -352,7 +450,7 @@ export class Agent {
       const focusAfter = this.surface.focused?.() ?? null;
       const decision2 = gate(cmd, ctxFor(target2));
       if (decision2.action === 'refuse' && /^perm:/.test(decision2.code || '')) {
-        this.ui.step?.({ desc, status: 'refused', detail: decision2.reason });
+        step({ status: 'refused', detail: decision2.reason });
         this.turn.results.push(`${cmd.raw}: refused (${decision2.reason})`);
         this.turn.refused++;
         entry('refused', { code: decision2.code });
@@ -362,7 +460,7 @@ export class Agent {
       const same = signature(target2 || focusAfter) === signature(target || focusBefore);
       if (!same || (decision2.action !== 'confirm' && decision2.action !== 'run')) {
         const why = 'the screen changed while you were deciding';
-        this.ui.step?.({ desc, status: 'refused', detail: why });
+        step({ status: 'refused', detail: why });
         this.turn.results.push(`${cmd.raw}: not run (${why})`);
         this.turn.refused++;
         this.turn.lastRefusal = why;
@@ -379,31 +477,31 @@ export class Agent {
     const a = cmd.args;
     if (v === 'say') {
       this.ui.say?.(a.text);
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       return;
     }
     if (v === 'note') {
       this.notes.push(a.text);
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       return;
     }
     if (v === 'done') {
       this.turn.done = a.text || 'done';
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       return;
     }
     if (v === 'wait') {
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       await this._sleep(Math.min(a.ms, 3000));
       return;
     }
     if (v === 'answer') {
       this.ui.answer?.(a.text);
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       return;
     }
@@ -411,7 +509,7 @@ export class Agent {
       this._state('working', '');
       const at = this.overlay?.draw(cmd) || point;
       if (at) await this.overlay?.moveTo(at.x, at.y, a.label || '', this.fly);
-      this.ui.step?.({ desc, status: 'ok' });
+      step({ status: 'ok' });
       this.turn.ran++;
       if (!more) await this._sleep(this.pace);
       return;
@@ -422,6 +520,9 @@ export class Agent {
         await this.overlay?.moveTo(point.x, point.y, '', this.fly);
         this.overlay?.pulse?.();
       }
+      // A touch during the flight pauses before the command lands, not after.
+      if (this.paused) await this._whenResumed();
+      if (this._discard) return; // also when the user paused and resumed during the flight
       // The cursor animation above takes time, and so does a toast covering a
       // button: judge again what is under the command now, right before it
       // runs. From here to execute() nothing awaits.
@@ -429,7 +530,7 @@ export class Agent {
         const targetNow = this.surface.resolve?.(cmd) ?? null;
         const decisionNow = gate(cmd, ctxFor(targetNow));
         if (decisionNow.action === 'refuse' && /^perm:/.test(decisionNow.code || '')) {
-          this.ui.step?.({ desc, status: 'refused', detail: decisionNow.reason });
+          step({ status: 'refused', detail: decisionNow.reason });
           this.turn.results.push(`${cmd.raw}: refused (${decisionNow.reason})`);
           this.turn.refused++;
           entry('refused', { code: decisionNow.code });
@@ -439,7 +540,7 @@ export class Agent {
         const approved = decisionNow.action === 'run' || (confirmed && decisionNow.action === 'confirm' && signature(targetNow) === approvedSig);
         if (!approved) {
           const why = 'the screen changed before this step could run';
-          this.ui.step?.({ desc, status: 'refused', detail: why });
+          step({ status: 'refused', detail: why });
           this.turn.results.push(`${cmd.raw}: not run (${why})`);
           this.turn.refused++;
           this.turn.lastRefusal = why;
@@ -454,7 +555,7 @@ export class Agent {
       const r = this.surface.execute(cmd, { reveal, canEnter: (id) => appEnabled(this._policy(), id) }) || { ok: true, text: '' };
       this.turn.acted++;
       this.turn.ran++;
-      this.ui.step?.({ desc, status: r.ok ? 'ok' : 'error', detail: r.text });
+      step({ status: r.ok ? 'ok' : 'error', detail: r.text });
       this.turn.results.push(`${cmd.raw}: ${r.ok ? 'ok' : 'failed'}${r.text ? ` (${r.text})` : ''}`);
       entry(r.ok ? 'ran' : 'failed', { confirmed });
       // Backstop: the front app must be the home screen or a permitted app.
@@ -470,6 +571,6 @@ export class Agent {
       if (!more) await this._sleep(this.pace);
       return;
     }
-    this.ui.step?.({ desc, status: 'ok' });
+    step({ status: 'ok' });
   }
 }

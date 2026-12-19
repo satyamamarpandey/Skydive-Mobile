@@ -177,7 +177,7 @@ test('read: with "read content" off the model request has no message text; with 
   noRead.practice.messages.caps.read = false;
   const bodies = [];
   const off = await open(browser, srv.url, { settings: customModelSettings(host, { permissions: noRead }) });
-  await routeModel(off.context, `https://${host}/**`, ['done "ok"\n'], bodies);
+  await routeModel(off.context, 'http://localhost:1234/**', ['done "ok"\n'], bodies);
   await off.page.click('#phone [data-arg="messages"]');
   await off.page.click('#phone [data-action="thread"][data-arg="Ava Martin"]');
   await off.page.evaluate(() => window.updraft.run('what did she say?'));
@@ -189,7 +189,7 @@ test('read: with "read content" off the model request has no message text; with 
 
   const bodies2 = [];
   const on = await open(browser, srv.url, { settings: customModelSettings(host) });
-  await routeModel(on.context, `https://${host}/**`, ['done "ok"\n'], bodies2);
+  await routeModel(on.context, 'http://localhost:1234/**', ['done "ok"\n'], bodies2);
   await on.page.click('#phone [data-arg="messages"]');
   await on.page.click('#phone [data-action="thread"][data-arg="Ava Martin"]');
   await on.page.evaluate(() => window.updraft.run('what did she say?'));
@@ -202,7 +202,7 @@ test('a blocked app in front sends no element table, and its screen is not shown
   const host = 'llm.test';
   const bodies = [];
   const { page, context } = await open(browser, srv.url, { settings: customModelSettings(host, { permissions: only('notes') }) });
-  await routeModel(context, `https://${host}/**`, ['press home\ndone "ok"\n'], bodies);
+  await routeModel(context, 'http://localhost:1234/**', ['press home\ndone "ok"\n'], bodies);
   await page.evaluate(() => window.updraft.phone.open('messages'));
   await page.evaluate(() => window.updraft.run('anything'));
   await waitResult(page);

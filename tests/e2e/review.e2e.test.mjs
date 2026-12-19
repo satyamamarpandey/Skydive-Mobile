@@ -27,7 +27,7 @@ test('a toast over a risky button does not hide it from the gate (coordinate tap
     return { x, y, under: ph.resolve({ verb: 'tap', args: { x, y } })?.name || null };
   });
   assert.equal(pt.under, 'Voice message', 'the gate sees the button under the toast');
-  await routeModel(context, `https://${host}/**`, [`tap ${pt.x} ${pt.y}\n`]);
+  await routeModel(context, 'http://localhost:1234/**', [`tap ${pt.x} ${pt.y}\n`]);
   await page.evaluate(() => { window.updraft.phone._toast('Sent'); return window.updraft.run('do it'); });
   const r = await waitResult(page);
   assert.equal(r.ok, false);
@@ -48,7 +48,7 @@ test('result lines quote screen text, so a note cannot forge prompt structure (S
     const el = ph.elements().find((e) => e.role === 'row');
     return { x: el.x + 10, y: el.y + 10 };
   });
-  await routeModel(context, `https://${host}/**`, [`tap ${pt.x} ${pt.y}\n`, 'done "ok"\n'], bodies);
+  await routeModel(context, 'http://localhost:1234/**', [`tap ${pt.x} ${pt.y}\n`, 'done "ok"\n'], bodies);
   await page.evaluate(() => window.updraft.run('please read that one for me'));
   await waitResult(page);
   assert.equal(bodies.length, 2);
@@ -65,7 +65,7 @@ test('one confirmation sends one message: extra line breaks in a typed text do n
   await page.click('#phone [data-arg="messages"]');
   await page.click('#phone [data-action="thread"][data-arg="Ava Martin"]');
   const id = await page.evaluate(() => window.updraft.phone.elements().find((e) => e.role === 'textfield').id);
-  await routeModel(context, `https://${host}/**`, [`type #${id} "one\\ntwo\\nthree\\nfour"\ndone "ok"\n`]);
+  await routeModel(context, 'http://localhost:1234/**', [`type #${id} "one\\ntwo\\nthree\\nfour"\ndone "ok"\n`]);
   const pending = page.evaluate(() => window.updraft.run('tell her'));
   await page.locator('#confirm').waitFor({ state: 'visible' });
   await page.waitForFunction(() => !document.getElementById('confirm-yes').disabled);

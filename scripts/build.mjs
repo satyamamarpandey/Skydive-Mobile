@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shipFiles } from './shiplist.mjs';
 import { renderHeadersFile } from './headers.mjs';
+import { writeSwManifest } from './integrity.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -16,6 +17,8 @@ export async function build({ root = ROOT, out = join(root, 'dist') } = {}) {
     await mkdir(dirname(join(out, f)), { recursive: true });
     await copyFile(join(root, f), join(out, f));
   }
+  // The manifest in sw.js is computed from the files as they are in `out`, so it matches what is deployed.
+  writeSwManifest(out);
   await writeFile(join(out, '_headers'), renderHeadersFile());
   return files;
 }

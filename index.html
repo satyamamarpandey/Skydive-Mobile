@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types updraft-phone">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Updraft</title>
@@ -18,6 +18,29 @@
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="modulepreload" href="js/agent.js">
+  <link rel="modulepreload" href="js/apps.js">
+  <link rel="modulepreload" href="js/audit.js">
+  <link rel="modulepreload" href="js/commands.js">
+  <link rel="modulepreload" href="js/confusables.js">
+  <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/dom-safe.js">
+  <link rel="modulepreload" href="js/install.js">
+  <link rel="modulepreload" href="js/instant.js">
+  <link rel="modulepreload" href="js/markdown.js">
+  <link rel="modulepreload" href="js/origin.js">
+  <link rel="modulepreload" href="js/overlay.js">
+  <link rel="modulepreload" href="js/permissions-ui.js">
+  <link rel="modulepreload" href="js/permissions.js">
+  <link rel="modulepreload" href="js/prompt.js">
+  <link rel="modulepreload" href="js/providers.js">
+  <link rel="modulepreload" href="js/risk-words.js">
+  <link rel="modulepreload" href="js/safety.js">
+  <link rel="modulepreload" href="js/sandbox.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/textnorm.js">
+  <link rel="modulepreload" href="js/voice.js">
+  <link rel="modulepreload" href="js/warmup.js">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -58,10 +81,13 @@
         </div>
         <div class="photo-empty" id="photo-empty">
           <p><b>Ask about any screen.</b> Share a screenshot of any app, or take a photo of a screen, and ask how to do something. Updraft explains it, points and draws on it. It never taps your real apps.</p>
-          <div class="photo-pick">
-            <label class="pill-btn big">📷 Take photo<input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
-            <label class="pill-btn big">🖼 Choose screenshot<input type="file" accept="image/*" id="photo-file" hidden></label>
+          <div class="photo-pick" id="photo-pick">
+            <label class="pill-btn big" id="photo-camera-label">📷 Take photo<input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
+            <label class="pill-btn big" id="photo-file-label"><span id="photo-file-text">🖼 Choose screenshot</span><input type="file" accept="image/*" id="photo-file" hidden></label>
+            <button type="button" class="pill-btn big" id="photo-paste" hidden>📋 Paste screenshot</button>
           </div>
+          <p class="hint" id="photo-hint" hidden></p>
+          <p class="hint" id="photo-share-hint">On Android you can also share a screenshot to Updraft from the share sheet.</p>
         </div>
         <div class="photo-frame" id="photo-frame" hidden>
           <img id="photo" alt="Your screenshot">
@@ -73,8 +99,13 @@
 
     <section class="dock" aria-label="Ask Updraft">
       <div class="update-notice" id="update-notice" role="status" hidden>
-        <span>Updraft was updated. Reload to use the new version.</span>
-        <button type="button" class="pill-btn primary" id="update-reload">Reload</button>
+        <span>A new version of Updraft is ready.</span>
+        <button type="button" class="pill-btn primary" id="update-now">Update now</button>
+      </div>
+      <div class="paused" id="paused" role="status" hidden>
+        <span>Paused because you touched the screen.</span>
+        <button type="button" class="pill-btn primary" id="paused-resume">Resume</button>
+        <button type="button" class="pill-btn danger" id="paused-stop">Stop</button>
       </div>
       <div class="bubble" id="bubble" hidden role="status" aria-live="polite"></div>
       <article class="answer" id="answer" hidden>
@@ -88,7 +119,7 @@
       </div>
 
       <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirm-text" aria-describedby="confirm-preview confirm-reason">
-        <div class="confirm-text"><b id="confirm-text"></b><span class="confirm-preview" id="confirm-preview"></span><small id="confirm-reason"></small></div>
+        <div class="confirm-text"><b id="confirm-text"></b><span class="confirm-preview" id="confirm-preview"></span><small id="confirm-more" hidden>Scroll to the end of this text to allow.</small><small class="confirm-origin" id="confirm-origin" hidden>This text was written by the model, not by you. Read it before allowing.</small><small id="confirm-reason"></small></div>
         <div class="confirm-actions">
           <button type="button" class="pill-btn" id="confirm-no">Cancel</button>
           <button type="button" class="pill-btn primary" id="confirm-yes">Allow once <span id="confirm-count"></span></button>
@@ -97,7 +128,7 @@
 
       <details class="steps" id="steps-box">
         <summary><span id="status-dot" class="status-dot idle"></span><span id="status-text">Ready</span><span class="steps-count" id="steps-count"></span></summary>
-        <ol id="steps"></ol>
+        <ol id="steps" start="0"></ol>
       </details>
 
       <div class="modes" role="radiogroup" aria-label="Mode">
@@ -122,7 +153,7 @@
         <select id="s-provider"></select>
       </label>
       <label>Model <input id="s-model" type="text" spellcheck="false" autocapitalize="off"></label>
-      <label id="s-key-row">API key <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="Stored on this device only"></label>
+      <label id="s-key-row">API key <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="Kept until you close Updraft"></label>
       <label class="check" id="s-remember-row"><input id="s-remember" type="checkbox"> Remember this key on this device</label>
       <p class="hint" id="s-remember-hint"></p>
       <details id="s-key-tips" class="key-tips">
@@ -136,7 +167,8 @@
         </ol>
       </details>
       <p class="hint" id="s-key-hint"></p>
-      <label id="s-base-row">Server URL <input id="s-base" type="url" spellcheck="false" autocapitalize="off"></label>
+      <label id="s-base-row">Server URL (this device only) <input id="s-base" type="url" spellcheck="false" autocapitalize="off" placeholder="http://localhost:1234/v1"></label>
+      <p class="hint" id="s-provider-hint"></p>
       <label>Language you speak <input id="s-lang" type="text" placeholder="auto (e.g. en-US, fr-FR, hi-IN)" autocapitalize="off"></label>
       <label class="check"><input id="s-speak" type="checkbox"> Speak replies aloud (on this device)</label>
       <label>Speed
@@ -192,6 +224,14 @@
     </div>
     <div class="sr-only" id="apps-live" aria-live="polite"></div>
     <div id="apps-body"></div>
+  </dialog>
+
+  <dialog id="notice" class="sheet" aria-labelledby="notice-title">
+    <form method="dialog">
+      <h2 id="notice-title">Notice</h2>
+      <p id="notice-text"></p>
+      <div class="row end"><button class="pill-btn primary" value="ok" id="notice-ok">OK</button></div>
+    </form>
   </dialog>
 
   <dialog id="voice-notice" class="sheet">

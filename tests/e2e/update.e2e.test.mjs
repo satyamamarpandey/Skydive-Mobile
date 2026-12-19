@@ -39,18 +39,18 @@ test('offline reload: the app is ready from the cached shell within 2 s', async 
   await context.close();
 });
 
-test('a changed service worker shows the notice, never reloads by itself, and Reload reloads', async () => {
+test('a changed service worker shows the notice, never reloads by itself, and Update now reloads once (P1-5)', async () => {
   const { page, context } = await installed();
   assert.equal(await page.locator('#update-notice').isHidden(), true);
   await page.evaluate(() => { window.__marker = 'still here'; });
   await publishNewWorker('9.9.9');
   await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
   await page.locator('#update-notice').waitFor({ state: 'visible', timeout: 10000 });
-  assert.equal(await page.locator('#update-notice').textContent().then((t) => t.replace(/\s+/g, ' ').trim()), 'Updraft was updated. Reload to use the new version. Reload');
+  assert.equal(await page.locator('#update-notice').textContent().then((t) => t.replace(/\s+/g, ' ').trim()), 'A new version of Updraft is ready. Update now');
   assert.equal(await page.getAttribute('#update-notice', 'role'), 'status');
   assert.equal(await page.evaluate(() => window.__marker), 'still here', 'no reload happened');
-  assert.ok((await page.evaluate(async () => await caches.keys())).includes('updraft-shell-9.9.9'));
-  await Promise.all([page.waitForEvent('load'), page.click('#update-reload')]);
+  assert.ok((await page.evaluate(async () => await caches.keys())).some((k) => k.startsWith('updraft-shell-9.9.9-')));
+  await Promise.all([page.waitForEvent('load'), page.click('#update-now')]);
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   assert.equal(await page.evaluate(() => window.__marker), undefined, 'the button reloads');
   delete overrides['/sw.js'];
@@ -63,7 +63,7 @@ test('the notice waits while a run is active and appears when it ends', async ()
   const running = start(page, 'turn on dark mode').catch(() => {});
   await page.waitForFunction(() => document.body.classList.contains('running'));
   await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-  await page.waitForFunction(async () => (await caches.keys()).includes('updraft-shell-9.9.8'), null, { timeout: 10000 });
+  await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith('updraft-shell-9.9.8-')), null, { timeout: 10000 });
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#update-notice').isHidden(), true, 'hidden during a run');
   await page.evaluate(() => window.updraft.stopAll());

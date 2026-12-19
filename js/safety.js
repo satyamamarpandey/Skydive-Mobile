@@ -17,57 +17,63 @@ import { MUTATING, GUIDE_VERBS } from './commands.js';
 import { appEnabled, can } from './permissions.js';
 import { CAPS, appName, appOffers, resolveApp } from './apps.js';
 
-const SEND = String.raw`send(?:s|ing)?|submit(?:s|ting)?|submissions?|repl(?:y|ies|ying)|forward(?:s|ing)?|publish(?:es|ing)?|post(?:s|ing)?|tweet(?:s|ing)?|envía|enviar|envoyer|senden`;
-const DELETE =
-  String.raw`delet(?:e|es|ing|ions?)|remov(?:e|es|ing|al)|eras(?:e|es|ing|ure)|trash(?:es|ing)?|empty(?:ing)?\s+(?:the\s+)?trash|permanently|wipe|factory\s+reset|uninstall(?:s|ing)?|` +
-  String.raw`unsubscrib(?:e|es|ing)|borrar|eliminar|supprimer|löschen|` +
-  String.raw`cancel(?:s|ing|ling)?\s+(?:my\s+|the\s+|your\s+)?(?:subscriptions?|membership|plan|account|order)`;
-const PAY =
-  String.raw`buy(?:s|ing)?|purchas(?:e|es|ing)|pay(?:s|ing)?|payments?|checkout|plac(?:e|es|ing)\s+(?:an?\s+|the\s+|your\s+)?orders?|order\s+now|transfer(?:s|ring)?|comprar|pagar|acheter|payer|kaufen|bezahlen`;
-const CRED = String.raw`passwords?|passcodes?|pins?|credentials?|(?:api|secret|private)\s+keys?|sign(?:s|ing)?[\s-]*in|log(?:s|ging)?[\s-]*in|logins?`;
-const CALL = String.raw`call(?:s|ing)?|dial(?:s|ing)?`;
-const wrap = (s) => new RegExp(String.raw`\b(${s})\b`, 'i');
+import { displayText, fold, matchForms, mixedScript } from './textnorm.js';
+import { RISK_WORDS, BACK_WORDS, NO_SPACE } from './risk-words.js';
 
-export const RISK_SEND = wrap(SEND);
-export const RISK_DELETE = wrap(DELETE);
-export const RISK_PAY = wrap(PAY);
-export const RISK_CRED = wrap(CRED);
-export const RISK_CALL = wrap(CALL);
+const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, String.raw`\s+`);
+const BOUND = (alts) => new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}])(?:${alts})(?![\p{L}\p{M}\p{N}])`, 'iu');
+const SUBSTR = (alts) => (alts ? new RegExp(`(?:${alts})`, 'u') : null);
+
+// Compiled once: every shipped language is active at once, whatever the UI language (I12).
+function compile(category) {
+  const spaced = [];
+  const unspaced = [];
+  for (const [lang, v] of Object.entries(RISK_WORDS[category])) {
+    if (typeof v === 'string') spaced.push(v);
+    else for (const w of v) (NO_SPACE.has(lang) ? unspaced : spaced).push(escapeRe(w));
+  }
+  return { alts: spaced.join('|'), bounded: BOUND(spaced.join('|')), loose: SUBSTR(unspaced.join('|')) };
+}
+const COMPILED = Object.fromEntries(Object.keys(RISK_WORDS).map((c) => [c, compile(c)]));
+const ORDER = ['send', 'delete', 'pay', 'credentials', 'call'];
+
+export const RISK_SEND = COMPILED.send.bounded;
+export const RISK_DELETE = COMPILED.delete.bounded;
+export const RISK_PAY = COMPILED.pay.bounded;
+export const RISK_CRED = COMPILED.credentials.bounded;
+export const RISK_CALL = COMPILED.call.bounded;
 // The union, so isRisky() keeps working.
-export const RISKY = wrap([SEND, DELETE, PAY, CRED, CALL].join('|'));
+export const RISKY = BOUND(ORDER.map((c) => COMPILED[c].alts).join('|'));
 
 export const BACKS_OUT =
-  /^(cancel|no|not now|don['’]?t\b.*|keep\b.*|close|back|dismiss|never mind|cancelar|cerrar|annuler|fermer|non|abbrechen|schließen|nein)$/i;
-const LEADING_BACK = /^(cancelar|cancel|not now|never mind|don['’]?t|dismiss|cerrar|close|annuler|fermer|abbrechen|schließen|keep|back|non|nein|no)\b/i;
+  /^(cancel|no|not now|don['’]?t\b.*|keep\b.*|close|back|dismiss|never mind)$/i;
+const LEADING_BACK = /^(cancel|not now|never mind|don['’]?t|dismiss|close|keep|back|no)\b/i;
+const BACK_SET = new Set(Object.values(BACK_WORDS).flat());
 
-export function isRisky(text) {
-  return !!text && RISKY.test(String(text));
-}
+export { displayText as normText };
 
-/** NFKC, no format or control characters, single spaces. */
-export function normText(s) {
-  return String(s ?? '')
-    .normalize('NFKC')
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/[\p{Cf}\p{Cc}]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function classify(text) {
-  const t = normText(text);
-  if (!t) return null;
-  if (RISK_SEND.test(t)) return 'send';
-  if (RISK_DELETE.test(t)) return 'delete';
-  if (RISK_PAY.test(t)) return 'pay';
-  if (RISK_CRED.test(t)) return 'credentials';
-  if (RISK_CALL.test(t)) return 'call';
+/** The category of risk a text names, in any shipped language, or null. */
+export function classify(text) {
+  if (!text) return null;
+  for (const form of matchForms(text)) {
+    if (!form) continue;
+    for (const c of ORDER) {
+      const { bounded, loose } = COMPILED[c];
+      if (bounded.test(form) || (loose && loose.test(form))) return c;
+    }
+  }
   return null;
 }
 
+export function isRisky(text) {
+  return classify(text) !== null;
+}
+
 function backsOut(name) {
-  if (!name || !BACKS_OUT.test(name)) return false;
-  return !classify(name.replace(LEADING_BACK, ''));
+  const t = displayText(name);
+  if (!t || mixedScript(t)) return false;
+  if (BACKS_OUT.test(t) && !classify(t.replace(LEADING_BACK, ''))) return true;
+  return BACK_SET.has(fold(t)) && classify(t) === null;
 }
 
 export const MODES = ['dry-run', 'drive', 'guide'];
@@ -85,50 +91,59 @@ const PHRASE = {
 
 const enterRiskOf = (el) => (el ? el.enterRisk || (el.sends ? 'send' : '') || '' : '');
 
-/** What a command lands on and what it needs. Returns {cap, confirm, reasons}. */
-function riskOf(cmd, T, focused) {
+const R = (code, text, params = {}) => ({ code, text, params });
+
+/**
+ * What a command lands on and what it needs. Returns {cap, confirm, reasons}.
+ * Each reason is {code, params, text}: a stable code for the interface, English text for the model and the log.
+ * On the phone surface an actionable target without a structural risk label never runs without a
+ * confirmation (I12, E22): labelled controls are always gated, unlabelled controls always ask.
+ */
+function riskOf(cmd, T, focused, surface) {
   const a = cmd.args || {};
   const verb = cmd.verb;
   const reasons = [];
   let cap = null;
-  let confirm = false;
   const clicks = verb === 'tap' || verb === 'double' || verb === 'long' || (verb === 'press' && a.element);
 
   if (verb === 'type') {
     const field = a.element ? T : focused || T;
     if (/\n/.test(a.text || '')) {
-      reasons.push('the text has a line break, which presses Enter');
+      reasons.push(R('linebreak', 'the text has a line break, which presses Enter'));
       const er = enterRiskOf(field);
       if (er) cap = er;
     }
-    if (field && (field.secure || field.role === 'password')) reasons.push('this types into a password field');
+    if (field && (field.secure || field.role === 'password')) reasons.push(R('secure-field', 'this types into a password field'));
   }
   if (verb === 'press' && a.key === 'enter') {
     const er = enterRiskOf(focused);
     if (er) {
       cap = er;
-      reasons.push(`Enter in ${focused.name || 'this field'} ${PHRASE[er] ? PHRASE[er] : 'sends it'}`);
+      reasons.push(R(`enter:${er}`, `Enter in ${displayText(focused.name) || 'this field'} ${PHRASE[er] ? PHRASE[er] : 'sends it'}`));
     }
   }
   if (clicks && T) {
-    const name = normText(T.name);
+    const name = displayText(T.name);
     if (T.risk === 'none') {
       /* labelled as harmless: the word fallback is not applied */
     } else if (T.risk === 'settings') {
       cap = 'settings';
     } else if (STRUCTURAL.has(T.risk)) {
       cap = T.risk;
-      reasons.push(`"${name}" ${PHRASE[T.risk]}`);
-    } else if (!backsOut(name)) {
+      reasons.push(R(`label:${T.risk}`, `"${name}" ${PHRASE[T.risk]}`));
+    } else {
+      // No (known) label: judge the words, in every shipped language.
       let c = classify(name);
       let via = name;
-      if (!c && T.dialog) { c = classify(T.dialog); via = `dialog: ${normText(T.dialog)}`; }
-      if (c === 'credentials') reasons.push(`"${name}" involves a password or sign-in`);
-      else if (c) { cap = c; reasons.push(`"${name}" can ${c === 'pay' ? 'pay' : c} (${via})`); }
+      if (!c && T.dialog) { c = classify(T.dialog); via = `dialog: ${displayText(T.dialog)}`; }
+      if (backsOut(name)) c = null; // removes the capability need, not the confirmation
+      if (c === 'credentials') reasons.push(R('credentials', `"${name}" involves a password or sign-in`));
+      else if (c) { cap = c; reasons.push(R(`word:${c}`, `"${name}" can ${c === 'pay' ? 'pay' : c} (${via})`, { category: c })); }
+      if (mixedScript(name)) reasons.push(R('mixed-script', `"${name}" mixes alphabets, which can hide what it does`));
+      if (surface === 'phone') reasons.push(R('unlabelled', 'this control has no safety label'));
     }
   }
-  if (reasons.length) confirm = true;
-  return { cap, confirm, reasons };
+  return { cap, confirm: reasons.length > 0, reasons };
 }
 
 const refuse = (reason, code, extra = {}) => ({ action: 'refuse', reason, code, ...extra });
@@ -178,16 +193,16 @@ export function gate(cmd, ctx = {}) {
     if (T && T.opens && !appEnabled(P, T.opens)) return notPermitted(T.opens);
     if (F !== 'home') {
       if (!can(P, F, 'act')) return lacks('act', F);
-      risk = riskOf(cmd, T, focused);
+      risk = riskOf(cmd, T, focused, ctx.surface);
       if (risk.cap && appOffers(F, risk.cap) && !can(P, F, risk.cap)) return lacks(risk.cap, F);
     } else {
-      risk = riskOf(cmd, T, focused);
+      risk = riskOf(cmd, T, focused, ctx.surface);
       risk.cap = null; // nothing risky is reachable from the home screen itself
     }
   }
 
-  const reasonText = risk.reasons.join('; ');
-  const meta = { app: F, cap: risk.cap, risk: risk.cap || '' };
+  const reasonText = risk.reasons.map((r) => r.text).join('; ');
+  const meta = { app: F, cap: risk.cap, risk: risk.cap || '', reasons: risk.reasons.map(({ code, params }) => ({ code, params })) };
   if (mode === 'dry-run') {
     return { action: 'simulate', reason: risk.confirm ? `would ask first: ${reasonText}` : 'dry run', code: '', ...meta };
   }
@@ -195,34 +210,45 @@ export function gate(cmd, ctx = {}) {
   return { action: 'run', reason: '', code: '', ...meta };
 }
 
-/** Human-readable line for the confirmation pill and the steps list. */
-export function describe(cmd, target = null) {
+const NAME_MAX = 80;
+const T_ = (text) => ({ text });
+const N_ = (name, max = NAME_MAX) => ({ name: cut(displayText(String(name ?? '').replace(/\n/g, '⏎')), max) });
+
+/**
+ * The description of a command as parts: {text} for fixed words, {name} for anything that came from the
+ * screen or the model. The interface wraps each {name} in <bdi> so bidi controls cannot reorder the sentence.
+ */
+export function describeParts(cmd, target = null) {
   const a = cmd.args || {};
   const el = a.element || (['tap', 'double', 'long'].includes(cmd.verb) ? target : null);
-  const what = el ? `${el.role} "${el.name}"` : '';
+  const what = el ? [T_(`${el.role} "`), N_(el.name), T_('"')] : [];
   const tgt = a.element || target;
   switch (cmd.verb) {
-    case 'tap': return el ? `Tap ${what}` : `Tap at ${a.x}, ${a.y}`;
-    case 'double': return el ? `Double-tap ${what}` : `Double-tap at ${a.x}, ${a.y}`;
-    case 'long': return el ? `Long-press ${what}` : `Long-press at ${a.x}, ${a.y}`;
-    case 'press': return a.element ? `Press ${what}` : `Press ${a.key}`;
-    case 'type': return tgt ? `Type "${trim(a.text)}" into ${tgt.role} "${tgt.name}"` : `Type "${trim(a.text)}"`;
-    case 'focus': return `Focus ${what}`;
-    case 'scroll': return `Scroll ${a.dy > 0 ? 'down' : a.dy < 0 ? 'up' : a.dx > 0 ? 'right' : 'left'}`;
-    case 'drag': return `Swipe ${a.x},${a.y} → ${a.x2},${a.y2}`;
-    case 'open': return `Open ${a.name}`;
-    case 'wait': return `Wait ${a.ms} ms`;
-    case 'say': return `Say "${trim(a.text, 80)}"`;
-    case 'note': return `Note "${trim(a.text, 80)}"`;
-    case 'done': return `Done${a.text ? `: ${trim(a.text, 80)}` : ''}`;
-    case 'point': return `Point ${a.element ? `at ${what}` : `at ${a.x}, ${a.y}`}${a.label ? ` "${a.label}"` : ''}`;
-    case 'answer': return 'Answer';
-    case 'clear': return 'Clear drawings';
-    default: return `${cmd.verb[0].toUpperCase()}${cmd.verb.slice(1)}${a.element ? ` ${what}` : ''}${a.label ? ` "${a.label}"` : ''}`;
+    case 'tap': return el ? [T_('Tap '), ...what] : [T_(`Tap at ${a.x}, ${a.y}`)];
+    case 'double': return el ? [T_('Double-tap '), ...what] : [T_(`Double-tap at ${a.x}, ${a.y}`)];
+    case 'long': return el ? [T_('Long-press '), ...what] : [T_(`Long-press at ${a.x}, ${a.y}`)];
+    case 'press': return a.element ? [T_('Press '), ...what] : [T_(`Press ${a.key}`)];
+    case 'type': return tgt ? [T_('Type "'), N_(a.text, 40), T_(`" into ${tgt.role} "`), N_(tgt.name), T_('"')] : [T_('Type "'), N_(a.text, 40), T_('"')];
+    case 'focus': return [T_('Focus '), ...what];
+    case 'scroll': return [T_(`Scroll ${a.dy > 0 ? 'down' : a.dy < 0 ? 'up' : a.dx > 0 ? 'right' : 'left'}`)];
+    case 'drag': return [T_(`Swipe ${a.x},${a.y} → ${a.x2},${a.y2}`)];
+    case 'open': return [T_('Open '), N_(a.name)];
+    case 'wait': return [T_(`Wait ${a.ms} ms`)];
+    case 'say': return [T_('Say "'), N_(a.text), T_('"')];
+    case 'note': return [T_('Note "'), N_(a.text), T_('"')];
+    case 'done': return a.text ? [T_('Done: '), N_(a.text)] : [T_('Done')];
+    case 'point': return [T_(`Point ${a.element ? 'at ' : `at ${a.x}, ${a.y}`}`), ...(a.element ? what : []), ...(a.label ? [T_(' "'), N_(a.label), T_('"')] : [])];
+    case 'answer': return [T_('Answer')];
+    case 'clear': return [T_('Clear drawings')];
+    default: return [T_(`${cmd.verb[0].toUpperCase()}${cmd.verb.slice(1)}${a.element ? ' ' : ''}`), ...(a.element ? what : []), ...(a.label ? [T_(' "'), N_(a.label), T_('"')] : [])];
   }
 }
 
-function trim(s, n = 40) {
-  const t = String(s || '').replace(/\n/g, '⏎');
+/** Human-readable line for the confirmation pill and the steps list. */
+export function describe(cmd, target = null) {
+  return describeParts(cmd, target).map((p) => p.text ?? p.name).join('');
+}
+
+function cut(t, n) {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 }

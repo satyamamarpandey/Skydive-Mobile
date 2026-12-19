@@ -33,6 +33,7 @@ a { color: var(--accent); }
 .app {
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* long unbreakable text must never widen the page and push the buttons off screen */
   grid-template-rows: auto 1fr auto;
   padding: calc(var(--safe-top) + 6px) 10px calc(var(--safe-bottom) + 8px);
   gap: 8px;
@@ -144,9 +145,11 @@ a { color: var(--accent); }
 .steps summary { display: flex; align-items: center; gap: 8px; padding: 9px 0; font-size: 13px; cursor: pointer; list-style: none; }
 .steps summary::-webkit-details-marker { display: none; }
 .steps-count { margin-left: auto; color: var(--muted); font-size: 12px; }
-.steps ol { list-style: none; margin: 0; padding: 0 0 8px; max-height: 22dvh; overflow: auto; display: grid; gap: 4px; font-size: 13px; }
-.step { display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; }
-.step small { grid-column: 2; color: var(--muted); font-size: 11.5px; }
+.steps ol { list-style: decimal; margin: 0; padding: 0 0 8px 24px; max-height: 22dvh; overflow: auto; display: grid; gap: 4px; font-size: 13px; }
+.step { display: list-item; }
+.step-icon { display: inline-block; width: 18px; }
+.step { overflow-wrap: anywhere; }
+.step small { display: block; padding-left: 18px; color: var(--muted); font-size: 11.5px; }
 .step.ok .step-icon { color: var(--good); }
 .step.planned .step-icon { color: var(--accent); }
 .step.refused .step-icon, .step.error .step-icon { color: var(--bad); }
@@ -402,3 +405,15 @@ label.check input[type='checkbox'] { width: 22px; height: 22px; }
 .key-tips summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .key-tips ol { margin: 4px 0 4px 18px; padding: 0; line-height: 1.5; }
 dialog label.check input:disabled + * , dialog label.check.disabled { opacity: 0.6; }
+
+.paused[hidden] { display: none; }
+.paused {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--panel-strong); border: 1px solid var(--warn); border-radius: 12px; padding: 8px 12px; font-size: 13px;
+}
+.paused span { flex: 1 1 auto; }
+.confirm-origin { color: var(--warn); font-weight: 600; }
+.confirm-origin[hidden] { display: none; }
+
+.dock > * { min-width: 0; max-width: 100%; }
+.steps ol { overflow-x: hidden; }

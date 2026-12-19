@@ -1,0 +1,10 @@
+# KILL SWITCH headers. Rehearsed, not deployed. Publish together with scripts/killswitch/sw.js.
+# Merge these lines into the generated _headers (scripts/headers.mjs); do not drop the security headers.
+
+# Soft: clears the HTTP cache of this origin on the next page load. Keys and permissions stay.
+/*
+  Clear-Site-Data: "cache"
+
+# Hard: also wipes localStorage and IndexedDB (saved keys, permissions, settings). Use only if
+# stored data may be compromised. Replace the line above with this one:
+#   Clear-Site-Data: "cache", "storage"

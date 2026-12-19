@@ -6,7 +6,7 @@ import { PRACTICE_IDS } from '../../js/apps.js';
 import { FakeSurface } from './helpers.mjs';
 
 const policy = () => ['directory', 'messages', 'shop'].reduce((q, id) => setApp(q, id, true), reconcile(defaultPermissions(), PRACTICE_IDS));
-const els = [1, 2, 3].map((id) => ({ id, role: 'app', name: `A${id}`, x: id * 10, y: 10, w: 20, h: 20, app: 'home', opens: ['directory', 'messages', 'shop'][id - 1] }));
+const els = [1, 2, 3].map((id) => ({ id, role: 'app', name: `A${id}`, x: id * 10, y: 10, w: 20, h: 20, app: 'home', risk: 'none', opens: ['directory', 'messages', 'shop'][id - 1] }));
 const cfg = () => ({ provider: 'openai', model: 'm', key: 'k', baseUrl: '', language: '' });
 const oneChunk = (text) => async function* () { yield text; };
 

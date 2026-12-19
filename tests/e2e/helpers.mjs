@@ -36,7 +36,7 @@ export { addRealApp, setCap, setApp, defaultPermissions };
 /** A settings blob: onboarded and permission-onboarded, fast pace, demo model. */
 export function settingsBlob(over = {}) {
   return {
-    schema: 3, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, language: '', consented: {}, rememberKeys: false, notices: [],
+    schema: 4, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, language: '', consented: {}, rememberKeys: false, notices: [],
     voiceNoticeSeen: true, onboarded: true, permsOnboarded: true, pace: 'fast', permissions: recommended(), ...over,
   };
 }
@@ -103,7 +103,10 @@ export async function routeModel(context, urlGlob, replies, bodies = []) {
   return bodies;
 }
 
-/** A settings blob that uses the OpenAI-compatible provider at a fake https host. */
-export function customModelSettings(host, over = {}) {
-  return settingsBlob({ provider: 'custom', models: { custom: 'test-model' }, baseUrls: { custom: `https://${host}/v1` }, consented: { custom: host }, ...over });
+/** The routed model server: a "server on this device", the only kind of custom address that is allowed (I14). */
+export const LOCAL_MODEL = 'http://localhost:1234/**';
+
+/** A settings blob that uses the OpenAI-compatible provider at http://localhost:1234 (the first argument is ignored; kept for the old call sites). */
+export function customModelSettings(_host, over = {}) {
+  return settingsBlob({ provider: 'custom', models: { custom: 'test-model' }, baseUrls: { custom: 'http://localhost:1234/v1' }, consented: { custom: 'localhost:1234' }, ...over });
 }

@@ -145,15 +145,19 @@ test('egress names the one host that gets data', () => {
   assert.match(egress('ollama', 'http://192.168.1.5:11434/v1'), /192\.168\.1\.5:11434/);
 });
 
-test('providers: only https, or http to this device, before any request', async () => {
+test('providers: only the fixed hosted address, or http to this device, before any request (I14)', async () => {
   let called = 0;
   const f = async () => { called++; return new Response('', { status: 200 }); };
-  const bad = ['http://example.com/v1', 'ftp://x.test/v1', 'not a url', 'http://192.168.1.5:11434/v1', 'javascript:alert(1)'];
+  const bad = ['http://example.com/v1', 'https://x.test/v1', 'ftp://x.test/v1', 'not a url', 'http://192.168.1.5:11434/v1', 'javascript:alert(1)', 'http://[::1]:1/v1', 'http://localhost.evil.test/', 'https://localhost:1234/v1'];
   for (const baseUrl of bad) {
-    await assert.rejects(collect(stream({ provider: 'custom', baseUrl }, req, f)), /Use an https:\/\/ address/, baseUrl);
+    await assert.rejects(collect(stream({ provider: 'custom', key: 'k', baseUrl }, req, f)), /Only a server on this device is allowed/, baseUrl);
+  }
+  for (const baseUrl of ['https://evil.test/v1', 'http://localhost:1234/v1', 'https://api.openai.com/v1/../x']) {
+    await assert.rejects(collect(stream({ provider: 'openai', key: 'sk-test-12345678', baseUrl }, req, f)), /cannot be changed/, baseUrl);
   }
   assert.equal(called, 0);
-  for (const baseUrl of ['http://localhost:11434/v1', 'https://x.test/v1', 'http://127.0.0.1:1234/v1']) {
+  for (const baseUrl of ['http://localhost:11434/v1', 'http://127.0.0.1:1234/v1']) {
     await collect(stream({ provider: 'custom', baseUrl }, { ...req, image: null }, fakeFetch(['[DONE]']))).catch((e) => assert.fail(`${baseUrl}: ${e.message}`));
   }
+  await collect(stream({ provider: 'openai', key: 'sk-test-12345678', baseUrl: 'https://api.openai.com/v1/' }, { ...req, image: null }, fakeFetch(['[DONE]']))).catch((e) => assert.fail(e.message));
 });

@@ -17,16 +17,20 @@ test('loads with zero console errors and no CSP violations, through a full demo 
   assert.equal(await page.locator('#dir-result').textContent(), 'Results for Jev');
   assert.deepEqual(await page.evaluate(() => window.__csp), []);
   assert.deepEqual(errors, []);
-  // the policy really is in force: an inline script is refused
-  const blocked = await page.evaluate(() => new Promise((res) => {
-    document.addEventListener('securitypolicyviolation', () => res(true), { once: true });
+  // the policy really is in force: an inline script is refused, first by Trusted Types and, past that, by script-src
+  const blocked = await page.evaluate(() => {
     const s = document.createElement('script');
-    s.textContent = 'window.__pwned = 1';
-    document.head.append(s);
-    setTimeout(() => res(false), 500);
-  }));
-  assert.equal(blocked, true);
+    try { s.textContent = 'window.__pwned = 1'; document.head.append(s); return 'allowed'; } catch (e) { return e.name; }
+  });
+  assert.equal(blocked, 'TypeError');
   assert.equal(await page.evaluate(() => window.__pwned), undefined);
+  const blockedByCsp = await page.evaluate(() => new Promise((res) => {
+    document.addEventListener('securitypolicyviolation', () => res(true), { once: true });
+    import('data:text/javascript,window.__pwned2=1').then(() => res(false), () => {});
+    setTimeout(() => res(false), 1500);
+  }));
+  assert.equal(blockedByCsp, true);
+  assert.equal(await page.evaluate(() => window.__pwned2), undefined);
   await context.close();
 });
 
@@ -56,7 +60,7 @@ test('the service worker registers, controls the page after a reload, and the ap
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true);
   const keys = await page.evaluate(async () => (await caches.keys()).sort());
-  assert.ok(keys.includes(`updraft-shell-${VERSION}`), keys.join());
+  assert.ok(keys.some((k) => k.startsWith(`updraft-shell-${VERSION}-`)), keys.join());
   await context.setOffline(true);
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === '1');

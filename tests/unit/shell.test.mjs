@@ -33,10 +33,10 @@ test('no inline style in any template string in js/', async () => {
   }
 });
 
-test('innerHTML is used only by the practice phone and the overlay', async () => {
+test('innerHTML appears only in js/dom-safe.js (Trusted Types)', async () => {
   for (const f of await readdir(root('js'))) {
     const src = await read(`js/${f}`);
-    if (f === 'sandbox.js' || f === 'overlay.js') continue;
+    if (f === 'dom-safe.js') continue;
     assert.doesNotMatch(src, /\.innerHTML\b|insertAdjacentHTML|outerHTML/, `${f} uses innerHTML`);
   }
 });
@@ -52,11 +52,20 @@ test('one version everywhere, and the service worker caches every file', async (
   assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(changelog)[1], pkg.version, 'CHANGELOG.md top entry must match the version');
   assert.equal(swv, pkg.version);
   assert.equal(appv, pkg.version);
-  const shell = [...sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];')).matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]);
+  const shell = Object.keys(JSON.parse(/const SHELL = (\{.*\});/.exec(sw)[1]));
   for (const f of await readdir(root('js'))) assert.ok(shell.includes(`js/${f}`), `sw.js SHELL misses js/${f}`);
   assert.ok(shell.includes('css/app.css'));
   assert.ok(shell.includes('index.html'));
-  for (const f of shell.filter((s) => s && !s.endsWith('/'))) await read(f); // every listed file exists
+  assert.ok(!shell.includes('sw.js'));
+  for (const f of shell) await read(f); // every listed file exists
+});
+
+test('index.html preloads every module except app.js, alphabetically, before the module script', async () => {
+  const html = await read('index.html');
+  const hrefs = [...html.matchAll(/<link rel="modulepreload" href="js\/([^"]+)">/g)].map((m) => m[1]);
+  const expected = (await readdir(root('js'))).filter((f) => f !== 'app.js').sort();
+  assert.deepEqual(hrefs, expected);
+  assert.ok(html.lastIndexOf('rel="modulepreload"') < html.indexOf('<script type="module"'));
 });
 
 test('manifest: valid fields, icons and screenshots exist with the declared sizes', async () => {

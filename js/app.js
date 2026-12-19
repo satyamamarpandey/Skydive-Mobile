@@ -4,11 +4,13 @@
 import { PracticePhone, SCREEN_W, SCREEN_H } from './sandbox.js';
 import { Overlay } from './overlay.js';
 import { Agent } from './agent.js';
-import { PROVIDERS, egress, providerHost } from './providers.js';
+import { PROVIDERS, egress, providerHost, isLocalUrl } from './providers.js';
+import { createWarmup } from './warmup.js';
+import { serviceWorkerUrl } from './dom-safe.js';
 import { load, save, forgetKeys, adoptRemember, STORAGE_KEY } from './store.js';
 import { Voice, speak, stopSpeaking, speechSupported } from './voice.js';
 import { initInstall, canPrompt, promptInstall, onInstallChange, isStandalone, platform, STEPS } from './install.js';
-import { describe } from './safety.js';
+import { describeParts } from './safety.js';
 import { parseMarkdown, renderBlocks } from './markdown.js';
 import { createAppsPanel } from './permissions-ui.js';
 import { appEnabled, canGuide, canSpeak, enabledPracticeIds, revokeAll } from './permissions.js';
@@ -16,7 +18,7 @@ import { PRACTICE_IDS } from './apps.js';
 import * as audit from './audit.js';
 import { originRisk, originMessage } from './origin.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 if (window.top !== window.self) {
   // Framed by another page: a framing page could overlay Allow or a permission
@@ -91,12 +93,26 @@ function start() {
   const STATUS_TEXT = { idle: 'Ready', listening: 'Listening…', thinking: 'Thinking…', working: 'Working…', paused: 'Waiting', error: 'Something went wrong', done: 'Done' };
   const ICON = { ok: '✓', planned: '◌', refused: '⛔', error: '!', cancelled: '✕' };
 
+  let stepNo = 0; // steps taken in this run (the first list item is the task itself, numbered 0)
   function setStatus(state, text) {
     $('status-dot').className = `status-dot ${state}`;
-    $('status-text').textContent = text || STATUS_TEXT[state] || state;
+    $('status-text').textContent = text || (state === 'working' && agent?.running ? `Working… step ${stepNo + 1}` : STATUS_TEXT[state] || state);
   }
 
-  function addStep({ desc, status, detail }) {
+  // Text that came from the screen or the model goes in <bdi>, so bidi controls cannot reorder the sentence.
+  function partsNode(parts, fallback) {
+    const frag = document.createDocumentFragment();
+    for (const p of parts || [{ text: fallback }]) {
+      if (p.name !== undefined) {
+        const b = document.createElement('bdi');
+        b.textContent = p.name;
+        frag.append(b);
+      } else frag.append(document.createTextNode(p.text));
+    }
+    return frag;
+  }
+
+  function addStep({ desc, parts, status, detail }) {
     const li = document.createElement('li');
     li.className = `step ${status}`;
     const icon = document.createElement('span');
@@ -104,7 +120,8 @@ function start() {
     icon.textContent = ICON[status] || '·';
     const d = document.createElement('span');
     d.className = 'step-desc';
-    d.textContent = desc;
+    d.append(partsNode(parts, desc));
+    if (stepsEl.children.length) stepNo++;
     li.append(icon, d);
     if (detail) {
       const small = document.createElement('small');
@@ -128,6 +145,8 @@ function start() {
     if (spoken && settings.speakReplies && mayShout) speak(text, settings.language);
   }
 
+  // No carry-over (P1-6): a task string comes only from the ask box, the mic transcript or a chip.
+  // Model output (answers, say, notes) is never written into #ask and never passed to run().
   function showAnswer(md) {
     renderBlocks($('answer-body'), parseMarkdown(md));
     $('answer').hidden = false;
@@ -139,6 +158,7 @@ function start() {
     $('blocked-text').textContent = b.reason;
     $('blocked').hidden = false;
     $('blocked').dataset.app = b.app || '';
+    $('blocked-open').hidden = /^limit:/.test(b.code || ''); // a limit is not a permission: nothing to open
   }
 
   // Confirmation pill: the step waits for you. It never runs by itself: the
@@ -146,18 +166,33 @@ function start() {
   const CONFIRM_SECONDS = 30;
   const ARM_MS = 700;
   let agentCancelConfirm = null;
-  function confirmStep(cmd, decision, target) {
+  function confirmStep(cmd, decision, target, info = {}) {
     return new Promise((resolve) => {
       const box = $('confirm');
       const yes = $('confirm-yes');
-      $('confirm-text').textContent = `${describe(cmd, target)}?`;
-      // Full text that will be typed/sent, never truncated; textContent only.
+      $('confirm-text').replaceChildren(partsNode(describeParts(cmd, target)), '?');
+      // The preview comes from the live target (what would really be sent) and the exact text to be typed.
+      // The model's own words about what it is doing never appear here. textContent only.
       const typed = cmd.verb === 'type' && cmd.args ? String(cmd.args.text ?? '') : '';
       $('confirm-preview').textContent = [typed, (target && target.preview) || ''].filter(Boolean).join('\n');
+      $('confirm-origin').hidden = !info.modelWritten;
       $('confirm-reason').textContent = `Asks first because ${decision.reason}.`;
       box.hidden = false;
       yes.disabled = true;
-      const arm = setTimeout(() => { yes.disabled = false; }, ARM_MS);
+      // Allow stays off until the whole preview has been on screen: a long text cannot hide its end below the fold.
+      const pv = $('confirm-preview');
+      pv.scrollTop = 0;
+      let armed = false;
+      let seen = false;
+      const sync = () => {
+        seen = seen || pv.scrollTop + pv.clientHeight >= pv.scrollHeight - 2;
+        $('confirm-more').hidden = seen;
+        yes.disabled = !(armed && seen);
+      };
+      sync();
+      pv.tabIndex = seen ? -1 : 0; // reachable by keyboard when it has to be scrolled
+      pv.onscroll = sync;
+      const arm = setTimeout(() => { armed = true; sync(); }, ARM_MS);
       let left = CONFIRM_SECONDS;
       $('confirm-count').textContent = `(${left})`;
       const timer = setInterval(() => {
@@ -169,7 +204,7 @@ function start() {
         clearInterval(timer);
         clearTimeout(arm);
         box.hidden = true;
-        yes.onclick = $('confirm-no').onclick = null;
+        yes.onclick = $('confirm-no').onclick = pv.onscroll = null;
         agentCancelConfirm = null;
         resolve(ok);
       };
@@ -197,6 +232,8 @@ function start() {
     ui: {
       state: (s, label) => setStatus(s, s === 'paused' && label ? label : undefined),
       step: addStep,
+      cancelConfirm: () => agentCancelConfirm?.(),
+      paused: (on) => { $('paused').hidden = !on; if (on) setStatus('paused', 'Paused'); },
       say,
       answer: showAnswer,
       confirm: confirmStep,
@@ -221,6 +258,7 @@ function start() {
 
   function setRunning(on) {
     document.body.classList.toggle('running', on);
+    if (!on) $('paused').hidden = true;
     $('go').textContent = on ? '■' : '➤';
     $('go').setAttribute('aria-label', on ? 'Stop' : 'Run');
     $('settings-btn').disabled = on; // B7: the modal would hide Stop
@@ -264,6 +302,7 @@ function start() {
     if ((surface === 'phone' || canGuide(perms(), photo.appKey)) && !(await askConsent())) return;
     stopSpeaking();
     stepsEl.replaceChildren();
+    stepNo = 0;
     $('steps-count').textContent = '';
     $('answer').hidden = true;
     $('blocked').hidden = true;
@@ -302,6 +341,17 @@ function start() {
     ask.style.height = `${Math.min(120, ask.scrollHeight)}px`;
   }
   ask.addEventListener('input', autoGrow);
+  const warm = createWarmup();
+  const warmNow = () => {
+    const p = settings.provider;
+    warm({ provider: p, base: settings.baseUrls[p] || '', consentedHost: settings.consented[p], saveData: !!navigator.connection?.saveData });
+  };
+  ask.addEventListener('focus', warmNow);
+
+  // P1-11: a real touch on the practice phone during a run pauses it. Updraft never resumes by itself.
+  $('phone-stack').addEventListener('pointerdown', (e) => { if (e.isTrusted && agent.running) agent.pause('touch'); }, true);
+  $('paused-resume').addEventListener('click', () => { agent.resume(); $('paused').hidden = true; });
+  $('paused-stop').addEventListener('click', () => stopAll());
   ask.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -352,6 +402,7 @@ function start() {
   let holding = false;
   mic.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    warmNow();
     if (!perms().device.microphone) return;
     if (!speechSupported()) { say('Voice input is not available in this browser. Use your keyboard\'s microphone key, or type.'); return; }
     if (!settings.voiceNoticeSeen) {
@@ -472,6 +523,29 @@ function start() {
     }
   }
   $('photo-file').addEventListener('change', (e) => loadPhoto(e.target.files[0]));
+  // P1-11: Photos and Paste first on iPhone, where the share sheet cannot reach a web app.
+  const ios = platform() === 'ios';
+  if (ios) {
+    $('photo-pick').replaceChildren($('photo-file-label'), $('photo-paste'), $('photo-camera-label'));
+    $('photo-file-text').textContent = '🖼 Choose from Photos';
+    $('photo-hint').textContent = 'On iPhone: take a screenshot, open Updraft, then tap Choose from Photos.';
+    $('photo-hint').hidden = false;
+    $('photo-share-hint').hidden = true;
+  }
+  if (navigator.clipboard?.read) {
+    $('photo-paste').hidden = false;
+    $('photo-paste').addEventListener('click', async () => {
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find((t) => t.startsWith('image/'));
+          if (type) { await loadPhoto(new File([await item.getType(type)], 'pasted', { type })); return; }
+        }
+        say('There is no image on the clipboard. Take a screenshot first, or use "Choose screenshot".', { spoken: false });
+      } catch {
+        say('Paste was not allowed. Use "Choose screenshot" instead.', { spoken: false });
+      }
+    });
+  }
   $('photo-camera').addEventListener('change', (e) => { if (perms().device.camera) loadPhoto(e.target.files[0]); });
   $('photo-close').addEventListener('click', () => {
     photo.dataUrl = null;
@@ -538,15 +612,20 @@ function start() {
       a.textContent = new URL(info.keyUrl).host;
       hint.append('Get a key at ', a, '.');
     } else if (p === 'ollama') hint.textContent = 'Run Ollama with OLLAMA_ORIGINS set to this page\'s address so the browser may reach it.';
-    $('s-base-row').hidden = !(p === 'ollama' || p === 'custom' || p === 'openai' || p === 'openrouter');
+    $('s-base-row').hidden = !info.local; // I14: hosted providers have a fixed address
     $('s-base').value = settings.baseUrls[p] || info.base || '';
-    $('s-egress').textContent = egress(p, $('s-base').value);
+    $('s-provider-hint').textContent = p === 'openrouter'
+      ? 'OpenRouter adds one extra network round trip to every step, because its servers do not let browsers remember permission checks. A provider\'s own key is faster.'
+      : '';
+    $('s-egress').textContent = egress(p, info.local ? $('s-base').value : '');
   }
   function refreshRemember() {
     const box = $('s-remember');
     box.checked = settings.rememberKeys && !risk.risky;
     box.disabled = risk.risky;
     $('s-remember-row').classList.toggle('disabled', risk.risky);
+    // The placeholder must say what really happens to a key typed here.
+    $('s-key').placeholder = box.checked ? 'Saved in this browser until you forget it' : 'Kept until you close or reload Updraft';
     $('s-remember-hint').textContent = risk.risky
       ? 'Not available on this address: keys are kept for this visit only.'
       : box.checked
@@ -571,8 +650,9 @@ function start() {
     if (p !== 'demo') settings.models[p] = $('s-model').value.trim() || PROVIDERS[p].defaultModel;
     const key = $('s-key').value.trim();
     if (key) settings.keys[p] = key; else delete settings.keys[p];
+    // I14: only a server on this device can be saved; hosted providers keep their fixed address.
     const base = $('s-base').value.trim();
-    if (base && base !== PROVIDERS[p].base) settings.baseUrls[p] = base; else delete settings.baseUrls[p];
+    if (PROVIDERS[p].local && base && base !== PROVIDERS[p].base && isLocalUrl(base)) settings.baseUrls[p] = base; else delete settings.baseUrls[p];
   }
   function readSettings() {
     readProviderFields(shownProvider);
@@ -584,7 +664,12 @@ function start() {
     saveSettings();
   }
   sel.addEventListener('change', () => { readProviderFields(shownProvider); fillSettings(); });
-  $('s-base').addEventListener('input', () => { $('s-egress').textContent = egress(sel.value, $('s-base').value); });
+  $('s-base').addEventListener('input', () => {
+    const v = $('s-base').value.trim();
+    const bad = PROVIDERS[sel.value].local && v && !isLocalUrl(v);
+    $('s-provider-hint').textContent = bad ? 'Only a server on this device is allowed (http://localhost or http://127.0.0.1).' : '';
+    $('s-egress').textContent = egress(sel.value, bad ? '' : v);
+  });
   $('settings-btn').addEventListener('click', () => {
     if (agent.running) return;
     sel.value = settings.provider;
@@ -724,22 +809,45 @@ function start() {
   if (settings.notices.includes('keys-remembered') && !risk.risky) {
     say('Your API key is saved on this device, as before. You can change that in Settings.', { spoken: false });
   }
+  if (settings.notices.includes('remote-server-removed')) {
+    $('notice-title').textContent = 'A saved server was removed';
+    $('notice-text').textContent = 'Updraft no longer connects to custom remote servers. The app can now only talk to OpenAI, Anthropic, Google Gemini, OpenRouter and servers running on this device, so a fault in the page cannot send your key anywhere else. Your saved server address was removed and the model was set to Demo. To keep using that server, reach it through a local proxy on this device, or use OpenRouter.';
+    $('notice').showModal();
+  }
   if (settings.notices.length) { settings.notices = []; saveSettings(); }
 
   // ---------- update notice ----------
-  let updateReady = false;
+  // A new worker installs in the background and waits. The user decides: nothing reloads by itself.
+  let waitingWorker = null;
+  let reloadOnTakeover = false;
+  let lastUpdateCheck = Date.now();
   function showUpdateIfIdle() {
-    if (updateReady && !agent.running) $('update-notice').hidden = false;
+    if (waitingWorker && !agent.running) $('update-notice').hidden = false;
   }
-  $('update-reload').addEventListener('click', () => location.reload());
+  $('update-now').addEventListener('click', () => {
+    if (!waitingWorker) return;
+    reloadOnTakeover = true;
+    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController) return;
-      updateReady = true;
-      showUpdateIfIdle();
+      if (reloadOnTakeover && !reloaded) { reloaded = true; location.reload(); }
     });
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(() => receiveShared()).catch(() => {});
+    navigator.serviceWorker.register(serviceWorkerUrl(), { updateViaCache: 'none' }).then((reg) => {
+      const offer = (w) => { waitingWorker = w; showUpdateIfIdle(); };
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || Date.now() - lastUpdateCheck < 60 * 60 * 1000) return;
+        lastUpdateCheck = Date.now();
+        reg.update().catch(() => {});
+      });
+      return receiveShared();
+    }).catch(() => {});
   }
 
   // For tests and debugging in the console. Not the settings object: it holds API keys.

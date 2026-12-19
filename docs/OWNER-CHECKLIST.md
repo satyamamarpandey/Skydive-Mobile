@@ -21,3 +21,12 @@ Things only the repository owner can do. Tick each when done. Sections are added
 2. Run the five demo chips on the practice phone. Each run's first line shows `first reply <n> ms`.
 3. Compare the figures across candidates, and the answers' quality.
 4. Change `defaultModel` for that provider in `js/providers.js`, bump the version and release.
+
+## P1 (v1.3.0)
+
+- [ ] Ask a native speaker for each language in `js/risk-words.js` (es, pt, fr, de, id, tr, hi, ar, ru, zh, ja) to review the send, delete, pay, credentials, call and back-out words. A wrong entry is fixed by editing that data file; run `npm test` afterwards.
+- [ ] Read `docs/INCIDENT.md` and `docs/RELEASE.md` once, and decide who else (if anyone) may act when you are unreachable.
+- [ ] Rehearse the kill switch on a staging host (not production): deploy `scripts/killswitch/sw.js`, open an installed copy, confirm it unregisters and clears its caches.
+- [ ] If you use Netlify or Cloudflare Pages, check that the host does not change file bytes (minify, rewrite): the service worker refuses to install if any file differs from its SHA-256 list.
+- [ ] If you ran a custom remote OpenAI-compatible server through Updraft, tell its users: remote server addresses are removed in 1.3.0 (use a local proxy or OpenRouter).
+- [ ] Add `npm run test:perf` as a required check next to the CI check in branch protection.

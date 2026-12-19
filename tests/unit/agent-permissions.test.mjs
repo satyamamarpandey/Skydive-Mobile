@@ -21,9 +21,9 @@ function agentFor(surface, policyBox, replies, extra = {}) {
 }
 
 const homeEls = [
-  { id: 1, role: 'app', name: 'Directory', x: 0, y: 0, w: 60, h: 60, app: 'home', opens: 'directory' },
-  { id: 2, role: 'app', name: 'Messages', x: 0, y: 0, w: 60, h: 60, app: 'home', opens: 'messages' },
-  { id: 3, role: 'app', name: 'Shop', x: 0, y: 0, w: 60, h: 60, app: 'home', opens: 'shop' },
+  { id: 1, role: 'app', name: 'Directory', x: 0, y: 0, w: 60, h: 60, app: 'home', risk: 'none', opens: 'directory' },
+  { id: 2, role: 'app', name: 'Messages', x: 0, y: 0, w: 60, h: 60, app: 'home', risk: 'none', opens: 'messages' },
+  { id: 3, role: 'app', name: 'Shop', x: 0, y: 0, w: 60, h: 60, app: 'home', risk: 'none', opens: 'shop' },
 ];
 
 test('open an app that is off: never executed, the run is blocked and does not take a second turn', async () => {
@@ -173,14 +173,14 @@ test('B1/B2: instant commands keep a count, and a turn where everything was refu
   assert.equal(inst.instant, true);
   assert.equal(inst.ok, false);
   assert.equal(Number.isNaN(a.a.turn.count), false);
-  const g = agentFor(new FakeSurface({ app: 'notes', elements: [{ id: 1, role: 'button', name: 'Save', x: 0, y: 0, w: 5, h: 5, app: 'notes' }] }), { p: applyRecommended(base()) }, ['tap #1\ntap #1\n']);
+  const g = agentFor(new FakeSurface({ app: 'notes', elements: [{ id: 1, role: 'button', name: 'Save', x: 0, y: 0, w: 5, h: 5, app: 'notes', risk: 'none' }] }), { p: applyRecommended(base()) }, ['tap #1\ntap #1\n']);
   const r = await g.a.run('do it', { mode: 'guide' });
   assert.equal(r.ok, false);
   assert.match(r.summary, /blocked|nothing could run/);
 });
 
 test('earlier element tables are not re-sent on later turns', async () => {
-  const els = [{ id: 1, role: 'button', name: 'Save', x: 0, y: 0, w: 5, h: 5, app: 'notes' }];
+  const els = [{ id: 1, role: 'button', name: 'Save', x: 0, y: 0, w: 5, h: 5, app: 'notes', risk: 'none' }];
   const s = new FakeSurface({ app: 'notes', elements: els });
   const { a, calls } = agentFor(s, { p: on(base(), 'notes') }, ['tap #1\n', 'done "ok"\n']);
   await a.run('save', { mode: 'drive' });
@@ -228,7 +228,7 @@ test('a tap whose target appears during the cursor animation is not run ungated 
 });
 
 test('a permission revoked during the cursor animation wins', async () => {
-  const els = [{ id: 1, role: 'button', name: 'New note', x: 0, y: 0, w: 5, h: 5, app: 'notes' }];
+  const els = [{ id: 1, role: 'button', name: 'New note', x: 0, y: 0, w: 5, h: 5, app: 'notes', risk: 'none' }];
   const s = new FakeSurface({ app: 'notes', elements: els });
   const policy = { p: on(base(), 'notes') };
   const { a } = agentFor(s, policy, ['tap #1\n']);

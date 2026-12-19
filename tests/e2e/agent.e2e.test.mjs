@@ -134,28 +134,29 @@ test('a mocked OpenAI provider drives the agent, after the consent dialog names 
 
 test('consent is bound to the host: a new server URL asks again, and Esc sends nothing (S2)', async () => {
   const bodies = [];
-  const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ provider: 'custom', models: { custom: 'm' }, baseUrls: { custom: 'https://a.test/v1' }, consented: {} }) });
-  await routeModel(context, 'https://*.test/**', ['done "ok"\n'], bodies);
+  const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ provider: 'custom', models: { custom: 'm' }, baseUrls: { custom: 'http://localhost:1234/v1' }, consented: {} }) });
+  await routeModel(context, 'http://localhost:1234/**', ['done "ok"\n'], bodies);
+  await routeModel(context, 'http://127.0.0.1:1235/**', ['done "ok"\n'], bodies);
   await ask(page, 'hello');
   await page.locator('#consent[open]').waitFor();
-  assert.match(await page.locator('#consent-text').textContent(), /a\.test/);
+  assert.match(await page.locator('#consent-text').textContent(), /localhost:1234/);
   await page.getByRole('button', { name: 'I understand, continue' }).click();
   await waitResult(page);
   assert.equal(bodies.length, 1);
-  assert.equal((await readSettings(page)).consented.custom, 'a.test');
+  assert.equal((await readSettings(page)).consented.custom, 'localhost:1234');
   // point the provider at host B
   await page.click('#settings-btn');
-  await page.fill('#s-base', 'https://b.test/v1');
+  await page.fill('#s-base', 'http://127.0.0.1:1235/v1');
   await page.click('#s-save');
   await page.evaluate(() => { delete document.body.dataset.lastResult; });
   await ask(page, 'hello again');
   await page.locator('#consent[open]').waitFor();
-  assert.match(await page.locator('#consent-text').textContent(), /b\.test/);
+  assert.match(await page.locator('#consent-text').textContent(), /127\.0\.0\.1:1235/);
   await page.keyboard.press('Escape'); // a stale "yes" from the first opening must not count
   await page.waitForFunction(() => !document.getElementById('consent').open);
   await page.waitForTimeout(300);
-  assert.equal(bodies.filter((b) => b.url.includes('b.test')).length, 0);
-  assert.equal((await readSettings(page)).consented.custom, 'a.test');
+  assert.equal(bodies.filter((b) => b.url.includes('1235')).length, 0);
+  assert.equal((await readSettings(page)).consented.custom, 'localhost:1234');
   await context.close();
 });
 

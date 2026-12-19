@@ -9,8 +9,8 @@ export const PROVIDERS = {
   anthropic: { label: 'Anthropic', needsKey: true, defaultModel: 'claude-haiku-5-5', base: 'https://api.anthropic.com/v1', images: true, keyUrl: 'https://console.anthropic.com/settings/keys' },
   gemini: { label: 'Google Gemini', needsKey: true, defaultModel: 'gemini-2.5-flash', base: 'https://generativelanguage.googleapis.com/v1beta', images: true, keyUrl: 'https://aistudio.google.com/apikey' },
   openrouter: { label: 'OpenRouter', needsKey: true, defaultModel: 'anthropic/claude-haiku-5.5', base: 'https://openrouter.ai/api/v1', images: true, keyUrl: 'https://openrouter.ai/keys' },
-  ollama: { label: 'Ollama (local)', needsKey: false, defaultModel: 'qwen2.5vl', base: 'http://localhost:11434/v1', images: true },
-  custom: { label: 'OpenAI-compatible server', needsKey: false, defaultModel: '', base: 'http://localhost:1234/v1', images: true },
+  ollama: { label: 'Ollama (local)', local: true, needsKey: false, defaultModel: 'qwen2.5vl', base: 'http://localhost:11434/v1', images: true },
+  custom: { label: 'Local OpenAI-compatible server (this device)', local: true, needsKey: false, defaultModel: '', base: 'http://localhost:1234/v1', images: true },
 };
 
 /** Where each provider sends what, for the disclosure before the first request. */
@@ -31,15 +31,27 @@ export function providerHost(provider, baseUrl) {
   return safeHost(baseUrl || p?.base || '');
 }
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+const LOOPBACK = new Set(['localhost', '127.0.0.1']);
 
-/** Throws unless the URL is https, or http to this device. */
-export function assertBaseUrl(base) {
+/** True when the URL is plain http to localhost or 127.0.0.1 (a server on this device). */
+export function isLocalUrl(base) {
   let u;
-  try { u = new URL(base); } catch { u = null; }
-  if (!u || !(u.protocol === 'https:' || (u.protocol === 'http:' && LOOPBACK.has(u.hostname)))) {
-    throw new Error('Use an https:// address. Plain http:// is only allowed for a server on this device.');
+  try { u = new URL(base); } catch { return false; }
+  return u.protocol === 'http:' && LOOPBACK.has(u.hostname) && !u.username && !u.password;
+}
+
+/**
+ * I14: a request can only go to the fixed address of a hosted provider, or to a server on this device.
+ * Throws otherwise.
+ */
+export function assertBaseUrl(provider, base) {
+  const p = PROVIDERS[provider];
+  if (!p) throw new Error(`Unknown provider ${provider}`);
+  if (p.local) {
+    if (!isLocalUrl(base)) throw new Error('Only a server on this device is allowed (http://localhost or http://127.0.0.1).');
+    return;
   }
+  if (!p.base || String(base).replace(/\/+$/, '') !== p.base) throw new Error("This provider's address cannot be changed.");
 }
 
 /** Parses a server-sent-events body into `data:` payloads. */
@@ -155,7 +167,7 @@ async function* streamInner(cfg, req, fetchImpl) {
   if (p.needsKey && !cfg.key) throw new Error(`${p.label} needs an API key. Add one in Settings, or pick Demo.`);
   const model = cfg.model || p.defaultModel;
   const base = (cfg.baseUrl || p.base).replace(/\/+$/, '');
-  assertBaseUrl(base);
+  assertBaseUrl(cfg.provider, base);
   const maxTokens = req.maxTokens || 800;
 
   if (cfg.provider === 'anthropic') {
