@@ -1,5 +1,10 @@
 package dev.updraft.core.screen
 
+import dev.updraft.core.act.Acted
+import dev.updraft.core.act.ActableNode
+import dev.updraft.core.act.ActionLog
+import dev.updraft.core.act.Ancestor
+import dev.updraft.core.act.NodeAction
 import dev.updraft.core.policy.AndroidCategory
 import dev.updraft.core.policy.Cap
 import dev.updraft.core.policy.DevicePolicy
@@ -42,20 +47,44 @@ class FakeUiNode(
     override val windowId: Int,
     override val imeAction: Int?,
     kids: List<UiNode> = emptyList(),
-) : UiNode {
+    /** Where the actions done on this node (and its whole tree) are written down: the fake of [ActableNode] (phase A8). */
+    val log: ActionLog = ActionLog(),
+) : ActableNode {
     private val kidList = ArrayList(kids)
     override val children: List<UiNode> get() = kidList
+    private var parentNode: FakeUiNode? = null
+
+    init { for (k in kids) (k as? FakeUiNode)?.parentNode = this }
+
+    /** What the "OS" answers to an action; a test sets it to make an action fail. */
+    var allow: (NodeAction) -> Boolean = { true }
+
+    override fun perform(action: NodeAction, arg: String?): Boolean {
+        log.add(Acted.OnNode(this, action, arg))
+        return allow(action)
+    }
+
+    override fun selfOrAncestor(kind: Ancestor): ActableNode? {
+        var n: FakeUiNode? = this
+        var depth = 0
+        while (n != null && depth++ < 12) {
+            val f = n.flags
+            if (when (kind) { Ancestor.CLICKABLE -> f.clickable; Ancestor.LONG_CLICKABLE -> f.longClickable; Ancestor.SCROLLABLE -> f.scrollable }) return n
+            n = n.parentNode
+        }
+        return null
+    }
 
     /** The node is still there; a test sets it to simulate the OS saying the node is gone. */
     var alive = true
     var refreshes = 0
     override fun refresh(): Boolean { refreshes++; return alive }
 
-    fun add(child: UiNode): FakeUiNode { kidList.add(child); return this }
+    fun add(child: UiNode): FakeUiNode { kidList.add(child); (child as? FakeUiNode)?.parentNode = this; return this }
 
     fun copyWith(
         text: String? = this.text, bounds: Rect = this.bounds, flags: NodeFlags = this.flags, pkg: String? = this.pkg,
-    ): FakeUiNode = FakeUiNode(pkg, className, viewId, text, desc, hint, tooltip, paneTitle, bounds, flags, inputType, windowId, imeAction, kidList.map { it })
+    ): FakeUiNode = FakeUiNode(pkg, className, viewId, text, desc, hint, tooltip, paneTitle, bounds, flags, inputType, windowId, imeAction, kidList.map { it }, log)
 }
 
 class FakeUiWindow(
@@ -84,7 +113,7 @@ class FakeUiWindows(
 class FakeScreenState(override var awake: Boolean = true, override var locked: Boolean = false) : ScreenState
 
 /** One recorded screen: the windows, the display and the device state it was recorded in. */
-class RecordedScreen(val id: String, val description: String, val windows: FakeUiWindows, val state: FakeScreenState)
+class RecordedScreen(val id: String, val description: String, val windows: FakeUiWindows, val state: FakeScreenState, val log: ActionLog = ActionLog())
 
 object RecordedScreens {
     private val INPUT_FLAGS = setOf(
@@ -92,30 +121,31 @@ object RecordedScreens {
         "listItem", "collection", "range",
     )
 
-    fun parse(text: String): RecordedScreen {
+    fun parse(text: String, log: ActionLog = ActionLog()): RecordedScreen {
         val root = Json.parseToJsonElement(text).jsonObject
         val id = root.str("id") ?: error("a recorded screen has an id")
         val display = root["display"]?.jsonArray?.map { it.jsonPrimitive.intOrNull ?: error("display") } ?: listOf(1080, 2400)
-        val wins = (root["windows"] as? JsonArray ?: JsonArray(emptyList())).map { window(it.jsonObject) }
+        val wins = (root["windows"] as? JsonArray ?: JsonArray(emptyList())).map { window(it.jsonObject, log) }
         val device = root["device"] as? JsonObject
         return RecordedScreen(
             id, root.str("desc") ?: "", FakeUiWindows(wins, display[0] to display[1]),
             FakeScreenState(awake = device?.get("awake")?.jsonPrimitive?.booleanOrNull ?: true, locked = device?.get("locked")?.jsonPrimitive?.booleanOrNull ?: false),
+            log,
         )
     }
 
-    private fun window(o: JsonObject): FakeUiWindow {
+    private fun window(o: JsonObject, log: ActionLog): FakeUiWindow {
         val wid = o["id"]!!.jsonPrimitive.int()
         val pkg = o.str("pkg")
         val b = rect(o["bounds"])
-        val rootNode = (o["root"] as? JsonObject)?.let { node(it, pkg, wid) }
+        val rootNode = (o["root"] as? JsonObject)?.let { node(it, pkg, wid, log) }
         return FakeUiWindow(
             wid, WindowType.of(o.str("type")), o["layer"]?.jsonPrimitive?.intOrNull ?: 0, pkg, b,
             o["active"]?.jsonPrimitive?.booleanOrNull ?: false, o["secure"]?.jsonPrimitive?.booleanOrNull ?: false, rootNode,
         )
     }
 
-    private fun node(o: JsonObject, windowPkg: String?, wid: Int): FakeUiNode {
+    private fun node(o: JsonObject, windowPkg: String?, wid: Int, log: ActionLog): FakeUiNode {
         val names = (o["f"] as? JsonArray)?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet()
         require(names.all { it in INPUT_FLAGS || it == "invisible" || it == "disabled" }) { "unknown flag in ${names - INPUT_FLAGS}" }
         val flags = NodeFlags(
@@ -126,10 +156,10 @@ object RecordedScreens {
             collection = "collection" in names, range = "range" in names,
         )
         val pkg = o.str("pkg") ?: windowPkg
-        val kids = (o["k"] as? JsonArray)?.map { node(it.jsonObject, pkg, wid) } ?: emptyList()
+        val kids = (o["k"] as? JsonArray)?.map { node(it.jsonObject, pkg, wid, log) } ?: emptyList()
         return FakeUiNode(
             pkg, o.str("c") ?: "android.view.View", o.str("id"), o.str("t"), o.str("d"), o.str("h"), o.str("tt"), o.str("p"),
-            rect(o["b"]), flags, o["in"]?.jsonPrimitive?.intOrNull ?: 0, wid, o["ime"]?.jsonPrimitive?.intOrNull, kids,
+            rect(o["b"]), flags, o["in"]?.jsonPrimitive?.intOrNull ?: 0, wid, o["ime"]?.jsonPrimitive?.intOrNull, kids, log,
         )
     }
 

@@ -2,6 +2,7 @@ package dev.updraft.android.service
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityEvent
+import dev.updraft.core.act.EventSettle
 import dev.updraft.core.policy.DeviceWorld
 import dev.updraft.core.screen.ScreenReader
 
@@ -89,6 +90,8 @@ class ServiceCore(
     private val feed: WorldFeed,
     private val sink: InfoSink,
     val reader: ScreenReader,
+    /** Told of every admitted event, so that a run can wait for the screen to go quiet after an action (4.4). */
+    val settle: EventSettle = EventSettle(),
 ) {
     private val gate = EventGate(own) { feed.world }
 
@@ -133,6 +136,7 @@ class ServiceCore(
         }
         admitted++
         reader.invalidate()
+        settle.note()
         return true
     }
 

@@ -1,0 +1,158 @@
+package dev.updraft.core.act
+
+import dev.updraft.core.agent.containedIn
+import dev.updraft.core.commands.Command
+import dev.updraft.core.commands.Element
+import dev.updraft.core.commands.MUTATING
+import dev.updraft.core.commands.Verb
+import dev.updraft.core.driver.DeviceContext
+import dev.updraft.core.driver.DeviceGate
+import dev.updraft.core.driver.Fidelity
+import dev.updraft.core.driver.Origin
+import dev.updraft.core.gate.GateMeta
+import dev.updraft.core.gate.Reason
+import dev.updraft.core.gate.Verdict
+import dev.updraft.core.policy.AppCategory
+import dev.updraft.core.policy.AppRef
+import dev.updraft.core.policy.HOME
+import dev.updraft.core.settings.AskLevel
+import dev.updraft.core.text.isTruthy
+import dev.updraft.core.text.jsString
+import java.util.Locale
+
+/** The codes of the reasons and refusals that the platform stage adds. The confirmation pill (A9) reads them to decide who may answer. */
+object DeviceReasons {
+    const val SENSITIVE_APP = "sensitive-app"
+    const val CREDENTIAL_SCREEN = "credential-screen"
+    const val CROSS_APP_TEXT = "cross-app-text"
+    const val NAMELESS = "nameless-control"
+    const val ASK_EVERY = "ask-level"
+    const val LOW_FIDELITY = "low-fidelity"
+    const val UNCERTAIN_APP = "uncertain-app"
+
+    const val REFUSE_PROTECTED = "perm:protected"
+    const val REFUSE_SECURE = "perm:secure-screen"
+    const val REFUSE_MODEL_DRIVE = "mode:no-model-drive"
+
+    /** Confirmations that only a touch can answer (6.4 rule 5): never by voice. Base reasons (pay, credentials, secure field) are in the set too. */
+    val TOUCH_ONLY: Set<String> = setOf(SENSITIVE_APP, CREDENTIAL_SCREEN, CROSS_APP_TEXT, "credentials", "label:pay", "word:pay", "secure-field", "enter:pay", "label:credentials", "word:credentials")
+
+    fun touchOnly(v: Verdict): Boolean = v is Verdict.Confirm && (v.meta.cap == "pay" || v.meta.reasons.any { it.code in TOUCH_ONLY })
+}
+
+/** What the platform stage may learn about the screen it judges (read live by the surface, never from the model). */
+fun interface ScreenFacts {
+    fun credential(): Boolean
+}
+
+/**
+ * The platform stage of the Android driver (docs/NATIVE-APPS-SPEC.md 6.2, 6.3, 6.5 and `shared/spec/driver.md` 4.1). It runs after the ported gate
+ * and [DeviceGate.combine] lets it only make the verdict stricter.
+ *
+ *  - Protected surfaces and credential fields: refused (`perm:protected`, `perm:secure-screen`, terminal). Never confirmable.
+ *  - `type` on a credential screen, or into a secure field: refused (A4).
+ *  - Sensitive apps, credential screens, a fidelity below TREE, a front app that is only believed: every acting command asks.
+ *  - E22 narrowed (the ported gate's `surface` is null on a device): a nameless actionable control (no name and no id) chosen by the
+ *    model asks; chosen by the person ("click 2") it asks only at *Every action*. A tap at a point with no row under it is nameless.
+ *  - Cross-app text (6.5): typed text the person did not say, after something sensitive was read in another app, or text that is a URL,
+ *    asks. Touch only.
+ *  - *Every action*: any acting command in a normal app asks.
+ *  - The `play` flavor: [modelMayAct] is false and a command the model wrote is refused unless the base verdict is a dry run, so a model can
+ *    explain and plan but cannot reach the executor (7.7). Only `ModelDriveSession` of the `full` flavor builds a gate with it true.
+ *
+ * The hands-free session loosens only what the person confirms by voice in A9; this stage never loosens anything.
+ */
+class NativeDeviceGate(
+    private val ask: () -> AskLevel,
+    private val readFrom: () -> Set<String>,
+    private val facts: ScreenFacts,
+    private val modelMayAct: Boolean,
+) : DeviceGate {
+    override fun judge(cmd: Command, base: Verdict, ctx: DeviceContext): Verdict {
+        if (cmd.verb !in MUTATING || base is Verdict.Refuse) return base
+        val reg = ctx.registry ?: return refuse("The apps on this phone are not known, so nothing runs.", "perm:policy")
+        val a = cmd.args
+        val verb = cmd.verb
+        val front = ctx.frontApp.id
+        val target = ctx.target
+        val homeKey = verb == Verb.PRESS && a.key == "home"
+        val credential = facts.credential()
+
+        if (ctx.origin == Origin.MODEL && !modelMayAct && base !is Verdict.Simulate) {
+            return refuse("Updraft in this build does not act on what a model plans.", DeviceReasons.REFUSE_MODEL_DRIVE)
+        }
+
+        val opens = target?.json?.get("opens")?.takeIf { it.isTruthy() }?.jsString()
+        val openedByName = if (verb == Verb.OPEN) (reg.resolveApp(a.name ?: "") as? AppRef.App)?.id else null
+        val frontCat = if (front.isEmpty() || front == HOME) AppCategory.NORMAL else reg.category(front)
+        if (!homeKey && frontCat == AppCategory.PROTECTED) return refuse("${reg.label(front)} is a protected screen. Updraft never acts there.", DeviceReasons.REFUSE_PROTECTED, front)
+        for (id in listOfNotNull(opens, openedByName)) {
+            if (reg.category(id) == AppCategory.PROTECTED) return refuse("${reg.label(id)} is protected. Updraft never opens it.", DeviceReasons.REFUSE_PROTECTED, id)
+        }
+        if (verb == Verb.TYPE) {
+            val field = if (a.element != null) target else ctx.focused ?: target
+            if (credential || field.isSecure()) return refuse("This screen asks for a password or is secure, so Updraft does not type here.", DeviceReasons.REFUSE_SECURE, front)
+        }
+
+        if (verb == Verb.PRESS && credential && (a.key == "space" || a.key == "backspace")) {
+            return refuse("This screen asks for a password or is secure, so Updraft does not edit text here.", DeviceReasons.REFUSE_SECURE, front)
+        }
+
+        val reasons = ArrayList<Reason>()
+        fun add(code: String, text: String) { if (reasons.none { it.code == code }) reasons.add(Reason(code, text)) }
+
+        val sensitive = frontCat == AppCategory.SENSITIVE || listOfNotNull(opens, openedByName).any { reg.category(it) == AppCategory.SENSITIVE }
+        if (sensitive) add(DeviceReasons.SENSITIVE_APP, "this is a sensitive app: every action asks")
+        if (credential && !homeKey && verb != Verb.TYPE) add(DeviceReasons.CREDENTIAL_SCREEN, "this screen asks for a password or is secure")
+        if (ctx.fidelity != Fidelity.TREE) add(DeviceReasons.LOW_FIDELITY, "the screen is read from pixels, so every action asks")
+        if (ctx.frontApp.certainty < 2 && !homeKey) add(DeviceReasons.UNCERTAIN_APP, "Updraft is not sure which app is in front")
+
+        if (nameless(cmd, target) && (ctx.origin == Origin.MODEL || ask() == AskLevel.EVERY_ACTION)) {
+            add(DeviceReasons.NAMELESS, "this control has no name, so Updraft cannot tell what it does")
+        }
+        if (ask() == AskLevel.EVERY_ACTION && !homeKey) add(DeviceReasons.ASK_EVERY, "your ask level is Every action")
+
+        if (verb == Verb.TYPE) {
+            val text = a.text ?: ""
+            val said = containedIn(text, ctx.task)
+            if (!said) {
+                val seen = readFrom()
+                if (seen.isNotEmpty() && seen != setOf(front)) add(DeviceReasons.CROSS_APP_TEXT, "text the model wrote is going to a different app than the one it read from")
+                if (looksLikeUrl(text)) add(DeviceReasons.CROSS_APP_TEXT, "text the model wrote is a web address")
+            }
+        }
+
+        if (reasons.isEmpty()) return Verdict.Run()
+        return Verdict.Confirm(reasons.joinToString("; ") { it.text }, GateMeta(front, null, reasons))
+    }
+
+    private fun refuse(reason: String, code: String, app: String? = null) = Verdict.Refuse(reason, code, app, null)
+
+    private fun Element?.isSecure(): Boolean = this != null && (json["secure"].isTruthy() || role == "password")
+
+    /** A control the person could not name: a click-like command on a row with no name and no id, or on a point with no row. */
+    private fun nameless(cmd: Command, target: Element?): Boolean {
+        val a = cmd.args
+        val pointing = cmd.verb == Verb.TAP || cmd.verb == Verb.DOUBLE || cmd.verb == Verb.LONG || cmd.verb == Verb.FOCUS || (cmd.verb == Verb.PRESS && a.element != null)
+        if (!pointing) return false
+        if (target == null) return a.x != null || a.element != null || a.target != null
+        val named = target.name.isNotBlank() || !target.json["idName"].jsString().isNullOrBlank()
+        return !named
+    }
+
+    companion object {
+        /** True when [text] reads as a web address: contains `://`, starts with `www.`, or is one word that is a dotted host with a letters-only ending. */
+        fun looksLikeUrl(text: String): Boolean {
+            val t = text.trim().lowercase(Locale.ROOT)
+            if (t.isEmpty()) return false
+            if (t.contains("://") || t.startsWith("www.")) return true
+            if (t.any { it.isWhitespace() }) return false
+            val host = t.substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@').substringBefore(':')
+            val parts = host.split('.')
+            if (parts.size < 2 || parts.any { it.isEmpty() }) return false
+            if (!parts.all { p -> p.all { it.isLetterOrDigit() || it == '-' } && !p.startsWith('-') && !p.endsWith('-') }) return false
+            val tld = parts.last()
+            return tld.length >= 2 && tld.all { it.isLetter() }
+        }
+    }
+}

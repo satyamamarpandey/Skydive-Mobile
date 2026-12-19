@@ -3,7 +3,7 @@
 Normative text for both implementations: Kotlin (`android/core`, package `dev.updraft.core.driver` and `dev.updraft.core.agent`) and
 Swift (`GuideCore`, written in phase I8 and I14). The spec behind it is `docs/NATIVE-APPS-SPEC.md` 3.1, 6, 7.2 and 9.4. Where this
 file and the code disagree, fix the code or change this file in the same commit. Status: written in phase A4; the Kotlin side is
-built and tested, the Swift side follows this text.
+built and tested (the act side in phase A8), the Swift side follows this text.
 
 ## 1. Why there is a seam
 
@@ -83,7 +83,10 @@ What the platform stage receives (`DeviceContext`): the command, the base verdic
 registry, the user's task text, the **origin** of the command (`USER` for instant commands and numbers the person said, `MODEL` for
 everything the model wrote), the live target and the focused element.
 
-Swift note: `DeviceGates.combine` keeps the base action exactly as above, but where both verdicts are confirmations it also keeps the device stage's reasons, so a restriction such as "only the board's button confirms this" (spec 9.4, H6) survives the ported gate's own confirmation.
+`combine` keeps the base action exactly as above, but where both verdicts are confirmations it also keeps the device stage's reasons (those whose
+code the base does not already carry, and the base's capability before the device's), so a restriction such as "touch only" (6.4) or "only the
+board's button confirms this" (spec 9.4, H6) survives the ported gate's own confirmation. Kotlin `DeviceGate.combine` and Swift
+`DeviceGates.combine` have the same rule since A8 and the same random-pair test (10,000 pairs; also: no reason of either side is lost).
 
 ### 4.1 The E22 hand-over (A3 note 2)
 
@@ -146,3 +149,45 @@ secure: every name and value is already `[hidden]` in the rows, no frame may be 
 character or time budget was hit). A screen of an app that is not permitted, of a protected surface or of a locked or sleeping phone has
 no rows at all, and the reader did not parse it. The launcher table holds only the icons of apps that are on (`opens` = the package, `app` =
 `home`). A row may carry `covered` (the centre lies under another window that is above the app's window): the Actor refuses a gesture there.
+
+## 9. What the Android act side adds (phase A8)
+
+Written in `dev.updraft.core.act` (pure, tested on the JVM) and `ActionExecutor.kt` of the app (the only file that calls the OS to act).
+
+- **One Actor.** `Actor : ActorBase` is the only caller of `Hands.perform` and the only code that makes a `GatedAction`. `execute` is serial (a mutex), and
+  while a confirmation is pending (`ActorState.AWAITING_USER`, set by `ActorUi` around the one call that shows it) both the Actor and the hands throw (A5).
+- **The token is bound to a resolution.** `GateToken` has no window id or bounds, because the planner loop cannot see windows. `DeviceSurface.resolve`
+  records a `Resolution` (package, window id, app, the row's bounds, the finer signature of the row and of the focused field) for exactly that command
+  object; it is single use. `AccessibilityHands.perform` re-reads the screen, finds the row again and compares: deadline, policy revision, package,
+  window id, front app = `token.app`, `signature(row) == token.signature`, the finer signature (adds `idName`, because a field has no name), bounds
+  within 4 px, `node.refresh()`, the focused field for `type` and `press`. Any mismatch: `ExecResult(false, "the screen changed")` and nothing runs.
+- **Rows with a hidden name** (read is off): the model's `#N` row has `name:"[hidden]"`; `ScreenReader.resolveIn` finds the live row by role, app and
+  position (4 px) and returns the raw row, which the gate and the token use. The model never sees it.
+- **Targets.** `tap`/`double`/`long` at a point resolve to the smallest actionable row under the point (so the ported gate judges what the tap would hit);
+  a point with no row is a nameless tap (asks when the model chose it).
+- **Gestures** (`HitTest`): the topmost window at the start, middle and end must be the token's window; a protected surface or a secure window under any
+  point refuses, topmost or not; two windows on one layer fail closed. `AccessibilityWindowInfo` does not expose `FLAG_SECURE`: see section 10. A covered
+  row (A7's `covered`) refuses click, long press, focus and double tap, by node action and by gesture. On the launcher only icons of permitted apps can be
+  tapped; a drag is refused there.
+- **Text.** `type` appends (`ACTION_SET_TEXT` with current text + new text; a line break is `IME_ENTER` between parts), falls back to the input method
+  (API 33). Never on a credential screen, into a password or secure node, or on the launcher. `space` and `backspace` on a credential screen are refused by the
+  gate (`perm:secure-screen`) and every editing key by the hands. `open` takes a label only; the registry names the package; a package name, intent or URL
+  matches no label. There is no key for lock, power or screenshot, and no clipboard action.
+- **`NativeDeviceGate`** is `deviceGate` of 4.1 and 4.2: refusals `perm:protected`, `perm:secure-screen` (terminal), `mode:no-model-drive` (play); asks
+  `sensitive-app`, `credential-screen`, `low-fidelity`, `uncertain-app`, `nameless-control` (model: always; person: only at *Every action*), `ask-level`,
+  `cross-app-text` (text the model wrote after something sensitive was read in another app, or a URL). `DeviceReasons.touchOnly` names the confirmations a
+  voice may not answer. Hands-free loosening (6.3 right column) is not here: it is the confirmation UI's, in A9, and it cannot loosen what is touch only.
+- **Flavors.** `play` builds the surface with `modelMayAct = false`: a command with origin `MODEL` is refused unless the base verdict is a dry run, and in
+  Drive the session's model stream is empty. Only `ModelDriveSession` (`src/full`) builds with true; a test scans for the literal.
+- **Settle.** `EventSettle`: 120 ms quiet, at most 600 ms (1,500 after `open`); nothing after a show verb or a dry-run step.
+- **Containment.** The planner loop's backstop calls `Surface.home()`, which is `AccessibilityHands.containHome()`: the one move with no token. It does
+  nothing but `GLOBAL_ACTION_HOME`, and nothing on a locked phone. A scan checks it.
+
+## 10. Frames and secure windows (note for A12)
+
+`AccessibilityWindowInfo` has no `FLAG_SECURE`, so `UiWindow.secure` is false until something learns better. `DeviceSurface.image` therefore asks the
+OS and treats `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW` (`ScreenshotSource.ERROR_SECURE_WINDOW`, 6, pinned against the SDK constant by a test) as final: the
+window id goes into `SecureWindows`, the reader sees it as a credential screen from then on (`AndroidUiWindows(secureProbe = secure::isSecure)`), and the
+request is never repeated. No frame is attempted for a credential screen, the launcher, a sensitive or protected app, an app with `read` off, or while the
+screen-capture switch is off. A12 supplies the `ScreenshotSource` (`takeScreenshotOfWindow`), must map every failure through `ScreenshotSource.failure`, and
+must not add a path to a frame that bypasses `DeviceSurface.image` (the recording and the model frame use the same rules).

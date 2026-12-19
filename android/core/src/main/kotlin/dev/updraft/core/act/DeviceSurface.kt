@@ -1,0 +1,158 @@
+package dev.updraft.core.act
+
+import dev.updraft.core.commands.Command
+import dev.updraft.core.driver.DeviceGate
+import dev.updraft.core.driver.ExecOpts
+import dev.updraft.core.driver.ExecResult
+import dev.updraft.core.driver.Fidelity
+import dev.updraft.core.driver.Frame
+import dev.updraft.core.driver.FrontApp
+import dev.updraft.core.driver.GateToken
+import dev.updraft.core.driver.ImageReason
+import dev.updraft.core.driver.Screen
+import dev.updraft.core.driver.Surface
+import dev.updraft.core.driver.Target
+import dev.updraft.core.policy.AppCategory
+import dev.updraft.core.policy.AppId
+import dev.updraft.core.policy.AppRef
+import dev.updraft.core.policy.AppRegistry
+import dev.updraft.core.policy.Cap
+import dev.updraft.core.policy.DeviceWorld
+import dev.updraft.core.policy.HOME
+import dev.updraft.core.policy.ModelView
+import dev.updraft.core.policy.Permissions
+import dev.updraft.core.policy.Surface as GateSurface
+import dev.updraft.core.screen.ReaderSnapshot
+import dev.updraft.core.screen.ScreenReader
+import dev.updraft.core.screen.ScreenState
+import dev.updraft.core.screen.UiWindows
+import dev.updraft.core.settings.AskLevel
+import dev.updraft.core.text.isTruthy
+import java.util.concurrent.CopyOnWriteArraySet
+
+/**
+ * The agent's view of an Android phone: [Surface] built on the accessibility reader (the `Eyes`) and the Actor with its hands.
+ * `gateSurface` is null, so the ported gate does not apply E22 and [NativeDeviceGate] adds the narrowed rule (driver.md 4.1).
+ *
+ * Everything that reads is live and never cached beyond one call; everything that acts goes through the [actor] only. The model sees
+ * `ModelView.of(snapshot, policy, registry)` and the surface itself keeps the set of apps whose sensitive content entered that view, for
+ * the cross-app rule (6.5).
+ */
+class DeviceSurface(
+    val reader: ScreenReader,
+    private val windows: UiWindows,
+    private val world: () -> DeviceWorld?,
+    state: ScreenState,
+    actuators: Actuators,
+    ask: () -> AskLevel,
+    modelMayAct: Boolean,
+    private val shots: ScreenshotSource = ScreenshotSource.None,
+    val secure: SecureWindows = SecureWindows(),
+    private val clock: () -> Long = System::currentTimeMillis,
+    inkWindows: () -> Set<Int> = { emptySet() },
+) : Surface {
+    private val book = ResolutionBook()
+    private val actorRef = java.util.concurrent.atomic.AtomicReference<Actor?>()
+    private val readSet = CopyOnWriteArraySet<AppId>()
+
+    @Volatile private var lastCredential = true
+
+    private val liveRegistry: AppRegistry = LiveRegistry { world()?.registry }
+
+    internal val hands = AccessibilityHands(
+        reader, windows, world, state, { world()?.permissions?.rev }, actuators, book,
+        pending = { actorRef.get()?.awaitingUser == true }, clock = clock, inkWindows = inkWindows,
+    )
+
+    /** The one Actor of this surface: the only caller of the hands. */
+    val actor: Actor = Actor(hands).also { actorRef.set(it) }
+
+    override val gateSurface: GateSurface? get() = null
+    override val fidelity: Fidelity get() = Fidelity.TREE
+    override val registry: AppRegistry get() = liveRegistry
+
+    override val deviceGate: DeviceGate = NativeDeviceGate(ask, { readSet.toSet() }, { lastCredential }, modelMayAct)
+
+    /** The apps whose sensitive content has been in the model's view this run. */
+    val readFrom: Set<AppId> get() = readSet.toSet()
+
+    /** A new run: the per-run memory of the cross-app rule starts empty. */
+    fun newRun() {
+        readSet.clear()
+        book.clear()
+    }
+
+    /** Wraps the agent's window to the person so the Actor knows when a confirmation is up. */
+    fun ui(inner: dev.updraft.core.agent.AgentUi): dev.updraft.core.agent.AgentUi = ActorUi(inner, actor)
+
+    private fun note(snap: ReaderSnapshot): ReaderSnapshot {
+        lastCredential = snap.screen.credential
+        return snap
+    }
+
+    override suspend fun snapshot(): Screen {
+        val snap = note(reader.snapshot())
+        val raw = snap.screen
+        val w = world()
+        // What enters the model view, and so the cross-app rule: a sensitive row that is shown (read is on for this app).
+        val view = ModelView.of(raw, w?.permissions, liveRegistry)
+        if (!view.blocked && view.elements.any { it.json["sens"].isTruthy() && !it.json["hidden"].isTruthy() }) readSet.add(raw.appId)
+        return raw
+    }
+
+    override fun currentApp(): FrontApp = reader.frontApp()
+
+    override fun resolve(cmd: Command): Target? {
+        val snap = note(reader.read())
+        val el = Targets.resolve(reader, snap, cmd)
+        val focus = reader.focusedIn(snap)
+        book.put(Resolution(cmd, snap.pkg, snap.windowId, snap.screen.appId, Targets.rectOf(el), Targets.full(el), Targets.full(focus), Targets.rectOf(focus), clock()))
+        return el
+    }
+
+    override fun focused(): Target? = reader.focusedIn(note(reader.read()))
+
+    override suspend fun execute(cmd: Command, token: GateToken, opts: ExecOpts): ExecResult = actor.execute(cmd, token)
+
+    /**
+     * A frame of the window in front, or null (4.12, A4). Never for a credential screen, a window the OS called secure, an app that is not
+     * permitted for reading, a sensitive or protected app, or while the screen-capture switch is off. A secure-window error from the OS
+     * marks the window secure for good and is never retried.
+     */
+    override suspend fun image(reason: ImageReason): Frame? {
+        val w = world() ?: return null
+        val snap = note(reader.snapshot())
+        val app = snap.screen.appId
+        if (snap.screen.credential || snap.windowId < 0 || secure.isSecure(snap.windowId)) return null
+        if (app.isEmpty() || app == HOME) return null
+        if (!w.permitted(snap.pkg ?: return null) || !w.canRead(app) || w.registry.category(app) != AppCategory.NORMAL) return null
+        if (!w.permissions.device.screenCapture) return null
+        return when (val r = shots.capture(snap.windowId)) {
+            is ShotResult.Ok -> r.frame
+            ShotResult.SecureWindow -> { secure.mark(snap.windowId); null }
+            is ShotResult.Failed -> null
+        }
+    }
+
+    /** The containment retreat (6.6 rule 6): the launcher, nothing else. */
+    override suspend fun home() { hands.containHome() }
+
+    /** Stops what is in flight (a gesture) at once and makes the one after it check again (A9). */
+    fun stop() = actor.stop()
+
+    fun permissions(): Permissions? = world()?.permissions
+
+    /** The "apps you may use" line of the turn message for the model (advisory; the gate is the control). */
+    fun deviceAccess(p: Permissions): String {
+        val reg = world()?.registry ?: return "Apps you may use: none."
+        return dev.updraft.core.policy.DevicePolicy(reg).accessSummary(p)
+    }
+}
+
+/** The registry of the current world; when there is none every app is unknown and protected, so nothing can be enabled or acted on. */
+internal class LiveRegistry(private val of: () -> AppRegistry?) : AppRegistry {
+    override fun resolveApp(name: String): AppRef? = of()?.resolveApp(name)
+    override fun offers(app: AppId, cap: Cap): Boolean = of()?.offers(app, cap) ?: false
+    override fun label(app: AppId): String = of()?.label(app) ?: app
+    override fun category(app: AppId): AppCategory = of()?.category(app) ?: AppCategory.PROTECTED
+}

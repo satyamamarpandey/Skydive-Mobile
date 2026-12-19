@@ -3,6 +3,9 @@ package dev.updraft.android.service
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import dev.updraft.core.act.ActableNode
+import dev.updraft.core.act.Ancestor
+import dev.updraft.core.act.NodeAction
 import dev.updraft.core.screen.NodeFlags
 import dev.updraft.core.screen.NodeLabeller
 import dev.updraft.core.screen.Rect
@@ -12,12 +15,12 @@ import dev.updraft.core.screen.UiWindows
 import dev.updraft.core.screen.WindowType
 
 /**
- * The read side of an `AccessibilityNodeInfo` and nothing else (docs/NATIVE-APPS-SPEC.md 11). It has no `performAction`: acting is
- * phase A8 and happens in `ActionExecutor` only. A password node's text is never asked for from the OS (invariant A4), whether the
+ * An `AccessibilityNodeInfo`: the read side (docs/NATIVE-APPS-SPEC.md 11), and the acting side as [ActableNode] whose [perform] goes through
+ * `NodeActuator` of `ActionExecutor.kt`, the only place a node action is made. Only `AccessibilityHands` of the core calls it. A password node's text is never asked for from the OS (invariant A4), whether the
  * node says so itself or only through its input type. Children are fetched once and kept, so the node objects the reader keeps in
  * its side map are the same objects it walked.
  */
-class AndroidUiNode(private val node: AccessibilityNodeInfo) : UiNode {
+class AndroidUiNode(private val node: AccessibilityNodeInfo) : ActableNode {
     private val passwordNode: Boolean = node.isPassword || NodeLabeller.isPasswordInputType(node.inputType)
 
     override val pkg: String? get() = node.packageName?.toString()
@@ -66,6 +69,27 @@ class AndroidUiNode(private val node: AccessibilityNodeInfo) : UiNode {
     }
 
     override fun refresh(): Boolean = node.refresh()
+
+    override fun perform(action: NodeAction, arg: String?): Boolean = NodeActuator.perform(node, action, arg)
+
+    override fun selfOrAncestor(kind: Ancestor): ActableNode? {
+        var n: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (n != null && depth++ < MAX_ANCESTORS) {
+            val has = when (kind) {
+                Ancestor.CLICKABLE -> n.isClickable
+                Ancestor.LONG_CLICKABLE -> n.isLongClickable
+                Ancestor.SCROLLABLE -> n.isScrollable
+            }
+            if (has) return if (n === node) this else AndroidUiNode(n)
+            n = n.parent
+        }
+        return null
+    }
+
+    private companion object {
+        const val MAX_ANCESTORS = 12
+    }
 }
 
 /** One window of the display. The package and the root are fetched when asked for, because each is a call to the OS. */

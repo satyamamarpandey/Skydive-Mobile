@@ -16,6 +16,7 @@ import dev.updraft.core.policy.DeviceWorld
 import dev.updraft.core.policy.HOME
 import dev.updraft.core.prompt.formatElements
 import dev.updraft.core.text.fold
+import dev.updraft.core.text.isTruthy
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -444,8 +445,11 @@ class ScreenReader(
     }
 
     /** The row, in a table built now, that a command points at: by its row (same signature, nearest), or by `tap "Name"`. Null when none or when more than one fits. */
-    override fun resolve(cmd: Command): Target? {
-        val rows = read().screen.elements
+    override fun resolve(cmd: Command): Target? = resolveIn(read(), cmd)
+
+    /** [resolve] against a table that was already read, so the caller can keep the live node of the row it gets (phase A8). */
+    fun resolveIn(snap: ReaderSnapshot, cmd: Command): Element? {
+        val rows = snap.screen.elements
         val el = cmd.args.element
         if (el != null) return matchRow(el, rows)
         val name = cmd.args.target ?: return null
@@ -454,6 +458,13 @@ class ScreenReader(
     }
 
     private fun matchRow(el: Element, rows: List<Element>): Element? {
+        // A row the model was shown with its name hidden (read is off, 6.2) cannot be found by its name: it is found by what the model
+        // view kept, its role and app and where it is. The live row it finds is the raw one, with its real name and risk, which is what
+        // the gate judges and the token is made of; the model never sees it.
+        if (el.json["hidden"].isTruthy()) {
+            val at = rows.filter { it.role == el.role && it.json["app"] == el.json["app"] && it.json["hidden"] == null && dist(it, el) < 4 }
+            return at.singleOrNull()
+        }
         val sig = signature(el)
         val same = rows.filter { signature(it) == sig }
         if (same.isEmpty()) return null
@@ -474,8 +485,10 @@ class ScreenReader(
     private fun near(a: Element, b: Element): Boolean = dist(a, b) < 4
 
     /** The row of the field that has input focus now, or the focused row, or null. */
-    override fun focused(): Target? {
-        val rows = read().screen.elements
+    override fun focused(): Target? = focusedIn(read())
+
+    fun focusedIn(snap: ReaderSnapshot): Element? {
+        val rows = snap.screen.elements
         return rows.firstOrNull { it.json["focused"] != null && it.role == "textfield" } ?: rows.firstOrNull { it.json["focused"] != null }
     }
 

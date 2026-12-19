@@ -2,6 +2,7 @@ package dev.updraft.core.driver
 
 import dev.updraft.core.commands.Command
 import dev.updraft.core.commands.Element
+import dev.updraft.core.gate.GateMeta
 import dev.updraft.core.gate.Verdict
 import dev.updraft.core.policy.AppId
 import dev.updraft.core.policy.AppRegistry
@@ -110,10 +111,25 @@ fun interface DeviceGate {
     fun judge(cmd: Command, base: Verdict, ctx: DeviceContext): Verdict
 
     companion object {
+        /**
+         * The only way a platform verdict reaches the loop. A refusal wins; a confirmation replaces a plain run; anything else keeps the base
+         * (a dry run stays a dry run). Where both are confirmations the action stays the base's, but the device stage's reasons are added to
+         * it (those the base does not already carry, by code), so a restriction such as "only the board's button confirms this" or "touch
+         * only" is never lost behind the ported gate's own confirmation. Same rule as `DeviceGates.combine` of GateKit on iOS.
+         */
         fun combine(base: Verdict, device: Verdict): Verdict = when {
             device is Verdict.Refuse -> device
             base is Verdict.Run && device is Verdict.Confirm -> device
+            base is Verdict.Confirm && device is Verdict.Confirm -> merge(base, device)
             else -> base
+        }
+
+        private fun merge(base: Verdict.Confirm, device: Verdict.Confirm): Verdict.Confirm {
+            val reasons = ArrayList(base.meta.reasons)
+            for (r in device.meta.reasons) if (reasons.none { it.code == r.code }) reasons.add(r)
+            if (reasons.size == base.meta.reasons.size) return base
+            val text = if (base.reason.isEmpty()) device.reason else "${base.reason}; ${device.reason}"
+            return Verdict.Confirm(text, GateMeta(base.meta.app, base.meta.cap ?: device.meta.cap, reasons))
         }
     }
 }
