@@ -1,0 +1,138 @@
+# The driver contract (Eyes, Hands, Driver, Surface)
+
+Normative text for both implementations: Kotlin (`android/core`, package `dev.updraft.core.driver` and `dev.updraft.core.agent`) and
+Swift (`GuideCore`, written in phase I8 and I14). The spec behind it is `docs/NATIVE-APPS-SPEC.md` 3.1, 6, 7.2 and 9.4. Where this
+file and the code disagree, fix the code or change this file in the same commit. Status: written in phase A4; the Kotlin side is
+built and tested, the Swift side follows this text.
+
+## 1. Why there is a seam
+
+The planner, the gate, the voice loop and the workflow format are the same on every platform. What differs is how the screen is read
+and how input is made. That is one seam of two small interfaces, `Eyes` and `Hands`, wrapped in a `Driver`, and a `Surface` that the
+planner talks to (the PWA's `Surface` of `ARCHITECTURE.md` 2.1, built on a driver).
+
+| Driver | Eyes | Hands | Fidelity | Front app |
+|---|---|---|---|---|
+| Android | `AccessibilityEyes` (node tree) | `AccessibilityHands` (node actions, gestures, global actions) | `TREE` | `Known` |
+| iPhone guide | `BroadcastEyes` (frames; OCR from I11) | `NullHands` (no capability; `perform` returns unsupported) | `PIXELS`, then `OCR` | `Unknown` |
+| iPhone controller | `BroadcastEyes` + OCR + pointer tracker | `HidBridgeHands` (section 9) | `OCR` | `Believed` at best |
+| Tests | `ReplayEyes` | `RecordingHands` | any | scripted |
+
+## 2. The interfaces
+
+```kotlin
+enum class Fidelity { TREE, OCR, PIXELS }
+sealed interface FrontApp { Known(id) | Believed(id) | Unknown }       // Unknown has the empty id: the gate fails closed on it
+enum class HandCap { TAP, TEXT, KEYS, SCROLL, GLOBAL, LAUNCH }
+
+interface Eyes {
+  val fidelity: Fidelity
+  suspend fun observe(): Observation            // the raw screen (+ a frame only if policy allows)
+  fun resolve(cmd: Command): Target?            // live, now
+  fun frontApp(): FrontApp                      // live, never cached
+  fun focused(): Target?
+}
+interface Hands {
+  val capabilities: Set<HandCap>
+  suspend fun perform(action: GatedAction): ActionResult   // never decides; throws while a confirmation is pending (A5)
+  fun stop()                                               // takes effect within 100 ms, also mid-gesture
+}
+class Driver(val eyes: Eyes, val hands: Hands)
+
+interface Surface {                              // what the planner loop (`Agent`) calls
+  val gateSurface: policy.Surface?               // the value of `ctx.surface` handed to the ported gate (section 4)
+  val fidelity: Fidelity
+  val deviceGate: DeviceGate?                    // the platform stage (section 4)
+  val registry: AppRegistry                      // installed apps and categories; PracticeRegistry in tests
+  suspend fun snapshot(): Screen                 // RAW. The model only ever gets ModelView.of(snapshot, policy, registry)
+  fun currentApp(): FrontApp                     // live, queried now, never cached
+  fun resolve(cmd: Command): Target?
+  fun focused(): Target?
+  suspend fun execute(cmd: Command, token: GateToken, opts: ExecOpts): ExecResult
+  suspend fun image(reason: ImageReason): Frame? // null when policy or the OS says no
+  suspend fun home()
+}
+```
+
+A `Target` is an element row (the same JSON-backed row as the element table: `id role name x y w h` plus the optional flags `app`,
+`risk`, `opens`, `sens`, `secure`, `idName`, `preview`, `draft`, `enterRisk`, `sends`, `focused`, `dialog`, `value`).
+
+## 3. Rules that hold for every driver
+
+1. **No public constructor for an action.** `GatedAction` is built only by the Actor (a subclass of `ActorBase`, the one place that
+   has the `protected gated(...)` factory) from a `GateToken`. `GateToken` has an internal constructor in the core and is issued
+   only by the planner loop after the gate said run (or confirm and the person allowed it). A test scans the sources for both.
+2. **Fidelity and the front app are inputs to `deviceGate`.** Lower fidelity and a less certain front app can only make a verdict
+   stricter (spec 9.4). `FrontApp.Unknown` has the empty id, so the ported gate refuses (`perm:policy`) on it.
+3. **`Hands` never decides.** A remote or hardware `Hands` executes; the stop and the confirmation live on the phone the person is
+   holding.
+4. **The model sees the model view.** `snapshot()` is raw (it may hold rows the model must not read). The loop reduces it with
+   `ModelView.of` before anything is formatted or compared. Nothing that leaves the process, and nothing the model can probe, is
+   computed from the raw screen.
+5. **Stop.** `Hands.stop()` and the loop's `stop()` work at any time, also while paused and while a confirmation is pending, need
+   no network and no model.
+
+## 4. Duties of `deviceGate` (the part A8 must write)
+
+The ported gate runs first and is the PWA's algorithm unchanged. `deviceGate` runs after it and can only make the verdict
+stricter: `run` to `confirm` or `refuse`, `confirm` to `refuse`, nothing else. The loop enforces that with `DeviceGate.combine`
+whatever the platform stage returns (a unit test checks it over 10,000 random pairs). A refusal whose code starts with `perm:` ends
+the run like any permission refusal.
+
+What the platform stage receives (`DeviceContext`): the command, the base verdict, `fidelity`, `frontApp` (with its certainty), the
+registry, the user's task text, the **origin** of the command (`USER` for instant commands and numbers the person said, `MODEL` for
+everything the model wrote), the live target and the focused element.
+
+### 4.1 The E22 hand-over (A3 note 2)
+
+The ported gate asks about a control with no structural safety label only when `ctx.surface == PHONE` (rule E22 of `ARCHITECTURE.md`
+5.5: "on the phone surface an actionable target without a structural risk label never runs without a confirmation"). That is the
+practice sandbox's rule and it is stricter than the native one on purpose of the PWA's invariant I12.
+
+On a real device the surface passes `gateSurface = null`, so the ported gate does **not** apply E22. `deviceGate` therefore MUST add
+the narrowed rule of spec 6.3 itself, with these exact semantics:
+
+| Situation | Every action | When it matters | Hands-free session |
+|---|---|---|---|
+| A nameless actionable control (no name, no `idName`) chosen by the **model** | ask | ask | ask |
+| The same control chosen by the **user** by number ("click 2", origin `USER`) | ask | run | run |
+| Any other acting command in a normal app with `act` | ask | run | run |
+
+Everything the table does not list keeps the base verdict. In sensitive apps and on any driver whose fidelity is below `TREE`, every
+acting command confirms (invariant I12a). A driver that passes `PHONE` instead of null (the practice sandbox, test fakes) gets E22 from
+the ported gate and needs none of this.
+
+The other platform rules `deviceGate` owns: app categories and protected surfaces (6.2), cross-app text (6.5), the credential-screen
+rule, secure rows, the ask levels (6.3), iPhone blocked screens (9.4).
+
+### 4.2 The observe verbs (A3 note 1)
+
+`waitfor "text" MS`, `expect "text"` and `look` read the screen and change nothing, so they need no capability and run in Drive and
+Dry-run (Guide and screenshots refuse them). They compare **only against the policy-filtered model view** (`ModelView.namesOnScreen`):
+a row the model may not read has no name in that view, so a plan cannot probe for hidden content by waiting for it. A driver never
+implements these verbs; the loop does, through `snapshot()` and the model view. `waitfor` polls every 100 ms up to its limit
+(at most 30,000 ms); a timeout or a failed `expect` ends the run (`stopped: ...`) and drops the rest of the turn. `look` asks for a
+frame on the next turn only (`image(LOOK)`); the frame rules of 4.12 live in the driver's `image`.
+
+## 5. The settle hook
+
+The PWA waited a fixed `pace` after a command. The loop now calls `Settle.settle(cmd, result)` instead, once per batch (not between
+commands that arrive together), after an acting command with its `ExecResult`, and with `null` after a show verb or a dry-run step.
+A driver supplies a hook that waits for accessibility events (or an OCR frame) to quiet down; `Settle.pace(ms)` is the old fixed wait
+and `Settle.none` waits for nothing.
+
+## 6. What a driver must do with the token
+
+`execute(cmd, token, opts)` receives the token the loop issued **right after** the final gate and the live re-resolve (nothing awaits
+between them). The Actor then checks it again against the live screen immediately before acting (spec 6.6): package and window id,
+node signature (`app|role|name|risk|opens`), bounds, policy revision, a 400 ms deadline; any mismatch means nothing happens and the
+result is "the screen changed". `opts.reveal` says whether the result text may echo content (read is on for the front app);
+`opts.canEnter(app)` says whether an app may be entered (the post-condition: an app that was entered without permission sends the
+phone home and ends the run as `contained`).
+
+## 7. Swift notes
+
+`GuideCore` mirrors the names above (`Eyes`, `Hands`, `Driver`, `Surface`, `Fidelity`, `FrontApp`, `GateToken`). Swift has no
+`internal` constructor across modules for a class used by an extension target, so `GatedAction.init` is `fileprivate` inside the
+`GuideCore` module and the one factory is on `ActorBase`. `NullHands.perform` returns `unsupported`; the guide app cannot act.
+Golden parity for `instant` and `prompt` is replayed by `swift test` from the same `shared/golden` files.
