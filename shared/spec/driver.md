@@ -130,7 +130,7 @@ and `Settle.none` waits for nothing.
 
 `execute(cmd, token, opts)` receives the token the loop issued **right after** the final gate and the live re-resolve (nothing awaits
 between them). The Actor then checks it again against the live screen immediately before acting (spec 6.6): package and window id,
-node signature (`app|role|name|risk|opens`), bounds, policy revision, a 400 ms deadline; any mismatch means nothing happens and the
+node signature (`app|role|name|risk|opens|idName`; `idName` is empty on a driver that has none, so a PWA or OCR row compares as before), bounds, policy revision, a 400 ms deadline; any mismatch means nothing happens and the
 result is "the screen changed". `opts.reveal` says whether the result text may echo content (read is on for the front app);
 `opts.canEnter(app)` says whether an app may be entered (the post-condition: an app that was entered without permission sends the
 phone home and ends the run as `contained`).
@@ -159,10 +159,12 @@ Written in `dev.updraft.core.act` (pure, tested on the JVM) and `ActionExecutor.
 - **The token is bound to a resolution.** `GateToken` has no window id or bounds, because the planner loop cannot see windows. `DeviceSurface.resolve`
   records a `Resolution` (package, window id, app, the row's bounds, the finer signature of the row and of the focused field) for exactly that command
   object; it is single use. `AccessibilityHands.perform` re-reads the screen, finds the row again and compares: deadline, policy revision, package,
-  window id, front app = `token.app`, `signature(row) == token.signature`, the finer signature (adds `idName`, because a field has no name), bounds
+  window id, front app = `token.app`, `signature(row) == token.signature` (it carries `idName` since the review of section 11), bounds
   within 4 px, `node.refresh()`, the focused field for `type` and `press`. Any mismatch: `ExecResult(false, "the screen changed")` and nothing runs.
 - **Rows with a hidden name** (read is off): the model's `#N` row has `name:"[hidden]"`; `ScreenReader.resolveIn` finds the live row by role, app and
-  position (4 px) and returns the raw row, which the gate and the token use. The model never sees it.
+  position (4 px) and returns the raw row, which the gate and the token use. The model never sees it. Because the model then acts blind, `deviceGate`
+  asks (`hidden-target`) whenever the **model** chose such a row, by `#N` or by a point; the person is shown the real name and decides. Chosen by the
+  person by number it follows the ask level. A name (`tap "Name"`) is never matched against a row the model view hides. See section 11.
 - **Targets.** `tap`/`double`/`long` at a point resolve to the smallest actionable row under the point (so the ported gate judges what the tap would hit);
   a point with no row is a nameless tap (asks when the model chose it).
 - **Gestures** (`HitTest`): the topmost window at the start, middle and end must be the token's window; a protected surface or a secure window under any
@@ -188,6 +190,30 @@ Written in `dev.updraft.core.act` (pure, tested on the JVM) and `ActionExecutor.
 `AccessibilityWindowInfo` has no `FLAG_SECURE`, so `UiWindow.secure` is false until something learns better. `DeviceSurface.image` therefore asks the
 OS and treats `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW` (`ScreenshotSource.ERROR_SECURE_WINDOW`, 6, pinned against the SDK constant by a test) as final: the
 window id goes into `SecureWindows`, the reader sees it as a credential screen from then on (`AndroidUiWindows(secureProbe = secure::isSecure)`), and the
-request is never repeated. No frame is attempted for a credential screen, the launcher, a sensitive or protected app, an app with `read` off, or while the
+request is never repeated while the mark lives. A mark is refreshed every time the window is asked about (every read of the screen in front), so a
+secure window that stays in front stays secure; it ends 10 minutes after the window was last looked at. A frame that was taken counts as reading that app
+for the cross-app rule (`readFrom`), whatever the table held. No frame is attempted for a credential screen, the launcher, a sensitive or protected app, an app with `read` off, or while the
 screen-capture switch is off. A12 supplies the `ScreenshotSource` (`takeScreenshotOfWindow`), must map every failure through `ScreenshotSource.failure`, and
 must not add a path to a frame that bypasses `DeviceSurface.image` (the recording and the model frame use the same rules).
+
+## 11. Rules added by the security review of A6 to A8
+
+Each has a regression test in `android/core/src/test/.../act/SecurityReviewA8Test.kt` or `SecurityReviewA8SeamsTest.kt` (and the app's `AndroidAdaptersTest`,
+`WorldFeedAndServiceTest`). A Swift driver that gains the same abilities follows the same rules.
+
+1. **What the model may not read it may not learn.** With `read` off: a `sens` row has no name in the model view; the dialog title is left out of the
+   table; a name is matched only against rows the view shows by name; `waitfor` and `expect` compare with the view only (4.2). A model-chosen target
+   that is hidden asks (`hidden-target`, every level; a voice may answer it unless another reason is touch only). The one thing a refusal can still tell a
+   plan about a hidden row is that the app lacks the capability the row needs, and that refusal ends the run.
+2. **The launcher** is the one default home app. A tap on its icon row is `launch(opens)` through the registry; the node is never clicked. Long press,
+   focus and drag are refused there. A package that is protected, listed sensitive or marked sensitive is never the launcher.
+3. **An unread screen takes nothing but `press home`.** `ReaderSnapshot.unread` says why a table is empty on purpose; `deviceGate` refuses
+   `perm:protected` for a protected surface found by its markers inside a package that is only sensitive.
+4. **The input method is checked as its own target** (`KeyInput.target()`: package and input type of the editor). Not the package in front, a password
+   type, a credential screen or no answer: nothing is committed, no key is sent, no editor action is made.
+5. **One signature**: `app|role|name|risk|opens|idName`, used for the token, for the approval compare and for finding a row again.
+6. **Windows.** Only an accessibility overlay of Updraft's own package whose id Updraft listed is looked through by the hit-test. A window on the same
+   layer as the app's covers a row (nobody can say which is on top), as it already refused a gesture.
+7. **Consent.** `WorldFeed` publishes no world until the stored settings hold consent to the current disclosure text (spec 7.7).
+8. **With `read` off a row labelled `credentials` asks by touch** (the dialog title that carried the words is withheld there, so the ported gate
+   cannot find them itself).

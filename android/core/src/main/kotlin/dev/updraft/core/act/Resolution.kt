@@ -8,7 +8,6 @@ import dev.updraft.core.screen.ReaderSnapshot
 import dev.updraft.core.screen.Rect
 import dev.updraft.core.screen.ScreenReader
 import dev.updraft.core.text.isTruthy
-import dev.updraft.core.text.jsString
 
 /**
  * What the Actor saw when it resolved a command: the window and package in front, the bounds of the row and the signature of the focused
@@ -78,8 +77,8 @@ object Targets {
     fun sig(e: Element?): String = signature(e)
 
     /**
-     * The signature plus the id name of the row. A field has no name (its text is its value), so two fields differ only by their id; the
-     * token's `app|role|name|risk|opens` cannot tell them apart, so the Actor keeps this finer one beside it.
+     * The signature of the row as the Actor keeps it beside the token. Since the security review of A8 the token's own signature carries the
+     * id name too (`app|role|name|risk|opens|idName`), so the two are the same text; both are still compared.
      */
-    fun full(e: Element?): String = if (e == null) "" else signature(e) + "|" + (e.json["idName"].jsString() ?: "")
+    fun full(e: Element?): String = signature(e)
 }

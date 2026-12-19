@@ -11,11 +11,13 @@ import dev.updraft.android.data.AppScanner
 import dev.updraft.android.data.PackageManagerScanner
 import dev.updraft.android.data.SealedVault
 import dev.updraft.android.data.SystemActions
+import dev.updraft.android.model.DISCLOSURE_VERSION
 import dev.updraft.android.model.Env
 import dev.updraft.android.service.HomeLookup
 import dev.updraft.android.service.WorldFeed
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.policy.SensitiveRules
+import dev.updraft.core.settings.SettingsSanitizer
 import java.io.File
 
 /** The ring of the activity log (docs/NATIVE-APPS-SPEC.md 7.4). */
@@ -37,7 +39,15 @@ class AppContainer(private val context: Context) {
     private val rules: SensitiveRules by lazy { SensitiveRules.load() }
 
     /** What the service reads about the phone; the panel publishes to it after every change (spec 3.2). */
-    val worldFeed: WorldFeed by lazy { WorldFeed(context.packageName, rules, HomeLookup(context.packageManager)::packages) }
+    val worldFeed: WorldFeed by lazy {
+        WorldFeed(context.packageName, rules, HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed)
+    }
+
+    private val settingsStore: FileTextStore by lazy { FileTextStore(File(context.filesDir, "settings.json")) }
+
+    /** Read from the stored settings each time the world is published: the answer is the file's, never a cached yes. */
+    private fun disclosureAgreed(): Boolean =
+        SettingsSanitizer.load(settingsStore.read(), Flavor.MODEL_PLANNED_DRIVE).settings.disclosureVersion == DISCLOSURE_VERSION
 
     private fun vaultFor(locked: Boolean): KeyVault {
         val alias = if (locked) SealedVault.ALIAS_LOCKED else SealedVault.ALIAS
@@ -47,7 +57,7 @@ class AppContainer(private val context: Context) {
     fun env(): Env = Env(
         ownPackage = context.packageName,
         modelPlannedDrive = Flavor.MODEL_PLANNED_DRIVE,
-        settingsStore = FileTextStore(File(context.filesDir, "settings.json")),
+        settingsStore = settingsStore,
         deviceStore = deviceStore,
         audit = AuditLog(FileAuditStore(FileTextStore(File(context.filesDir, "activity.jsonl"))), AUDIT_RING),
         vaultFor = ::vaultFor,

@@ -205,12 +205,36 @@ class AndroidAdaptersTest {
         assertFalse(s.awake)
     }
 
+    private fun home(pkg: String) = ResolveInfo().also { it.activityInfo = ActivityInfo().also { a -> a.packageName = pkg; a.name = "Home" } }
+
+    private val homeQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+
     @Suppress("DEPRECATION")
-    @Test fun homeLookupFindsEveryPackageThatAnswersMainHome() {
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val ri = ResolveInfo().also { it.activityInfo = ActivityInfo().also { a -> a.packageName = "com.example.launcher"; a.name = "Home" } }
-        shadowOf(context.packageManager).addResolveInfoForIntent(query, ri)
+    @Test fun homeLookupNamesTheOneHomeAppThePhoneUses() {
+        shadowOf(context.packageManager).addResolveInfoForIntent(homeQuery, home("com.example.launcher"))
         assertEquals(setOf("com.example.launcher"), HomeLookup(context.packageManager).packages())
+    }
+
+    /**
+     * Security review of A7: any app may declare a `MAIN`/`HOME` activity (Settings ships one), and `home` needs no switch. Only the
+     * default the person chose is the launcher; while the phone would show its chooser there is none.
+     */
+    @Suppress("DEPRECATION")
+    @Test fun anAppThatMerelyAnswersHomeIsNotTheLauncher() {
+        val pm = shadowOf(context.packageManager)
+        for (p in listOf("com.example.launcher", "com.android.settings", "com.evil.fakehome")) pm.addResolveInfoForIntent(homeQuery, home(p))
+        pm.setShouldShowActivityChooser(true)
+        assertEquals("nobody was chosen: the chooser answers", emptySet<String>(), HomeLookup(context.packageManager).packages())
+        val filter = android.content.IntentFilter(Intent.ACTION_MAIN).also { it.addCategory(Intent.CATEGORY_HOME) }
+        val all = arrayOf("com.example.launcher", "com.android.settings", "com.evil.fakehome").map { android.content.ComponentName(it, "Home") }.toTypedArray()
+        context.packageManager.addPreferredActivity(filter, android.content.IntentFilter.MATCH_CATEGORY_EMPTY, all, android.content.ComponentName("com.example.launcher", "Home"))
+        assertEquals(setOf("com.example.launcher"), HomeLookup(context.packageManager).packages())
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun updraftItselfIsNeverTheLauncher() {
+        shadowOf(context.packageManager).addResolveInfoForIntent(homeQuery, home(context.packageName))
+        assertEquals(emptySet<String>(), HomeLookup(context.packageManager, context.packageName).packages())
     }
 
     @Test fun theDisplaySizeIsPositive() {

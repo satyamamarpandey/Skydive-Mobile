@@ -54,6 +54,9 @@ class SensitiveRules(root: JsonObject) {
         return p in sensitivePackages || sensitivePatterns.any { p.contains(it) } || p.split('.', '_', '-').any { it in sensitiveSegments }
     }
 
+    /** Named in the hand-kept list itself (not merely matching a pattern). */
+    fun isListedSensitive(pkg: String): Boolean = low(pkg) in sensitivePackages
+
     /** A package that "Allow recommended" may pick on its name alone (clock and calculator); the category rule is [recommended]. */
     fun matchesRecommendedName(pkg: String): Boolean {
         val p = low(pkg)

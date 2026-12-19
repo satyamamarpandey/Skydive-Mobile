@@ -258,6 +258,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     /** "Agree and continue": remember the version that was agreed to and go to the system screen. */
     fun agreeDisclosure() {
         commitSettings(settings.copy(disclosureVersion = DISCLOSURE_VERSION))
+        env.onWorld(registry, permissions) // the service has no world until this is agreed to: hand it over now
         env.audit.record(AuditEntry(env.clock(), kind = "perm", outcome = "granted", desc = "Disclosure v$DISCLOSURE_VERSION agreed"))
         if (dest is Dest.Onboarding) onboardingNext() else back()
         openAccessibilitySettings()

@@ -34,7 +34,9 @@ class DisclosureTest {
         val rig = Rig(scope = this)
         val c = onboarded(rig)
         c.requestControl()
+        val before = rig.published.size
         c.agreeDisclosure()
+        assertEquals("the service is handed its world the moment the disclosure is agreed to", before + 1, rig.published.size)
         assertTrue(c.hasDisclosureConsent)
         assertEquals(1, rig.actions.accessibility)
         assertEquals(Dest.Home, c.dest)

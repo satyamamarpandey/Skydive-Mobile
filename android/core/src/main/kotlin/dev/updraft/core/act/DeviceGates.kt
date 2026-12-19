@@ -26,6 +26,9 @@ object DeviceReasons {
     const val CREDENTIAL_SCREEN = "credential-screen"
     const val CROSS_APP_TEXT = "cross-app-text"
     const val NAMELESS = "nameless-control"
+
+    /** The model chose a control whose name it may not read (`read` is off, or the screen is a credential screen): it acts blind, so the person decides. */
+    const val HIDDEN_TARGET = "hidden-target"
     const val ASK_EVERY = "ask-level"
     const val LOW_FIDELITY = "low-fidelity"
     const val UNCERTAIN_APP = "uncertain-app"
@@ -43,6 +46,9 @@ object DeviceReasons {
 /** What the platform stage may learn about the screen it judges (read live by the surface, never from the model). */
 fun interface ScreenFacts {
     fun credential(): Boolean
+
+    /** The window in front is a protected surface (6.2): also a system prompt inside a package that is itself only sensitive. */
+    fun protectedSurface(): Boolean = false
 }
 
 /**
@@ -54,6 +60,11 @@ fun interface ScreenFacts {
  *  - Sensitive apps, credential screens, a fidelity below TREE, a front app that is only believed: every acting command asks.
  *  - E22 narrowed (the ported gate's `surface` is null on a device): a nameless actionable control (no name and no id) chosen by the
  *    model asks; chosen by the person ("click 2") it asks only at *Every action*. A tap at a point with no row under it is nameless.
+ *  - A control whose name the model may not read (`read` is off for the app and the row is `sens`), chosen by the model by `#N` or by a
+ *    point, asks: the model cannot know what it is, so the person, who is shown the real name, decides. Chosen by the person it follows
+ *    the ask level like any named control.
+ *  - With `read` off, a row the labeller marked `credentials` asks (touch only): the dialog title it was marked for is withheld from the
+ *    table there, so the ported gate cannot find the words itself.
  *  - Cross-app text (6.5): typed text the person did not say, after something sensitive was read in another app, or text that is a URL,
  *    asks. Touch only.
  *  - *Every action*: any acting command in a normal app asks.
@@ -67,6 +78,8 @@ class NativeDeviceGate(
     private val readFrom: () -> Set<String>,
     private val facts: ScreenFacts,
     private val modelMayAct: Boolean,
+    /** Whether `read` is on for an app (live). When it is off a `sens` row has no name in the model view. */
+    private val canRead: (String) -> Boolean = { true },
 ) : DeviceGate {
     override fun judge(cmd: Command, base: Verdict, ctx: DeviceContext): Verdict {
         if (cmd.verb !in MUTATING || base is Verdict.Refuse) return base
@@ -85,7 +98,9 @@ class NativeDeviceGate(
         val opens = target?.json?.get("opens")?.takeIf { it.isTruthy() }?.jsString()
         val openedByName = if (verb == Verb.OPEN) (reg.resolveApp(a.name ?: "") as? AppRef.App)?.id else null
         val frontCat = if (front.isEmpty() || front == HOME) AppCategory.NORMAL else reg.category(front)
-        if (!homeKey && frontCat == AppCategory.PROTECTED) return refuse("${reg.label(front)} is a protected screen. Updraft never acts there.", DeviceReasons.REFUSE_PROTECTED, front)
+        if (!homeKey && (frontCat == AppCategory.PROTECTED || facts.protectedSurface())) {
+            return refuse("${reg.label(front)} is a protected screen. Updraft never acts there.", DeviceReasons.REFUSE_PROTECTED, front)
+        }
         for (id in listOfNotNull(opens, openedByName)) {
             if (reg.category(id) == AppCategory.PROTECTED) return refuse("${reg.label(id)} is protected. Updraft never opens it.", DeviceReasons.REFUSE_PROTECTED, id)
         }
@@ -110,6 +125,13 @@ class NativeDeviceGate(
         if (nameless(cmd, target) && (ctx.origin == Origin.MODEL || ask() == AskLevel.EVERY_ACTION)) {
             add(DeviceReasons.NAMELESS, "this control has no name, so Updraft cannot tell what it does")
         }
+        if (ctx.origin == Origin.MODEL && pointing(cmd) && blind(target, front)) {
+            add(DeviceReasons.HIDDEN_TARGET, "the model cannot read what this control is, so you decide")
+        }
+        // With `read` off the reader withholds the dialog title, which is where the ported gate would have found these words.
+        if (pointing(cmd) && front != HOME && !canRead(front) && target?.json?.get("risk").jsString() == "credentials") {
+            add("credentials", "this control involves a password or sign-in")
+        }
         if (ask() == AskLevel.EVERY_ACTION && !homeKey) add(DeviceReasons.ASK_EVERY, "your ask level is Every action")
 
         if (verb == Verb.TYPE) {
@@ -130,11 +152,20 @@ class NativeDeviceGate(
 
     private fun Element?.isSecure(): Boolean = this != null && (json["secure"].isTruthy() || role == "password")
 
+    private fun pointing(cmd: Command): Boolean =
+        cmd.verb == Verb.TAP || cmd.verb == Verb.DOUBLE || cmd.verb == Verb.LONG || cmd.verb == Verb.FOCUS || (cmd.verb == Verb.PRESS && cmd.args.element != null)
+
+    /** The live row has no name in the model view: it is hidden on a credential screen, or it is `sens` and `read` is off for the app in front. */
+    private fun blind(target: Element?, front: String): Boolean {
+        if (target == null) return false
+        if (target.json["hidden"].isTruthy()) return true
+        return front != HOME && target.json["sens"].isTruthy() && !canRead(front)
+    }
+
     /** A control the person could not name: a click-like command on a row with no name and no id, or on a point with no row. */
     private fun nameless(cmd: Command, target: Element?): Boolean {
         val a = cmd.args
-        val pointing = cmd.verb == Verb.TAP || cmd.verb == Verb.DOUBLE || cmd.verb == Verb.LONG || cmd.verb == Verb.FOCUS || (cmd.verb == Verb.PRESS && a.element != null)
-        if (!pointing) return false
+        if (!pointing(cmd)) return false
         if (target == null) return a.x != null || a.element != null || a.target != null
         val named = target.name.isNotBlank() || !target.json["idName"].jsString().isNullOrBlank()
         return !named

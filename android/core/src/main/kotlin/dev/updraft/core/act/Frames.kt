@@ -32,7 +32,8 @@ fun interface ScreenshotSource {
 /**
  * The windows the OS has said are secure. `AccessibilityWindowInfo` does not expose `FLAG_SECURE`, so a window is learned to be secure when
  * a screenshot of it fails with `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW`. From then on the reader treats it as a credential screen (via the
- * `secureProbe` of `AndroidUiWindows`) and no frame is attempted again. A mark ends after [ttlMs] or when the window is gone.
+ * `secureProbe` of `AndroidUiWindows`) and no frame is attempted again. A mark ends [ttlMs] after the window was last asked about (every read of
+ * the screen in front asks), or when the window is gone: a secure window that stays in front stays secure however long that is.
  */
 class SecureWindows(private val clock: () -> Long = System::currentTimeMillis, private val ttlMs: Long = 10 * 60_000L) {
     private val marks = ConcurrentHashMap<Int, Long>()
@@ -41,7 +42,9 @@ class SecureWindows(private val clock: () -> Long = System::currentTimeMillis, p
 
     fun isSecure(windowId: Int): Boolean {
         val at = marks[windowId] ?: return false
-        if (clock() - at > ttlMs) { marks.remove(windowId); return false }
+        val now = clock()
+        if (now - at > ttlMs) { marks.remove(windowId); return false }
+        marks[windowId] = now
         return true
     }
 

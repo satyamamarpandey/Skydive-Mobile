@@ -17,6 +17,9 @@ import dev.updraft.core.screen.Rect
 import dev.updraft.core.screen.ScreenReader
 import dev.updraft.core.screen.ScreenState
 import dev.updraft.core.screen.UiWindows
+import dev.updraft.core.screen.Unread
+import dev.updraft.core.screen.NodeLabeller
+import dev.updraft.core.text.jsString
 import dev.updraft.core.policy.DeviceWorld
 import dev.updraft.core.text.isTruthy
 import java.util.concurrent.atomic.AtomicInteger
@@ -110,10 +113,22 @@ class AccessibilityHands(
         val snap = reader.read()
         val pkg = snap.pkg
         if (pkg == null || pkg != res.pkg || snap.windowId != res.windowId) return Live.No(CHANGED)
+        val homeKey = cmd.verb == Verb.PRESS && cmd.args.key == "home" && cmd.args.element == null
+        // A screen that was not parsed (a protected surface, a system prompt, an app that is off): nothing but the way home. A key or a
+        // text for "the focused field" names no row, so nothing else here would stop it from landing on what nobody looked at.
+        if (snap.unread != null && !homeKey) {
+            return Live.No(
+                when (snap.unread) {
+                    Unread.PROTECTED -> "that is a protected screen"
+                    Unread.NOT_PERMITTED -> "that app is not permitted"
+                    else -> CHANGED
+                },
+            )
+        }
         val app = snap.screen.appId
         if (app.isEmpty() || app != token.app || app != res.appId) return Live.No(CHANGED)
         if (w.isProtected(pkg)) return Live.No("that is a protected screen")
-        if (app != HOME && !w.permitted(pkg) && !(cmd.verb == Verb.PRESS && cmd.args.key == "home")) return Live.No("that app is not permitted")
+        if (app != HOME && !w.permitted(pkg) && !homeKey) return Live.No("that app is not permitted")
         val el = Targets.resolve(reader, snap, cmd)
         val wanted = cmd.args.element != null || cmd.args.target != null
         if (wanted && el == null) return Live.No(CHANGED)
@@ -161,7 +176,14 @@ class AccessibilityHands(
         // could land on a widget or an app that is off, and a drag moves icons or widgets: neither is offered there (6.2).
         if (live.snap.screen.appId == HOME) {
             if (pt != null && live.el == null && (cmd.verb == Verb.TAP || cmd.verb == Verb.DOUBLE || cmd.verb == Verb.LONG)) return fail("nothing to tap there on the home screen")
-            if (cmd.verb == Verb.DRAG) return fail("that is not available on the home screen")
+            if (cmd.verb == Verb.DRAG || cmd.verb == Verb.LONG || cmd.verb == Verb.FOCUS) return fail("that is not available on the home screen")
+            // An icon is known by its label only, and anything on a launcher can carry that label (a widget of another app, a folder, a
+            // shortcut). So the icon itself is never touched: the app the gate judged (`opens`) is started through the registry instead.
+            if (cmd.verb == Verb.TAP || cmd.verb == Verb.DOUBLE || (cmd.verb == Verb.PRESS && a.element != null)) {
+                val opens = live.el?.json?.get("opens").jsString()
+                if (opens.isNullOrEmpty()) return fail("nothing to tap there on the home screen")
+                return launch(opens, w)
+            }
         }
         return when (cmd.verb) {
             Verb.TAP -> if (pt != null) pointGesture(live, w, pt.first, pt.second, mine) { x, y -> actuators.gestures.tap(x, y) } else click(live, w, mine, doubleTap = false)
@@ -281,15 +303,16 @@ class AccessibilityHands(
             if (seg.isNotEmpty()) {
                 val done = if (field != null) {
                     val cur = if (field.flags.showingHint || field.flags.password) "" else field.text.orEmpty()
-                    field.perform(NodeAction.SET_TEXT, cur + seg) || (field.perform(NodeAction.FOCUS) && actuators.keys.available && actuators.keys.commitText(seg))
+                    field.perform(NodeAction.SET_TEXT, cur + seg) || (field.perform(NodeAction.FOCUS) && ime(live) { actuators.keys.commitText(seg) })
                 } else {
-                    actuators.keys.available && actuators.keys.commitText(seg)
+                    imeRefusal(live)?.let { if (it == SECURE || it == CHANGED) return fail(it) }
+                    ime(live) { actuators.keys.commitText(seg) }
                 }
                 if (!done) return fail(if (field == null) "no text field is focused" else "the field did not take the text")
             }
             if (i < segments.size - 1) {
                 if (epoch.get() != mine) return fail(STOPPED)
-                val entered = (field?.perform(NodeAction.IME_ENTER) == true) || (actuators.keys.available && actuators.keys.editorEnter())
+                val entered = (field?.perform(NodeAction.IME_ENTER) == true) || ime(live) { actuators.keys.editorEnter() }
                 if (!entered) return fail("the line break did not go through")
             }
         }
@@ -311,12 +334,14 @@ class AccessibilityHands(
         if (key == "enter") {
             val f = live.focusedNode
             if (f != null && f.perform(NodeAction.IME_ENTER)) return ok()
-            return if (actuators.keys.available && actuators.keys.editorEnter()) ok() else fail("nothing to press Enter in")
+            imeRefusal(live)?.let { if (it == SECURE || it == CHANGED) return fail(it) }
+            return if (ime(live) { actuators.keys.editorEnter() }) ok() else fail("nothing to press Enter in")
         }
         if (key in INPUT_KEYS) {
             // On a credential screen no key reaches the input method: space and backspace would edit a password (A4), and the rest is not worth the risk.
             if (live.snap.screen.credential) return fail(SECURE)
             if (!actuators.keys.available) return fail("pressing $key needs Android 13 or newer")
+            imeRefusal(live)?.let { return fail(if (it == NO_IME) "no field took that key" else it) }
             return if (actuators.keys.key(key)) ok() else fail("no field took that key")
         }
         return fail("that key is not available")
@@ -341,12 +366,31 @@ class AccessibilityHands(
         return when (val ref = w.registry.resolveApp(name)) {
             null -> fail("no app with that name")
             AppRef.Home -> if (actuators.globals.perform(GlobalAction.HOME)) ok() else fail("the phone did not accept that")
-            is AppRef.App -> {
-                if (!w.permitted(ref.id)) fail("that app is not permitted")
-                else if (actuators.launcher.launch(ref.id)) ok() else fail("that app could not be opened")
-            }
+            is AppRef.App -> launch(ref.id, w)
         }
     }
+
+    /** Starts an app the registry knows and the person switched on. The package never comes from the model or from the screen's own words alone. */
+    private fun launch(pkg: String, w: DeviceWorld): ExecResult {
+        if (w.registry.app(pkg) == null || !w.permitted(pkg)) return fail("that app is not permitted")
+        return if (actuators.launcher.launch(pkg)) ok() else fail("that app could not be opened")
+    }
+
+    /**
+     * Whether the input method may be used now (4.4, A4). It writes into whatever holds the input connection, which is not a node this
+     * call checked, so the editor itself is asked: it must belong to the package in front and must not be a password field. An editor
+     * that cannot be asked about is not written to.
+     */
+    private fun imeRefusal(live: Live.Ok): String? {
+        if (!actuators.keys.available) return NO_IME
+        val t = actuators.keys.target() ?: return NO_IME
+        if (t.pkg == null || t.pkg != live.snap.pkg) return CHANGED
+        if (t.password || NodeLabeller.isPasswordInputType(t.inputType)) return SECURE
+        if (live.snap.screen.credential) return SECURE
+        return null
+    }
+
+    private fun ime(live: Live.Ok, act: () -> Boolean): Boolean = imeRefusal(live) == null && act()
 
     private fun ok() = ExecResult(true, "")
 
@@ -359,6 +403,7 @@ class AccessibilityHands(
         const val OBSCURED = "something is covering that spot"
         const val SECURE = "that screen is secure"
         const val STOPPED = "stopped"
+        private const val NO_IME = "no input method"
         const val SLOP = 4
         const val LONG_MS = 600
         const val SWIPE_MS = 250

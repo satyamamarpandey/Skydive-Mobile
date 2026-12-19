@@ -107,3 +107,18 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
 7. Reader speed on a mid-range phone: 25 ms median, 60 ms p95 for a 400-node tree (spec 4.2). `ScreenReader.read()` is timed by A16's perf log.
 8. Launcher icon labels: badge suffixes ("Chat, 3 notifications") are matched up to the first comma; other launchers' label forms need a look.
 9. `AccessibilityNodeInfo.recycle()` is not called (a no-op from API 33; on 31 and 32 the garbage collector does it).
+
+### Device items from the security review of A6 to A8
+
+1. `HomeLookup` now names only the default home app (`resolveActivity(MAIN/HOME, MATCH_DEFAULT_ONLY)`). Check on a Pixel and one vendor skin that it
+   returns the real launcher (not `android`, not Settings' fallback home) and that the world is republished after the person changes the default
+   launcher (today that happens at the next panel change or service start).
+2. `AccessibilityService.getInputMethod().getCurrentInputEditorInfo()` (API 33) gives the editor's package and input type while a field of a
+   permitted app has focus, and a password field reports a password input type. If a vendor keyboard gives null, text entry falls back to
+   `ACTION_SET_TEXT` only and the keys of 4.4 are refused: note it.
+3. A tap on a launcher icon starts the app through its launch intent from the service (background-activity-start rules: an accessibility service
+   is exempt; confirm on Android 14, 15 and 16).
+4. A widget of another app that shows an enabled app's label: confirm a tap on that row starts the real app and the widget receives nothing.
+5. The biometric or credential prompt with System UI switched on in Apps: confirm it reads as empty, `press back` is refused as protected, and
+   only `press home` works.
+6. Switch the service on in system settings without ever opening Updraft: confirm nothing is read (Diagnostics shows no admitted events).

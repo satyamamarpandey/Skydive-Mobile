@@ -22,17 +22,26 @@ class AndroidScreenState(context: Context) : ScreenState {
     override val locked: Boolean get() = keyguard?.isKeyguardLocked != false
 }
 
-/** The packages that answer `MAIN`/`HOME`: what the service treats as the launcher (`home`). Visible through the manifest's `<queries>`. */
-class HomeLookup(private val pm: PackageManager) {
+/**
+ * What the service treats as the launcher (`home`): the one home app the person chose as the default, and nothing else. Every app may
+ * declare a `MAIN`/`HOME` activity without any permission (Settings ships one, its fallback home), and `home` is always reachable and
+ * needs no switch, so "every package that answers HOME" would let any installed app name itself the launcher. When the phone has no
+ * default (the system's chooser would answer) there is no launcher: the home screen is then an app that is off, which fails closed.
+ * Visible through the manifest's `<queries>`.
+ */
+class HomeLookup(private val pm: PackageManager, private val own: String = "") {
     fun packages(): Set<String> {
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(query, PackageManager.ResolveInfoFlags.of(0))
+        val chosen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.resolveActivity(query, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.queryIntentActivities(query, 0)
+            pm.resolveActivity(query, PackageManager.MATCH_DEFAULT_ONLY)
         }
-        return found.mapNotNull { it.activityInfo?.packageName }.toSet()
+        val pkg = chosen?.activityInfo?.packageName ?: return emptySet()
+        // `android` is the chooser ("which home app?"): nobody was chosen.
+        if (pkg == "android" || pkg == own) return emptySet()
+        return setOf(pkg)
     }
 }
 

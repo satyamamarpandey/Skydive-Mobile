@@ -74,11 +74,15 @@ fun containedIn(text: String, task: String): Boolean {
 
 private fun jsJoin(v: kotlinx.serialization.json.JsonElement?): String = v.jsString() ?: ""
 
-/** What the user approved, to compare with what is under the command now. */
+/**
+ * What the user approved, to compare with what is under the command now: `app|role|name|risk|opens|idName`. The first five are the PWA's
+ * (js/agent.js); `idName` is the native addition of docs/NATIVE-APPS-SPEC.md 6.6 rule 2 (a field has no name, so two fields differ only by
+ * their id) and is empty on a surface that has none, so a PWA row compares exactly as before.
+ */
 fun signature(t: Element?): String {
     if (t == null) return ""
     val j = t.json
-    return listOf("app", "role", "name", "risk", "opens").joinToString("|") { jsJoin(j[it]) }
+    return listOf("app", "role", "name", "risk", "opens", "idName").joinToString("|") { jsJoin(j[it]) }
 }
 
 /** The settings the loop reads fresh for every run. */

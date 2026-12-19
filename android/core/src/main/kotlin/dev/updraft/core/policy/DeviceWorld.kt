@@ -6,7 +6,13 @@ package dev.updraft.core.policy
  * replaces the old one atomically; nothing here changes after it is built (docs/NATIVE-APPS-SPEC.md 3.2).
  */
 class DeviceWorld(val registry: DeviceRegistry, val permissions: Permissions, val launchers: Set<String>) {
-    fun isLauncher(pkg: String?): Boolean = pkg != null && pkg in launchers
+    /**
+     * The launcher is `home`: always reachable and never switched on by anyone, so what counts as one is kept narrow. A package that is
+     * protected, that the lists name as sensitive (Settings answers `MAIN`/`HOME` with its fallback home), or that the person marked
+     * sensitive is never a launcher, whatever the lookup said.
+     */
+    fun isLauncher(pkg: String?): Boolean =
+        pkg != null && pkg in launchers && !registry.isProtectedPackage(pkg) && !registry.rules.isListedSensitive(pkg) && pkg !in registry.userSensitive
 
     /** The id the gate knows: `home` for a launcher, otherwise the package. */
     fun appIdOf(pkg: String): AppId = if (isLauncher(pkg)) HOME else pkg
@@ -25,7 +31,7 @@ class DeviceWorld(val registry: DeviceRegistry, val permissions: Permissions, va
     fun eventPackages(): Set<String> {
         val out = LinkedHashSet<String>()
         for (id in registry.ids) if (permitted(id)) out.add(id)
-        for (l in launchers) if (!isProtected(l)) out.add(l)
+        for (l in launchers) if (isLauncher(l)) out.add(l)
         return out
     }
 

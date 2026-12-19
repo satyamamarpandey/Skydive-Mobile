@@ -4,6 +4,7 @@ import dev.updraft.core.policy.DeviceWorld
 import dev.updraft.core.screen.ProtectedSurfaces
 import dev.updraft.core.screen.Rect
 import dev.updraft.core.screen.UiWindow
+import dev.updraft.core.screen.WindowType
 
 /** Whether a gesture may touch down at, pass through or lift at a point. */
 sealed interface Landing {
@@ -33,7 +34,11 @@ object HitTest {
         world: DeviceWorld,
         ignored: Set<Int> = emptySet(),
     ): Landing {
-        val live = windows.filter { w -> !w.bounds.isEmpty && !(w.id in ignored && w.pkg == world.registry.ownPackage) }
+        // The ink layer is the only window that may be looked through, and only when it is unmistakably Updraft's own: the id Updraft
+        // was given for it, Updraft's package (the OS vouches for it) and the accessibility-overlay type no other app's window can have.
+        val live = windows.filter { w ->
+            !w.bounds.isEmpty && !(w.id in ignored && w.pkg == world.registry.ownPackage && w.type == WindowType.ACCESSIBILITY_OVERLAY)
+        }
         val own = live.firstOrNull { it.id == windowId } ?: return Landing.Refused("obscured")
         for ((x, y) in points) {
             if (!display.contains(x, y)) return Landing.Refused("outside")

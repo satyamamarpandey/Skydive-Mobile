@@ -48,9 +48,17 @@ class ReaderSnapshot internal constructor(
     internal val generation: Int,
     /** How many nodes the walk looked at. */
     val visited: Int,
+    /** Why nothing was read (the table is empty on purpose), or null when the screen was parsed. */
+    val unread: Unread? = null,
 ) {
     fun node(id: Int): UiNode? = nodes[id]
 }
+
+/**
+ * Why a screen was not parsed. The hands do nothing but `press home` on an unread screen: a command that names no row (a key, typed text for
+ * "the focused field") would otherwise land on something nobody looked at (A3, A4).
+ */
+enum class Unread { ASLEEP, NO_WINDOW, NO_WORLD, PROTECTED, NOT_PERMITTED }
 
 /**
  * Node tree to element table (docs/NATIVE-APPS-SPEC.md 4.2, 4.3), the [Eyes] of an Android driver (`AccessibilityEyes`).
@@ -115,30 +123,33 @@ class ScreenReader(
         val started = nanos()
         val at = millis()
         val (dw, dh) = windows.displaySize()
-        fun blank(appId: String, app: String, pkg: String?, win: Int) = ReaderSnapshot(
-            Screen(ScreenKind.PHONE, dw.toDouble(), dh.toDouble(), app, appId, emptyList()), emptyMap(), win, pkg, at, w, gen, 0,
+        fun blank(appId: String, app: String, pkg: String?, win: Int, why: Unread) = ReaderSnapshot(
+            Screen(ScreenKind.PHONE, dw.toDouble(), dh.toDouble(), app, appId, emptyList()), emptyMap(), win, pkg, at, w, gen, 0, why,
         )
-        if (!state.awake || state.locked) return blank("", "", null, -1)
-        val root = windows.activeRoot() ?: return blank("", "", null, -1)
-        val pkg = root.pkg?.takeIf { it.isNotBlank() } ?: return blank("", "", null, root.windowId)
-        if (w == null) return blank(pkg, pkg, pkg, root.windowId)
+        if (!state.awake || state.locked) return blank("", "", null, -1, Unread.ASLEEP)
+        val root = windows.activeRoot() ?: return blank("", "", null, -1, Unread.NO_WINDOW)
+        val pkg = root.pkg?.takeIf { it.isNotBlank() } ?: return blank("", "", null, root.windowId, Unread.NO_WINDOW)
+        if (w == null) return blank(pkg, pkg, pkg, root.windowId, Unread.NO_WORLD)
         val appId = w.appIdOf(pkg)
         val label = w.registry.label(appId)
         val all = windows.windows()
         val win = all.firstOrNull { it.id == root.windowId }
         // Protected surfaces and apps that are not permitted are never parsed (A3, 6.6 rule 7).
         val protectedReason = if (win != null) ProtectedSurfaces.reason(win, root, w) else if (w.isProtected(pkg)) ProtectedReason.PACKAGE else null
-        if (protectedReason != null) return blank(appId, label, pkg, root.windowId)
-        if (appId != HOME && !w.permitted(pkg)) return blank(appId, label, pkg, root.windowId)
+        if (protectedReason != null) return blank(appId, label, pkg, root.windowId, Unread.PROTECTED)
+        if (appId != HOME && !w.permitted(pkg)) return blank(appId, label, pkg, root.windowId, Unread.NOT_PERMITTED)
 
         val display = Rect(0, 0, dw, dh)
-        val above = all.filter { o -> win != null && o.id != win.id && o.layer > win.layer && o.type != WindowType.SPLIT_SCREEN_DIVIDER && !o.bounds.isEmpty }
+        val above = all.filter { o -> win != null && o.id != win.id && o.layer >= win.layer && o.type != WindowType.SPLIT_SCREEN_DIVIDER && !o.bounds.isEmpty }
             .map { it.bounds }
         val walk = Walk(root, pkg, display, started)
         walk.run()
         val secureWindow = win?.secure == true
         val credential = appId != HOME && (walk.sawPassword || secureWindow)
         val rows = if (appId == HOME) launcherRows(walk.cands, w) else walk.cands
+        // The title of a dialog is text of the app. It rides on every row inside the dialog, also on a plain "OK" that keeps its name when
+        // reading is off, so without `read` it is withheld from the table altogether (its risk words are already in the row's `risk`).
+        val readable = appId == HOME || w.canRead(appId)
         val ordered = order(rows)
         val nodes = HashMap<Int, UiNode>()
         val elements = ArrayList<Element>()
@@ -147,7 +158,7 @@ class ScreenReader(
         for (c in ordered) {
             if (elements.size >= budget.maxRows) { capped = true; break }
             val id = elements.size + 1
-            val el = element(id, c, appId, credential, above)
+            val el = element(id, c, appId, credential, above, readable)
             val len = formatElements(listOf(el)).length + 1
             if (chars + len > budget.maxChars) { capped = true; break }
             chars += len
@@ -397,7 +408,7 @@ class ScreenReader(
         return out
     }
 
-    private fun element(id: Int, c: Cand, appId: String, credential: Boolean, above: List<Rect>): Element {
+    private fun element(id: Int, c: Cand, appId: String, credential: Boolean, above: List<Rect>, readable: Boolean): Element {
         val hide = credential
         val obj: JsonObject = buildJsonObject {
             put("id", id)
@@ -415,7 +426,7 @@ class ScreenReader(
             if (!f.enabled) put("disabled", true)
             if (f.scrollable) put("scrollable", true)
             if (c.labels.secure) put("secure", true)
-            if (c.dialog.isNotEmpty() && !hide) put("dialog", c.dialog)
+            if (c.dialog.isNotEmpty() && !hide && readable) put("dialog", c.dialog)
             c.labels.risk?.let { put("risk", it) }
             c.labels.enterRisk?.let { put("enterRisk", it) }
             if (c.labels.sens) put("sens", true)
@@ -453,7 +464,11 @@ class ScreenReader(
         val el = cmd.args.element
         if (el != null) return matchRow(el, rows)
         val name = cmd.args.target ?: return null
-        val candidates = rows.filter { it.role != "text" && it.json["hidden"] == null }
+        // A name is matched only against what the model view shows. With `read` off a `sens` row has no name there, and if `tap "Name"`
+        // could still find it the answer (ran, or "not matched") would tell a plan whether a hidden text is on the screen.
+        val appId = snap.screen.appId
+        val readable = appId == HOME || snap.world?.canRead(appId) == true
+        val candidates = rows.filter { it.role != "text" && it.json["hidden"] == null && (readable || !it.json["sens"].isTruthy()) }
         return (NameResolver.resolve(name, candidates) as? NameMatch.Found)?.element
     }
 

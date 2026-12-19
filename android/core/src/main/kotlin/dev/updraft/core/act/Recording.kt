@@ -32,7 +32,13 @@ class ActionLog {
 }
 
 /** Seams that only write down what they are asked to do (the `RecordingHands` of spec 11, one level lower). [result] decides what the "OS" answers. */
-class RecordingActuators(val log: ActionLog = ActionLog(), var result: (Acted) -> Boolean = { true }, var inputAvailable: Boolean = true) {
+class RecordingActuators(
+    val log: ActionLog = ActionLog(),
+    var result: (Acted) -> Boolean = { true },
+    var inputAvailable: Boolean = true,
+    /** What the input method is connected to. Null (the default) is "nobody can say", and then the hands do not use it. */
+    var editor: () -> EditorTarget? = { null },
+) {
     var gestureDelayMs: Long = 0
     @Volatile var cancelled = 0
 
@@ -53,6 +59,7 @@ class RecordingActuators(val log: ActionLog = ActionLog(), var result: (Acted) -
         },
         keys = object : KeyInput {
             override val available: Boolean get() = inputAvailable
+            override fun target(): EditorTarget? = editor()
             override fun commitText(text: String): Boolean { val a = Acted.Commit(text); log.add(a); return result(a) }
             override fun key(key: String): Boolean { val a = Acted.Key(key); log.add(a); return result(a) }
             override fun editorEnter(): Boolean { log.add(Acted.Enter); return result(Acted.Enter) }

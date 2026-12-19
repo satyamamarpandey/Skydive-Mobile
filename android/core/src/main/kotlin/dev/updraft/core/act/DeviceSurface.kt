@@ -25,6 +25,7 @@ import dev.updraft.core.policy.Surface as GateSurface
 import dev.updraft.core.screen.ReaderSnapshot
 import dev.updraft.core.screen.ScreenReader
 import dev.updraft.core.screen.ScreenState
+import dev.updraft.core.screen.Unread
 import dev.updraft.core.screen.UiWindows
 import dev.updraft.core.settings.AskLevel
 import dev.updraft.core.text.isTruthy
@@ -57,6 +58,8 @@ class DeviceSurface(
 
     @Volatile private var lastCredential = true
 
+    @Volatile private var lastProtected = false
+
     private val liveRegistry: AppRegistry = LiveRegistry { world()?.registry }
 
     internal val hands = AccessibilityHands(
@@ -71,7 +74,14 @@ class DeviceSurface(
     override val fidelity: Fidelity get() = Fidelity.TREE
     override val registry: AppRegistry get() = liveRegistry
 
-    override val deviceGate: DeviceGate = NativeDeviceGate(ask, { readSet.toSet() }, { lastCredential }, modelMayAct)
+    override val deviceGate: DeviceGate = NativeDeviceGate(ask, { readSet.toSet() },
+        object : ScreenFacts {
+            override fun credential(): Boolean = lastCredential
+            override fun protectedSurface(): Boolean = lastProtected
+        },
+        modelMayAct,
+        canRead = { app -> world()?.canRead(app) == true },
+    )
 
     /** The apps whose sensitive content has been in the model's view this run. */
     val readFrom: Set<AppId> get() = readSet.toSet()
@@ -87,6 +97,7 @@ class DeviceSurface(
 
     private fun note(snap: ReaderSnapshot): ReaderSnapshot {
         lastCredential = snap.screen.credential
+        lastProtected = snap.unread == Unread.PROTECTED
         return snap
     }
 
@@ -128,7 +139,8 @@ class DeviceSurface(
         if (!w.permitted(snap.pkg ?: return null) || !w.canRead(app) || w.registry.category(app) != AppCategory.NORMAL) return null
         if (!w.permissions.device.screenCapture) return null
         return when (val r = shots.capture(snap.windowId)) {
-            is ShotResult.Ok -> r.frame
+            // A frame is content of this app in the model's view, whatever the table held (a canvas or a picture has no rows): 6.5.
+            is ShotResult.Ok -> { readSet.add(app); r.frame }
             ShotResult.SecureWindow -> { secure.mark(snap.windowId); null }
             is ShotResult.Failed -> null
         }

@@ -20,6 +20,12 @@ class WorldFeed(
     private val ownPackage: String,
     private val rules: SensitiveRules,
     private val launchers: () -> Set<String>,
+    /**
+     * Whether the person agreed to the current text of the prominent disclosure (spec 7.7). Until they have, there is no world: the
+     * service reads nothing and asks the OS for no events, also when it was switched on in the system settings without the app's own
+     * screen ever being seen, and again after the text changed.
+     */
+    private val consented: () -> Boolean,
 ) {
     @Volatile var world: DeviceWorld? = null
         private set
@@ -35,16 +41,16 @@ class WorldFeed(
     }
 
     fun publish(registry: DeviceRegistry, permissions: Permissions) {
-        world = DeviceWorld(registry, permissions, launchers())
+        world = if (consented()) DeviceWorld(registry, permissions, launchers()) else null
         for (l in listeners) l()
     }
 
-    /** The stored state and a scan, as the panel would have them. Returns the world it published. */
-    suspend fun load(scanner: AppScanner, store: TextStore): DeviceWorld {
+    /** The stored state and a scan, as the panel would have them. Returns the world it published (null before the disclosure was agreed to). */
+    suspend fun load(scanner: AppScanner, store: TextStore): DeviceWorld? {
         val state = DeviceStateCodec.decode(try { store.read() } catch (_: java.io.IOException) { null })
         val apps = try { scanner.scan() } catch (_: RuntimeException) { emptyList() }
         val registry = DeviceRegistry(apps, rules, ownPackage, state.userSensitive)
         publish(registry, DevicePolicy(registry).normalize(state.permissions))
-        return world!!
+        return world
     }
 }

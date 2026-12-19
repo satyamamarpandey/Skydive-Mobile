@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import dev.updraft.core.act.Actuators
+import dev.updraft.core.act.EditorTarget
 import dev.updraft.core.act.AppLauncher
 import dev.updraft.core.act.GlobalAction
 import dev.updraft.core.act.GlobalActions
@@ -123,6 +124,18 @@ class AndroidKeyInput(private val service: AccessibilityService) : KeyInput {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
             return service.inputMethod?.currentInputConnection != null
         }
+
+    /**
+     * The editor the input connection belongs to. The framework checks the package name an app reports for its editor against the app's
+     * uid before the input method sees it, so [EditorTarget.pkg] can be believed; the input type is the app's own.
+     */
+    override fun target(): EditorTarget? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val ime = service.inputMethod ?: return null
+        if (!ime.currentInputStarted || ime.currentInputConnection == null) return null
+        val info = ime.currentInputEditorInfo ?: return null
+        return EditorTarget(info.packageName, info.inputType)
+    }
 
     override fun commitText(text: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false

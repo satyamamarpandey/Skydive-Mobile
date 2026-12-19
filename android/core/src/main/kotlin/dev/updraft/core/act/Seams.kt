@@ -45,9 +45,18 @@ interface AppLauncher {
     fun launch(pkg: String): Boolean
 }
 
+/**
+ * What the input method is connected to right now (`EditorInfo` of the current input connection): the package that owns the editor and
+ * its input type. The OS vouches for the package; the input type is the app's own word about its field.
+ */
+class EditorTarget(val pkg: String?, val inputType: Int, val password: Boolean = false)
+
 /** The input-method route (API 33): text into the focused field and the keys a node action cannot press. [available] is false below API 33. */
 interface KeyInput {
     val available: Boolean
+
+    /** The editor the three calls below would write to, or null when there is none or the OS will not say. Asked right before each use. */
+    fun target(): EditorTarget?
     fun commitText(text: String): Boolean
     fun key(key: String): Boolean
     fun editorEnter(): Boolean

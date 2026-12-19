@@ -39,6 +39,24 @@ class WorldFeedAndServiceTest {
         assertTrue(f.world!!.isLauncher(ServiceFx.LAUNCHER))
     }
 
+    /** Security review of A6 and A7 (spec 7.7): switched on in the system settings without the disclosure, the service has no world. */
+    @Test fun thereIsNoWorldUntilTheDisclosureWasAgreedTo() {
+        var agreed = false
+        val f = WorldFeed(ServiceFx.OWN, dev.updraft.core.policy.SensitiveRules.load(), { setOf(ServiceFx.LAUNCHER) }, consented = { agreed })
+        val w = ServiceFx.world()
+        f.publish(w.registry, w.permissions)
+        assertNull(f.world)
+        assertNull(runBlocking { f.load(FakeAppScanner(ServiceFx.apps), stored(listOf("com.example.chat"))) })
+        val core = ServiceCore(ServiceFx.OWN, f, {}, dev.updraft.core.screen.ScreenReader(dev.updraft.core.screen.FakeUiWindows(emptyList()), { f.world }))
+        core.setState(ServiceState.RUNNING)
+        assertEquals("no events are asked for", 0, core.lastPlan!!.eventTypes)
+        assertFalse(core.onEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "com.example.chat"))
+        agreed = true
+        f.publish(w.registry, w.permissions)
+        assertTrue(f.world!!.permitted("com.example.chat"))
+        assertTrue(core.onEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "com.example.chat"))
+    }
+
     @Test fun aRemovedListenerIsNotCalled() {
         val f = ServiceFx.feed(null)
         var calls = 0
@@ -57,7 +75,7 @@ class WorldFeedAndServiceTest {
 
     @Test fun theServiceCanBuildItsWorldFromTheStoredFileAndAScan() {
         val f = ServiceFx.feed(null)
-        val w = runBlocking { f.load(FakeAppScanner(ServiceFx.apps), stored(listOf("com.example.chat"))) }
+        val w = runBlocking { f.load(FakeAppScanner(ServiceFx.apps), stored(listOf("com.example.chat"))) }!!
         assertTrue(w.permitted("com.example.chat"))
         assertFalse(w.permitted("com.example.mail"))
         assertFalse(w.permitted(ServiceFx.OWN))
@@ -66,7 +84,7 @@ class WorldFeedAndServiceTest {
     @Test fun anUnreadableOrMissingFileGivesNoPermissionAtAll() {
         for (text in listOf(null, "", "not json", "{\"permissions\": 7}", "[1,2]")) {
             val f = ServiceFx.feed(null)
-            val w = runBlocking { f.load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }
+            val w = runBlocking { f.load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }!!
             assertTrue("[$text]", ServiceFx.apps.none { w.permitted(it.pkg) })
             assertEquals(setOf(ServiceFx.LAUNCHER), w.eventPackages())
         }
@@ -78,7 +96,7 @@ class WorldFeedAndServiceTest {
         val text = DeviceStateCodec.encode(
             p.copy(apps = p.apps + ("com.gone.app" to dev.updraft.core.policy.AppGrant(true, mapOf("read" to true, "act" to true)))), emptySet(),
         )
-        val w = runBlocking { ServiceFx.feed(null).load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }
+        val w = runBlocking { ServiceFx.feed(null).load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }!!
         assertFalse(w.permitted("com.gone.app"))
     }
 
@@ -86,14 +104,14 @@ class WorldFeedAndServiceTest {
         val bad = object : dev.updraft.android.data.AppScanner {
             override suspend fun scan(): List<dev.updraft.core.policy.InstalledApp> = throw IllegalStateException("no package manager")
         }
-        val w = runBlocking { ServiceFx.feed(null).load(bad, stored(listOf("com.example.chat"))) }
+        val w = runBlocking { ServiceFx.feed(null).load(bad, stored(listOf("com.example.chat"))) }!!
         assertTrue(w.registry.ids.isEmpty())
     }
 
     @Test fun theStoredUserSensitiveMarkIsKept() {
         val w0 = ServiceFx.world(listOf("com.example.chat"))
         val text = DeviceStateCodec.encode(w0.permissions, setOf("com.example.chat"))
-        val w = runBlocking { ServiceFx.feed(null).load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }
+        val w = runBlocking { ServiceFx.feed(null).load(FakeAppScanner(ServiceFx.apps), MemoryTextStore(text)) }!!
         assertEquals(dev.updraft.core.policy.AppCategory.SENSITIVE, w.registry.category("com.example.chat"))
     }
 
@@ -130,7 +148,25 @@ class WorldFeedAndServiceTest {
         controller.destroy()
     }
 
+    private fun settingsFile() = java.io.File(ApplicationProvider.getApplicationContext<UpdraftApplication>().filesDir, "settings.json")
+
+    @Test fun theRealServiceHasNoWorldWhileTheStoredSettingsHoldNoConsent() {
+        settingsFile().delete()
+        val controller = Robolectric.buildService(UpdraftAccessibilityService::class.java).create()
+        controller.get().onServiceConnected()
+        val w = ServiceFx.world()
+        container.worldFeed.publish(w.registry, w.permissions)
+        assertNull(container.worldFeed.world)
+        // An older text of the disclosure is not consent to this one.
+        settingsFile().writeText("{\"schema\":\"native 1\",\"disclosureVersion\":${dev.updraft.android.model.DISCLOSURE_VERSION + 1}}")
+        container.worldFeed.publish(w.registry, w.permissions)
+        assertNull(container.worldFeed.world)
+        controller.destroy()
+    }
+
     @Test fun whileRunningOnlyPermittedPackagesAreAdmittedAndTextChangesNever() {
+        val agreed = dev.updraft.core.settings.Settings().copy(disclosureVersion = dev.updraft.android.model.DISCLOSURE_VERSION)
+        settingsFile().writeText(dev.updraft.core.settings.SettingsSanitizer.encode(agreed, null)!!)
         val controller = Robolectric.buildService(UpdraftAccessibilityService::class.java).create()
         val service = controller.get()
         service.onServiceConnected()

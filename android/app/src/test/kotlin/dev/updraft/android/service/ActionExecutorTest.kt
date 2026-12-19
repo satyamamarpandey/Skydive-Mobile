@@ -142,6 +142,11 @@ class ActionExecutorTest {
         assertFalse(k.editorEnter())
     }
 
+    @Test fun withoutAnInputConnectionThereIsNoEditorToWriteTo() {
+        // The hands use the input method only for an editor they could ask about (security review of A8): no answer, no text.
+        assertNull(AndroidKeyInput(service()).target())
+    }
+
     @Test fun aTapDispatchesOneStrokeOf60MsAndCancelReleasesTheCaller() = runBlocking {
         val s = service()
         val g = AndroidGestures(s)

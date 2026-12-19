@@ -29,7 +29,7 @@ object ServiceFx {
     }
 
     fun feed(w: DeviceWorld? = world(), launchers: Set<String> = setOf(LAUNCHER)): WorldFeed {
-        val f = WorldFeed(OWN, SensitiveRules.load()) { launchers }
+        val f = WorldFeed(OWN, SensitiveRules.load(), { launchers }, consented = { true })
         if (w != null) f.publish(w.registry, w.permissions)
         return f
     }

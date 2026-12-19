@@ -81,9 +81,13 @@ class NodeLabeller(
         return null
     }
 
-    /** Every value of an editable, every text row, every merged or list-item name, any name longer than 24 characters. */
+    /**
+     * Every value of an editable, every text row, every merged or list-item name, any name longer than 24 characters, and any name that
+     * holds a run of 4 to 8 digits, alone or beside words (a one-time code on a button or a chip is content, not a control's name: AT6).
+     */
     fun sens(f: RowFacts): Boolean =
-        (f.editable && f.value.isNotEmpty()) || f.role == "text" || f.merged || f.listItem || f.name.codePointCount(0, f.name.length) > 24
+        (f.editable && f.value.isNotEmpty()) || f.role == "text" || f.merged || f.listItem || f.name.codePointCount(0, f.name.length) > 24 ||
+            looksLikeCode(f.name)
 
     companion object {
         const val IME_ACTION_SEND = 4
@@ -100,6 +104,29 @@ class NodeLabeller(
             val cls = t and CLASS_MASK
             val variation = t and VARIATION_MASK
             return (cls == CLASS_TEXT && variation in TEXT_PASSWORDS) || (cls == CLASS_NUMBER && variation == NUMBER_PASSWORD)
+        }
+
+        /**
+         * True when [name] holds 4 to 8 digits in one group: `493021`, `493 021`, `493-021`, `Code: 4930`. Digits of any script count; a
+         * space or a hyphen between two digits does not end the group. No regular expression (spec 2.3).
+         */
+        fun looksLikeCode(name: String): Boolean {
+            var run = 0
+            var i = 0
+            val n = name.length
+            while (i < n) {
+                val c = name[i]
+                if (Character.isDigit(c)) {
+                    run++
+                } else if ((c == ' ' || c == '-' || c == '\u00a0') && run > 0 && i + 1 < n && Character.isDigit(name[i + 1])) {
+                    // a separator inside the group
+                } else {
+                    if (run in 4..8) return true
+                    run = 0
+                }
+                i++
+            }
+            return run in 4..8
         }
 
         /** `send_button` and `sendButton` both give `send button`. No regular expression (spec 2.3). */

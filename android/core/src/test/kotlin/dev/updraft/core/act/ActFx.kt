@@ -29,7 +29,8 @@ class ActRig(
     class Clock(var now: Long = 1_000_000L)
 
     val eyes: ReplayEyes = ReplayEyes.fromDir(ScreenFx.dir).also { it.show(start) }
-    val rec = RecordingActuators(eyes.log)
+    // The input method is connected to an ordinary text editor of whatever app is in front, unless a test says otherwise.
+    val rec = RecordingActuators(eyes.log, editor = { eyes.windows.activeRoot()?.pkg?.let { EditorTarget(it, 1) } })
     var askLevel = ask
     val reader = ScreenReader(eyes.windows, { world }, eyes.state, NodeLabeller(profiles = AppProfiles.load()), ReaderBudget(cacheMillis = 0))
     val surface = DeviceSurface(reader, eyes.windows, { world }, eyes.state, rec.actuators, { askLevel }, modelMayAct, clock = { clock.now })

@@ -23,7 +23,7 @@ class SessionRig(start: String = "messenger-chat", modelMayAct: Boolean = false)
     private val dir = File(System.getProperty("updraft.repoRoot") ?: "..", "android/screens")
     val world: DeviceWorld = RecordedScreens.world(File(dir, "context.json").readText())
     val eyes = ReplayEyes.fromDir(dir).also { it.show(start) }
-    val rec = RecordingActuators(eyes.log)
+    val rec = RecordingActuators(eyes.log, editor = { eyes.windows.activeRoot()?.pkg?.let { dev.updraft.core.act.EditorTarget(it, 1) } })
     val reader = ScreenReader(eyes.windows, { world }, eyes.state, NodeLabeller(profiles = AppProfiles.load()), ReaderBudget(cacheMillis = 0))
     val surface = DeviceSurface(reader, eyes.windows, { world }, eyes.state, rec.actuators, { AskLevel.WHEN_IT_MATTERS }, modelMayAct)
     val performed: List<Acted> get() = eyes.log.all
