@@ -37,6 +37,10 @@ packages:
   # GateKit; its app-side layer (CoreBluetooth, Keychain, the board screen) is in Controller/Bridge, in the test bundle too. I14 links it to Updraft.
   BridgeKit:
     path: Packages/BridgeKit
+  # The iPhone controller's Hands (docs/NATIVE-APPS-SPEC.md 12.4, phase I13): the move planner, the click sequence, the typing ladder, over GateKit
+  # and BridgeKit. Linked by the test target only, like them; its app-side layer (the pasteboard) is in Controller/Hands, in the test bundle too.
+  ControllerKit:
+    path: Packages/ControllerKit
 
 targets:
   Updraft:
@@ -140,6 +144,7 @@ targets:
       - package: GuideCore
       - package: GateKit
       - package: BridgeKit
+      - package: ControllerKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).tests

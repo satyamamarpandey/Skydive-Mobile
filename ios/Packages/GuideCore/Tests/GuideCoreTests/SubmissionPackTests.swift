@@ -73,16 +73,16 @@ final class SubmissionPackTests: XCTestCase {
         XCTAssertEqual(info["NSSupportsLiveActivities"] as? Bool, true)
         let ats = try XCTUnwrap(info["NSAppTransportSecurity"] as? [String: Any])
         XCTAssertEqual(Array(ats.keys), ["NSAllowsLocalNetworking"])
-        // GateKit and BridgeKit exist (phases I10 to I12) but only the test bundle links them: no shipped target depends on them or imports them
+        // GateKit, BridgeKit and ControllerKit exist (phases I10 to I13) but only the test bundle links them: no shipped target depends on them or imports them
         let yml = try String(contentsOf: Repo.root.appendingPathComponent("ios/project.yml"), encoding: .utf8)
         for target in ["Updraft", "UpdraftBroadcast", "UpdraftShare", "UpdraftWidgets"] {
             let block = yml.components(separatedBy: "\n  \(target):\n").dropFirst().first.map { $0.components(separatedBy: "\n\n").first ?? $0 } ?? ""
-            XCTAssertFalse(block.contains("GateKit") || block.contains("BridgeKit") || block.contains("path: Controller"), target)
+            XCTAssertFalse(block.contains("GateKit") || block.contains("BridgeKit") || block.contains("ControllerKit") || block.contains("path: Controller"), target)
         }
         // the controller's hands do not exist in this build: the only Hands in the app sources are NullHands
         for f in AppSourceRulesTests.swiftFiles("ios/App") + AppSourceRulesTests.swiftFiles("ios/Share") + AppSourceRulesTests.swiftFiles("ios/Widgets") + AppSourceRulesTests.swiftFiles("ios/Broadcast") {
             let c = AppSourceRulesTests.code(f.text)
-            XCTAssertFalse(c.contains("CoreBluetooth") || c.contains("HidBridge") || c.contains(": Hands") || c.contains("import GateKit") || c.contains("import BridgeKit") || c.contains("import Vision"), f.path)
+            XCTAssertFalse(c.contains("CoreBluetooth") || c.contains("HidBridge") || c.contains(": Hands") || c.contains("import GateKit") || c.contains("import BridgeKit") || c.contains("import ControllerKit") || c.contains("import Vision"), f.path)
         }
     }
 

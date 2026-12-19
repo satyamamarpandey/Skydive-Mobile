@@ -65,6 +65,9 @@ jobs:
       - name: BridgeKit tests (swift test; the HID bridge protocol, session, pairing and reconnect against a fake peripheral, with the shared vectors)
         working-directory: ios/Packages/BridgeKit
         run: swift test
+      - name: ControllerKit tests (swift test; the Hands over a simulated pointer, board and broadcast: move planner, click sequence, typing ladder)
+        working-directory: ios/Packages/ControllerKit
+        run: swift test
       - name: Install XcodeGen (pinned, checksum verified)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"

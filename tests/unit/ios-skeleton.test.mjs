@@ -148,6 +148,54 @@ test('ios validate check 6: project.yml may name BridgeKit as a package, but not
   assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes('UpdraftTests links CoreBluetooth.framework')), 'even the test bundle does not link the framework by hand: the import does it');
 });
 
+test('ios validate check 6: ControllerKit may sit in the repository and in the test bundle, never in the guide app (phase I13)', async () => {
+  const project = await fresh();
+  assert.ok(project.packages.ControllerKit, 'ControllerKit is registered');
+  assert.ok(project.targets.UpdraftTests.dependencies.some((d) => d.package === 'ControllerKit'), 'the test bundle links it');
+  for (const [name, t] of Object.entries(project.targets)) {
+    if (name !== 'UpdraftTests') assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'ControllerKit'), `${name} must not link ControllerKit`);
+  }
+  assert.deepEqual(controllerLeakProblems(project, [], ''), []);
+  assert.deepEqual(await check6(project), []);
+  for (const shipped of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
+    const p = await fresh();
+    p.targets[shipped].dependencies = [...(p.targets[shipped].dependencies ?? []), { package: 'ControllerKit' }];
+    assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes(`${shipped} links the controller package ControllerKit`)), shipped);
+    const q = await fresh();
+    q.targets[shipped].sources = [...q.targets[shipped].sources, { path: 'Packages/ControllerKit/Sources' }];
+    assert.ok(controllerLeakProblems(q, [], '').some((m) => m.includes(`${shipped} compiles Packages/ControllerKit/Sources`)), shipped);
+    const r = await fresh();
+    r.targets[shipped].sources = [...r.targets[shipped].sources, { path: 'Controller/Hands' }];
+    assert.ok(controllerLeakProblems(r, [], '').some((m) => m.includes(`${shipped} compiles Controller/Hands`)), shipped);
+  }
+  const unknown = await fresh();
+  unknown.packages.SomeOtherPackage = { path: 'Packages/SomeOtherPackage' };
+  assert.ok(controllerLeakProblems(unknown, [], '').some((m) => m.includes('SomeOtherPackage')), 'only the known controller packages are allowed next to GuideCore');
+});
+
+test('ios validate check 6: no ControllerKit import in any shipped folder, and the pasteboard code stays in the test bundle', async () => {
+  const project = await fresh();
+  const bad = (file, text) => controllerLeakProblems(project, [{ file, text }], '').length;
+  assert.equal(bad('App/Views/X.swift', 'import ControllerKit\n'), 1);
+  assert.equal(bad('Shared/X.swift', 'import Foundation\n@testable import ControllerKit\n'), 1);
+  assert.equal(bad('Widgets/W.swift', '  import ControllerKit.Something\n'), 1);
+  assert.equal(bad('Broadcast/B.swift', 'import ControllerKit\n'), 1);
+  assert.equal(bad('Controller/Hands/UIPasteboardWriter.swift', 'import ControllerKit\nimport UIKit\n'), 0);
+  assert.equal(bad('AppTests/ControllerHandsTests.swift', 'import ControllerKit\n'), 0);
+  assert.equal(bad('App/Views/Y.swift', '// ControllerKit is not imported here\nimport SwiftUI\nlet ControllerKitNote = 1\n'), 0);
+});
+
+test('ios validate check 5: the workflow runs the ControllerKit tests from the package folder, and a workflow without that step is reported', async () => {
+  assert.deepEqual(await check5(), []);
+  const wf = await readFile(new URL('../../.github/workflows/ios.yml', import.meta.url), 'utf8');
+  assert.match(wf, /working-directory: ios\/Packages\/ControllerKit\n\s+run: swift test/);
+  const without = wf.replace(/      - name: ControllerKit tests[^\n]*\n        working-directory: ios\/Packages\/ControllerKit\n        run: swift test\n/, '');
+  assert.notEqual(without, wf);
+  assert.ok((await check5(without)).some((m) => m.includes('never runs swift test in ios/Packages/ControllerKit')));
+  const unpinned = wf.replace(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v4');
+  assert.ok((await check5(unpinned)).some((m) => m.includes('not pinned by a full commit SHA')));
+});
+
 test('ios validate check 5: the workflow runs the BridgeKit tests, from the package folder, with shared/spec among its triggers', async () => {
   assert.deepEqual(await check5(), []);
   const wf = await readFile(new URL('../../.github/workflows/ios.yml', import.meta.url), 'utf8');
