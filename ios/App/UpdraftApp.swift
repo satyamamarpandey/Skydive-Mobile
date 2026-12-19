@@ -3,23 +3,19 @@ import SwiftUI
 
 @main
 struct UpdraftApp: App {
+    @StateObject private var app = AppEnvironment()
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environmentObject(app)
+                .environmentObject(app.coordinator)
+                .environment(\.layoutDirection, app.language.isRightToLeft ? .rightToLeft : .leftToRight)
+                .onChange(of: scenePhase) { _, phase in
+                    // iOS may suspend the app when voice is off: tell the session so the Live Activity can say "Open Updraft to continue"
+                    app.coordinator.setSuspended(phase == .background && !app.settings.value.voiceOn)
+                }
         }
-    }
-}
-
-/// Phase I0 placeholder. The real onboarding, consent and session screens arrive in I2.
-struct RootView: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("Updraft Guide")
-                .font(.title)
-            Text("Skeleton build. Nothing here sees your screen yet.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
     }
 }

@@ -57,10 +57,14 @@ targets:
     sources:
       - path: Broadcast
       - path: Shared/AppGroup.swift
+      - path: Shared/FileManagerFileSystem.swift
+      - path: Shared/DarwinNotifier.swift
+      - path: Shared/JPEGEncoder.swift
       - path: Shared/PrivacyInfo.xcprivacy
     dependencies:
       - package: GuideCore
       - sdk: ReplayKit.framework
+      - sdk: VideoToolbox.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).broadcast

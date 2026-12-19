@@ -136,14 +136,20 @@ public struct Localizer: Sendable {
     public let tag: String
     public let catalog: [String: CatalogValue]
     public let dropped: [String]
+    /// What shows when `catalog` has no entry: English for the PWA catalogs, the native English (with the iOS keys) for `Localizer.native`.
+    public let fallback: [String: CatalogValue]
 
     public init(tag: String, catalog: [String: CatalogValue], dropped: [String] = []) {
-        self.tag = tag; self.catalog = catalog; self.dropped = dropped
+        self.tag = tag; self.catalog = catalog; self.dropped = dropped; self.fallback = I18n.english
+    }
+
+    public init(tag: String, catalog: [String: CatalogValue], dropped: [String], fallback: [String: CatalogValue]) {
+        self.tag = tag; self.catalog = catalog; self.dropped = dropped; self.fallback = fallback
     }
 
     public static let english = Localizer(tag: "en", catalog: [:])
 
-    private func entry(_ key: String) -> CatalogValue? { catalog[key] ?? I18n.english[key] }
+    private func entry(_ key: String) -> CatalogValue? { catalog[key] ?? fallback[key] }
 
     /// The text for a key; an unknown key gives the key itself. `{name}` placeholders are filled from `params`;
     /// `params["count"]` picks the plural form.

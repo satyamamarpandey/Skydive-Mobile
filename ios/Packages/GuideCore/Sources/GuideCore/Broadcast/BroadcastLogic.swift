@@ -1,0 +1,76 @@
+import Foundation
+
+/// Everything the Broadcast Upload Extension decides, without ReplayKit: when to look, whether the screen changed, when to
+/// encode, and in which order to write and notify. `SampleHandler` only turns a `CMSampleBuffer` into the three closures.
+public final class BroadcastSampler: @unchecked Sendable {
+    public enum Outcome: Equatable, Sendable {
+        case tooSoon
+        case unchanged
+        case noHash
+        case encodeFailed
+        case wrote(FrameState)
+        case writeFailed(String)
+    }
+
+    private let store: FrameStore
+    private let notifier: Notifier
+    private let group: String
+    private let clock: SessionClock
+    private var sampler: FrameSampler
+    private let lock = NSLock()
+    public private(set) var counts = (wrote: 0, unchanged: 0, tooSoon: 0, failed: 0)
+
+    public init(store: FrameStore, notifier: Notifier, group: String, clock: SessionClock, sampler: FrameSampler = FrameSampler()) {
+        self.store = store; self.notifier = notifier; self.group = group; self.clock = clock; self.sampler = sampler
+    }
+
+    public func start() throws {
+        try store.prepare()
+        notifier.post(DarwinNotice.started(group: group))
+    }
+
+    /// One video buffer. `hash` and `encode` are called only when needed, so a buffer that is dropped costs almost nothing:
+    /// the rate check runs first, then the hash, then (only if the screen changed) the scale and JPEG.
+    public func handle(width: Int, height: Int, hash: () -> LumaHash?, encode: (_ width: Int, _ height: Int) -> [UInt8]?) -> Outcome {
+        lock.lock(); defer { lock.unlock() }
+        guard sampler.shouldLook(at: clock.nowMs) else { counts.tooSoon += 1; return .tooSoon }
+        guard let h = hash() else { counts.failed += 1; return .noHash }
+        guard sampler.consider(h) == .send else { counts.unchanged += 1; return .unchanged }
+        let target = ScalePlan.fit(width: width, height: height)
+        guard let jpeg = encode(target.width, target.height) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
+        do {
+            let state = try store.append(jpeg: jpeg, width: target.width, height: target.height)
+            notifier.post(DarwinNotice.frame(group: group))
+            counts.wrote += 1
+            return .wrote(state)
+        } catch {
+            counts.failed += 1; sampler.reset()
+            return .writeFailed("\(error)")
+        }
+    }
+
+    /// The broadcast ended: delete every file, then tell the app.
+    public func finish() {
+        store.deleteAll()
+        notifier.post(DarwinNotice.ended(group: group))
+    }
+}
+
+public enum EyesError: Error, Equatable, Sendable { case noFrame }
+
+/// `Eyes` for the guide: the newest frame the extension wrote. Fidelity is pixels: there are no elements, only a picture.
+public struct BroadcastEyes: Eyes {
+    private let store: FrameStore
+    public init(store: FrameStore) { self.store = store }
+
+    public var fidelity: Fidelity { .pixels }
+
+    public func observe() async throws -> Observation {
+        guard let (_, frame) = store.latest() else { throw EyesError.noFrame }
+        return Observation(elements: [], width: frame.width, height: frame.height, frontApp: .unknown, frame: frame)
+    }
+
+    public func resolve(_ cmd: Command) -> Target? { nil }
+    public func frontApp() -> FrontApp { .unknown }
+    public func focused() -> Target? { nil }
+}
