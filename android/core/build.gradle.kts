@@ -1,3 +1,4 @@
+import java.util.Locale
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -18,6 +19,26 @@ kotlin {
 }
 
 tasks.withType<JavaCompile>().configureEach { options.release.set(17) }
+
+// The core reads the generated data of shared/data at run time and never keeps its own copy (N3). Only what the core
+// loads is copied; a changed file in shared/data is picked up by the next build.
+tasks.named<ProcessResources>("processResources") {
+    from(rootDir.resolve("../shared/data")) {
+        include("unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json")
+        into("updraft/shared")
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    // Tests find the golden files and the JS sources through this path.
+    systemProperty("updraft.repoRoot", rootDir.resolve("..").canonicalPath)
+    // `./gradlew :core:test -Pupdraft.testLocale=tr-TR` runs every test with a Turkish default locale (spec 2.3 rule 2).
+    providers.gradleProperty("updraft.testLocale").orNull?.let { tag ->
+        val l = Locale.forLanguageTag(tag)
+        systemProperty("user.language", l.language)
+        systemProperty("user.country", l.country)
+    }
+}
 
 dependencies {
     // No android.* import is allowed in this module (docs/NATIVE-APPS-SPEC.md 1.1).

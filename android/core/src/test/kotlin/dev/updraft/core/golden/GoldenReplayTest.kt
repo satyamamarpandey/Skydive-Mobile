@@ -1,0 +1,65 @@
+package dev.updraft.core.golden
+
+import java.util.Locale
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.int
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Golden parity for the modules this phase ports (docs/NATIVE-APPS-SPEC.md 2.5): 100% of cases, no divergence accepted. */
+class GoldenReplayTest {
+    private fun assertAllPass(module: String) {
+        val out = Replay.module(module)
+        assertTrue("$module: ${out.failures.size} of ${out.total} cases differ:\n" + out.failures.take(15).joinToString("\n"), out.failures.isEmpty())
+        assertEquals(0, out.skipped)
+    }
+
+    @Test fun textnormGoldenPasses() = assertAllPass("textnorm")
+
+    @Test fun commandsGoldenPasses() = assertAllPass("commands")
+
+    @Test fun textnormGoldenPassesUnderTurkishLocale() = underTurkish { assertAllPass("textnorm") }
+
+    @Test fun commandsGoldenPassesUnderTurkishLocale() = underTurkish { assertAllPass("commands") }
+
+    @Test fun divergencesFileHasNoRows() {
+        assertEquals("DIVERGENCES.md must stay empty for commands and textnorm", emptyList<List<String>>(), Golden.divergenceRows())
+    }
+
+    @Test fun everyManifestFunctionOfAClaimedModuleHasAHandler() {
+        val modules = Golden.manifest()["modules"]!!.jsonObject
+        for (m in GoldenRegistry.claimed) {
+            val fns = modules[m]!!.jsonObject["functions"]!!.jsonObject.keys
+            for (f in fns) assertTrue("manifest lists $m.$f but the replay has no entry for it", GoldenRegistry.has(m, f))
+        }
+    }
+
+    @Test fun corpusIsAtLeastTheSpecMinimum() {
+        val mins = Golden.manifest()["minimums"]!!.jsonObject
+        for (m in listOf("commands", "textnorm")) {
+            val n = Golden.cases(m).size
+            val min = mins[m]!!.jsonPrimitive.int
+            assertTrue("$m has $n cases, the minimum is $min", n >= min)
+        }
+    }
+
+    @Test fun replayCountsEveryCaseOfTheFiles() {
+        val modules = Golden.manifest()["modules"]!!.jsonObject
+        for (m in GoldenRegistry.claimed) {
+            assertEquals(modules[m]!!.jsonObject["cases"]!!.jsonPrimitive.int, Replay.module(m).total)
+        }
+    }
+
+    private fun underTurkish(block: () -> Unit) {
+        val saved = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals("tr", Locale.getDefault().language)
+            block()
+        } finally {
+            Locale.setDefault(saved)
+        }
+    }
+}
