@@ -1,0 +1,310 @@
+# HID bridge protocol, version 1 (normative)
+
+Status: normative for the firmware (`firmware/hid-bridge/lib/proto`) and for every client (`BridgeKit` on iOS, and
+any other transport that speaks it). Rationale and context: `docs/NATIVE-APPS-SPEC.md` sections 9 and 10.
+Machine-checkable examples: `shared/spec/hid-bridge-vectors.json`. Where this text and the spec summary differ,
+this text wins; every difference is listed in section 14.
+
+Words MUST, MUST NOT, SHOULD are used as in RFC 2119. All multi-byte integers are little endian.
+
+## 1. Transport
+
+One GATT service. All characteristics require an encrypted, authenticated-by-LE-Secure-Connections link; the
+board refuses legacy pairing and requires bonding. (The link itself is "just works"; section 9 explains why the
+per-frame MAC is what authenticates the app.)
+
+| Name | UUID | Properties |
+|---|---|---|
+| Service | `377d6472-c6bf-4e23-b9e1-6000a77c16b9` | |
+| `command` | `2adf854c-d166-420f-891a-8a78d42270b9` | write with response |
+| `event` | `9261b75f-85e4-4b67-88d8-49c741c988d9` | notify |
+| `info` | `d13941a0-eec3-41da-83b9-cac970067180` | read |
+
+These UUIDs were generated once (random, version 4) in phase F1 and are pinned: they MUST NOT change. They are
+also in `firmware/hid-bridge/lib/proto/proto_uuids.h` (with the little-endian byte arrays NimBLE wants) and in the
+vectors file; a test compares all three.
+
+A write to `command` carries exactly one frame. The ATT response to the write is the result: success means the
+frame was authentic and accepted (section 6), an error means it was not. The error code in the response is the
+`proto_err_t` number of section 7.
+
+## 2. Frame
+
+```
+offset  size  field
+0       1     ver      = 1
+1       1     opcode
+2       4     counter  (uint32)
+6       n     payload  (n = length - 14, 0 to 166)
+6+n     8     mac      = first 8 bytes of HMAC-SHA-256(key = pairing secret, message = bytes 0 .. 6+n-1)
+```
+
+* Total length 14 to 180 bytes. Shorter or longer frames are `E_LEN`; a version other than 1 is `E_VERSION`.
+* The MAC is compared in constant time over all 8 bytes.
+* HMAC-SHA-256 is RFC 2104 over SHA-256 (FIPS 180-4). The firmware's implementation is verified against RFC 4231 test
+  cases 1 to 7 and against Python's `hmac` module (vectors file, `hmac_rfc4231`).
+* Frames for `pair` and `pair_confirm` (section 9) are the only ones keyed by something other than the stored secret.
+
+## 3. Session, counter, nonce
+
+State kept per board: `secret` (32 bytes, one slot), `session` (bool), `last_counter`, a one-shot `nonce`.
+
+1. When a central connects, and whenever a session ends, the board raises a local event; the glue draws 16
+   random bytes from the hardware RNG, calls `proto_set_nonce` and notifies them as the `nonce` event (section 8).
+   A nonce answers at most one `hello`.
+2. `hello` payload is the 16-byte nonce. The `hello` counter MUST be
+   `C0 = LE32( HMAC-SHA-256(secret, "UPDRAFT-CTR0" || nonce)[0..3] )` (the ASCII label has no terminator).
+   The frame MAC then proves knowledge of the secret and freshness (the nonce is the board's challenge).
+3. After an accepted `hello`: `last_counter = C0`, state `ARMED`, the nonce is consumed.
+4. Every later frame MUST have `counter == last_counter + 1` (no window, no reordering: write-with-response keeps
+   writes in order). An authentic in-order frame consumes its counter **even if the command is then refused** (a
+   range or state error), so the app and board stay in step. A frame that fails authentication or ordering does not
+   change `last_counter`.
+5. The value `0xFFFFFFFF` is never used. A frame with that counter ends the session (state `IDLE`) and is refused with
+   `E_COUNTER`; a `hello` whose `C0` is `0xFFFFFFFF` is refused the same way. The app starts a new session.
+6. Outside a session only `hello` is accepted; any other opcode is `E_NOT_ARMED`.
+7. `hello` inside a session is `E_SESSION`.
+
+### Bad frames
+
+A frame is **bad** (a "strike") when it fails before it is known to be authentic and in order:
+`E_LEN`, `E_VERSION`, `E_NOSECRET`, `E_MAC`, `E_COUNTER`, `E_NONCE`, `E_NOT_ARMED`, and any refused `pair` or
+`pair_confirm` frame. Three bad frames in a row drop the link: the board emits the local event `drop_link`, ends the
+session (state `IDLE`, everything released) and the glue disconnects. Any accepted-in-order frame resets the count to
+0. Authentic frames that are refused for content (`E_RANGE`, `E_HOLD`, `E_BUSY`, ...) are not strikes.
+
+## 4. Opcodes
+
+| Opcode | Name | Payload | Allowed in state |
+|---|---|---|---|
+| `0x01` | `hello` | nonce[16] | `IDLE` (no session) |
+| `0x02` | `ping` | none | `ARMED`, `HOLD` |
+| `0x10` | `move` | dx int16, dy int16, step u8, interval_ms u8 | `ARMED` |
+| `0x11` | `button` | which u8, action u8, hold_ms u16 | `ARMED` |
+| `0x12` | `wheel` | dy int8, dx int8 | `ARMED` |
+| `0x13` | `key` | modifiers u8, usage u8, action u8 | `ARMED` |
+| `0x14` | `text` | 1 to 64 ASCII bytes | `ARMED` |
+| `0x15` | `consumer` | usage u16 | `ARMED` |
+| `0x16` | `home` | none | `ARMED` |
+| `0x20` | `hold` | none | `ARMED`, `HOLD` |
+| `0x21` | `release` | none | `ARMED`, `HOLD` |
+| `0x22` | `release_all` | none | `ARMED`, `HOLD` |
+| `0x23` | `expect_confirm` | request_id u32, timeout_ms u16 | `ARMED`, `HOLD` |
+| `0x30` | `pair` | secret[32] | `PAIRING` only (section 9) |
+| `0x31` | `pair_confirm` | match u8 (1 or 0) | `PAIRING` only (section 9) |
+
+Any other opcode in an authentic frame: `E_OPCODE`. In state `STOPPED` every authentic frame is `E_STOPPED`
+(section 5). In `HOLD`, `move`, `button`, `wheel`, `key`, `text`, `consumer` and `home` are `E_HOLD`.
+
+A payload of the wrong length, or an enumeration value that is not defined below, is `E_PAYLOAD`; a number
+outside a stated limit is `E_RANGE`. A command is validated completely before anything is queued: a refused command
+sends no report at all.
+
+### 4.1 `ping`
+Heartbeat. At least every 500 ms while a run is active. Any accepted frame refreshes the heartbeat, `ping` is just the
+cheapest one. 1,500 ms without an accepted frame in `ARMED` or `HOLD`: release everything, state `IDLE`, session ends.
+
+### 4.2 `move`
+`step` 0 means 10; `interval_ms` 0 means 8. `step` is at most 127; `interval_ms` at most 50. `dx` and `dy` are
+not both 0, and `|dx| + |dy| <= 4000`. Let `m = max(|dx|, |dy|)` and `n = ceil(m / step)`. The move is `n` relative
+mouse reports, one every `interval_ms`; report `i` (0-based) carries `trunc(d * (i+1) / n) - trunc(d * i / n)` for
+each axis `d` (truncation toward zero), so the reports sum exactly to `(dx, dy)`, each is within one count of
+`d / n`, and the longer axis never exceeds `step` per report. The command takes `n * interval_ms` ms and MUST NOT
+exceed 3,000 ms (`E_RANGE` otherwise). With the defaults the longest accepted move is 3,750 counts on one axis.
+Buttons held by an earlier `button down` stay in the mouse report (drag).
+
+### 4.3 `button`
+`which`: 1 left, 2 right, 3 middle. `action`: 1 down, 2 up, 3 click. `hold_ms` applies to `click` only (otherwise MUST
+be 0, else `E_PAYLOAD`): at most 2,000 (`E_RANGE`), 0 means 20. `click` = down report, wait `hold_ms`, up report.
+`down` leaves the button held until `up`, `release_all`, `hold`, stop, heartbeat timeout or link loss.
+
+### 4.4 `wheel`
+`dy` and `dx` are signed notches, each `|.| <= 30`, not both 0. One mouse report per notch (8 ms apart) carrying
++1 or -1 in the wheel and pan fields; `max(|dy|, |dx|)` reports. Values are passed to the HID wheel field unchanged
+(positive = away from the user).
+
+### 4.5 `key`
+`modifiers` is the USB HID modifier bitmap (bit0 left Ctrl, bit1 left Shift, bit2 left Alt, bit3 left GUI,
+bits 4 to 7 the right-hand ones). `usage` is a USB keyboard usage: `0x04..0x73` or `0xE0..0xE7`, else
+`E_PAYLOAD`. `action`: 1 down, 2 up, 3 tap (down, 20 ms, up). One key at a time, no auto-repeat: a held key is one
+report until `up`. If either Shift bit (`0x22`) is set and the build's profile is not marked as typing Shift
+correctly (`allow_shift` false), `E_SHIFT`.
+
+### 4.6 `text`
+1 to 64 bytes (0 is `E_PAYLOAD`, more than 64 `E_RANGE`). Every byte MUST be a character with a key (section 12),
+else `E_CHAR`. Characters that need Shift are `E_SHIFT` unless `allow_shift`. Each character is a key-down report
+and a key-up report, 10 ms apart: `2 * len` reports, at most 1,280 ms. Nothing is typed if any character is refused.
+
+### 4.7 `consumer`
+`usage` MUST be one of: `0x00E9` volume up, `0x00EA` volume down, `0x00E2` mute, `0x00CD` play/pause, `0x00B5`
+next track, `0x00B6` previous track, `0x0040` menu, `0x0223` AC Home; else `E_RANGE`. Sent as a press (20 ms) and a release.
+
+### 4.8 `home`
+The homing sequence of `docs/IPHONE-CONTROL-RESEARCH.md`: 25 mouse reports of `(-127, 0)` and then 25 of `(0, -127)`,
+8 ms apart (about 400 ms). Horizontal first.
+
+### 4.9 `hold`, `release`, `release_all`
+`hold`: state `HOLD`; additionally releases everything and flushes the queue (the app sends it while a confirmation
+is pending so the pointer cannot press the confirm control). `release`: `HOLD` to `ARMED` (no-op in `ARMED`).
+`release_all`: all buttons and keys up, queue flushed, state unchanged. Idempotent.
+
+### 4.10 `expect_confirm`
+`timeout_ms` 1 to 24,000 (`E_RANGE`). While a request is pending a second one is `E_BUSY`. See section 5.
+
+### 4.11 Limits enforced whatever the app sends
+* Report queue: 64 reports ahead of the USB/BLE HID endpoint. Commands expand lazily into it.
+* Command queue: 8 commands waiting or running; the 9th is `E_BUSY`.
+* A command finishes or is dropped within 3,000 ms of its first report being sent. If the board is not polled in
+  time (a stall), the command is dropped, everything is released and the `error` event carries `E_TIMEOUT`.
+* Every command ends with all buttons and keys released, except an explicit `down` (button or key), which the
+  heartbeat window still covers.
+* Profiles (section 11) refuse commands for devices they do not have: `E_PROFILE`.
+
+## 5. State machine
+
+States: `IDLE`(0), `ARMED`(1), `HOLD`(2), `STOPPED`(3), `PAIRING`(4). Initial state after any reset or power cycle:
+`IDLE`. Physical inputs: `press` (reported on the press-down edge), `double` (two presses), `long5` (held 5 s).
+
+| From | Input | To | Effect |
+|---|---|---|---|
+| `IDLE` | accepted `hello` | `ARMED` | session starts, nonce consumed, `state` event |
+| `ARMED` | `hold` | `HOLD` | release all, flush |
+| `HOLD` | `release` | `ARMED` | |
+| `ARMED`, `HOLD` | heartbeat timeout (1,500 ms) | `IDLE` | release all, session ends |
+| `ARMED`, `HOLD` | link loss, or third bad frame | `IDLE` | release all, session ends |
+| `IDLE`, `ARMED`, `HOLD`, `PAIRING` | `press` | `STOPPED` | release all and flush queue within the call; `stopped` and `state` events; pending confirmation and pairing candidate dropped |
+| `ARMED`, `HOLD` with a confirmation pending | `press` | unchanged | `confirm(request id)` event, pending cleared, **no stop** |
+| `STOPPED` | `press` | `STOPPED` | nothing |
+| `STOPPED` | `double` | `IDLE` | the latch is released; the app still needs a new authenticated `hello` to arm |
+| `IDLE`, `ARMED`, `HOLD` | `double` | `STOPPED` | a double press is two presses; the first stops |
+| any except `PAIRING` | `long5` | `PAIRING` | release all; the stored secret is erased (one slot); 60 s window starts |
+| `PAIRING` | `long5` | `PAIRING` | ignored |
+| `PAIRING` | 60 s elapsed | `IDLE` | candidate discarded; the board is unpaired |
+| `PAIRING` | accepted `pair_confirm` (1 or 0) | `IDLE` | secret committed (1) or erased (0) |
+| any | link up/down in `STOPPED` | `STOPPED` | `STOPPED` is not left by any link event |
+
+**The stop latch.** `STOPPED` is left only by the two physical gestures above (`double` to `IDLE`, `long5` to
+`PAIRING`). No frame of any opcode, no reconnect, no timer and no command-triggered reboot leaves it; an authentic
+frame in `STOPPED` is refused with `E_STOPPED` before its counter or payload is looked at. A power cycle starts in
+`IDLE`, never `ARMED`. This is tested exhaustively over all 256 opcodes.
+
+**LED** (always shows the state): `IDLE` off; `ARMED` slow green; `HOLD` amber; `STOPPED` solid red; `PAIRING`
+blue pattern; a pending confirmation in `ARMED` or `HOLD` shows the white pulse instead.
+
+**Stop latency.** The call that handles `press` releases everything synchronously: three neutral reports (mouse,
+keyboard, consumer) are queued as *urgent* (sent without waiting for pacing) and the paced queue is dropped. The glue
+sends them first. The 100 ms budget of H3 is then the glue's scheduling latency; the stop-button ISR MUST only set a
+flag that the main task handles at once.
+
+**Confirmation.** `expect_confirm(id, t)` lights the white pulse. A single `press` before `t` ms sends
+`confirm(id)` and does not stop. After the timeout the board emits `confirm_timeout`, and a press stops again.
+Without a pending request a press always stops.
+
+## 6. Results
+
+`proto_rx` returns `OK` or an error. The glue maps `OK` to ATT success and any error to an ATT error carrying the
+code. Authentic frames refused for content additionally emit the `error` event.
+
+## 7. Error codes
+
+`0 OK`, `1 E_LEN`, `2 E_VERSION`, `3 E_NOSECRET`, `4 E_MAC`, `5 E_COUNTER`, `6 E_NONCE`, `7 E_NOT_ARMED`,
+`8 E_OPCODE`, `9 E_PAYLOAD`, `10 E_RANGE`, `11 E_HOLD`, `12 E_STOPPED`, `13 E_BUSY`, `14 E_SHIFT`, `15 E_CHAR`,
+`16 E_PROFILE`, `17 E_SESSION`, `18 E_PAIRING`, `19 E_TIMEOUT` (event only).
+
+## 8. Events (`event` characteristic, notify)
+
+`ver(1) | code(1) | data`. Events are **not authenticated**: they come from the board over the encrypted link and are
+informational. A client MUST NOT grant anything because of an event except as a fail-safe (a `stopped` event stops
+the run); it MUST NOT accept an event as proof of the user's consent for a payment or credential action without also
+holding the matching `confirm` request id it issued.
+
+| Code | Name | Data |
+|---|---|---|
+| `0x01` | `state` | state u8 (sent on every change, and as the reply to `hello`) |
+| `0x02` | `stopped` | none (the button was pressed) |
+| `0x03` | `confirm` | request_id u32 |
+| `0x04` | `queue_empty` | none (once, after the last queued report was sent) |
+| `0x05` | `error` | code u8 (an authentic frame was refused, or `E_TIMEOUT`) |
+| `0x06` | `nonce` | nonce[16] (challenge for the next `hello`) |
+| `0x07` | `confirm_timeout` | none |
+
+Board-local events (never sent): `drop_link`, `secret_commit`, `secret_erase`, `pair_check(0..99)`. The core keeps
+the 16 newest events; on overflow the oldest is dropped (the state is always readable from `info`).
+
+## 9. Pairing and bonding
+
+1. A new pairing is accepted only in the `PAIRING` state, entered by holding the board's button 5 s and lasting 60 s.
+   Entering it erases the stored secret and the bond: one slot.
+2. In the window the app writes `pair`: counter 0, payload the 32 random secret bytes, MAC keyed **by that secret**
+   (this guards against corruption only; the link is the confidentiality). The first `pair` frame wins; a second is
+   `E_PAIRING` until the window ends or a mismatch clears it.
+3. The board computes the check value `V = LE16( HMAC-SHA-256(secret, "UPDRAFT-CHECK")[0..1] ) mod 100` and blinks it
+   as tens, a pause, ones. The app computes the same number and shows it; the user compares.
+4. The app writes `pair_confirm`: counter 1, payload 1 (numbers match) or 0 (they do not), MAC keyed by the candidate.
+   1 commits the secret to encrypted NVS (local event `secret_commit`) and returns to `IDLE`; 0 erases everything
+   (local event `secret_erase`) and returns to `IDLE`, unpaired.
+5. A disconnect in the window discards an unconfirmed candidate. A timeout discards it and leaves the board unpaired.
+6. Why a secret on top of a bond: an iOS bond belongs to the phone, not to the app; any app with Bluetooth permission
+   can write an encrypted characteristic. The MAC is what binds the board to Updraft.
+
+## 10. `info` characteristic (read)
+
+14 bytes: `ver(1)=1`, firmware major, minor, patch (3), profile (1), state (1), build hash (8 bytes). The app refuses
+a board whose `ver` it does not know.
+
+## 11. Profiles
+
+`0 composite` (mouse, keyboard, consumer), `1 keyboard_only` (keyboard, consumer), `2 pointer_only` (mouse),
+`3 ble_hid` (F3, all three over HID-over-GATT). Chosen at build time or by a button gesture at power-on, never by a
+command. `allow_shift` is a build property of a profile, set only after the typing test (spec 9.7 item 1) shows
+Shift works. `keyboard_only` refuses `move`, `button`, `wheel`, `home`; `pointer_only` refuses `key`, `text`,
+`consumer`.
+
+## 12. Key map (text command)
+
+Without Shift: `a`-`z` (`0x04`-`0x1D`), `1`-`9` (`0x1E`-`0x26`), `0` (`0x27`), newline (`0x28` Enter), tab (`0x2B`),
+space (`0x2C`), `- = [ ] \ ; ' \` , . /` (`0x2D 0x2E 0x2F 0x30 0x31 0x33 0x34 0x35 0x36 0x37 0x38`).
+With Shift (only if `allow_shift`): `A`-`Z`, `! @ # $ % ^ & * (` `)`, `_ + { } | : " ~ < > ?` with the usage of
+the unshifted key and the left-Shift bit. 97 characters in all (50 plus 47). Everything else is `E_CHAR`.
+
+## 13. Reports produced
+
+Mouse: buttons (bit0 left, bit1 right, bit2 middle), dx, dy, wheel, pan (int8 each). Keyboard: modifiers and one
+key usage. Consumer: one 16-bit usage. The descriptors themselves are firmware (phase F2). Neutral = all zero.
+
+## 14. Differences from the summary in docs/NATIVE-APPS-SPEC.md 10.3
+
+These are decisions the summary left open, made in phase F1; the summary should be updated to match.
+1. `hello` payload is the nonce itself; the frame MAC is the "HMAC over it". `C0` derivation and the label are fixed.
+2. `pair` and `pair_confirm` opcodes, check value formula and the exact pairing flow (the summary described it in prose).
+3. The report queue (64) is a look-ahead ring; commands expand lazily, so a 64-character `text` (128 reports) is accepted.
+   Commands queued behind the running one: 8.
+4. `|dx| + |dy| <= 4000` is the meaning of "4,000 counts", and a move must also fit 3,000 ms.
+5. `hold` also releases everything and flushes the queue.
+6. In `STOPPED`, `long5` goes to `PAIRING` (the only way to start a pairing, because a press always stops first) and
+   leaving pairing yields `IDLE`; the summary only named the double press.
+7. The last counter value `0xFFFFFFFF` is never used.
+8. Events are unauthenticated (section 8); the summary did not say.
+9. `consumer` is an allow-list of eight usages, not "volume, play/pause and similar".
+10. Heartbeat: any accepted frame counts, not only `ping`.
+11. Unknown authentic opcodes are refused without a strike; unauthenticated garbage is a strike.
+
+## 15. Conformance map
+
+Every row of 10.3 and every transition of 10.5 is covered by a named host test (`firmware/hid-bridge/test/`):
+
+| Requirement | Tests |
+|---|---|
+| frame, MAC, limits of 180 bytes | `test_codec.c`: reference frames, bit-flip, length bounds |
+| `hello`, nonce, `C0` | `test_session.c`: `test_hello_*`, `test_first_counter_is_fixed_by_the_challenge`, `test_a_nonce_answers_only_once` |
+| counter, replay, strikes | `test_session.c`: `test_counter_*`, `test_a_replayed_*`, `test_three_bad_frames_*` |
+| `ping`, heartbeat | `test_state.c`: `test_heartbeat_*`; `test_session.c`: `test_ping_before_hello_is_refused` |
+| `move`, splitter, limits | `test_splitter.c` |
+| `button`, `key`, `text`, `consumer` | `test_commands.c` |
+| `wheel`, `home` | `test_splitter.c` |
+| `hold`, `release`, `release_all` | `test_commands.c`: `test_hold_*`, `test_release_all_*` |
+| `expect_confirm`, `confirm` | `test_commands.c`: `test_expect_confirm_*`; `test_state.c`: confirmation tests |
+| queue, deadline, ends released | `test_commands.c`: limits group |
+| every state transition, LED | `test_state.c` |
+| pairing | `test_state.c`: pairing group |
+| stop latch (exhaustive over opcodes) | `test_latch.c` |

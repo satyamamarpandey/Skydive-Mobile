@@ -1,0 +1,55 @@
+name: Firmware
+
+# Host tests for the HID bridge protocol core (plain C99 + Unity). No board, no toolchain download.
+# The ESP32-S3 target build (PlatformIO) arrives with phase F2 and is not run here.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/**'
+      - 'shared/spec/hid-bridge-*'
+      - '.github/workflows/firmware.yml'
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - 'shared/spec/hid-bridge-*'
+      - '.github/workflows/firmware.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Toolchain versions
+        run: |
+          gcc --version | head -1
+          clang --version | head -1
+          python3 --version
+      - name: Test vectors are in step with their generator (independent Python reference)
+        run: make -C firmware/hid-bridge vectors-check
+      - name: Host tests, gcc (-Werror)
+        run: make -C firmware/hid-bridge test CC=gcc
+      - name: Host tests, clang (-Werror)
+        run: |
+          make -C firmware/hid-bridge clean
+          make -C firmware/hid-bridge test CC=clang
+      - name: Host tests under AddressSanitizer and UBSan
+        run: |
+          make -C firmware/hid-bridge clean
+          make -C firmware/hid-bridge test-asan CC=clang
+      - name: Source scan (no Wi-Fi, OTA, mass-storage or USB-host symbols in firmware sources)
+        run: |
+          if grep -rEn 'esp_wifi|WiFi\.h|esp_ota|tusb_msc|CFG_TUH|usb_host|MSC_' firmware/hid-bridge/lib firmware/hid-bridge/src; then
+            echo 'forbidden symbol found'; exit 1
+          fi
