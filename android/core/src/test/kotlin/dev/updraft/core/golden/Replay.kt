@@ -1,7 +1,9 @@
 package dev.updraft.core.golden
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 
 /** Replays every case of a module and returns the failures, each described in one line. */
 object Replay {
@@ -27,9 +29,9 @@ object Replay {
                     }
                     if (!Canon.equal(state, c.state)) failures.add("${c.hash} session state: expected ${c.state} got $state")
                 } else {
-                    val got = GoldenRegistry.call(c.module, c.function, c.args)
+                    val got = GoldenRegistry.call(c.module, c.function, c.args, c.now)
                     val want = c.result ?: JsonNull
-                    if (!Canon.equal(got, want)) failures.add("${c.hash} ${c.function}(${c.args}): expected $want got $got")
+                    if (!Canon.equal(got, want) && !sameUpToDroppedOrder(c, got, want)) failures.add("${c.hash} ${c.function}(${c.args}): expected $want got $got")
                 }
             } catch (t: Throwable) {
                 failures.add("${c.hash} ${c.function} threw ${t::class.simpleName}: ${t.message}")
@@ -40,4 +42,17 @@ object Replay {
 
     private fun kotlinx.serialization.json.JsonElement.jsonObjectResult(): kotlinx.serialization.json.JsonElement =
         (this as kotlinx.serialization.json.JsonObject)["r"] ?: JsonNull
+
+    /**
+     * `validateCatalog` lists the dropped keys in the order it met them, and the canonical form of the golden files sorts the
+     * keys of the recorded input, so that order cannot be rebuilt from the file. Everything else must still be identical.
+     */
+    private fun sameUpToDroppedOrder(c: GoldenCase, got: JsonElement, want: JsonElement): Boolean {
+        if (c.module != "i18n" || c.function != "validateCatalog") return false
+        val g = got as? JsonObject ?: return false
+        val w = want as? JsonObject ?: return false
+        val gd = g["dropped"] as? JsonArray ?: return false
+        val wd = w["dropped"] as? JsonArray ?: return false
+        return Canon.equal(g["catalog"], w["catalog"]) && gd.map { it.toString() }.sorted() == wd.map { it.toString() }.sorted()
+    }
 }

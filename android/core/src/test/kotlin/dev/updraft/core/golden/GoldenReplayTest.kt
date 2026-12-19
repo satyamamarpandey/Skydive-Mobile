@@ -24,6 +24,20 @@ class GoldenReplayTest {
 
     @Test fun commandsGoldenPassesUnderTurkishLocale() = underTurkish { assertAllPass("commands") }
 
+    @Test fun safetyGoldenPasses() = assertAllPass("safety")
+
+    @Test fun permissionsGoldenPasses() = assertAllPass("permissions")
+
+    @Test fun appsGoldenPasses() = assertAllPass("apps")
+
+    @Test fun auditGoldenPasses() = assertAllPass("audit")
+
+    @Test fun i18nGoldenPasses() = assertAllPass("i18n")
+
+    @Test fun policyModulesGoldenPassUnderTurkishLocale() = underTurkish {
+        for (m in listOf("safety", "permissions", "apps", "audit", "i18n")) assertAllPass(m)
+    }
+
     @Test fun divergencesFileHasNoRows() {
         assertEquals("DIVERGENCES.md must stay empty for commands and textnorm", emptyList<List<String>>(), Golden.divergenceRows())
     }
@@ -38,7 +52,7 @@ class GoldenReplayTest {
 
     @Test fun corpusIsAtLeastTheSpecMinimum() {
         val mins = Golden.manifest()["minimums"]!!.jsonObject
-        for (m in listOf("commands", "textnorm")) {
+        for (m in listOf("commands", "textnorm", "safety", "permissions")) {
             val n = Golden.cases(m).size
             val min = mins[m]!!.jsonPrimitive.int
             assertTrue("$m has $n cases, the minimum is $min", n >= min)

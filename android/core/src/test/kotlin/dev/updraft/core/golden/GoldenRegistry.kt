@@ -42,7 +42,7 @@ import kotlinx.serialization.json.put
  */
 object GoldenRegistry {
     /** Modules this port replays so far. */
-    val claimed: Set<String> = setOf("commands", "textnorm")
+    val claimed: Set<String> = setOf("commands", "textnorm") + PolicyGolden.modules
 
     private fun str(a: JsonArray, i: Int): String? = (a.getOrNull(i) as? JsonPrimitive)?.contentOrNull
 
@@ -75,11 +75,16 @@ object GoldenRegistry {
         },
     )
 
-    val functions: Set<String> get() = handlers.keys
+    val functions: Set<String> get() = handlers.keys + PolicyGolden.handlers.keys
 
-    fun has(module: String, function: String): Boolean = "$module.$function" in handlers || (module == "commands" && function == "LineParser")
+    fun has(module: String, function: String): Boolean =
+        "$module.$function" in handlers || "$module.$function" in PolicyGolden.handlers || (module == "commands" && function == "LineParser")
 
-    fun call(module: String, function: String, args: JsonArray): JsonElement = handlers.getValue("$module.$function")(args)
+    /** [now] is the clock the exporter pinned for the case (the `now` field of the line), for the functions that read it. */
+    fun call(module: String, function: String, args: JsonArray, now: Long? = null): JsonElement {
+        val key = "$module.$function"
+        return handlers[key]?.invoke(args) ?: PolicyGolden.handlers.getValue(key)(args, now)
+    }
 
     /** Replays a recorded `LineParser` session; returns (list of call results, final state). */
     fun runSession(a: JsonArray, calls: JsonArray, native: Boolean = false): Pair<List<JsonElement>, JsonObject> {

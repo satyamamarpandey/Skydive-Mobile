@@ -24,7 +24,7 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(17) }
 // loads is copied; a changed file in shared/data is picked up by the next build.
 tasks.named<ProcessResources>("processResources") {
     from(rootDir.resolve("../shared/data")) {
-        include("unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json")
+        include("unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json", "practice-apps.json", "locales/*.json")
         into("updraft/shared")
     }
 }

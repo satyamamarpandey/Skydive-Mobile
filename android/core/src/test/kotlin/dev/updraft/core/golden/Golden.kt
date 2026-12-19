@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,6 +19,8 @@ class GoldenCase(val raw: JsonObject) {
     val hash: String get() = raw["h"]!!.jsonPrimitive.content
     val args: JsonArray get() = raw["a"]!!.jsonArray
     val result: JsonElement? get() = raw["r"]
+    /** The clock the exporter pinned for this case, in milliseconds, when the function reads it. */
+    val now: Long? get() = (raw["now"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
     val threw: String? get() = raw["x"]?.jsonPrimitive?.content
     val isSession: Boolean get() = raw["k"]?.jsonPrimitive?.content == "session"
     val calls: JsonArray get() = raw["calls"]!!.jsonArray
