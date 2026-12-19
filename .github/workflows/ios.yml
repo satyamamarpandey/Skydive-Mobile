@@ -12,6 +12,7 @@ on:
       - 'ios/**'
       - 'shared/data/**'
       - 'shared/golden/**'
+      - 'shared/spec/**'
       - 'scripts/native/**'
       - '.github/workflows/ios.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'ios/**'
       - 'shared/data/**'
       - 'shared/golden/**'
+      - 'shared/spec/**'
       - 'scripts/native/**'
       - '.github/workflows/ios.yml'
 
@@ -59,6 +61,9 @@ jobs:
         run: swift test
       - name: GateKit tests (swift test; the safety layer and perception, with the golden replays)
         working-directory: ios/Packages/GateKit
+        run: swift test
+      - name: BridgeKit tests (swift test; the HID bridge protocol, session, pairing and reconnect against a fake peripheral, with the shared vectors)
+        working-directory: ios/Packages/BridgeKit
         run: swift test
       - name: Install XcodeGen (pinned, checksum verified)
         run: |

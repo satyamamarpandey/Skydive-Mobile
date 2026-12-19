@@ -4,7 +4,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, loadProject, check1, check2, check3, check4, check6, referencedPaths, controllerLeakProblems } from '../../scripts/native/ios-validate.mjs';
+import { readFile } from 'node:fs/promises';
+import { validate, loadProject, check1, check2, check3, check4, check5, check6, referencedPaths, controllerLeakProblems } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml } from '../../scripts/native/lib/mini-yaml.mjs';
 
@@ -59,10 +60,10 @@ test('ios validate check 6: a missing page, a controller piece, a stray permissi
   assert.deepEqual(await check6(await fresh()), []);
   const p = await fresh();
   p.targets.UpdraftBridge = { type: 'framework' };
-  p.packages.BridgeKit = { path: 'Packages/BridgeKit' };
+  p.packages.Mystery = { path: 'Packages/Mystery' };
   const problems = await check6(p);
   assert.ok(problems.some((m) => m.includes('exactly these targets')), problems.join('\n'));
-  assert.ok(problems.some((m) => m.includes('package BridgeKit')), problems.join('\n'));
+  assert.ok(problems.some((m) => m.includes('package Mystery')), problems.join('\n'));
 });
 
 test('ios validate check 6: GateKit may sit in the repository and in the test bundle, never in the guide app', async () => {
@@ -82,6 +83,77 @@ test('ios validate check 6: GateKit may sit in the repository and in the test bu
   const found = controllerLeakProblems(await fresh(), leak, '');
   assert.equal(found.length, 2, found.join('\n'));
   assert.ok(controllerLeakProblems(await fresh(), [], 'x: CoreBluetooth').some((m) => m.includes('Bluetooth')));
+});
+
+test('ios validate check 6: BridgeKit may sit in the repository and in the test bundle, never in the guide app (phase I12)', async () => {
+  const project = await fresh();
+  assert.ok(project.packages.BridgeKit, 'BridgeKit is registered');
+  assert.ok(project.targets.UpdraftTests.dependencies.some((d) => d.package === 'BridgeKit'), 'the test bundle links it');
+  for (const [name, t] of Object.entries(project.targets)) {
+    if (name !== 'UpdraftTests') assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'BridgeKit'), `${name} must not link BridgeKit`);
+  }
+  assert.deepEqual(controllerLeakProblems(project, [], ''), []);
+  assert.deepEqual(await check6(project), []);
+  for (const shipped of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
+    const p = await fresh();
+    p.targets[shipped].dependencies = [...(p.targets[shipped].dependencies ?? []), { package: 'BridgeKit' }];
+    assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes(`${shipped} links the controller package BridgeKit`)), shipped);
+    const q = await fresh();
+    q.targets[shipped].sources = [...q.targets[shipped].sources, { path: 'Packages/BridgeKit/Sources' }];
+    assert.ok(controllerLeakProblems(q, [], '').some((m) => m.includes(`${shipped} compiles Packages/BridgeKit/Sources`)), shipped);
+    const r = await fresh();
+    r.targets[shipped].sources = [...r.targets[shipped].sources, { path: 'Controller/Bridge' }];
+    assert.ok(controllerLeakProblems(r, [], '').some((m) => m.includes(`${shipped} compiles Controller/Bridge`)), shipped);
+  }
+});
+
+test('ios validate check 6: no BridgeKit or CoreBluetooth import in any shipped folder, however it is spelled', async () => {
+  const project = await fresh();
+  const bad = (file, text) => controllerLeakProblems(project, [{ file, text }], '').length;
+  assert.equal(bad('App/Platform/Ble.swift', 'import CoreBluetooth\n'), 1);
+  assert.equal(bad('Shared/X.swift', 'import Foundation\n@preconcurrency import CoreBluetooth\n'), 1);
+  assert.equal(bad('Widgets/W.swift', 'import SwiftUI\nimport BridgeKit\n'), 1);
+  assert.equal(bad('Share/S.swift', '  import BridgeKit\n'), 1);
+  assert.equal(bad('Broadcast/B.swift', 'import BridgeKit.Something\n'), 1);
+  // allowed: the controller's own folders, and words that only look alike
+  assert.equal(bad('Controller/Bridge/CoreBluetoothBridgeTransport.swift', 'import BridgeKit\nimport CoreBluetooth\n'), 0);
+  assert.equal(bad('AppTests/BridgeControllerTests.swift', 'import BridgeKit\nimport CoreBluetooth\n'), 0);
+  assert.equal(bad('App/Views/Y.swift', '// we do not import CoreBluetooth here\nimport SwiftUI\n'), 0);
+  assert.equal(bad('App/Views/Z.swift', 'import SwiftUI\nlet BridgeKitNote = 1\n'), 0);
+});
+
+test('ios validate check 6: a Bluetooth background mode or purpose string in any shipped plist is reported', async () => {
+  const project = await fresh();
+  const plist = (body) => `<?xml version="1.0"?><plist version="1.0"><dict>${body}</dict></plist>`;
+  const modes = (...m) => `<key>UIBackgroundModes</key><array>${m.map((x) => `<string>${x}</string>`).join('')}</array>`;
+  const ok = [{ file: 'Config/App.Info.plist', text: plist(modes('audio')) }, { file: 'Config/Widgets.Info.plist', text: plist('') }];
+  assert.deepEqual(controllerLeakProblems(project, [], '', ok), []);
+  const central = controllerLeakProblems(project, [], '', [{ file: 'Config/App.Info.plist', text: plist(modes('audio', 'bluetooth-central')) }]);
+  assert.ok(central.some((m) => m.includes('background mode bluetooth-central')), central.join('\n'));
+  const peripheral = controllerLeakProblems(project, [], '', [{ file: 'Config/Share.Info.plist', text: plist(modes('bluetooth-peripheral')) }]);
+  assert.ok(peripheral.some((m) => m.includes('Share.Info.plist declares the background mode bluetooth-peripheral')), peripheral.join('\n'));
+  for (const k of ['NSBluetoothAlwaysUsageDescription', 'NSBluetoothPeripheralUsageDescription']) {
+    const found = controllerLeakProblems(project, [], '', [{ file: 'Config/Broadcast.Info.plist', text: plist(`<key>${k}</key><string>x</string>`) }]);
+    assert.ok(found.some((m) => m.includes(k)), k);
+  }
+});
+
+test('ios validate check 6: project.yml may name BridgeKit as a package, but not Bluetooth or the board outside a comment', async () => {
+  const project = await fresh();
+  assert.deepEqual(controllerLeakProblems(project, [], '# the Bluetooth client is in the test bundle (CoreBluetooth)\npackages:\n  BridgeKit:\n    path: Packages/BridgeKit\n'), []);
+  assert.ok(controllerLeakProblems(project, [], 'dependencies:\n  - sdk: CoreBluetooth.framework\n').some((m) => m.includes('Bluetooth')));
+  assert.ok(controllerLeakProblems(project, [], 'path: ../firmware/hid-bridge\n').some((m) => m.includes('HID bridge')));
+  const p = await fresh();
+  p.targets.UpdraftTests.dependencies.push({ sdk: 'CoreBluetooth.framework' });
+  assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes('UpdraftTests links CoreBluetooth.framework')), 'even the test bundle does not link the framework by hand: the import does it');
+});
+
+test('ios validate check 5: the workflow runs the BridgeKit tests, from the package folder, with shared/spec among its triggers', async () => {
+  assert.deepEqual(await check5(), []);
+  const wf = await readFile(new URL('../../.github/workflows/ios.yml', import.meta.url), 'utf8');
+  assert.match(wf, /working-directory: ios\/Packages\/BridgeKit\n\s+run: swift test/);
+  assert.equal((wf.match(/- 'shared\/spec\/\*\*'/g) ?? []).length, 2, 'push and pull_request both watch the protocol and its vectors');
+  for (const line of wf.split('\n').filter((l) => /uses:/.test(l))) assert.match(line, /@[0-9a-f]{40}/, line);
 });
 
 test('ios resources: the files GuideCore reads are exact copies of shared/data', async () => {

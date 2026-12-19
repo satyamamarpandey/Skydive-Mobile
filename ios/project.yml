@@ -33,6 +33,10 @@ packages:
   # target only: the guide app is submitted alone, before the controller (scripts/native/ios-validate.mjs, check 6). I14 links it to Updraft.
   GateKit:
     path: Packages/GateKit
+  # The HID bridge client (docs/NATIVE-APPS-SPEC.md 12.4, phase I12): codec, session, pairing, reconnect. Linked by the test target only, like
+  # GateKit; its app-side layer (CoreBluetooth, Keychain, the board screen) is in Controller/Bridge, in the test bundle too. I14 links it to Updraft.
+  BridgeKit:
+    path: Packages/BridgeKit
 
 targets:
   Updraft:
@@ -135,6 +139,7 @@ targets:
       - target: Updraft
       - package: GuideCore
       - package: GateKit
+      - package: BridgeKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).tests

@@ -11,7 +11,7 @@
 //   5 workflow   .github/workflows/ios.yml is self-consistent: macOS runner, read-only token, every action pinned by a full
 //                commit SHA, runs xcodegen and xcodebuild test and swift test, and names scripts and folders that exist
 //   6 submission the guide app is submittable on its own (phase I9): the submission pages exist and quote the purpose strings,
-//                no Bluetooth or controller pieces in the build, App Transport Security relaxed only for local networking,
+//                no Bluetooth or controller pieces (GateKit, BridgeKit, CoreBluetooth, bluetooth modes) in the shipped targets; the test bundle may have them, App Transport Security relaxed only for local networking,
 //                the iOS section of the device checklist exists
 
 import { readFile, access } from 'node:fs/promises';
@@ -179,11 +179,11 @@ export async function check5() {
   for (const need of ['swift test', 'xcodegen generate', 'xcodebuild test', 'scripts/native/ios-validate.mjs', 'CODE_SIGNING_ALLOWED=NO', 'shasum -a 256 -c']) {
     if (!runs.includes(need)) problems.push(`the workflow never runs: ${need}`);
   }
-  for (const rel of ['scripts/native/ios-validate.mjs', 'scripts/native/ios-sync-resources.mjs', 'scripts/native/export-shared.mjs', 'scripts/native/export-golden.mjs', 'ios/project.yml', 'ios/Packages/GuideCore/Package.swift', 'ios/Packages/GateKit/Package.swift']) {
+  for (const rel of ['scripts/native/ios-validate.mjs', 'scripts/native/ios-sync-resources.mjs', 'scripts/native/export-shared.mjs', 'scripts/native/export-golden.mjs', 'ios/project.yml', 'ios/Packages/GuideCore/Package.swift', 'ios/Packages/GateKit/Package.swift', 'ios/Packages/BridgeKit/Package.swift']) {
     if (runs.includes(rel) || rel === 'ios/project.yml') if (!(await exists(path.join(ROOT, rel)))) problems.push(`the workflow refers to ${rel}, which does not exist`);
   }
   const wd = Object.values(wf.jobs ?? {}).flatMap((j) => (j.steps ?? []).map((s) => s['working-directory']).filter(Boolean));
-  for (const pkg of ['ios/Packages/GuideCore', 'ios/Packages/GateKit']) if (!wd.includes(pkg)) problems.push(`the workflow never runs swift test in ${pkg}`);
+  for (const pkg of ['ios/Packages/GuideCore', 'ios/Packages/GateKit', 'ios/Packages/BridgeKit']) if (!wd.includes(pkg)) problems.push(`the workflow never runs swift test in ${pkg}`);
   for (const d of wd) if (!(await exists(path.join(ROOT, d)))) problems.push(`working-directory ${d} does not exist`);
   const triggers = JSON.stringify(wf.on ?? wf[true] ?? {});
   for (const p of ['ios/**', 'shared/golden/**', 'shared/data/**', '.github/workflows/ios.yml']) if (!triggers.includes(p)) problems.push(`the workflow does not trigger on ${p}`);
@@ -194,11 +194,13 @@ export async function check5() {
 }
 
 // The controller (phases I10 to I16) is a later, separate submission. Its pieces may exist in the repository and be compiled and tested
-// (the GateKit package, the Controller/ folder in the test bundle), but the guide app, which is what is submitted first, must neither
-// link nor embed them: not in the app, not in an extension, not through a dependency, not through a source folder, not through an import.
+// (the GateKit and BridgeKit packages, the Controller/ folder in the test bundle), but the guide app, which is what is submitted first, must
+// neither link nor embed them: not in the app, not in an extension, not through a dependency, not through a source folder, not through an
+// import. Bluetooth is part of that: no CoreBluetooth import, no Bluetooth purpose string and no bluetooth background mode in any shipped
+// target (the plists of all four are read, not just the app's).
 export const SHIPPED_TARGETS = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
 const SHIPPED_DIRS = ['App', 'Shared', 'Broadcast', 'Share', 'Widgets'];
-const CONTROLLER_PACKAGES = new Set(['GateKit']);
+const CONTROLLER_PACKAGES = new Set(['GateKit', 'BridgeKit']);
 
 export async function swiftImports(dir) {
   const out = [];
@@ -214,10 +216,10 @@ export async function swiftImports(dir) {
   return out;
 }
 
-export function controllerLeakProblems(project, files, yml) {
+export function controllerLeakProblems(project, files, yml, plists = []) {
   const problems = [];
   for (const p of Object.keys(project.packages ?? {})) {
-    if (p !== 'GuideCore' && !CONTROLLER_PACKAGES.has(p)) problems.push(`package ${p} is not part of the guide app (BridgeKit arrives with the controller, after this submission)`);
+    if (p !== 'GuideCore' && !CONTROLLER_PACKAGES.has(p)) problems.push(`package ${p} is not part of the guide app (only GuideCore, and the controller packages linked by the test target, are allowed)`);
   }
   for (const [name, t] of Object.entries(project.targets ?? {})) {
     const shipped = SHIPPED_TARGETS.includes(name);
@@ -228,23 +230,36 @@ export function controllerLeakProblems(project, files, yml) {
     for (const src of t.sources ?? []) {
       const sp = typeof src === 'string' ? src : src.path;
       if (shipped && /^Controller(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: the controller's app-side code is in the test bundle only until phase I14`);
+      if (shipped && /(^|\/)Packages\/(GateKit|BridgeKit)(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: a controller package is linked, never compiled in as source`);
     }
   }
   for (const f of files) {
     const top = f.file.split(path.sep)[0];
     if (!SHIPPED_DIRS.includes(top)) continue;
-    if (/^\s*import\s+(GateKit|Vision|CoreBluetooth)\b/m.test(f.text)) problems.push(`${f.file} imports controller code (GateKit, Vision or CoreBluetooth): not in the guide app`);
+    if (/^\s*(@\w+\s+)?import\s+(GateKit|BridgeKit|Vision|CoreBluetooth)\b/m.test(f.text)) problems.push(`${f.file} imports controller code (GateKit, BridgeKit, Vision or CoreBluetooth): not in the guide app`);
   }
-  if (/bluetooth|corebluetooth|BridgeKit|hid-bridge/i.test(yml.replace(/^\s*#.*$/gm, ''))) problems.push('project.yml mentions Bluetooth or a controller package');
+  for (const p of plists) {
+    const modes = plistStrings(p.text, 'UIBackgroundModes') ?? [];
+    for (const m of modes) if (/^bluetooth/i.test(m)) problems.push(`${p.file} declares the background mode ${m}: not in the guide app`);
+    for (const k of ['NSBluetoothAlwaysUsageDescription', 'NSBluetoothPeripheralUsageDescription']) {
+      if (hasKey(p.text, k)) problems.push(`${p.file} has ${k}: Bluetooth is not part of the guide app`);
+    }
+  }
+  // BridgeKit and the Bluetooth client may be named in project.yml as a package and as a dependency of the test target (the checks above
+  // read where they are linked); nothing in it may mention Bluetooth itself or the board.
+  if (/bluetooth|corebluetooth|hid-bridge/i.test(yml.replace(/^\s*#.*$/gm, ''))) problems.push('project.yml mentions Bluetooth or the HID bridge');
   return problems;
 }
 
 async function controllerLeaks(project) {
   const files = [];
   for (const d of SHIPPED_DIRS) files.push(...(await swiftImports(path.join(IOS, d))));
-  const problems = controllerLeakProblems(project, files, await read(path.join(IOS, 'project.yml')));
-  if (await exists(path.join(IOS, 'Packages', 'BridgeKit'))) problems.push('ios/Packages/BridgeKit exists: the controller is a separate, later submission');
-  return problems;
+  const plists = [];
+  for (const name of SHIPPED_TARGETS) {
+    const rel = project.targets?.[name]?.settings?.base?.INFOPLIST_FILE;
+    if (rel && (await exists(path.join(IOS, rel)))) plists.push({ file: rel, text: await read(path.join(IOS, rel)) });
+  }
+  return controllerLeakProblems(project, files, await read(path.join(IOS, 'project.yml')), plists);
 }
 
 export async function check6(project) {

@@ -139,6 +139,8 @@ final class AppSourceRulesTests: XCTestCase {
         XCTAssertTrue(widgets.contains("package: GuideCore") && widgets.contains("Shared/GuideIntents.swift"))
         let share = project.components(separatedBy: "  UpdraftShare:")[1].components(separatedBy: "  UpdraftWidgets:")[0]
         XCTAssertTrue(share.contains("KeychainSecretStore.swift") && share.contains("UserDefaultsStore.swift") && share.contains("URLSessionTransport.swift"))
-        XCTAssertFalse(project.contains("Bluetooth") || project.contains("bluetooth"), "the guide app has no Bluetooth (spec 8.2: from I12)")
+        // Bluetooth is named nowhere in the project outside comments (BridgeKit is a package the test bundle links; the comments explain why)
+        let noComments = project.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }.joined(separator: "\n")
+        XCTAssertFalse(noComments.lowercased().contains("bluetooth"), "the guide app has no Bluetooth (spec 8.2: from I14)")
     }
 }
