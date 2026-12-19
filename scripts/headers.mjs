@@ -29,9 +29,9 @@ export function cspFor({ meta = false, scriptHashes = [] } = {}) {
 // Only features Chrome recognises: an unknown name (bluetooth) logs a console warning on every load.
 export const PERMISSIONS_POLICY = [
   'accelerometer=()', 'autoplay=()', 'browsing-topics=()', 'camera=(self)', 'clipboard-read=(self)',
-  'display-capture=()', 'encrypted-media=()', 'fullscreen=(self)', 'geolocation=()', 'gyroscope=()', 'hid=()',
+  'display-capture=(self)', 'encrypted-media=()', 'fullscreen=(self)', 'geolocation=()', 'gyroscope=()', 'hid=()',
   'idle-detection=()', 'magnetometer=()', 'microphone=(self)', 'midi=()', 'payment=()', 'picture-in-picture=()',
-  'publickey-credentials-create=()', 'publickey-credentials-get=()', 'screen-wake-lock=()', 'serial=()', 'usb=()',
+  'publickey-credentials-create=(self)', 'publickey-credentials-get=(self)', 'screen-wake-lock=()', 'serial=()', 'usb=()',
   'xr-spatial-tracking=()',
 ].join(', ');
 

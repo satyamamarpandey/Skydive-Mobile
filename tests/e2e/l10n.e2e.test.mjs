@@ -14,7 +14,7 @@ before(async () => { srv = await startServer(); browser = await chromium.launch(
 after(async () => { await browser?.close(); await srv?.close(); });
 
 const root = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
-const REAL = ['es', 'hi', 'pt-BR', 'id', 'ar', 'fr'];
+const REAL = ['es', 'hi', 'pt-BR', 'id', 'ar', 'fr', 'bn', 'ru', 'ja', 'zh-Hans', 'de', 'tr', 'ur']; // P3-10 adds the second wave
 const catalogOf = async (name) => (name === 'pseudo-es' ? expanded() : name === 'pseudo-ar' ? fakeRtl() : JSON.parse(await readFile(root(`locales/${name}.json`), 'utf8')));
 const VIEWPORTS = [
   ['320px', { device: null, viewport: { width: 320, height: 640 } }],
@@ -83,7 +83,7 @@ for (const sweep of SWEEPS) {
       if (sweep.name.startsWith('pseudo')) await routePseudo(context);
       if (sweep.name.startsWith('pseudo')) { await page.reload(); await page.waitForFunction(() => document.body.dataset.ready === '1'); }
       assert.equal(await page.evaluate(() => document.documentElement.lang), sweep.tag);
-      assert.equal(await page.evaluate(() => document.documentElement.dir), sweep.tag === 'ar' ? 'rtl' : 'ltr');
+      assert.equal(await page.evaluate(() => document.documentElement.dir), ['ar', 'ur'].includes(sweep.tag) ? 'rtl' : 'ltr');
       await page.waitForTimeout(250);
       const sheets = [['settings-btn', 'settings'], ['apps-btn', 'apps'], ['install-btn', 'install']];
       const check = async (label) => {

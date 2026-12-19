@@ -148,6 +148,7 @@ export class Agent {
     this.task = task;
     this.intent = intent;
     this.notes = [];
+    this.executed = []; // the say, answer and show commands that ran (what "Save guide" keeps, P3-1)
     this.blocked = null;
     this.paused = false;
     this._discard = false;
@@ -485,6 +486,7 @@ export class Agent {
     const v = cmd.verb;
     const a = cmd.args;
     if (v === 'say') {
+      this.executed.push(cmd);
       this.ui.say?.(a.text);
       step({ status: 'ok' });
       this.turn.ran++;
@@ -509,12 +511,14 @@ export class Agent {
       return;
     }
     if (v === 'answer') {
+      this.executed.push(cmd);
       this.ui.answer?.(a.text);
       step({ status: 'ok' });
       this.turn.ran++;
       return;
     }
     if (SHOW_VERBS.has(v)) {
+      this.executed.push(cmd);
       this._state('working', '');
       const at = this.overlay?.draw(cmd) || point;
       if (at) await this.overlay?.moveTo(at.x, at.y, a.label || '', this.fly);

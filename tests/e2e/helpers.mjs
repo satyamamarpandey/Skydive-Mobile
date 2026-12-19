@@ -38,7 +38,7 @@ export { addRealApp, setCap, setApp, defaultPermissions };
 /** A settings blob: onboarded and permission-onboarded, fast pace, demo model. */
 export function settingsBlob(over = {}) {
   return {
-    schema: 5, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, uiLocale: '', speechLang: '', theme: 'auto', micMode: 'toggle', speechRate: 1, magnifier: false, keysEnc: null, consented: {}, rememberKeys: false, notices: [],
+    schema: 6, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, uiLocale: '', speechLang: '', theme: 'auto', micMode: 'toggle', speechRate: 1, magnifier: false, keysEnc: null, routines: [], lessonsDone: [], notifyDone: false, passkey: null, consented: {}, rememberKeys: false, notices: [],
     voiceNoticeSeen: true, onboarded: true, permsOnboarded: true, pace: 'fast', permissions: recommended(), ...over,
   };
 }

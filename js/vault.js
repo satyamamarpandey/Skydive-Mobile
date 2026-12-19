@@ -4,13 +4,13 @@
 
 const AAD = new TextEncoder().encode('updraft.keys.v1');
 
-const b64 = (buf) => {
+export const b64 = (buf) => {
   let s = '';
   const u = new Uint8Array(buf);
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
 };
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** kv: { get, put, delete } (js/idb.js, or a Map wrapper in tests). */
 export function createVault({ kv, subtle = globalThis.crypto?.subtle, random = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n)) } = {}) {

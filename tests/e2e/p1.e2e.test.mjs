@@ -38,7 +38,7 @@ test('P1-4: a seeded schema-3 blob with a remote custom server starts on Demo, s
   assert.match(await page.locator('#notice-text').textContent(), /reach it through a local proxy on this device, or use OpenRouter\.$/);
   await page.click('#notice-ok');
   const s = await readSettings(page);
-  assert.equal(s.schema, 5);
+  assert.equal(s.schema, 6);
   assert.equal(s.provider, 'demo');
   assert.deepEqual(s.baseUrls, {});
   assert.equal(s.keys.custom, undefined);

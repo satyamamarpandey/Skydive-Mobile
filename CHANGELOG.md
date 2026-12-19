@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0
+
+Later features and owner handoff (P3). Settings schema 6.
+
+- Saved guides: a Guide run on a screenshot or the camera can be saved (picture and its show, say and answer lines) in IndexedDB, replayed offline one step at a time with Previous and Next, exported as `.updraft-guide.json` and imported. A guide is data: its lines go through the parser and the gate again, an imported file's picture is re-encoded and its lines re-parsed, and it can carry no setting, permission or routine.
+- Desktop screen capture: "Capture a window" takes one frame with `getDisplayMedia`, stops every track at once and loads it as a screenshot (own switch, off by default; `display-capture=(self)`). The control is absent on phones and where the browser lacks the API.
+- Chrome's built-in model (Gemini Nano) as a provider where the browser has it: nothing leaves the device, no key, no consent sheet; a download is only ever started by a click in Settings.
+- Teach-mode lessons: five offline lessons (send a message, dark mode, write a note, add to cart, find a contact). You do every tap; the companion only points. Works with every permission off.
+- Routines: up to 20 saved tasks (name, task, mode). Running one is exactly typing it: permissions, confirmations (including the per-task limit) and consent apply every time. Nothing but a click in the Routines sheet starts one.
+- Spoken replies sentence by sentence in order, cut at once by the mic, typing, Stop, a new run or a pause, and silent while listening; on-device recognition is preferred only when the language pack is already installed.
+- "Finished in the background": an app badge, and, if you switch it on, a notification with fixed wording (never your task or any answer). Clicking it only opens the app.
+- Optional passkey lock for remembered keys (WebAuthn PRF, shown only where the browser reports it): the keys are sealed with a key derived from the passkey and unlocked once per visit.
+- Local performance log (last 50 runs, no task text, no content, no keys) with a Diagnostics section: median and worst first reply per provider, Copy diagnostics, Clear.
+- Seven more languages as machine drafts marked beta: Bengali, Russian, Japanese, Chinese (simplified), German, Turkish and Urdu (right to left), with instant-command grammars (Chinese and Japanese are matched without spaces), speech tags and risk words for Bengali and Urdu.
+- Owner handoff: `docs/PENTEST-SCOPE.md`, `docs/DEVICE-TEST-CHECKLIST.md`, a final `docs/OWNER-CHECKLIST.md` and a "Bug bounty" note in `SECURITY.md`.
+- The performance budget for `js/` + `css/` rises from 420 KB to 576 KB for the new features, their grammars and the longer English catalog; everything new is loaded on demand, and the cold request budgets (34 unbundled, 8 bundled) are unchanged.
+- Permissions-Policy now allows `display-capture`, `publickey-credentials-create` and `publickey-credentials-get` for this origin only.
+
 ## 1.4.0
 
 Languages, RTL, camera, accessibility, encrypted vault, release integrity (P2).

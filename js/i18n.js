@@ -5,7 +5,7 @@
 import en from './locale-en.js';
 import { showBidi } from './textnorm.js';
 
-export const SUPPORTED = ['en', 'es', 'hi', 'pt-BR', 'id', 'ar', 'fr'];
+export const SUPPORTED = ['en', 'es', 'hi', 'pt-BR', 'id', 'ar', 'fr', 'bn', 'ru', 'ja', 'zh-Hans', 'de', 'tr', 'ur'];
 export const RTL = new Set(['ar', 'he', 'fa', 'ur']);
 export const EN = en;
 // Catalogs a native speaker has reviewed. Empty until the owner does the review; the Settings list marks the others (beta).

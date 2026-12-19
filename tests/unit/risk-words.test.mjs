@@ -4,7 +4,7 @@ import { RISK_WORDS, BACK_WORDS, NO_SPACE } from '../../js/risk-words.js';
 import { fold } from '../../js/textnorm.js';
 import { classify } from '../../js/safety.js';
 
-const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'id', 'tr', 'hi', 'ar', 'ru', 'zh', 'ja'];
+const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'id', 'tr', 'hi', 'ar', 'ru', 'zh', 'ja', 'bn', 'ur'];
 const CATS = ['send', 'delete', 'pay', 'credentials', 'call'];
 
 test('every language has all five categories; English holds regex sources', () => {

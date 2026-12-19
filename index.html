@@ -25,6 +25,7 @@
   <link rel="modulepreload" href="js/confusables.js">
   <link rel="modulepreload" href="js/demo.js">
   <link rel="modulepreload" href="js/dom-safe.js">
+  <link rel="modulepreload" href="js/guides.js">
   <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/install.js">
   <link rel="modulepreload" href="js/instant-grammar/en.js">
@@ -38,6 +39,7 @@
   <link rel="modulepreload" href="js/prompt.js">
   <link rel="modulepreload" href="js/providers.js">
   <link rel="modulepreload" href="js/risk-words.js">
+  <link rel="modulepreload" href="js/routines.js">
   <link rel="modulepreload" href="js/safety.js">
   <link rel="modulepreload" href="js/sandbox.js">
   <link rel="modulepreload" href="js/store.js">
@@ -90,7 +92,9 @@
             <label class="pill-btn big" id="photo-camera-label"><span data-i18n="ui.photo.take">📷 Take photo</span><input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
             <label class="pill-btn big" id="photo-file-label"><span id="photo-file-text" data-i18n="ui.photo.choose">🖼 Choose screenshot</span><input type="file" accept="image/*" id="photo-file" hidden></label>
             <button type="button" class="pill-btn big" id="photo-paste" data-i18n="ui.photo.paste" hidden>📋 Paste screenshot</button>
+            <button type="button" class="pill-btn big" id="photo-capture" data-i18n="capture.button" hidden>Capture a window</button>
           </div>
+          <p class="hint" id="capture-hint" role="status" hidden></p>
           <p class="hint" id="photo-hint" hidden></p>
           <p class="hint" id="photo-share-hint" data-i18n="ui.photo.shareHint">On Android you can also share a screenshot to Updraft from the share sheet.</p>
         </div>
@@ -128,11 +132,26 @@
         <button type="button" class="pill-btn primary" id="paused-resume" data-i18n="ui.paused.resume">Resume</button>
         <button type="button" class="pill-btn danger" id="paused-stop" data-i18n="ui.paused.stop">Stop</button>
       </div>
+      <div class="replay" id="replay" role="group" aria-label="Guide replay" data-i18n-attr="aria-label:guides.replay.label" hidden>
+        <small id="replay-note" data-i18n="guides.imported" hidden>Imported from a file. Check it before trusting it.</small>
+        <span id="replay-step" role="status"></span>
+        <button type="button" class="pill-btn" id="replay-prev" data-i18n="guides.replay.prev">Previous</button>
+        <button type="button" class="pill-btn primary" id="replay-next" data-i18n="guides.replay.next">Next</button>
+        <button type="button" class="pill-btn" id="replay-close" data-i18n="common.close">Close</button>
+      </div>
+      <div class="lesson" id="lesson" role="group" aria-label="Lessons" data-i18n-attr="aria-label:lessons.title" hidden>
+        <b id="lesson-title" dir="auto"></b>
+        <span id="lesson-step" role="status"></span>
+        <span id="lesson-text" dir="auto"></span>
+        <button type="button" class="pill-btn primary" id="lesson-next" data-i18n="lessons.next" hidden>Next</button>
+        <button type="button" class="pill-btn" id="lesson-stop" data-i18n="lessons.stop">Stop lesson</button>
+      </div>
       <div class="bubble" id="bubble" dir="auto" hidden role="status" aria-live="polite"></div>
       <article class="answer" id="answer" hidden>
         <button class="icon-btn answer-close" id="answer-close" type="button" aria-label="Close answer" data-i18n-attr="aria-label:ui.answer.close">✕</button>
         <div id="answer-body"></div>
         <button type="button" class="pill-btn" id="answer-translate" hidden>Translate</button>
+        <button type="button" class="pill-btn" id="answer-save" data-i18n="guides.save" hidden>Save guide</button>
       </article>
 
       <div class="blocked" id="blocked" hidden role="alert">
@@ -161,7 +180,10 @@
 
       <form class="ask" id="ask-form" autocomplete="off">
         <button type="button" class="mic" id="mic" aria-label="Start listening" aria-pressed="false" data-i18n-attr="aria-label:ui.mic.start"><span aria-hidden="true">🎙</span></button>
-        <textarea id="ask" rows="1" dir="auto" placeholder="Say or type what you want…" aria-label="Ask Updraft" enterkeyhint="send" data-i18n-attr="placeholder:ui.ask.placeholder;aria-label:ui.ask.label"></textarea>
+        <div class="ask-field">
+          <textarea id="ask" rows="1" dir="auto" placeholder="Say or type what you want…" aria-label="Ask Updraft" enterkeyhint="send" data-i18n-attr="placeholder:ui.ask.placeholder;aria-label:ui.ask.label"></textarea>
+          <button type="button" class="routine-save" id="save-routine" aria-label="Save as routine" title="Save as routine" data-i18n-attr="aria-label:routines.save;title:routines.save" hidden><span aria-hidden="true">☆</span></button>
+        </div>
         <button type="submit" class="go" id="go" aria-label="Run" data-i18n-attr="aria-label:ui.run"><span aria-hidden="true" class="glyph-dir" id="go-glyph">➤</span></button>
       </form>
       <div class="chips" id="chips"></div>
@@ -191,6 +213,10 @@
       <p class="hint" id="s-key-hint"></p>
       <label id="s-base-row"><span data-i18n="settings.base">Server URL (this device only)</span> <input id="s-base" type="url" dir="ltr" spellcheck="false" autocapitalize="off" placeholder="http://localhost:1234/v1"></label>
       <p class="hint" id="s-provider-hint"></p>
+      <div id="s-nano-box" hidden>
+        <p class="hint" id="s-nano-status" role="status"></p>
+        <div class="row"><button type="button" class="pill-btn" id="s-nano-start" data-i18n="settings.nano.start" hidden>Start download</button></div>
+      </div>
       <label><span data-i18n="settings.uiLang">App language</span>
         <select id="s-ui-lang"></select>
       </label>
@@ -213,7 +239,27 @@
         <select id="s-mic-mode"><option value="toggle" data-i18n="settings.micMode.toggle">Tap to start and stop</option><option value="hold" data-i18n="settings.micMode.hold">Hold to talk</option></select>
       </label>
       <label class="check"><input id="s-magnifier" type="checkbox"> <span data-i18n="settings.magnifier">Magnifier on screenshots and camera</span></label>
+      <div id="s-notify-box" hidden>
+        <label class="check"><input id="s-notify" type="checkbox"> <span data-i18n="settings.notify">Tell me when a task finishes in the background</span></label>
+        <p class="hint" id="s-notify-hint" data-i18n="settings.notify.hint">Shows a short fixed message. Never your task or any answer.</p>
+      </div>
+      <div id="s-passkey-box" hidden>
+        <label class="check"><input id="s-passkey" type="checkbox"> <span data-i18n="settings.passkey">Lock saved keys with a passkey</span></label>
+        <p class="hint" id="s-passkey-hint" data-i18n="settings.passkey.hint">Your device unlocks saved keys once per visit. If you lose the passkey you will enter the API key again.</p>
+      </div>
       <p class="hint" id="s-egress"></p>
+      <details id="s-diag" class="key-tips">
+        <summary data-i18n="settings.diag.title">Diagnostics</summary>
+        <p class="hint small" data-i18n="settings.diag.hint">Kept on this device only. No task text, no content, no keys. Nothing is sent anywhere.</p>
+        <ul id="s-diag-list"></ul>
+        <div class="row"><button type="button" class="pill-btn" id="s-diag-copy" data-i18n="settings.diag.copy">Copy diagnostics</button><button type="button" class="pill-btn" id="s-diag-clear" data-i18n="settings.diag.clear">Clear</button></div>
+        <p class="hint small" id="s-diag-status" role="status"></p>
+      </details>
+      <div class="row">
+        <button type="button" class="pill-btn" id="s-guides" data-i18n="settings.guidesBtn">Saved guides…</button>
+        <button type="button" class="pill-btn" id="s-routines" data-i18n="settings.routinesBtn">Routines…</button>
+        <button type="button" class="pill-btn" id="s-lessons" data-i18n="settings.lessonsBtn">Lessons…</button>
+      </div>
       <div class="row">
         <button type="button" class="pill-btn" id="s-apps" data-i18n="settings.appsBtn">Apps &amp; permissions…</button>
         <button type="button" class="pill-btn" id="s-forget" data-i18n="settings.forget">Forget keys</button>
@@ -248,6 +294,7 @@
       <p class="hint" data-i18n="welcome.hint">Updraft starts with no permissions. You choose next. Before sending, deleting, paying or calling, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
       <div class="row end">
         <button class="pill-btn" value="later" data-i18n="welcome.later">Later</button>
+        <button class="pill-btn" value="lessons" id="welcome-lessons" data-i18n="welcome.lessons">Try the lessons</button>
         <button class="pill-btn primary" value="demo" id="welcome-demo" data-i18n="welcome.demo">See it work first</button>
       </div>
     </form>
@@ -291,6 +338,45 @@
       <div class="row end">
         <button class="pill-btn" value="no" data-i18n="consent.no">Not now</button>
         <button class="pill-btn primary" value="yes" data-i18n="consent.yes">I understand, continue</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="guides" class="sheet" aria-labelledby="guides-title">
+    <h2 id="guides-title" data-i18n="guides.title">Saved guides</h2>
+    <p class="hint" data-i18n="guides.intro">Guides stay on this device. Replay works offline and never calls a model.</p>
+    <p class="hint" id="guides-empty" data-i18n="guides.empty">No saved guides yet. Run a Guide task on a screenshot or the camera, then press Save guide.</p>
+    <ul class="item-list" id="guides-list"></ul>
+    <p class="hint" id="guides-status" role="status"></p>
+    <div class="row">
+      <label class="pill-btn" id="guides-import-label"><span data-i18n="guides.import">Import a guide file</span><input type="file" accept=".json,application/json" id="guides-import" hidden></label>
+      <button type="button" class="pill-btn primary" id="guides-close" data-i18n="common.close">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="routines" class="sheet" aria-labelledby="routines-title">
+    <h2 id="routines-title" data-i18n="routines.title">Routines</h2>
+    <p class="hint" data-i18n="routines.intro">A routine is a task you wrote. Running it works exactly like typing it: permissions, confirmations and consent apply every time.</p>
+    <p class="hint" id="routines-empty" data-i18n="routines.empty">No routines yet. Type a task, then press the star beside the ask box.</p>
+    <ul class="item-list" id="routines-list"></ul>
+    <p class="hint" id="routines-status" role="status"></p>
+    <div class="row end"><button type="button" class="pill-btn primary" id="routines-close" data-i18n="common.close">Close</button></div>
+  </dialog>
+
+  <dialog id="lessons" class="sheet" aria-labelledby="lessons-title">
+    <h2 id="lessons-title" data-i18n="lessons.title">Lessons</h2>
+    <p class="hint" data-i18n="lessons.intro">Short lessons on the practice phone. You do every tap; Updraft only points. No permission is needed.</p>
+    <ul class="item-list" id="lessons-list"></ul>
+    <div class="row end"><button type="button" class="pill-btn primary" id="lessons-close" data-i18n="common.close">Close</button></div>
+  </dialog>
+
+  <dialog id="question" class="sheet" aria-labelledby="question-title">
+    <form method="dialog">
+      <h2 id="question-title"></h2>
+      <p id="question-text" dir="auto"></p>
+      <div class="row end">
+        <button class="pill-btn" value="no" data-i18n="ui.confirm.cancel">Cancel</button>
+        <button class="pill-btn primary" value="yes" id="question-yes"></button>
       </div>
     </form>
   </dialog>

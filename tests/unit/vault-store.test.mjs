@@ -125,7 +125,7 @@ test('a migrated plaintext key is sealed on first start, in the same write that 
   assert.equal((await unlockKeys(s, async () => vault, { storage: st })).ok, true);
   const raw = st.m.get('updraft.settings.v2');
   assert.equal(raw.includes(KEYS.openai), false);
-  assert.equal(JSON.parse(raw).schema, 5);
+  assert.equal(JSON.parse(raw).schema, 6);
   assert.ok(JSON.parse(raw).keysEnc);
   assert.equal(s.keys.openai, KEYS.openai);
 });

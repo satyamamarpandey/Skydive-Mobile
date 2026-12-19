@@ -71,7 +71,7 @@ test('a schema-2 blob with a key starts, migrates, keeps the key and shows the n
   delete old.notices;
   const { page, context, errors } = await open(browser, srv.url, { settings: old });
   const s = await readSettings(page);
-  assert.equal(s.schema, 5);
+  assert.equal(s.schema, 6);
   assert.equal(s.rememberKeys, true);
   await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('updraft.settings.v2')).keysEnc);
   const s2 = await readSettings(page);

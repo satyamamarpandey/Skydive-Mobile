@@ -9,13 +9,16 @@
 // Schema 5 (P2) adds the app language, the speech language (was `language`), theme, microphone
 // mode, speech rate and magnifier, and moves remembered keys into an encrypted vault: on disk
 // `keys` is always {} and `keysEnc` holds the sealed blob while "remember" is on (I13).
+// Schema 6 (P3) adds routines (at most 20, user-made, re-gated at every run), the lessons done, the background
+// notification switch and the passkey lock (a credential id and a salt: no secret); `keysEnc.v` may be 2 (passkey).
 
 import { PROVIDERS, isLocalUrl } from './providers.js';
 import { defaultPermissions, normalizePermissions } from './permissions.js';
 import { SUPPORTED } from './i18n.js';
 import { validSpeechLang } from './voice.js';
+import { sanitizeRoutines } from './routines.js';
 
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 export const KNOWN_NOTICES = ['keys-remembered', 'remote-server-removed', 'vault-unavailable'];
 export const THEMES = ['auto', 'dark', 'light', 'contrast'];
 export const MIC_MODES = ['toggle', 'hold'];
@@ -37,6 +40,10 @@ export const DEFAULTS = {
   speechRate: 1,
   magnifier: false,
   keysEnc: null,
+  routines: [],
+  lessonsDone: [],
+  notifyDone: false,
+  passkey: null,
   consented: {}, // { [provider]: '<host the user agreed to>' }
   voiceNoticeSeen: false,
   onboarded: false,
@@ -95,17 +102,32 @@ export function migrate4to5(blob) {
   return { ...rest, schema: 5, uiLocale: '', speechLang, theme: 'auto', micMode: 'toggle', speechRate: 1, magnifier: false, keysEnc: null };
 }
 
-const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
-function cleanSealed(x) {
-  if (!isObj(x) || x.v !== 1 || typeof x.iv !== 'string' || typeof x.ct !== 'string') return null;
-  if (x.iv.length > 24 || x.ct.length > 16384 || !B64.test(x.iv) || !B64.test(x.ct)) return null;
-  return { v: 1, iv: x.iv, ct: x.ct };
+/** Schema 5 to 6: the new fields get their defaults (nothing is switched on). */
+export function migrate5to6(blob) {
+  if (!isObj(blob)) return blob;
+  if (Number(blob.schema) >= 6) return blob;
+  return { ...blob, schema: 6, routines: [], lessonsDone: [], notifyDone: false, passkey: null };
 }
+
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const B64URL = /^[A-Za-z0-9_-]{1,1024}$/;
+function cleanSealed(x) {
+  if (!isObj(x) || (x.v !== 1 && x.v !== 2) || typeof x.iv !== 'string' || typeof x.ct !== 'string') return null;
+  if (x.iv.length > 24 || x.ct.length > 16384 || !B64.test(x.iv) || !B64.test(x.ct)) return null;
+  return { v: x.v, iv: x.iv, ct: x.ct };
+}
+
+function cleanPasskey(x) {
+  if (!isObj(x) || typeof x.credId !== 'string' || !B64URL.test(x.credId) || typeof x.salt !== 'string' || x.salt.length > 64 || !B64.test(x.salt)) return null;
+  return { credId: x.credId, salt: x.salt };
+}
+
+const LESSON_ID = /^[a-z][a-z-]{1,30}$/;
 
 function sanitize(input) {
   const base = fresh();
   if (!isObj(input)) return base;
-  const v = migrate4to5(migrate3to4(migrate2to3(input)));
+  const v = migrate5to6(migrate4to5(migrate3to4(migrate2to3(input))));
   const out = { ...base, ...v };
   out.rememberKeys = v.rememberKeys === true;
   out.notices = Array.isArray(v.notices) ? [...new Set(v.notices.filter((n) => typeof n === 'string' && KNOWN_NOTICES.includes(n)))] : [];
@@ -129,6 +151,10 @@ function sanitize(input) {
   out.speechRate = Number.isFinite(v.speechRate) ? Math.min(2, Math.max(0.5, Math.round(v.speechRate * 10) / 10)) : 1;
   out.magnifier = v.magnifier === true;
   out.keysEnc = cleanSealed(v.keysEnc);
+  out.routines = sanitizeRoutines(v.routines);
+  out.lessonsDone = Array.isArray(v.lessonsDone) ? [...new Set(v.lessonsDone.filter((x) => typeof x === 'string' && LESSON_ID.test(x)))].slice(0, 10) : [];
+  out.notifyDone = v.notifyDone === true;
+  out.passkey = cleanPasskey(v.passkey);
   delete out.language;
   return out;
 }
@@ -217,8 +243,10 @@ const hasKeys = (keys) => isObj(keys) && Object.values(keys).some((x) => typeof 
  * switch, or on a risky origin, nothing sealed is kept. If the vault cannot be used, "remember" goes off
  * and the key lives for this visit only. Returns { ok, reason? }.
  */
-export async function persistKeys(settings, vault, { storage = globalThis.localStorage, risky = false } = {}) {
+export async function persistKeys(settings, vault, { storage = globalThis.localStorage, risky = false, locked = false } = {}) {
   const write = () => save(settings, storage, { risky });
+  // Passkey lock not opened yet (P3-8): the sealed blob on disk is the only copy of the keys. Leave it alone.
+  if (locked && settings.rememberKeys && settings.keysEnc && !risky) return { ok: true, locked: true };
   if (!settings.rememberKeys || risky || !hasKeys(settings.keys)) {
     settings.keysEnc = null;
     if (!settings.rememberKeys) await vault?.destroy?.();
@@ -245,6 +273,8 @@ export async function persistKeys(settings, vault, { storage = globalThis.localS
  */
 export async function unlockKeys(settings, getVault, { storage = globalThis.localStorage, risky = false } = {}) {
   if (!settings.rememberKeys || risky) return { ok: true };
+  // A passkey-sealed blob (v 2) stays closed until the person unlocks it at their first run that needs a key (P3-8).
+  if (settings.keysEnc && settings.keysEnc.v === 2) return { ok: true, locked: true };
   if (settings.keysEnc) {
     let keys = null;
     try { keys = await (await getVault()).open(settings.keysEnc); } catch { keys = null; }
@@ -262,4 +292,16 @@ export async function unlockKeys(settings, getVault, { storage = globalThis.loca
     return persistKeys(settings, vault, { storage, risky });
   }
   return { ok: true };
+}
+
+/**
+ * Opens a passkey-sealed blob (version 2) into memory with `sealer` (passkey.js createSealer). Keys already typed this
+ * visit win. Returns true when the keys were opened; false leaves everything as it was.
+ */
+export async function openSealedKeys(settings, sealer) {
+  if (!settings.keysEnc || settings.keysEnc.v !== 2) return false;
+  const keys = await sealer.open(settings.keysEnc);
+  if (!keys) return false;
+  for (const [p, k] of Object.entries(keys)) if (Object.hasOwn(PROVIDERS, p) && typeof k === 'string' && k && !settings.keys[p]) settings.keys[p] = k;
+  return true;
 }

@@ -2,8 +2,9 @@
 // Both are optional: typing always works. P2-5: a language per request, a language check before
 // listening, voice selection by tag, sentence-by-sentence speech, and "stable text" for early commands.
 
-export const SPEECH_LANGS = ['en-US', 'en-GB', 'en-IN', 'es-ES', 'es-MX', 'es-US', 'hi-IN', 'pt-BR', 'pt-PT', 'id-ID', 'ar-SA', 'ar-EG', 'fr-FR', 'fr-CA'];
-const DEFAULT_TAG = { en: 'en-US', es: 'es-ES', hi: 'hi-IN', 'pt-BR': 'pt-BR', id: 'id-ID', ar: 'ar-SA', fr: 'fr-FR' };
+export const SPEECH_LANGS = ['en-US', 'en-GB', 'en-IN', 'es-ES', 'es-MX', 'es-US', 'hi-IN', 'pt-BR', 'pt-PT', 'id-ID', 'ar-SA', 'ar-EG', 'fr-FR', 'fr-CA',
+  'bn-IN', 'bn-BD', 'ru-RU', 'ja-JP', 'zh-CN', 'de-DE', 'tr-TR', 'ur-PK'];
+const DEFAULT_TAG = { en: 'en-US', es: 'es-ES', hi: 'hi-IN', 'pt-BR': 'pt-BR', id: 'id-ID', ar: 'ar-SA', fr: 'fr-FR', bn: 'bn-IN', ru: 'ru-RU', ja: 'ja-JP', 'zh-Hans': 'zh-CN', de: 'de-DE', tr: 'tr-TR', ur: 'ur-PK' };
 export const STABLE_MS = 350;
 export const IOS_FAIL_MS = 500;
 export const CHUNK_MAX = 220;
@@ -78,7 +79,14 @@ export class Voice {
         }
       }
       if (this._abortStart) return false; // released while the check ran
+      // P3-6: prefer on-device recognition, but only when that language pack is already installed. Never start a download.
+      let local = false;
+      if (typeof R.available === 'function') {
+        try { local = (await R.available({ langs: [tag], processLocally: true })) === 'available'; } catch { local = false; }
+        if (this._abortStart) return false;
+      }
       const rec = new R();
+      if (local) rec.processLocally = true;
       rec.interimResults = true;
       rec.continuous = true;
       rec.lang = tag;
@@ -261,4 +269,65 @@ export async function speak(text, lang = '', rate = 1, env = {}) {
 
 export function stopSpeaking(synth = globalThis.speechSynthesis) {
   if (synth) synth.cancel();
+}
+
+/**
+ * Spoken replies sentence by sentence, in order, with barge-in (P3-6). `enqueue(text)` is called as each say or answer
+ * arrives during a stream; its sentences are spoken one after another. `cancel()` empties the queue and stops the voice
+ * at once. While the recogniser is listening nothing is spoken (the device must not hear itself).
+ * deps: { synth, Utterance, Segmenter, voices, lang(), rate(), listening() } (all optional; defaults are the page's).
+ */
+export class Speaker {
+  constructor({ synth, Utterance, Segmenter, voices, lang = () => '', rate = () => 1, listening = () => false } = {}) {
+    this.env = { synth, Utterance, Segmenter, voices };
+    this.lang = lang;
+    this.rate = rate;
+    this.listening = listening;
+    this._epoch = 0;
+    this._tail = Promise.resolve();
+    this.queued = 0;
+  }
+
+  /** Queues the sentences of `text`. Resolves { spoken, chunks? , reason? } once they are handed to the voice. */
+  enqueue(text) {
+    const epoch = this._epoch;
+    const run = this._tail.then(() => this._speak(String(text ?? ''), epoch));
+    this._tail = run.catch(() => {});
+    return run;
+  }
+
+  async _speak(text, epoch) {
+    const synth = this.env.synth || globalThis.speechSynthesis;
+    const Utter = this.env.Utterance || globalThis.SpeechSynthesisUtterance;
+    if (!synth || !Utter || !text.trim()) return { spoken: false, reason: 'none' };
+    if (this.listening()) return { spoken: false, reason: 'listening' };
+    const lang = this.lang();
+    const voices = this.env.voices || (await loadVoices(synth));
+    if (epoch !== this._epoch || this.listening()) return { spoken: false, reason: 'cancelled' };
+    const voice = pickVoice(voices, lang);
+    if (!voice) return { spoken: false, reason: 'no-voice' };
+    const chunks = chunkText(text, lang, { Segmenter: this.env.Segmenter ?? globalThis.Intl?.Segmenter });
+    if (!chunks.length) return { spoken: false, reason: 'none' };
+    const r = Math.min(2, Math.max(0.5, Number(this.rate()) || 1));
+    for (const c of chunks) {
+      const u = new Utter(c);
+      u.voice = voice;
+      u.lang = voice.lang;
+      u.rate = r;
+      this.queued++;
+      const done = () => { this.queued = Math.max(0, this.queued - 1); };
+      u.onend = done;
+      u.onerror = done;
+      synth.speak(u);
+    }
+    return { spoken: true, chunks: chunks.length };
+  }
+
+  /** Barge-in: the person pressed the mic, typed, pressed Stop, started a new run, or the run was paused. */
+  cancel() {
+    this._epoch++;
+    this.queued = 0;
+    const synth = this.env.synth || globalThis.speechSynthesis;
+    try { synth?.cancel(); } catch { /* nothing speaking */ }
+  }
 }

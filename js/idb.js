@@ -1,8 +1,8 @@
 // A tiny promise wrapper over one IndexedDB database (P2-12). Every function rejects cleanly
 // when IndexedDB is unavailable (private mode, blocked, disabled).
 
-const DB_VERSION = 1;
-const STORES = ['vault'];
+const DB_VERSION = 2; // 2 (P3): the 'guides' store
+const STORES = ['vault', 'guides'];
 
 /** openKv(dbName, store) -> { get, put, delete, keys }. */
 export function openKv(dbName = 'updraft', store = 'vault', idb = globalThis.indexedDB) {

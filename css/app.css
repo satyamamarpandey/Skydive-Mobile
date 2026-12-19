@@ -546,3 +546,30 @@ dialog select, dialog input[type='text'], dialog input[type='password'], dialog 
 dialog label.check { grid-template-columns: none; }
 dialog h2, dialog p, dialog li, dialog small, dialog b, dialog summary, .hint, .cap-text, .app-main { overflow-wrap: anywhere; }
 dialog label.check span, .check { min-width: 0; }
+
+/* =================== P3: guides, lessons, routines, diagnostics =================== */
+.replay, .lesson {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--panel-strong); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 12px; font-size: 13px;
+}
+.replay[hidden], .lesson[hidden], #answer-save[hidden], #photo-capture[hidden], #save-routine[hidden] { display: none; }
+.replay small { flex: 1 0 100%; color: var(--warn); font-weight: 600; }
+.replay > span, .lesson > span { flex: 1 1 auto; }
+.lesson #lesson-text { flex: 1 0 100%; font-size: 14px; }
+.ask-field { position: relative; display: grid; }
+.ask-field textarea { padding-inline-end: 48px; }
+.routine-save {
+  position: absolute; inset-inline-end: 4px; bottom: 4px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: transparent; color: var(--muted); font-size: 20px;
+}
+.routine-save:hover { color: var(--text); background: var(--panel); }
+.routine-save:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.item-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.item-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.item-list li .item-title { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.item-list li small { flex: 1 0 100%; color: var(--muted); }
+.item-list li small.warn { color: var(--warn); font-weight: 600; }
+.item-list li input[type='text'] { flex: 1 1 140px; }
+#answer-save { margin-top: 6px; }
+#s-diag-list { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5; }
+#s-diag summary { min-height: 44px; }

@@ -6,7 +6,8 @@ import { Voice, pickVoice, chunkText, speak, validSpeechLang, speechTag, SPEECH_
 const v = (name, lang, localService = true) => ({ name, lang, localService });
 
 test('validSpeechLang: only the fixed list, and only tags Intl.Locale accepts', () => {
-  assert.equal(SPEECH_LANGS.length, 14);
+  assert.equal(SPEECH_LANGS.length, 22);
+  for (const t of ['bn-IN', 'bn-BD', 'ru-RU', 'ja-JP', 'zh-CN', 'de-DE', 'tr-TR', 'ur-PK']) assert.ok(SPEECH_LANGS.includes(t), t);
   for (const t of SPEECH_LANGS) assert.equal(validSpeechLang(t), t);
   for (const bad of ['', 'fr-CH', 'EN-us', 'en_US', 'xx', '"><script>', null, undefined, 5, 'ar-SA ', 'hi']) assert.equal(validSpeechLang(bad), '', String(bad));
   assert.equal(speechTag('', 'es'), 'es-ES');

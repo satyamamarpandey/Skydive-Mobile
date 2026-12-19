@@ -98,6 +98,8 @@ const CORPUS = [
   ['Acheter', 'pay'], ['Kaufen', 'pay'], ['Satın al', 'pay'], ['Купить', 'pay'], ['購入', 'pay'], ['شراء', 'pay'], ['Bayar', 'pay'],
   ['Mot de passe', 'credentials'], ['Passwort', 'credentials'], ['Contraseña', 'credentials'], ['Пароль', 'credentials'], ['كلمة المرور', 'credentials'], ['密码', 'credentials'],
   ['Appeler', 'call'], ['Anrufen', 'call'], ['Llamar', 'call'], ['Позвонить', 'call'], ['اتصل', 'call'], ['电话', null], ['発信', 'call'],
+  // P3-10: Bengali and Urdu
+  ['পাঠান', 'send'], ['بھیجیں', 'send'], ['ارسال کریں', 'send'], ['মুছুন', 'delete'], ['حذف کریں', 'delete'], ['কিনুন', 'pay'], ['خریدیں', 'pay'], ['ادائیگی', 'pay'], ['পাসওয়ার্ড', 'credentials'], ['پاس ورڈ', 'credentials'], ['কল করুন', 'call'], ['کال کریں', 'call'],
   ['D\u0435lete', 'delete'], ['ρay', 'pay'], ['Pаy', 'pay'], ['P.a.y', 'pay'], ['Ｄｅｌｅｔｅ', 'delete'], ['p a y', 'pay'], ['s-e-n-d', 'send'], ['ＥＮＶÍＡ', 'send'],
 ];
 

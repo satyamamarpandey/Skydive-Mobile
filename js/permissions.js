@@ -3,7 +3,7 @@
 //
 //   perms = { rev, scannedAt, practice: {id: {enabled, caps, isNew}},
 //             real: {slug: {name, catalogId, enabled, caps: {speak}, addedAt}},
-//             device: {microphone, camera, liveCamera}, allowUnlisted }
+//             device: {microphone, camera, liveCamera, screenCapture}, allowUnlisted }
 
 import { PRACTICE_IDS, APP_CAPS, DEFAULT_ON, CAPS, appName, appOffers, REAL_CATALOG, slug } from './apps.js';
 
@@ -17,7 +17,7 @@ export function defaultPermissions() {
     scannedAt: null,
     practice: {},
     real: {},
-    device: { microphone: true, camera: true, liveCamera: false },
+    device: { microphone: true, camera: true, liveCamera: false, screenCapture: false },
     allowUnlisted: false,
   };
 }
@@ -72,6 +72,7 @@ export function normalizePermissions(raw) {
     out.device.microphone = dev.microphone !== false;
     out.device.camera = dev.camera !== false;
     out.device.liveCamera = dev.liveCamera === true; // I16: off until the user turns it on
+    out.device.screenCapture = dev.screenCapture === true; // I16 (P3-2): off until the user turns it on
     out.allowUnlisted = raw.allowUnlisted === true;
   } catch {
     return defaultPermissions();
@@ -101,6 +102,15 @@ export function canGuide(p, key) {
 
 export function canSpeak(p, key) {
   return canGuide(p, key) && key !== 'other' && p.real[key].caps?.speak === true;
+}
+
+/**
+ * E21: may a reply be spoken aloud on this surface? The practice phone and the camera: yes. A screenshot: only if that
+ * app's "speak" permission is on. (A captured window is a screenshot.)
+ */
+export function maySpeak(p, surface, appKey = '') {
+  if (surface === 'phone' || surface === 'camera') return true;
+  return surface === 'photo' && canSpeak(p, appKey);
 }
 
 export function enabledPracticeIds(p) {
@@ -202,7 +212,7 @@ export function setRealCap(p, key, cap, on) {
 }
 
 export function setDevice(p, which, on) {
-  if (which !== 'microphone' && which !== 'camera' && which !== 'liveCamera') return p;
+  if (which !== 'microphone' && which !== 'camera' && which !== 'liveCamera' && which !== 'screenCapture') return p;
   const q = clone(p);
   q.device[which] = on === true;
   q.rev = p.rev + 1;
@@ -230,6 +240,7 @@ export function revokeAll(p) {
   q.device.microphone = false;
   q.device.camera = false;
   q.device.liveCamera = false;
+  q.device.screenCapture = false;
   q.allowUnlisted = false;
   q.rev = p.rev + 1;
   return q;

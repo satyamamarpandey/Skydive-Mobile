@@ -24,7 +24,7 @@ function logText(e) {
 
 const ENGLISH_NAME = Object.fromEntries(PRACTICE_APPS.map((a) => [a.id, a.name]));
 const CAP_EN = { read: 'Read content', act: 'Tap, type and scroll', settings: 'Change settings', send: 'Send messages and replies', call: 'Place calls', delete: 'Delete things', pay: 'Buy and pay', camera: 'Use the camera', microphone: 'Record voice' };
-const DEVICE_EN = { microphone: 'Voice input (microphone)', camera: 'Take a photo of a screen (camera)', liveCamera: 'Live camera' };
+const DEVICE_EN = { microphone: 'Voice input (microphone)', camera: 'Take a photo of a screen (camera)', liveCamera: 'Live camera', screenCapture: 'Screen capture' };
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -302,7 +302,7 @@ export function createAppsPanel(ctx) {
       'section',
       { class: 'apps-sec', 'aria-label': L('apps.device.title') },
       h('h3', { text: L('apps.device.title') }),
-      ['microphone', 'camera', 'liveCamera'].map((k) => h(
+      ['microphone', 'camera', 'liveCamera', ...(ctx.screenCapture?.() ? ['screenCapture'] : [])].map((k) => h(
         'div',
         { class: 'cap-row' },
         h('div', { class: 'cap-text' }, h('span', { class: 'cap-label', text: L(`device.${k}.label`) }), h('small', { text: L(`device.${k}.desc`) })),

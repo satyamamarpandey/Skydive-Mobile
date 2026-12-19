@@ -61,6 +61,9 @@ export function compileGrammar(g) {
     gotoNot: new Set(F(g.gotoNot)),
     type: F(g.type),
     typeTask: F(g.typeTask),
+    typeFinal: F(g.typeFinal),
+    nospace: g.nospace === true, // written without spaces (Chinese, Japanese): matched on the string, not on words
+    taskySub: F(g.tasky),
     press: F(g.press),
     pressFinal: F(g.pressFinal),
     again: new Set(F(g.again)),
@@ -120,6 +123,16 @@ function startsWithPhrase(tokens, i, phrases) {
   return best;
 }
 
+/** Length in tokens of the longest phrase that ends the token list, or 0. */
+function startsWithSuffix(tokens, phrases) {
+  let best = 0;
+  for (const ph of phrases) {
+    const w = phraseKey(ph);
+    if (w.length > best && w.length <= tokens.length && w.every((x, k) => tokens[tokens.length - w.length + k] === x)) best = w.length;
+  }
+  return best;
+}
+
 function tokenize(s) {
   return [...String(s).matchAll(/\S+/gu)].map((m) => ({ text: m[0], index: m.index }));
 }
@@ -150,7 +163,7 @@ export class InstantMatcher {
     for (const lang of grammarOrder(opts.langs)) {
       const g = GRAMMARS.get(lang);
       if (!g) continue;
-      const r = this._matchWith(g, raw, screen, earlyOnly);
+      const r = g.nospace ? this._matchCompact(g, raw, screen, earlyOnly) : this._matchWith(g, raw, screen, earlyOnly);
       if (r) return r;
     }
     return null;
@@ -200,6 +213,19 @@ export class InstantMatcher {
         const restFold = folded.slice(n).join(' ');
         const task = g.typeTask.some((ph) => restFold === ph || restFold.startsWith(`${ph} `));
         if (!task) return done('type', `type ${quote(orig.slice(rel[n].index).replace(/^["'«“]|["'»”]$/g, ''))}\n`);
+      }
+    }
+
+    // Verb-final languages (Turkish, Bengali, Urdu): the text comes first and the verb last ("merhaba yaz").
+    if (!earlyOnly && g.typeFinal.length) {
+      const nf = startsWithSuffix(folded, g.typeFinal);
+      if (nf && nf < folded.length) {
+        const textFold = folded.slice(0, folded.length - nf).join(' ');
+        const textToks = folded.slice(0, folded.length - nf);
+        // A clause word ("ve", "और") or an open-verb inside the text means a task for the model, not plain text to type.
+        const task = g.typeTask.some((ph) => textFold === ph || textFold.endsWith(` ${ph}`)) || textToks.some((w) => g.tasky.has(w) || g.openFinal.includes(w));
+        const lastTok = rel[folded.length - nf - 1];
+        if (!task) return done('type', `type ${quote(orig.slice(0, lastTok.index + lastTok.text.length).replace(/^["'«“]|["'»”]$/g, ''))}\n`);
       }
     }
 
@@ -268,6 +294,95 @@ export class InstantMatcher {
     return done('open', `open ${quote(name)}\n`);
   }
 
+  /**
+   * Languages written without spaces (P3-10): polite words, prefixes (open, type, press) and suffixes (open, type, press)
+   * are found on the string itself. Anything with a "task" word inside, or a clause mark, goes to the model.
+   */
+  _matchCompact(g, raw, screen, earlyOnly) {
+    let orig = asciiDigits(raw).replace(TRAILING, '').trim();
+    if (!orig) return null;
+    let f = fold(orig);
+    const aligned = f.length === orig.length;
+    for (let guard = 0; guard < 4; guard++) {
+      let n = 0;
+      let m = 0;
+      for (const ph of g.polite) if (f.startsWith(ph) && ph.length > n) n = ph.length;
+      for (const ph of g.politeEnd) if (f.endsWith(ph) && ph.length > m) m = ph.length;
+      if ((!n && !m) || n + m >= f.length) break;
+      const trim = (str) => str.slice(n, str.length - m).trim();
+      f = trim(f);
+      if (aligned) orig = trim(orig);
+    }
+    const body = aligned ? orig : f; // what a typed text is cut from
+    const compact = f.replace(/\s+/gu, '');
+    if (!compact) return null;
+    const cx = Math.round(screen.width / 2);
+    const cy = Math.round(screen.height / 2);
+    const done = (kind, out) => ({ kind, out });
+    const longest = (list, test) => list.filter(test).sort((a, b) => b.length - a.length)[0];
+    const isTask = (rest) => g.typeTask.some((ph) => rest === ph || rest.startsWith(ph));
+
+    if (!earlyOnly) {
+      const pre = longest(g.type, (ph) => f.startsWith(ph) && f.length > ph.length);
+      if (pre) {
+        const rest = body.slice(pre.length).trim();
+        if (rest && !isTask(f.slice(pre.length).trim())) return done('type', `type ${quote(rest.replace(/^["'«“「『]|["'»”」』]$/gu, ''))}\n`);
+      }
+      const suf = longest(g.typeFinal, (ph) => f.endsWith(ph) && f.length > ph.length);
+      if (suf) {
+        const rest = body.slice(0, body.length - suf.length).trim();
+        const restFold = fold(rest);
+        if (rest && !g.typeTask.some((ph) => restFold === ph || restFold.endsWith(ph))) return done('type', `type ${quote(rest.replace(/^["'«“「『]|["'»”」』]$/gu, ''))}\n`);
+      }
+    }
+    if (g.again.has(compact) || g.more.has(compact)) {
+      const last = this.lastScroll;
+      if (!last || this.now() - last.at > REPEAT_WINDOW_MS) return null;
+      return done('again', this._scroll(cx, cy, g.more.has(compact) ? Math.round(last.dy / 2) : last.dy));
+    }
+    if (g.clear.has(compact)) return done('clear', 'clear\n');
+    // scroll: the whole string cut into known words, longest first
+    const { tags } = g.scroll;
+    const maxLen = Math.max(1, ...[...tags.keys()].map((k) => k.length));
+    const toks = [];
+    for (let i = 0; i < compact.length;) {
+      let hit = null;
+      for (let w = Math.min(maxLen, compact.length - i); w >= 1; w--) {
+        const part = compact.slice(i, i + w);
+        if (tags.has(part)) { hit = part; break; }
+      }
+      if (!hit) { const d = /^\d{1,3}/.exec(compact.slice(i)); if (d) hit = d[0]; else { toks.length = 0; break; } }
+      toks.push(hit);
+      i += hit.length;
+    }
+    if (toks.length) {
+      const sc = this._scrollOf(g, toks);
+      if (sc) {
+        const dy = sc.page ? sc.sign * Math.round(screen.height * PAGE_FRACTION) : sc.sign * sc.notches * NOTCH;
+        return done(sc.page ? 'page' : 'scroll', this._scroll(cx, cy, dy));
+      }
+    }
+    if (earlyOnly) return null;
+    if (g.back.has(compact)) return done('back', 'press back\n');
+    if (g.home.has(compact)) return done('home', 'press home\n');
+    const key = (w) => g.keys[w] || null;
+    const pp = longest(g.press, (ph) => compact.startsWith(ph) && key(compact.slice(ph.length)));
+    if (pp) return done('press', `press ${normalizeKey(key(compact.slice(pp.length))) || key(compact.slice(pp.length))}\n`);
+    const pf = longest(g.pressFinal, (ph) => compact.endsWith(ph) && key(compact.slice(0, compact.length - ph.length)));
+    if (pf) return done('press', `press ${normalizeKey(key(compact.slice(0, compact.length - pf.length))) || key(compact.slice(0, compact.length - pf.length))}\n`);
+    if (g.taskySub.some((w) => compact.includes(w)) || TASKY_PUNCT.test(orig)) return null;
+    let name = null;
+    const op = longest(g.open, (ph) => f.startsWith(ph) && f.length > ph.length);
+    if (op) name = body.slice(op.length).trim();
+    else {
+      const of = longest(g.openFinal, (ph) => f.endsWith(ph) && f.length > ph.length);
+      if (of) name = body.slice(0, body.length - of.length).trim();
+    }
+    if (name == null) return null;
+    for (const w of g.appWord) if (name.length > w.length && fold(name).endsWith(w)) { name = name.slice(0, name.length - w.length).trim(); break; }
+    return name && NAME_RX.test(name) ? done('open', `open ${quote(name)}\n`) : null;
+  }
+
   /** Tags every token; null unless the phrase is exactly a scroll or page command. */
   _scrollOf(g, tokens) {
     const { tags, max } = g.scroll;
@@ -324,6 +439,13 @@ const LOADERS = {
   id: () => import('./instant-grammar/id.js'),
   ar: () => import('./instant-grammar/ar.js'),
   fr: () => import('./instant-grammar/fr.js'),
+  bn: () => import('./instant-grammar/bn.js'),
+  ru: () => import('./instant-grammar/ru.js'),
+  ja: () => import('./instant-grammar/ja.js'),
+  zh: () => import('./instant-grammar/zh.js'),
+  de: () => import('./instant-grammar/de.js'),
+  tr: () => import('./instant-grammar/tr.js'),
+  ur: () => import('./instant-grammar/ur.js'),
 };
 
 /** Loads the grammars for these languages (those not built in). Never throws. */

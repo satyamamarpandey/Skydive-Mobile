@@ -5,7 +5,7 @@ import { InstantMatcher, loadGrammars, grammarOrder, asciiDigits } from '../../j
 import { fold } from '../../js/textnorm.js';
 import { parseAll } from '../../js/commands.js';
 
-await loadGrammars(['es', 'hi', 'pt', 'id', 'ar', 'fr']);
+await loadGrammars(['es', 'hi', 'pt', 'id', 'ar', 'fr', 'bn', 'ru', 'ja', 'zh', 'de', 'tr', 'ur']);
 const screen = { width: 360, height: 720 };
 const SCROLL = (dy) => `scroll 180 360 0 ${dy}\n`;
 const open = (n) => `open "${n}"\n`;
@@ -43,6 +43,49 @@ const TABLES = {
     yes: [['ouvre messages', open('messages')], ['ouvrir les notes', open('notes')], ['défile vers le bas', SCROLL(360)], ['défile vers le haut 3 fois', SCROLL(-360)], ['descends beaucoup', SCROLL(960)],
       ['page bas', SCROLL(612)], ['retour', 'press back\n'], ['accueil', 'press home\n'], ['écris bonjour le monde', type('bonjour le monde')], ['appuie sur entrée', null], ['efface', 'clear\n'], ['svp ouvre notes', open('notes')]],
     no: ['ouvre messages et écris à Ava', 'écris à Ava', 'cherche Jev', 'envoie un message à Ava', 'va dormir', ''],
+  },
+  // P3-10: second wave (machine drafts)
+  de: {
+    yes: [['öffne Nachrichten', open('Nachrichten')], ['starte Notizen', open('Notizen')], ['scrolle nach unten', SCROLL(360)], ['scrolle nach oben', SCROLL(-360)], ['scrolle ein bisschen nach unten', SCROLL(120)],
+      ['scrolle nach unten 3 mal', SCROLL(360)], ['Seite nach unten', SCROLL(612)], ['zurück', 'press back\n'], ['Startseite', 'press home\n'], ['schreibe Hallo Welt', type('Hallo Welt')],
+      ['drücke Enter', 'press enter\n'], ['lösche', 'clear\n'], ['bitte öffne Notizen', open('Notizen')], ['öffne die Notizen App', open('Notizen')]],
+    no: ['öffne Nachrichten und schreibe an Ava', 'schreibe an Ava', 'suche nach Jev', 'sende eine Nachricht an Ava', 'geh schlafen', ''],
+  },
+  ru: {
+    yes: [['открой Сообщения', open('Сообщения')], ['запусти Заметки', open('Заметки')], ['прокрути вниз', SCROLL(360)], ['прокрути вверх', SCROLL(-360)], ['прокрути немного вниз', SCROLL(120)],
+      ['прокрути вниз 3 раза', SCROLL(360)], ['страницу вниз', SCROLL(612)], ['назад', 'press back\n'], ['на главную', 'press home\n'], ['напиши привет мир', type('привет мир')],
+      ['нажми Enter', 'press enter\n'], ['очисти', 'clear\n'], ['пожалуйста открой Заметки', open('Заметки')], ['открой приложение Заметки', open('Заметки')]],
+    no: ['открой Сообщения и напиши Аве', 'напиши мне', 'найди Джева', 'отправь сообщение Аве', 'иди спать', ''],
+  },
+  tr: {
+    yes: [['mesajlar aç', open('mesajlar')], ['notlar uygulamasını aç', open('notlar')], ['aşağı kaydır', SCROLL(360)], ['yukarı kaydır', SCROLL(-360)], ['biraz aşağı kaydır', SCROLL(120)],
+      ['3 kez aşağı kaydır', SCROLL(360)], ['sayfa aşağı', SCROLL(612)], ['geri', 'press back\n'], ['ana ekran', 'press home\n'], ['merhaba dünya yaz', type('merhaba dünya')],
+      ['enter tuşuna bas', 'press enter\n'], ['temizle', 'clear\n'], ['lütfen notlar aç', open('notlar')], ['ayarlar aç', open('ayarlar')]],
+    no: ['mesajlar aç ve Ava yaz', 'Ava mesaj yaz', 'Jev ara', 'Ava için mesaj gönder', 'uyumaya git', ''],
+  },
+  bn: {
+    yes: [['বার্তা খোলো', open('বার্তা')], ['নোট অ্যাপ খোলো', open('নোট')], ['নিচে স্ক্রল করো', SCROLL(360)], ['উপরে স্ক্রল করো', SCROLL(-360)], ['একটু নিচে স্ক্রল করো', SCROLL(120)],
+      ['নিচে স্ক্রল করো ৩ বার', SCROLL(360)], ['পাতা নিচে', SCROLL(612)], ['পিছনে', 'press back\n'], ['হোম', 'press home\n'], ['হ্যালো ওয়ার্ল্ড টাইপ করো', type('হ্যালো ওয়ার্ল্ড')],
+      ['এন্টার চাপুন', 'press enter\n'], ['মুছো', 'clear\n'], ['দয়া করে নোট খোলো', open('নোট')], ['সেটিংস খুলুন', open('সেটিংস')]],
+    no: ['বার্তা খোলো এবং আভাকে লেখো', 'আভাকে একটি বার্তা লেখো', 'জেভকে খোঁজো', 'আভাকে বার্তা পাঠাও', 'ঘুমাতে যাও', ''],
+  },
+  ur: {
+    yes: [['پیغامات کھولو', open('پیغامات')], ['نوٹس ایپ کھولو', open('نوٹس')], ['نیچے اسکرول کرو', SCROLL(360)], ['اوپر اسکرول کرو', SCROLL(-360)], ['تھوڑا نیچے اسکرول کرو', SCROLL(120)],
+      ['نیچے اسکرول کرو ۳ بار', SCROLL(360)], ['صفحہ نیچے', SCROLL(612)], ['واپس', 'press back\n'], ['ہوم', 'press home\n'], ['ہیلو دنیا ٹائپ کرو', type('ہیلو دنیا')],
+      ['انٹر دباؤ', 'press enter\n'], ['صاف کرو', 'clear\n'], ['براہ کرم نوٹس کھولو', open('نوٹس')], ['ترتیبات کھولیں', open('ترتیبات')]],
+    no: ['پیغامات کھولو اور ایوا کو لکھو', 'ایوا کو ایک پیغام لکھو', 'جیو کو تلاش کرو', 'ایوا کو پیغام بھیجو', 'سونے جاؤ', ''],
+  },
+  ja: {
+    yes: [['メッセージを開いて', open('メッセージ')], ['メモアプリを開いて', open('メモ')], ['下にスクロール', SCROLL(360)], ['上にスクロール', SCROLL(-360)], ['少し下にスクロール', SCROLL(120)],
+      ['下に3回スクロール', SCROLL(360)], ['ページ下', SCROLL(612)], ['戻る', 'press back\n'], ['ホーム', 'press home\n'], ['こんにちは世界と入力', type('こんにちは世界')],
+      ['エンターキーを押して', 'press enter\n'], ['消して', 'clear\n'], ['お願い メモを開いて', open('メモ')], ['設定を開いてください', open('設定')]],
+    no: ['メッセージを開いてそしてアバに書いて', 'アバにメッセージを入力', 'ジェブを検索', 'アバにメッセージを送って', '寝に行く', ''],
+  },
+  zh: {
+    yes: [['打开信息', open('信息')], ['打开备忘录应用', open('备忘录')], ['向下滚动', SCROLL(360)], ['向上滚动', SCROLL(-360)], ['稍微向下滚动', SCROLL(120)],
+      ['向下滚动3次', SCROLL(360)], ['向下翻页', SCROLL(612)], ['返回', 'press back\n'], ['主页', 'press home\n'], ['输入你好世界', type('你好世界')],
+      ['按回车', 'press enter\n'], ['清除', 'clear\n'], ['请打开设置', open('设置')], ['打开设置吧', open('设置')]],
+    no: ['打开信息然后写给Ava', '输入消息给Ava', '搜索Jev', '给Ava发消息', '去睡觉', ''],
   },
 };
 // two phrases above are only checked for "some command" (the exact output depends on a polite word)

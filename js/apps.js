@@ -19,12 +19,12 @@ export const PRACTICE_IDS = PRACTICE_APPS.map((a) => a.id);
  * app whatever the interface language is. A unit test checks that this table equals the catalogs.
  */
 export const LOCAL_APP_NAMES = {
-  directory: ["Directorio", "डायरेक्टरी", "Contatos", "Direktori", "الدليل", "Annuaire"],
-  messages: ["Mensajes", "संदेश", "Mensagens", "Pesan", "الرسائل", "Messages"],
-  notes: ["Notas", "नोट्स", "Catatan", "الملاحظات", "Notes"],
-  settings: ["Ajustes", "सेटिंग्स", "Configurações", "Pengaturan", "الإعدادات", "Réglages"],
-  shop: ["Tienda", "दुकान", "Loja", "Toko", "المتجر", "Boutique"],
-  weather: ["Tiempo", "मौसम", "Clima", "Cuaca", "الطقس", "Météo"],
+  directory: ["Directorio", "डायरेक्टरी", "Contatos", "Direktori", "الدليل", "Annuaire", "ডিরেক্টরি", "Контакты", "連絡先", "通讯录", "Verzeichnis", "Rehber", "ڈائریکٹری"],
+  messages: ["Mensajes", "संदेश", "Mensagens", "Pesan", "الرسائل", "Messages", "বার্তা", "Сообщения", "メッセージ", "信息", "Nachrichten", "Mesajlar", "پیغامات"],
+  notes: ["Notas", "नोट्स", "Catatan", "الملاحظات", "Notes", "নোট", "Заметки", "メモ", "备忘录", "Notizen", "Notlar", "نوٹس"],
+  settings: ["Ajustes", "सेटिंग्स", "Configurações", "Pengaturan", "الإعدادات", "Réglages", "সেটিংস", "Настройки", "設定", "设置", "Einstellungen", "Ayarlar", "ترتیبات"],
+  shop: ["Tienda", "दुकान", "Loja", "Toko", "المتجر", "Boutique", "দোকান", "Магазин", "ショップ", "商店", "Shop", "Mağaza", "دکان"],
+  weather: ["Tiempo", "मौसम", "Clima", "Cuaca", "الطقس", "Météo", "আবহাওয়া", "Погода", "天気", "天气", "Wetter", "Hava durumu", "موسم"],
 };
 
 export function appName(id) {
@@ -49,7 +49,7 @@ export function resolveApp(name) {
 
 // A name in any shipped language: whole name, or the front of a longer one ("mensajes app").
 function localApp(name) {
-  const f = fold(name).replace(/\b(?:app|aplicacion|aplicativo|aplikasi|application|appli|ऐप|تطبيق)\b/gu, '').trim();
+  const f = fold(name).replace(/\b(?:app|aplicacion|aplicativo|aplikasi|application|appli|ऐप|تطبيق|অ্যাপ|приложение|アプリ|应用程序|应用|anwendung|uygulaması|uygulamasını|uygulama|ایپ)\b/gu, '').trim();
   if (!f) return null;
   const folded = (v) => fold(v);
   for (const a of PRACTICE_APPS) if ((LOCAL_APP_NAMES[a.id] || []).some((v) => folded(v) === f)) return a;
@@ -97,6 +97,7 @@ export const DEVICE_SWITCHES = {
   microphone: { label: 'Voice input (microphone)', desc: 'Hold the mic to talk. Your browser turns speech into text and may send the audio to its speech service.' },
   camera: { label: 'Take a photo of a screen (camera)', desc: 'Lets "Take photo" open your camera for a screenshot-style picture.' },
   liveCamera: { label: 'Live camera', desc: 'Point your camera at another screen or an object and ask about it. Only the picture you ask about is sent to your model provider.' },
+  screenCapture: { label: 'Screen capture', desc: 'Capture a window or screen. One picture is taken when you press Capture; nothing is recorded.' },
 };
 
 const C = (category, names, sensitive = false) => names.map((name) => ({ id: slug(name), name, category, sensitive }));

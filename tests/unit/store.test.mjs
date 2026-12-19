@@ -73,7 +73,7 @@ const raw = (st) => JSON.parse(st.m.get('updraft.settings.v2'));
 test('schema 3: with the switch off no key reaches disk; with it on the key round-trips', () => {
   const st = memoryStorage();
   const s = load(st);
-  assert.equal(SCHEMA, 5);
+  assert.equal(SCHEMA, 6);
   assert.equal(s.rememberKeys, false);
   s.keys.openai = 'sk-secret-key-value';
   save(s, st);
@@ -125,7 +125,7 @@ test('migrate2to3 is idempotent', () => {
 test('a schema-2 blob loads, keeps its key, and is told once; unknown notices are dropped', () => {
   const st = memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 2, provider: 'openai', keys: { openai: 'sk-old' } }) });
   const s = load(st);
-  assert.equal(s.schema, 5);
+  assert.equal(s.schema, 6);
   assert.equal(s.keys.openai, 'sk-old');
   assert.equal(s.rememberKeys, true);
   assert.deepEqual(s.notices, ['keys-remembered']);

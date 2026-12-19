@@ -4,26 +4,27 @@
 import { PracticePhone, SCREEN_W, SCREEN_H } from './sandbox.js';
 import { Overlay } from './overlay.js';
 import { Agent, MAX_CONFIRMS_PER_RUN } from './agent.js';
-import { PROVIDERS, egress, providerHost, isLocalUrl, providerLabel } from './providers.js';
+import { PROVIDERS, egress, providerHost, isLocalUrl, providerLabel, builtinPresent, nanoAvailability } from './providers.js';
 import { createWarmup } from './warmup.js';
 import { serviceWorkerUrl } from './dom-safe.js';
-import { load, save, forgetKeys, adoptRemember, persistKeys, unlockKeys, STORAGE_KEY } from './store.js';
-import { Voice, speak, stopSpeaking, speechSupported, SPEECH_LANGS, speechTag } from './voice.js';
-import { initInstall, canPrompt, promptInstall, onInstallChange, isStandalone, platform, STEPS } from './install.js';
+import { load, save, forgetKeys, adoptRemember, persistKeys, unlockKeys, openSealedKeys, STORAGE_KEY } from './store.js';
+import { Voice, Speaker, speak, speechSupported, SPEECH_LANGS, speechTag } from './voice.js';
+import { initInstall, canPrompt, promptInstall, onInstallChange, isStandalone, platform, captureSupported, passkeySupported, STEPS } from './install.js';
 import { describeI18n, gate } from './safety.js';
 import { parseLine } from './commands.js';
 import { renderSafe, ALLOWED_TAGS } from './dom-safe.js';
 import { parseMarkdown, renderBlocks } from './markdown.js';
 import { createAppsPanel } from './permissions-ui.js';
-import { appEnabled, canGuide, canSpeak, enabledPracticeIds, revokeAll } from './permissions.js';
+import { appEnabled, canGuide, maySpeak, enabledPracticeIds, revokeAll } from './permissions.js';
 import { PRACTICE_IDS } from './apps.js';
 import * as audit from './audit.js';
 import { originRisk, originMessage } from './origin.js';
 import { showBidi } from './textnorm.js';
 import { t as L, tParts, iso, has, SUPPORTED, REVIEWED, pickLocale, setLocale, onLocale, langName, locale } from './i18n.js';
 import { loadGrammars } from './instant.js';
+import { createGuideStore, createReplay, exportGuide, importGuide, reencodeImage, linesFromRun, newGuideId, LIMITS as GUIDE_LIMITS } from './guides.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 if (window.top !== window.self) {
   // Framed by another page: a framing page could overlay Allow or a permission
@@ -46,6 +47,8 @@ async function start() {
   const appRootPath = new URL('./', document.baseURI).pathname;
   const risk = originRisk({ protocol: location.protocol, hostname: location.hostname, appRootPath });
   const settings = load(undefined, { risky: risk.risky });
+  // P3-3: the built-in model is offered only where the browser has it; a saved choice of it elsewhere falls back to Demo.
+  if (settings.provider === 'nano' && !builtinPresent()) settings.provider = 'demo';
   if (risk.risky) save(settings, undefined, { risky: true });
   const saveSettings = () => save(settings, undefined, { risky: risk.risky });
 
@@ -67,7 +70,44 @@ async function start() {
     vaultP ||= Promise.all([import('./vault.js'), import('./idb.js')]).then(([v, i]) => v.createVault({ kv: i.openKv('updraft', 'vault') }));
     return vaultP;
   };
-  const storeKeys = async () => {
+  // ---------- optional passkey lock (P3-8) ----------
+  // The sealed keys (version 2) stay closed until the person unlocks them once, at the first run that needs a key.
+  let passkeySealer = null; // opened for this page load only; never stored
+  let unlockP = null;
+  const hasTypedKeys = () => Object.values(settings.keys).some(Boolean);
+  const passkeyLocked = () => !!settings.passkey && !passkeySealer && settings.rememberKeys && !risk.risky && settings.keysEnc?.v === 2;
+  /** The passkey sealer, after one user-verified assertion (asked once per page load). null when cancelled or impossible. */
+  const ensureSealer = () => {
+    if (passkeySealer) return Promise.resolve(passkeySealer);
+    if (!settings.passkey) return Promise.resolve(null);
+    unlockP ||= (async () => {
+      try {
+        const pk = await import('./passkey.js');
+        const prf = await pk.assertPrf({ passkey: settings.passkey });
+        const sealer = pk.createSealer(await pk.deriveKey(prf));
+        await openSealedKeys(settings, sealer);
+        passkeySealer = sealer;
+        // Settings may be open with an empty key field (the key was locked): show what was just unlocked, so closing the sheet cannot drop it.
+        const shown = settings.keys[$('s-provider').value];
+        if ($('settings').open && shown && !$('s-key').value) $('s-key').value = shown;
+        return sealer;
+      } catch { return null; }
+    })().finally(() => { unlockP = null; });
+    return unlockP;
+  };
+  // Writes are queued: two quick changes (the Remember box, then the passkey switch) must not finish out of order.
+  let storing = Promise.resolve();
+  const storeKeys = () => (storing = storing.then(storeKeysNow, storeKeysNow));
+  const storeKeysNow = async () => {
+    if (settings.passkey) {
+      if (settings.rememberKeys && !risk.risky && !passkeySealer && !hasTypedKeys() && settings.keysEnc?.v === 2) return { ok: true, locked: true }; // still locked, nothing new to write
+      if (settings.rememberKeys && !risk.risky && (hasTypedKeys() || passkeySealer)) {
+        const sealer = await ensureSealer();
+        if (!sealer) { say(L('passkey.cancelled'), { spoken: false }); return { ok: false, reason: 'passkey-cancelled' }; }
+        return persistKeys(settings, sealer, { risky: risk.risky });
+      }
+      return persistKeys(settings, null, { risky: risk.risky });
+    }
     const had = !!settings.keysEnc;
     const wantsVault = (settings.rememberKeys && !risk.risky) || had;
     let vault = null;
@@ -115,6 +155,8 @@ async function start() {
     focused() { return null; },
   };
   let surface = 'phone';
+  const nano = { status: 'checking' }; // Chrome's built-in model: 'checking' | 'available' | 'downloadable' | 'downloading' | 'unavailable'
+  function providerListed(id) { return id !== 'nano' || (builtinPresent() && nano.status !== 'unavailable'); }
   let camera = null; // the live camera surface, created on first use (js/camera.js)
   let cameraOverlay = null;
 
@@ -252,15 +294,19 @@ async function start() {
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => { b.hidden = true; }, Math.max(4000, text.length * 70));
     // E21: a screenshot reply is spoken only if that app's "speak" permission is on.
-    const mayShout = surface === 'phone' || (surface === 'photo' && canSpeak(perms(), photo.appKey)) || surface === 'camera';
-    if (spoken && settings.speakReplies && mayShout) speakOut(text);
+    if (spoken && settings.speakReplies && maySpeak(perms(), surface, photo.appKey)) speakOut(text);
   }
+  // P3-6: sentence by sentence, in order, cut at once by any barge-in (mic, typing, Stop, a new run, a pause); silent while listening.
+  const speaker = new Speaker({
+    lang: () => speechTag(settings.speechLang, locale()),
+    rate: () => settings.speechRate,
+    listening: () => !!(voice.rec || voice._starting),
+  });
   async function speakOut(text) {
-    const tag = speechTag(settings.speechLang, locale());
-    const r = await speak(text, tag, settings.speechRate);
+    const r = await speaker.enqueue(text);
     if (r.reason === 'no-voice' && !noVoiceShown) {
       noVoiceShown = true;
-      say(L('voice.noVoice', { lang: langName(tag) }), { spoken: false });
+      say(L('voice.noVoice', { lang: langName(speechTag(settings.speechLang, locale())) }), { spoken: false });
     }
     return r;
   }
@@ -268,12 +314,16 @@ async function start() {
   // No carry-over (P1-6): a task string comes only from the ask box, the mic transcript or a chip.
   // Model output (answers, say, notes) is never written into #ask and never passed to run().
   let lastAnswer = null;
-  function showAnswer(md) {
+  const saveGuideBtn = $('answer-save'); // removed from the page where there is no IndexedDB
+  const blocksText = (blocks) => blocks.map((b) => b.text ?? (b.items || []).map((it) => it.map((r) => r.text).join('')).join(' ')).join('\n');
+  function showAnswer(md, { spoken = true } = {}) {
     const blocks = parseMarkdown(md);
     lastAnswer = { blocks };
     renderBlocks($('answer-body'), blocks);
     $('answer').hidden = false;
+    saveGuideBtn.hidden = true; // "Save guide" appears only when a Guide run on a picture has ended (P3-1)
     offerTranslate(blocks);
+    if (spoken && settings.speakReplies && maySpeak(perms(), surface, photo.appKey)) speakOut(blocksText(blocks));
   }
   $('answer-close').onclick = () => { $('answer').hidden = true; };
 
@@ -291,6 +341,7 @@ async function start() {
   const ARM_MS = 700;
   let agentCancelConfirm = null;
   function confirmStep(cmd, decision, target, info = {}) {
+    tell('waiting');
     return new Promise((resolve) => {
       const box = $('confirm');
       const yes = $('confirm-yes');
@@ -358,7 +409,7 @@ async function start() {
       state: (s, label) => setStatus(s, s === 'paused' && label ? label : undefined),
       step: addStep,
       cancelConfirm: () => agentCancelConfirm?.(),
-      paused: (on) => { $('paused').hidden = !on; if (on) setStatus('paused', 'Paused'); },
+      paused: (on) => { $('paused').hidden = !on; if (on) { speaker.cancel(); setStatus('paused', 'Paused'); } },
       say: (text, o) => say(o?.key && has(o.key) ? L(o.key) : text),
       answer: showAnswer,
       confirm: confirmStep,
@@ -366,11 +417,13 @@ async function start() {
       done: (r) => {
         setStatus(r.ok ? 'done' : 'paused', r.summary ? L(r.ok ? 'ui.status.doneWith' : 'ui.status.stoppedWith', { summary: r.summary }) : undefined);
         document.body.dataset.lastResult = JSON.stringify({ ok: r.ok, summary: r.summary, instant: r.instant, blocked: r.blocked || null });
+        tell('end', r.ok);
       },
       error: (msg) => {
         setStatus('error', msg.length > 90 ? `${msg.slice(0, 88)}…` : msg);
         addStep({ desc: L('ui.steps.error'), status: 'error', detail: msg });
         document.body.dataset.lastResult = JSON.stringify({ ok: false, summary: msg });
+        tell('end', false);
       },
     },
   });
@@ -394,7 +447,7 @@ async function start() {
 
   function askConsent() {
     const p = settings.provider;
-    if (p === 'demo') return Promise.resolve(true);
+    if (p === 'demo' || PROVIDERS[p]?.builtin) return Promise.resolve(true); // nothing leaves the device
     const host = providerHost(p, settings.baseUrls[p]);
     if (settings.consented[p] === host) return Promise.resolve(true);
     $('consent-text').textContent = egress(p, settings.baseUrls[p], { camera: perms().device.liveCamera === true });
@@ -430,8 +483,16 @@ async function start() {
       return;
     }
     const askable = surface === 'phone' || canGuide(perms(), surface === 'camera' ? '@camera' : photo.appKey);
+    // P3-8: remembered keys sealed by a passkey open once per page load, at the first run that needs one. Cancel: the run does not start.
+    if (askable && PROVIDERS[settings.provider]?.needsKey && !settings.keys[settings.provider] && passkeyLocked() && !(await ensureSealer())) {
+      say(L('passkey.cancelled'), { spoken: false });
+      return;
+    }
     if (askable && !(await askConsent())) return;
-    stopSpeaking();
+    speaker.cancel();
+    lessonRunner?.stop();
+    closeReplay();
+    lastRunGuide = null;
     stepsEl.replaceChildren();
     stepNo = 0;
     $('steps-count').textContent = '';
@@ -454,7 +515,14 @@ async function start() {
       }
       setRunning(true);
       addStep({ desc: `“${task}”`, status: 'ok', detail: `${mode} · ${providerLabel(settings.provider)}` });
+      // The picture this run looks at, kept only so "Save guide" can store it (nothing is written unless the person presses it).
+      const shot = surface === 'photo' ? { dataUrl: photo.dataUrl, width: photo.width, height: photo.height, app: photo.appKey } : surface === 'camera' ? { dataUrl: camera.dataUrl, width: camera.width, height: camera.height, app: '@camera' } : null;
       const res = await agent.run(task, { mode, intent });
+      recordPerf(res, mode);
+      if (shot && shot.dataUrl && mode === 'guide' && res?.ok && !$('answer').hidden && agent.executed.length) {
+        lastRunGuide = { ...shot, task, executed: [...agent.executed] };
+        saveGuideBtn.hidden = false;
+      }
       const ft = [...(agent.stats?.firstTokenMs || [])].sort((x, y) => x - y);
       if (settings.provider !== 'demo' && ft.length && res && !res.instant) {
         const first = stepsEl.firstElementChild?.querySelector('small');
@@ -466,6 +534,7 @@ async function start() {
       setRunning(false);
       $('ask').value = '';
       autoGrow();
+      refreshRoutineBtn();
       camera?.touch();
     }
   }
@@ -473,7 +542,7 @@ async function start() {
   function stopAll() {
     agent.stop();
     agentCancelConfirm?.();
-    stopSpeaking();
+    speaker.cancel();
     voice.cancel();
   }
 
@@ -497,6 +566,7 @@ async function start() {
   $('paused-resume').addEventListener('click', () => { agent.resume(); $('paused').hidden = true; });
   $('paused-stop').addEventListener('click', () => stopAll());
   ask.addEventListener('keydown', (e) => {
+    speaker.cancel(); // any key in the ask box is barge-in (P3-6)
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       $('ask-form').requestSubmit();
@@ -519,19 +589,27 @@ async function start() {
       { id: 'scroll' },
       { id: 'bluetooth', guide: true, intent: { kind: 'how', topic: 'settings', id: 'bluetooth' } },
       { id: 'describe', guide: true, task: 'chips.describeTask', intent: { kind: 'how', topic: 'other' } },
+      { id: 'lessons', open: 'lessons' },
+      { id: 'routines', open: 'routines' },
     ],
-    photo: [{ id: 'photo.dark', guide: true }, { id: 'photo.search', guide: true }, { id: 'photo.what', guide: true }, { id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }],
-    camera: [{ id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }, { id: 'photo.what', guide: true }],
+    photo: [{ id: 'photo.dark', guide: true }, { id: 'photo.search', guide: true }, { id: 'photo.what', guide: true }, { id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }, { id: 'guides', open: 'guides' }],
+    camera: [{ id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }, { id: 'photo.what', guide: true }, { id: 'guides', open: 'guides' }],
   };
   function renderChips() {
     const box = $('chips');
     box.replaceChildren();
     for (const c of CHIPS[surface] || []) {
+      if (c.open === 'guides' && !window.indexedDB) continue;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
       const label = L(`chips.${c.id}`);
       b.textContent = label;
+      if (c.open) { // not a task: opens a sheet
+        b.onclick = () => ({ lessons: openLessons, routines: openRoutines, guides: openGuides })[c.open]();
+        box.appendChild(b);
+        continue;
+      }
       const task = c.task ? L(c.task, { lang: langName(locale()) }) : label;
       // The intent's text fields name catalog keys, so the typed text is in the app language too.
       const intent = c.intent ? Object.fromEntries(Object.entries(c.intent).map(([k, v]) => [k, typeof v === 'string' && v.startsWith('chips.') ? L(v) : v])) : null;
@@ -546,7 +624,7 @@ async function start() {
   const voice = new Voice({
     lang: speechTag(settings.speechLang, locale(), navigator.language),
     allowed: () => perms().device.microphone,
-    onPartial: (t) => { ask.value = t; autoGrow(); },
+    onPartial: (t) => { ask.value = t; askFromPerson = true; refreshRoutineBtn(); autoGrow(); },
     onFinal: (t) => run(t),
     onStable: (t) => {
       // P2-15: scroll, page, again/more and clear can run while the person is still speaking.
@@ -597,18 +675,20 @@ async function start() {
       return false;
     }
     if (agent.running) stopAll();
-    stopSpeaking();
+    speaker.cancel();
     voice.lang = speechTag(settings.speechLang, locale(), navigator.language);
     return voice.start();
   }
   function toggleMic() {
     warmNow();
+    speaker.cancel();
     if (voice.rec || voice._starting) { voice.stop(); return; }
     beginListening();
   }
   // Hold mode: press to talk, release to send. Toggle mode (default): tap to start, tap to stop.
   mic.addEventListener('pointerdown', (e) => {
     warmNow();
+    speaker.cancel();
     if (settings.micMode !== 'hold') return;
     e.preventDefault();
     holding = true;
@@ -683,6 +763,8 @@ async function start() {
     if (agent.running) return;
     if (name === 'camera' && !camera) return;
     if (surface === 'camera' && name !== 'camera') camera?.stop();
+    if (name !== 'photo') closeReplay(); // a replay draws on the screenshot surface
+    if (name !== 'phone') lessonRunner?.stop(); // a lesson points at the practice phone
     surface = name;
     for (const t of document.querySelectorAll('[role=tab][data-surface]')) {
       const on = t.dataset.surface === name;
@@ -927,7 +1009,8 @@ async function start() {
   const sel = $('s-provider');
   function fillProviders() {
     sel.replaceChildren();
-    for (const [id, p] of Object.entries(PROVIDERS)) {
+    for (const [id] of Object.entries(PROVIDERS)) {
+      if (!providerListed(id)) continue;
       const o = document.createElement('option');
       o.value = id;
       o.textContent = providerLabel(id);
@@ -956,7 +1039,7 @@ async function start() {
     shownProvider = p;
     const info = PROVIDERS[p];
     $('s-model').value = settings.models[p] || info.defaultModel;
-    $('s-model').disabled = p === 'demo';
+    $('s-model').disabled = p === 'demo' || p === 'nano';
     $('s-key').value = settings.keys[p] || '';
     $('s-key-tips').hidden = !info.needsKey;
     refreshRemember();
@@ -972,10 +1055,11 @@ async function start() {
       a.setAttribute('dir', 'ltr');
       hint.append(tNode('settings.getKey', { host: a }));
     } else if (p === 'ollama') hint.textContent = L('settings.ollama');
-    $('s-base-row').hidden = !info.local; // I14: hosted providers have a fixed address
+    $('s-base-row').hidden = !info.local || !!info.builtin; // I14: hosted providers have a fixed address
     $('s-base').value = settings.baseUrls[p] || info.base || '';
     $('s-provider-hint').textContent = p === 'openrouter' ? L('settings.openrouter') : '';
     $('s-egress').textContent = egress(p, info.local ? $('s-base').value : '', { camera: perms().device.liveCamera === true });
+    refreshNanoBox();
   }
   function refreshRemember() {
     const box = $('s-remember');
@@ -1019,6 +1103,7 @@ async function start() {
     settings.theme = ['auto', 'dark', 'light', 'contrast'].includes($('s-theme').value) ? $('s-theme').value : 'auto';
     settings.micMode = $('s-mic-mode').value === 'hold' ? 'hold' : 'toggle';
     settings.magnifier = $('s-magnifier').checked;
+    if ($('s-notify')) settings.notifyDone = $('s-notify').checked;
     const newLocale = SUPPORTED.includes($('s-ui-lang').value) ? $('s-ui-lang').value : '';
     const changedLocale = newLocale !== settings.uiLocale;
     settings.uiLocale = newLocale;
@@ -1048,6 +1133,9 @@ async function start() {
     $('s-theme').value = settings.theme;
     $('s-mic-mode').value = settings.micMode;
     $('s-magnifier').checked = settings.magnifier;
+    if ($('s-notify')) { $('s-notify').checked = settings.notifyDone && Notification.permission === 'granted'; $('s-notify-hint').textContent = L('settings.notify.hint'); }
+    if ($('s-passkey')) { $('s-passkey').checked = !!settings.passkey; $('s-passkey-hint').textContent = L('settings.passkey.hint'); }
+    renderDiagnostics();
     $('s-voice-hint').textContent = '';
     fillSettings();
     $('settings').showModal();
@@ -1069,6 +1157,7 @@ async function start() {
     $('s-voice-hint').textContent = r.reason === 'no-voice' ? L('voice.noVoice', { lang: langName(tag) }) : '';
   });
   // The footer: the version and the digest of the files this page is running (a user can compare it with the release).
+  let buildDigest = 'dev';
   async function showBuild() {
     let build = 'dev';
     try {
@@ -1082,6 +1171,7 @@ async function start() {
         });
       }
     } catch { /* dev */ }
+    buildDigest = build;
     $('s-version').textContent = L('settings.build', { version: VERSION, build });
   }
   showBuild();
@@ -1096,6 +1186,7 @@ async function start() {
 
   // ---------- apps & permissions ----------
   let pendingDemo = false;
+  let pendingLessons = false;
   function announceApps(text) {
     const live = $('apps-live');
     live.textContent = '';
@@ -1112,6 +1203,7 @@ async function start() {
     if (!p.device.microphone) voice.cancel();
     if (!p.device.liveCamera && camera?.live) camera.stop(); // revoking the permission turns the camera off at once
     refreshCameraUi();
+    refreshCaptureUi();
     panel.render();
   }
   function setPerms(next, info = {}) {
@@ -1131,6 +1223,7 @@ async function start() {
     doneBtn: $('apps-done'),
     stopBtn: $('apps-stop'),
     getPerms: perms,
+    screenCapture: () => hasCapture,
     setPerms,
     scanIds: () => phone.listApps(),
     isRunning: () => agent.running,
@@ -1149,6 +1242,7 @@ async function start() {
         pendingDemo = false;
         if (appEnabled(perms(), 'directory')) { setMode('drive'); run(L('chips.search'), { intent: { kind: 'search', q: 'Jev' } }); }
       }
+      if (pendingLessons) { pendingLessons = false; openLessons(); }
     },
   });
   function openApps(opts = {}) {
@@ -1181,6 +1275,403 @@ async function start() {
     refreshInstall();
   });
 
+  // =================== P3 (v1.5.0) ===================
+
+  // ---------- a small question sheet (used before removing the oldest saved guide) ----------
+  function askQuestion({ title, text, yes }) {
+    const dlg = $('question');
+    $('question-title').textContent = title;
+    $('question-text').textContent = text;
+    $('question-yes').textContent = yes;
+    dlg.returnValue = '';
+    return new Promise((resolve) => {
+      dlg.onclose = () => { dlg.onclose = null; resolve(dlg.returnValue === 'yes'); };
+      dlg.showModal();
+    });
+  }
+  const openSheet = (id) => { const d = $(id); if (!d.open) d.showModal(); };
+  const closeSheet = (id) => { const d = $(id); if (d.open) d.close(); };
+
+  // ---------- performance log and diagnostics (P3-9): local only, never sent ----------
+  let perfWrites = Promise.resolve();
+  function recordPerf(res, mode) {
+    const st = agent.stats || {};
+    const entry = {
+      provider: settings.provider, model: settings.models[settings.provider] || PROVIDERS[settings.provider]?.defaultModel, mode, surface,
+      turns: res?.turns, commands: res?.commands, firstTokenMs: [...(st.firstTokenMs || [])], totalMs: st.totalMs, instant: res?.instant === true, ok: res?.ok === true,
+    };
+    perfWrites = perfWrites.then(async () => { try { (await import('./perflog.js')).createPerfLog().record(entry); } catch { /* best effort */ } });
+  }
+  async function renderDiagnostics() {
+    await perfWrites;
+    const ul = $('s-diag-list');
+    ul.replaceChildren();
+    $('s-diag-status').textContent = '';
+    $('s-diag-copy').hidden = !navigator.clipboard?.writeText;
+    let rows = [];
+    try { rows = (await import('./perflog.js')).createPerfLog().summary(); } catch { rows = []; }
+    if (!rows.length) { ul.append(Object.assign(document.createElement('li'), { textContent: L('settings.diag.none') })); return; }
+    const ms = (v) => (v == null ? L('settings.diag.na') : L('settings.diag.ms', { ms: v }));
+    for (const r of rows) {
+      ul.append(Object.assign(document.createElement('li'), { textContent: L('settings.diag.row', { provider: providerLabel(r.provider), runs: L('settings.diag.runs', { count: r.runs }), median: ms(r.medianMs), worst: ms(r.worstMs) }) }));
+    }
+  }
+  $('s-diag-copy').addEventListener('click', async () => {
+    try {
+      const log = (await import('./perflog.js')).createPerfLog();
+      await navigator.clipboard.writeText(log.diagnostics({ version: VERSION, build: buildDigest, locale: locale(), userAgent: navigator.userAgent, displayMode: isStandalone() ? 'standalone' : 'browser' }));
+      $('s-diag-status').textContent = L('settings.diag.copied');
+    } catch { /* clipboard refused */ }
+  });
+  $('s-diag-clear').addEventListener('click', async () => {
+    try { (await import('./perflog.js')).createPerfLog().clear(); } catch { /* nothing to clear */ }
+    await renderDiagnostics();
+    $('s-diag-status').textContent = L('settings.diag.cleared');
+  });
+
+  // ---------- finished in the background (P3-7): a badge, and a fixed-wording notification if the person asked for it ----------
+  let notifierP = null;
+  const notifier = () => (notifierP ||= import('./notify.js').then((m) => m.createNotifier({ getRegistration: () => navigator.serviceWorker?.getRegistration(), enabled: () => settings.notifyDone, t: L })));
+  function tell(what, ok) {
+    if (!document.hidden) return;
+    notifier().then((n) => (what === 'waiting' ? n.waiting() : n.runEnded(ok === true))).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && notifierP) notifier().then((n) => n.clear()).catch(() => {}); });
+  const notifyOk = !!window.Notification && 'serviceWorker' in navigator && typeof ServiceWorkerRegistration === 'function' && 'showNotification' in ServiceWorkerRegistration.prototype;
+  if (!notifyOk) $('s-notify-box').remove(); // absent, not disabled
+  else $('s-notify-box').hidden = false;
+  $('s-notify')?.addEventListener('change', async () => {
+    const box = $('s-notify');
+    $('s-notify-hint').textContent = L('settings.notify.hint');
+    if (!box.checked) return;
+    let perm = Notification.permission;
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch { perm = 'denied'; } }
+    if (perm !== 'granted') { box.checked = false; $('s-notify-hint').textContent = L('settings.notify.denied'); }
+  });
+
+  // ---------- passkey lock switch (P3-8): present only where the browser reports the PRF extension ----------
+  passkeySupported().then((ok) => {
+    if (ok) $('s-passkey-box').hidden = false; else $('s-passkey-box').remove();
+  }).catch(() => $('s-passkey-box').remove());
+  $('s-passkey')?.addEventListener('change', async () => {
+    const box = $('s-passkey');
+    const on = box.checked;
+    $('s-passkey-hint').textContent = L('settings.passkey.hint');
+    try {
+      const pk = await import('./passkey.js');
+      if (on) {
+        readProviderFields(shownProvider);
+        const made = await pk.registerPasskey();
+        settings.passkey = made.passkey;
+        passkeySealer = pk.createSealer(await pk.deriveKey(made.prf));
+        await storeKeys(); // existing remembered keys are sealed with the passkey from now on
+      } else {
+        const sealer = await ensureSealer(); // turning it off needs an unlock first
+        if (!sealer) { box.checked = true; say(L('passkey.cancelled'), { spoken: false }); return; }
+        settings.passkey = null;
+        passkeySealer = null;
+        await storeKeys(); // sealed again with the IndexedDB key
+      }
+      saveSettings();
+    } catch {
+      box.checked = !on;
+      $('s-passkey-hint').textContent = L('settings.passkey.failed');
+    }
+  });
+
+  // ---------- Chrome's built-in model (P3-3): listed only when the browser has it ----------
+  async function detectNano() {
+    if (!builtinPresent()) { document.body.dataset.nano = 'absent'; return; }
+    nano.status = await nanoAvailability();
+    PROVIDERS.nano.images = (await nanoAvailability({ image: true })) !== 'unavailable';
+    if (nano.status === 'unavailable' && settings.provider === 'nano') { settings.provider = 'demo'; saveSettings(); }
+    fillProviders();
+    sel.value = settings.provider;
+    document.body.dataset.nano = nano.status;
+  }
+  function refreshNanoBox() {
+    const on = sel.value === 'nano';
+    $('s-nano-box').hidden = !on;
+    if (!on) return;
+    const s = nano.status;
+    $('s-nano-status').textContent = L(s === 'available' ? 'settings.nano.ready' : 'settings.nano.download');
+    $('s-nano-start').hidden = s !== 'downloadable' && s !== 'downloading';
+    if (s === 'checking') $('s-nano-status').textContent = '';
+  }
+  $('s-nano-start').addEventListener('click', async () => {
+    const btn = $('s-nano-start');
+    btn.disabled = true;
+    try {
+      const n = await import('./nano.js');
+      await n.startNanoDownload({ onProgress: (f) => { $('s-nano-status').textContent = L('settings.nano.progress', { percent: Math.round(f * 100) }); } });
+      nano.status = await nanoAvailability();
+      refreshNanoBox();
+    } catch { $('s-nano-status').textContent = L('settings.nano.failed'); }
+    btn.disabled = false;
+  });
+  detectNano().catch(() => { document.body.dataset.nano = 'absent'; });
+
+  // ---------- desktop screen capture (P3-2) ----------
+  const captureOn = () => perms().device.screenCapture === true;
+  const captureAvailable = () => { try { return captureSupported({ mediaDevices: navigator.mediaDevices, platformName: platform() }); } catch { return false; } };
+  const hasCapture = captureAvailable();
+  if (!hasCapture) { $('photo-capture')?.remove(); $('capture-hint')?.remove(); } // absent, not disabled
+  function refreshCaptureUi() {
+    if (!hasCapture) return;
+    $('photo-capture').hidden = false;
+    $('photo-capture').disabled = !captureOn();
+    const hint = $('capture-hint');
+    hint.hidden = captureOn();
+    hint.textContent = captureOn() ? '' : L('capture.off');
+  }
+  $('photo-capture')?.addEventListener('click', async () => {
+    if (!captureOn()) { refreshCaptureUi(); return; } // permission off: getDisplayMedia is never called
+    try {
+      const { captureFrame } = await import('./capture.js');
+      const blob = await captureFrame();
+      await loadPhoto(new File([blob], 'capture', { type: 'image/jpeg' })); // still needs the app declaration before a task runs
+    } catch (e) {
+      if (e?.message !== 'cancelled') say(L('capture.failed'), { spoken: false });
+    }
+  });
+
+  // ---------- saved guides (P3-1) ----------
+  let guideStorePromise = null;
+  const guideStore = () => (guideStorePromise ||= import('./idb.js').then((i) => createGuideStore({ kv: i.openKv('updraft', 'guides') })));
+  // No IndexedDB (some private modes): no saved guides, and nothing in the page mentions them.
+  const hasGuides = !!window.indexedDB;
+  if (!hasGuides) { $('s-guides')?.remove(); saveGuideBtn.remove(); }
+  let replay = null;
+  function showReplayStep() {
+    if (!replay) return;
+    $('replay-step').textContent = L('guides.replay.step', { n: replay.index, total: replay.count });
+    $('replay-prev').disabled = replay.index <= 0;
+    $('replay-next').disabled = replay.index >= replay.count;
+  }
+  function closeReplay() {
+    if (!replay) return;
+    replay = null;
+    $('replay').hidden = true;
+    photoOverlay.clear();
+  }
+  async function startReplay(guide) {
+    if (agent.running) return;
+    closeSheet('guides');
+    lessonRunner?.stop();
+    setSurface('photo');
+    await loadPhoto(new File([guide.image], 'guide', { type: guide.image.type }));
+    if (!photo.dataUrl) return;
+    photoOverlay.clear();
+    $('answer').hidden = true;
+    replay = createReplay({
+      commands: guide.commands,
+      bounds: { width: photo.width, height: photo.height },
+      gate,
+      perms,
+      hooks: {
+        say: (text) => say(text, { spoken: false }),
+        answer: (md) => showAnswer(md, { spoken: false }),
+        show: (cmd) => { const at = photoOverlay.draw(cmd); if (at) photoOverlay.moveTo(at.x, at.y, cmd.args.label || '', paceOf(settings.pace).fly); },
+        clear: () => photoOverlay.clear(),
+        reset: () => { $('answer').hidden = true; $('bubble').hidden = true; },
+      },
+    });
+    $('replay-note').hidden = !guide.imported; // an imported guide says so, and never starts by itself
+    $('replay').hidden = false;
+    if (!replay.count) say(L('guides.replay.empty'), { spoken: false });
+    showReplayStep();
+  }
+  $('replay-next').addEventListener('click', () => { replay?.next(); showReplayStep(); });
+  $('replay-prev').addEventListener('click', () => { replay?.prev(); showReplayStep(); });
+  $('replay-close').addEventListener('click', closeReplay);
+
+  async function renderGuides() {
+    const list = $('guides-list');
+    const store = await guideStore().catch(() => null);
+    const guides = store ? await store.list() : [];
+    list.replaceChildren();
+    $('guides-empty').hidden = guides.length > 0;
+    const btn = (key, onclick) => Object.assign(document.createElement('button'), { type: 'button', className: 'pill-btn', textContent: L(key), onclick });
+    for (const guide of guides) {
+      const li = document.createElement('li');
+      const title = Object.assign(document.createElement('span'), { className: 'item-title', textContent: guide.title });
+      title.setAttribute('dir', 'auto');
+      li.append(title, btn('guides.replay', () => startReplay(guide)));
+      li.append(btn('guides.export', async () => {
+        try {
+          const url = URL.createObjectURL(new Blob([await exportGuide(guide)], { type: 'application/json' }));
+          const a = Object.assign(document.createElement('a'), { href: url, download: `${guide.title.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) || 'guide'}.updraft-guide.json` });
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        } catch { $('guides-status').textContent = L('guides.saveFailed'); }
+      }));
+      li.append(btn('guides.delete', async () => { await store.delete(guide.id); renderGuides(); }));
+      if (guide.imported) li.append(Object.assign(document.createElement('small'), { className: 'warn', textContent: L('guides.imported') }));
+      list.append(li);
+    }
+  }
+  async function openGuides() {
+    $('guides-status').textContent = '';
+    await renderGuides();
+    openSheet('guides');
+  }
+  $('guides-close').addEventListener('click', () => closeSheet('guides'));
+  $('guides-import').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const status = $('guides-status');
+    try {
+      const store = await guideStore();
+      if (file.size > GUIDE_LIMITS.importBytes) { status.textContent = L('guides.importBig'); return; }
+      const guide = await importGuide(await file.text(), { size: file.size });
+      const r = await store.save(guide, { confirmRemove: confirmRemoveOldest });
+      status.textContent = r.ok ? L('guides.importDone') : L('guides.saveFailed');
+    } catch (err) {
+      status.textContent = L(err?.code === 'size' ? 'guides.importBig' : err?.code === 'image' ? 'guides.importImage' : 'guides.importBad');
+    }
+    renderGuides();
+  });
+  const confirmRemoveOldest = (oldest) => askQuestion({ title: L('guides.full.title'), text: L('guides.full.text', { title: oldest.title }), yes: L('guides.full.yes') });
+  let lastRunGuide = null;
+  saveGuideBtn.addEventListener('click', async () => {
+    const run = lastRunGuide;
+    if (!run) return;
+    try {
+      const store = await guideStore();
+      const img = await reencodeImage(run.dataUrl);
+      const rec = {
+        id: newGuideId(), v: 1, title: run.task.slice(0, GUIDE_LIMITS.title), app: run.app, createdAt: Date.now(), locale: locale(),
+        image: img.blob, commands: linesFromRun(run.executed, img.scale), imported: false,
+      };
+      const r = await store.save(rec, { confirmRemove: confirmRemoveOldest });
+      say(L(r.ok ? 'guides.saved' : 'guides.saveFailed'), { spoken: false });
+      if (r.ok) saveGuideBtn.hidden = true;
+    } catch { say(L('guides.saveFailed'), { spoken: false }); }
+  });
+
+  // ---------- teach-mode lessons (P3-4): the person taps, Updraft points ----------
+  let lessonRunner = null;
+  const LESSON_KEY = { 'send-message': 'send', 'dark-mode': 'dark', 'write-note': 'note', 'add-to-cart': 'cart', 'find-contact': 'find' };
+  function pointAtKey(key, arg) {
+    phoneOverlay.clear();
+    const el = phone.elements().find((e) => e.key === key && (arg === undefined || e.arg === arg));
+    if (!el) return;
+    const at = phoneOverlay.draw({ verb: 'box', args: { element: el, label: '', keep: true } });
+    if (at) phoneOverlay.moveTo(el.x + el.w / 2, el.y + el.h / 2, '', paceOf(settings.pace).fly);
+  }
+  function hideLesson() {
+    $('lesson').hidden = true;
+    phoneOverlay.clear();
+    phone.onChange = () => {};
+  }
+  async function startLesson(id) {
+    if (agent.running) return;
+    const { lessonById, createLessonRunner } = await import('./lessons.js');
+    const lesson = lessonById(id);
+    if (!lesson) return;
+    closeSheet('lessons');
+    closeReplay();
+    lessonRunner?.stop();
+    setSurface('phone');
+    phone.reset();
+    phoneOverlay.clear();
+    $('lesson-title').textContent = L(`lesson.${LESSON_KEY[id]}.title`);
+    lessonRunner = createLessonRunner({
+      lesson,
+      getState: () => phone.state,
+      say: (key, { n, total }) => {
+        $('lesson-text').textContent = L(key);
+        $('lesson-step').textContent = L('lessons.step', { n, total });
+        $('lesson-next').hidden = !lesson.steps[n - 1].ack;
+      },
+      point: pointAtKey,
+      onComplete: (lid) => {
+        if (!settings.lessonsDone.includes(lid)) { settings.lessonsDone.push(lid); saveSettings(); }
+        hideLesson();
+        lessonRunner = null;
+        say(L('lessons.complete'), { spoken: false });
+      },
+      onStop: () => { hideLesson(); lessonRunner = null; },
+    });
+    $('lesson').hidden = false;
+    phone.onChange = (_p, last) => lessonRunner?.change(last);
+    lessonRunner.start();
+  }
+  $('lesson-next').addEventListener('click', () => lessonRunner?.ack());
+  $('lesson-stop').addEventListener('click', () => lessonRunner?.stop());
+  async function openLessons() {
+    const { LESSONS } = await import('./lessons.js');
+    const list = $('lessons-list');
+    list.replaceChildren();
+    for (const l of LESSONS) {
+      const done = settings.lessonsDone.includes(l.id);
+      const li = document.createElement('li');
+      const title = Object.assign(document.createElement('span'), { className: 'item-title', textContent: `${done ? '✓ ' : ''}${L(`lesson.${LESSON_KEY[l.id]}.title`)}` });
+      li.append(title, Object.assign(document.createElement('button'), { type: 'button', className: 'pill-btn', textContent: L(done ? 'lessons.again' : 'lessons.start'), onclick: () => startLesson(l.id) }));
+      list.append(li);
+    }
+    openSheet('lessons');
+  }
+  $('lessons-close').addEventListener('click', () => closeSheet('lessons'));
+
+  // ---------- routines (P3-5): a saved task. Running one is exactly typing it ----------
+  let askFromPerson = false; // the ask box holds what the person typed or dictated (never model output)
+  const routineApi = () => import('./routines.js');
+  function refreshRoutineBtn() {
+    if (!ask.value.trim()) askFromPerson = false;
+    $('save-routine').hidden = !(askFromPerson && ask.value.trim());
+  }
+  ask.addEventListener('input', (e) => { askFromPerson = e.isTrusted; refreshRoutineBtn(); });
+  $('save-routine').addEventListener('click', async () => {
+    const task = ask.value.trim();
+    if (!askFromPerson || !task) return;
+    const { addRoutine } = await routineApi();
+    const r = addRoutine(settings.routines, { name: task, task, mode: surface === 'phone' ? settings.mode : 'guide' });
+    if (r.error === 'full') { say(L('routines.full'), { spoken: false }); return; }
+    if (r.error) return;
+    settings.routines = r.list;
+    saveSettings();
+    say(L('routines.saved'), { spoken: false });
+  });
+  async function renderRoutines() {
+    const list = $('routines-list');
+    list.replaceChildren();
+    $('routines-empty').hidden = settings.routines.length > 0;
+    const { renameRoutine, removeRoutine, runRoutine, MAX_NAME } = await routineApi();
+    const btn = (key, onclick) => Object.assign(document.createElement('button'), { type: 'button', className: 'pill-btn', textContent: L(key), onclick });
+    for (const r of settings.routines) {
+      const li = document.createElement('li');
+      const title = Object.assign(document.createElement('span'), { className: 'item-title', textContent: r.name });
+      title.setAttribute('dir', 'auto');
+      const small = Object.assign(document.createElement('small'), { textContent: `${L(`ui.mode.${r.mode}`)} · ${r.task}` });
+      small.setAttribute('dir', 'auto');
+      li.append(title, btn('routines.run', () => {
+        closeSheet('routines');
+        if (r.mode !== 'guide' && surface !== 'phone') setSurface('phone');
+        runRoutine(r, run); // the same planner, permissions, gate, confirmations and consent as a typed task
+      }));
+      li.append(btn('routines.rename', () => {
+        const input = Object.assign(document.createElement('input'), { type: 'text', value: r.name, maxLength: MAX_NAME });
+        input.setAttribute('aria-label', L('routines.name'));
+        const ok = btn('routines.ok', () => { settings.routines = renameRoutine(settings.routines, r.id, input.value); saveSettings(); renderRoutines(); });
+        li.replaceChildren(input, ok);
+        input.focus();
+      }));
+      li.append(btn('routines.delete', () => { settings.routines = removeRoutine(settings.routines, r.id); saveSettings(); renderRoutines(); }));
+      li.append(small);
+      list.append(li);
+    }
+  }
+  async function openRoutines() { await renderRoutines(); openSheet('routines'); }
+  $('routines-close').addEventListener('click', () => closeSheet('routines'));
+  $('s-guides')?.addEventListener('click', () => { $('settings').close(); openGuides(); });
+  $('s-routines').addEventListener('click', () => { $('settings').close(); openRoutines(); });
+  $('s-lessons').addEventListener('click', () => { $('settings').close(); openLessons(); });
+
+
   // ---------- language changes: everything dynamic is built again ----------
   function relabel() {
     setStatus(statusState === 'working' && !agent.running ? 'idle' : statusState);
@@ -1197,7 +1688,11 @@ async function start() {
     panel.render();
     showBuild();
     if (stepsEl.children.length) $('steps-count').textContent = L('ui.steps.count', { count: stepsEl.children.length });
-    if ($('settings').open) { fillLangSelects(); fillSettings(); }
+    if ($('settings').open) { fillLangSelects(); fillSettings(); renderDiagnostics(); }
+    refreshCaptureUi();
+    if ($('guides').open) renderGuides();
+    if ($('routines').open) renderRoutines();
+    if ($('lessons').open) openLessons();
     if (lastAnswer && !$('answer').hidden) offerTranslate(lastAnswer.blocks);
   }
   onLocale(relabel);
@@ -1218,6 +1713,7 @@ async function start() {
       settings.onboarded = true;
       saveSettings();
       pendingDemo = w.returnValue === 'demo';
+      pendingLessons = w.returnValue === 'lessons';
       openApps({ firstRun: true, invoker: $('apps-btn') });
     };
     w.showModal();

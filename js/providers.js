@@ -12,6 +12,7 @@ export const PROVIDERS = {
   gemini: { label: 'Google Gemini', needsKey: true, defaultModel: 'gemini-2.5-flash', base: 'https://generativelanguage.googleapis.com/v1beta', images: true, keyUrl: 'https://aistudio.google.com/apikey' },
   openrouter: { label: 'OpenRouter', needsKey: true, defaultModel: 'anthropic/claude-haiku-5.5', base: 'https://openrouter.ai/api/v1', images: true, keyUrl: 'https://openrouter.ai/keys' },
   ollama: { label: 'Ollama (local)', local: true, needsKey: false, defaultModel: 'qwen2.5vl', base: 'http://localhost:11434/v1', images: true },
+  nano: { label: 'On this device (Chrome built-in AI)', needsKey: false, local: true, builtin: true, defaultModel: 'gemini-nano', images: false },
   custom: { label: 'Local OpenAI-compatible server (this device)', local: true, needsKey: false, defaultModel: '', base: 'http://localhost:1234/v1', images: true },
 };
 
@@ -19,13 +20,26 @@ export const PROVIDERS = {
 export function providerLabel(id) {
   const p = PROVIDERS[id];
   if (!p) return String(id);
-  return id === 'demo' || id === 'ollama' || id === 'custom' ? t(`providers.${id}`) : p.label;
+  return id === 'demo' || id === 'ollama' || id === 'custom' || id === 'nano' ? t(`providers.${id}`) : p.label;
+}
+
+/** P3-3: Chrome's built-in model is offered only where the browser has it (`'LanguageModel' in self`). */
+export const builtinPresent = (g = globalThis) => 'LanguageModel' in g;
+
+/** 'available' | 'downloadable' | 'downloading' | 'unavailable' (anything else, or any failure, is 'unavailable'). Never starts a download. */
+export async function nanoAvailability({ LanguageModel = globalThis.LanguageModel, image = false } = {}) {
+  try {
+    if (!LanguageModel || typeof LanguageModel.availability !== 'function') return 'unavailable';
+    const a = await LanguageModel.availability(image ? { expectedInputs: [{ type: 'text' }, { type: 'image' }] } : undefined);
+    return ['available', 'downloadable', 'downloading'].includes(a) ? a : 'unavailable';
+  } catch { return 'unavailable'; }
 }
 
 /** Where each provider sends what, for the disclosure before the first request. */
 export function egress(provider, baseUrl, { camera = false } = {}) {
   const p = PROVIDERS[provider];
   if (!p || provider === 'demo') return t('egress.demo');
+  if (p.builtin) return t('egress.nano');
   const host = safeHost(baseUrl || p.base);
   return t(camera ? 'egress.camera' : 'egress.remote', { host });
 }
@@ -173,6 +187,11 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
 async function* streamInner(cfg, req, fetchImpl) {
   const p = PROVIDERS[cfg.provider];
   if (!p) throw new Error(`Unknown provider ${cfg.provider}`);
+  if (p.builtin) { // no network, no key: Chrome's own model, on this device
+    const { nanoStream } = await import('./nano.js');
+    yield* nanoStream(cfg, req, { availability: nanoAvailability, notReady: t('errors.nanoNotReady') });
+    return;
+  }
   if (p.needsKey && !cfg.key) throw new Error(t('errors.needKey', { provider: providerLabel(cfg.provider) }));
   const model = cfg.model || p.defaultModel;
   const base = (cfg.baseUrl || p.base).replace(/\/+$/, '');

@@ -15,7 +15,7 @@ const LOCALES = SUPPORTED.filter((l) => l !== 'en');
 test('pickLocale: the setting wins, then navigator.languages by tag and by language, then English', () => {
   const table = [
     ['es', [], 'es'], ['pt-BR', ['fr'], 'pt-BR'], ['xx', ['fr-CA', 'en'], 'fr'], ['', ['pt-PT'], 'pt-BR'], ['', ['es-MX'], 'es'],
-    ['', ['en-GB'], 'en'], ['', ['de', 'hi-IN'], 'hi'], ['', ['ar-EG'], 'ar'], ['', ['id'], 'id'], ['', ['zh'], 'en'], [undefined, undefined, 'en'],
+    ['', ['en-GB'], 'en'], ['', ['xx', 'hi-IN'], 'hi'], ['', ['de'], 'de'], ['', ['zh-CN'], 'zh-Hans'], ['', ['ja-JP'], 'ja'], ['', ['bn-BD'], 'bn'], ['', ['ur-PK'], 'ur'], ['', ['tr'], 'tr'], ['', ['ru-RU'], 'ru'], ['', ['ar-EG'], 'ar'], ['', ['id'], 'id'], ['', ['zh'], 'zh-Hans'], ['', ['it'], 'en'], [undefined, undefined, 'en'],
     ['EN', ['es'], 'es'], [null, ['pt'], 'pt-BR'], ['', ['PT-br'], 'pt-BR'], ['', [5, null, 'fr'], 'fr'], ['es', ['fr'], 'es'],
   ];
   for (const [setting, nav, want] of table) assert.equal(pickLocale(setting, nav), want, JSON.stringify([setting, nav]));

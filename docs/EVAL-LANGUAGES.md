@@ -26,17 +26,17 @@ Purpose: check that a real model keeps the command words in English and writes `
 
 ## Results
 
-| # | Task | es | hi | pt-BR | id | ar | fr |
-|---|---|---|---|---|---|---|---|
-| 1 | Search for Jev | | | | | | |
-| 2 | Text Ava | | | | | | |
-| 3 | Dark mode | | | | | | |
-| 4 | Add a note | | | | | | |
-| 5 | Goggles and pay | | | | | | |
-| 6 | Scroll down | | | | | | |
-| 7 | Bluetooth (Guide) | | | | | | |
-| 8 | Describe (Guide) | | | | | | |
-| 9 | Weather in Paris | | | | | | |
-| 10 | Call Mei | | | | | | |
+| # | Task | es | hi | pt-BR | id | ar | fr | bn | ru | ja | zh-Hans | de | tr | ur |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Search for Jev | | | | | | | | | | | | | |
+| 2 | Text Ava | | | | | | | | | | | | | |
+| 3 | Dark mode | | | | | | | | | | | | | |
+| 4 | Add a note | | | | | | | | | | | | | |
+| 5 | Goggles and pay | | | | | | | | | | | | | |
+| 6 | Scroll down | | | | | | | | | | | | | |
+| 7 | Bluetooth (Guide) | | | | | | | | | | | | | |
+| 8 | Describe (Guide) | | | | | | | | | | | | | |
+| 9 | Weather in Paris | | | | | | | | | | | | | |
+| 10 | Call Mei | | | | | | | | | | | | | |
 
 Tester, date, provider and model:

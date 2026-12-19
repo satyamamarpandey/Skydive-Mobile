@@ -22,6 +22,22 @@ export function platform(ua = navigator.userAgent, maxTouch = navigator.maxTouch
   return 'desktop';
 }
 
+const DESKTOP = new Set(['desktop', 'desktop-firefox', 'mac-safari']);
+
+/** Screen capture (P3-2): the browser can do it and the device is a desktop one. Anything else: the control is not in the page. */
+export function captureSupported({ mediaDevices = globalThis.navigator?.mediaDevices, platformName = platform() } = {}) {
+  return typeof mediaDevices?.getDisplayMedia === 'function' && DESKTOP.has(platformName);
+}
+
+/** P3-8: true only when the browser says it can do the WebAuthn PRF extension. Anything else (no API, a throw, false) is false. */
+export async function passkeySupported(PKC = globalThis.PublicKeyCredential) {
+  try {
+    if (!PKC || typeof PKC.getClientCapabilities !== 'function') return false;
+    const caps = await PKC.getClientCapabilities();
+    return !!caps && caps['extension:prf'] === true;
+  } catch { return false; }
+}
+
 // Keys into the catalogs: t('install.<platform>.<n>').
 export const STEPS = {
   ios: ['install.ios.1', 'install.ios.2', 'install.ios.3'],

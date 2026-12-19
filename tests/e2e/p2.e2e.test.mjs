@@ -423,7 +423,7 @@ test('P2-12: a schema 4 blob with a plaintext key is sealed on start and the pla
   const blob = await page.evaluate(() => localStorage.getItem('updraft.settings.v2'));
   assert.equal(blob.includes(KEY), false);
   const s = JSON.parse(blob);
-  assert.equal(s.schema, 5);
+  assert.equal(s.schema, 6);
   assert.equal(s.speechLang, 'fr-FR');
   assert.equal('language' in s, false);
   await page.click('#settings-btn');
@@ -498,18 +498,18 @@ test('the Settings footer shows the version and the build digest the page is run
   await page.click('#settings-btn');
   await page.waitForFunction(() => /build [0-9a-f]{12}/.test(document.getElementById('s-version').textContent));
   const t = await text(page, '#s-version');
-  assert.match(t, /^Updraft 1\.4\.0 · build [0-9a-f]{12}$/);
+  assert.match(t, /^Updraft 1\.5\.0 · build [0-9a-f]{12}$/);
   const sw = await (await fetch(`${srv.url}sw.js`)).text();
   assert.ok(sw.includes(`SHELL_DIGEST = "${/build ([0-9a-f]{12})/.exec(t)[1]}"`));
   await context.close();
 });
 
-test('a schema 4 blob (P1) starts, migrates to 5 and keeps its settings', async () => {
+test('a schema 4 blob (P1) starts, migrates to 6 and keeps its settings', async () => {
   const old = { ...settingsBlob({ mode: 'guide', pace: 'slow' }), schema: 4, language: 'es-MX' };
   delete old.uiLocale; delete old.speechLang; delete old.theme; delete old.micMode; delete old.speechRate; delete old.magnifier; delete old.keysEnc;
   const { page, context, errors } = await open(browser, srv.url, { settings: old });
   const s = await readSettings(page);
-  assert.equal(s.schema, 5);
+  assert.equal(s.schema, 6);
   assert.equal(s.mode, 'guide');
   assert.equal(s.pace, 'slow');
   assert.equal(s.speechLang, 'es-MX', 'the old language setting became the speech language');

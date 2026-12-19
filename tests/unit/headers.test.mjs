@@ -38,7 +38,7 @@ test('every header is in _headers and in a dev-server response; HSTS has no prel
 });
 
 test('Permissions-Policy: camera and microphone for self, geolocation off', () => {
-  for (const frag of ['camera=(self)', 'microphone=(self)', 'geolocation=()', 'clipboard-read=(self)', 'fullscreen=(self)', 'display-capture=()', 'usb=()']) {
+  for (const frag of ['camera=(self)', 'microphone=(self)', 'geolocation=()', 'clipboard-read=(self)', 'fullscreen=(self)', 'display-capture=(self)', 'publickey-credentials-create=(self)', 'publickey-credentials-get=(self)', 'usb=()']) {
     assert.ok(PERMISSIONS_POLICY.split(', ').includes(frag), frag);
   }
 });

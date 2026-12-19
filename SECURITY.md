@@ -25,9 +25,9 @@ Please include: what you found, the steps or a proof of concept, the browser and
 - Social engineering.
 - The practice phone being "fake": it is a simulation by design.
 
-## Rewards
+## Bug bounty
 
-There is no bounty at present.
+None yet. A bounty will be considered after the first external penetration test's findings are fixed (`docs/PENTEST-SCOPE.md` is the brief for that test). Reports are still welcome in the meantime and are credited, if you want to be named, in the release notes.
 
 ## Safe harbour
 

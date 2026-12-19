@@ -170,6 +170,7 @@ export class PracticePhone {
     else if (k === 'notes.editor') s.noteDraft = t.value;
     else if (k === 'weather.city') s.cityDraft = t.value;
     else if (k === 'password') s.passwordDraft = t.value;
+    this.onChange(this, { action: 'input', arg: k });
   }
 
   _toast(text) {
@@ -270,7 +271,7 @@ export class PracticePhone {
       case 'focus': el.focus(); break;
       default: break;
     }
-    this.onChange(this);
+    this.onChange(this, { action: verb, arg: arg2 });
   }
 
   // ---------- rendering ----------
