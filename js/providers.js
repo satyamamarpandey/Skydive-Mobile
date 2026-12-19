@@ -18,11 +18,28 @@ export function egress(provider, baseUrl) {
   const p = PROVIDERS[provider];
   if (!p || provider === 'demo') return 'Nothing leaves this device: the demo model runs here.';
   const host = safeHost(baseUrl || p.base);
-  return `Your request, the practice screen's element table and any screenshot you share go to ${host}. Your key is kept in this browser only and sent only to ${host}.`;
+  return `Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to ${host}. Your key is kept in this browser only and sent only to ${host}.`;
 }
 
-function safeHost(url) {
-  try { return new URL(url).host; } catch { return url; }
+export function safeHost(url) {
+  try { return new URL(url).host; } catch { return String(url); }
+}
+
+/** The host a provider request would go to (what consent is bound to). */
+export function providerHost(provider, baseUrl) {
+  const p = PROVIDERS[provider];
+  return safeHost(baseUrl || p?.base || '');
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** Throws unless the URL is https, or http to this device. */
+export function assertBaseUrl(base) {
+  let u;
+  try { u = new URL(base); } catch { u = null; }
+  if (!u || !(u.protocol === 'https:' || (u.protocol === 'http:' && LOOPBACK.has(u.hostname)))) {
+    throw new Error('Use an https:// address. Plain http:// is only allowed for a server on this device.');
+  }
 }
 
 /** Parses a server-sent-events body into `data:` payloads. */
@@ -74,6 +91,7 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
   if (p.needsKey && !cfg.key) throw new Error(`${p.label} needs an API key. Add one in Settings, or pick Demo.`);
   const model = cfg.model || p.defaultModel;
   const base = (cfg.baseUrl || p.base).replace(/\/+$/, '');
+  assertBaseUrl(base);
   const maxTokens = req.maxTokens || 800;
 
   if (cfg.provider === 'anthropic') {

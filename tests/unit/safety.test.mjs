@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gate, isRisky, describe } from '../../js/safety.js';
 import { parseLine } from '../../js/commands.js';
+import { allowAll } from '../../js/permissions.js';
+
+const C = (o = {}) => ({ policy: allowAll(), app: 'messages', ...o });
 
 const els = [
   { id: 1, role: 'button', name: 'Send', x: 0, y: 0, w: 10, h: 10 },
@@ -25,30 +28,30 @@ test('risk words: sending, deleting, paying, credentials; no false prefixes', ()
 });
 
 test('drive mode: safe taps run, risky ones ask', () => {
-  assert.equal(gate(P('tap #2'), { mode: 'drive' }).action, 'run');
-  assert.equal(gate(P('tap #1'), { mode: 'drive' }).action, 'confirm');
-  assert.equal(gate(P('press #7'), { mode: 'drive' }).action, 'confirm');
-  assert.equal(gate(P('tap #8'), { mode: 'drive' }).action, 'run');
+  assert.equal(gate(P('tap #2'), C({ mode: 'drive' })).action, 'run');
+  assert.equal(gate(P('tap #1'), C({ mode: 'drive' })).action, 'confirm');
+  assert.equal(gate(P('press #7'), C({ mode: 'drive' })).action, 'confirm');
+  assert.equal(gate(P('tap #8'), C({ mode: 'drive' })).action, 'run');
 });
 
 test('a dialog that deletes: OK asks, Cancel backs out', () => {
-  assert.equal(gate(P('tap #4'), { mode: 'drive' }).action, 'confirm');
-  assert.equal(gate(P('tap #3'), { mode: 'drive' }).action, 'run');
+  assert.equal(gate(P('tap #4'), C({ mode: 'drive' })).action, 'confirm');
+  assert.equal(gate(P('tap #3'), C({ mode: 'drive' })).action, 'run');
 });
 
 test('typing: a line break or a password asks; Enter in a sending field asks', () => {
-  assert.equal(gate(P('type #5 "hi"'), { mode: 'drive' }).action, 'run');
-  assert.equal(gate(P('type #5 "hi\\n"'), { mode: 'drive' }).action, 'confirm');
-  assert.equal(gate(P('type #6 "hunter2"'), { mode: 'drive' }).action, 'confirm');
-  assert.equal(gate(P('press enter'), { mode: 'drive', focused: els[4] }).action, 'confirm');
-  assert.equal(gate(P('press enter'), { mode: 'drive', focused: { role: 'textfield', name: 'Search people' } }).action, 'run');
+  assert.equal(gate(P('type #5 "hi"'), C({ mode: 'drive' })).action, 'run');
+  assert.equal(gate(P('type #5 "hi\\n"'), C({ mode: 'drive' })).action, 'confirm');
+  assert.equal(gate(P('type #6 "hunter2"'), C({ mode: 'drive' })).action, 'confirm');
+  assert.equal(gate(P('press enter'), C({ mode: 'drive', focused: els[4] })).action, 'confirm');
+  assert.equal(gate(P('press enter'), C({ mode: 'drive', focused: { role: 'textfield', name: 'Search people' } })).action, 'run');
 });
 
 test('coordinate taps are resolved to the element under them', () => {
   const c = parseLine('tap 5 5');
-  assert.equal(gate(c, { mode: 'drive', elementAt: () => els[0] }).action, 'confirm');
-  assert.equal(gate(c, { mode: 'drive', elementAt: () => els[1] }).action, 'run');
-  assert.equal(gate(c, { mode: 'drive', elementAt: () => null }).action, 'run');
+  assert.equal(gate(c, C({ mode: 'drive', elementAt: () => els[0] })).action, 'confirm');
+  assert.equal(gate(c, C({ mode: 'drive', elementAt: () => els[1] })).action, 'run');
+  assert.equal(gate(c, C({ mode: 'drive', elementAt: () => null })).action, 'run');
 });
 
 test('guide mode refuses every acting verb and lets show verbs through', () => {
@@ -61,14 +64,14 @@ test('guide mode refuses every acting verb and lets show verbs through', () => {
 });
 
 test('dry-run simulates acting verbs and still says what would ask', () => {
-  const g = gate(P('tap #1'), { mode: 'dry-run' });
+  const g = gate(P('tap #1'), C({ mode: 'dry-run' }));
   assert.equal(g.action, 'simulate');
   assert.match(g.reason, /would ask first/);
-  assert.equal(gate(P('say "x"'), { mode: 'dry-run' }).action, 'run');
+  assert.equal(gate(P('say "x"'), C({ mode: 'dry-run' })).action, 'run');
 });
 
 test('malformed lines are refused', () => {
-  assert.equal(gate(P('tap #99'), { mode: 'drive' }).action, 'refuse');
+  assert.equal(gate(P('tap #99'), C({ mode: 'drive' })).action, 'refuse');
   assert.equal(gate(null).action, 'refuse');
 });
 

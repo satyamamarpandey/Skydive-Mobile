@@ -1,0 +1,9 @@
+# For hosts that read this file (Netlify, Cloudflare Pages). Ignored elsewhere.
+# The <meta> policy in index.html cannot set frame-ancestors; these headers can.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()
+/sw.js
+  Cache-Control: no-cache

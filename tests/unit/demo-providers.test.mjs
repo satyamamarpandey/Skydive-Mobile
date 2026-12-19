@@ -144,3 +144,16 @@ test('egress names the one host that gets data', () => {
   assert.match(egress('anthropic'), /api\.anthropic\.com/);
   assert.match(egress('ollama', 'http://192.168.1.5:11434/v1'), /192\.168\.1\.5:11434/);
 });
+
+test('providers: only https, or http to this device, before any request', async () => {
+  let called = 0;
+  const f = async () => { called++; return new Response('', { status: 200 }); };
+  const bad = ['http://example.com/v1', 'ftp://x.test/v1', 'not a url', 'http://192.168.1.5:11434/v1', 'javascript:alert(1)'];
+  for (const baseUrl of bad) {
+    await assert.rejects(collect(stream({ provider: 'custom', baseUrl }, req, f)), /Use an https:\/\/ address/, baseUrl);
+  }
+  assert.equal(called, 0);
+  for (const baseUrl of ['http://localhost:11434/v1', 'https://x.test/v1', 'http://127.0.0.1:1234/v1']) {
+    await collect(stream({ provider: 'custom', baseUrl }, { ...req, image: null }, fakeFetch(['[DONE]']))).catch((e) => assert.fail(`${baseUrl}: ${e.message}`));
+  }
+});

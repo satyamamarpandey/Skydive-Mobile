@@ -40,7 +40,7 @@ function inApp(screen, name) {
 }
 
 /** One turn of the demo planner. Returns the reply text (command lines). */
-export function demoPlan({ task, screen, turn = 0, mode = 'drive' }) {
+export function demoPlan({ task, screen, turn = 0, mode = 'drive', results = [] }) {
   if (screen.kind === 'photo') return photoGuide(task, screen);
   const els = screen.elements || [];
   const it = intent(task);
@@ -58,6 +58,7 @@ export function demoPlan({ task, screen, turn = 0, mode = 'drive' }) {
 
   if (mode === 'guide') return guide(it, screen, els, task);
 
+  if (screen.blocked) return 'press home\n';
   if (turn > 6) return 'say "I could not finish this in the demo."\ndone "stopped after 6 turns"\n';
 
   switch (it.kind) {
@@ -90,10 +91,12 @@ export function demoPlan({ task, screen, turn = 0, mode = 'drive' }) {
     }
     case 'message': {
       if (!openApp('Messages')) break;
-      const composer = byName(els, 'textfield', 'Message');
+      // With "read" off the composer is listed as a hidden textfield.
+      const composer = byName(els, 'textfield', 'Message') || find(els, (e) => e.role === 'textfield' && e.hidden);
       const header = find(els, (e) => e.role === 'heading');
       if (composer && header && header.name.toLowerCase().startsWith(it.who.toLowerCase())) {
-        const mine = find(els, (e) => e.role === 'text' && e.name === `You: ${it.text}`);
+        // The thread may be unreadable, so trust what the last turn reported too.
+        const mine = find(els, (e) => e.role === 'text' && e.name === `You: ${it.text}`) || results.some((r) => /: ok\b.*"Send"/.test(r));
         if (mine) { L(`done ${quote(`sent "${it.text}" to ${header.name}`)}`); break; }
         L(`type #${composer.id} ${quote(it.text)}`);
         L(`box #${byName(els, 'button', 'Send').id} "send"`);
@@ -109,7 +112,7 @@ export function demoPlan({ task, screen, turn = 0, mode = 'drive' }) {
     }
     case 'note': {
       if (!openApp('Notes')) break;
-      const editor = byName(els, 'textfield', 'Note');
+      const editor = byName(els, 'textfield', 'Note') || find(els, (e) => e.role === 'textfield' && e.hidden);
       if (editor) {
         L(`type #${editor.id} ${quote(it.text)}`);
         L(`tap #${byName(els, 'button', 'Save').id}`);
@@ -154,10 +157,17 @@ export function demoPlan({ task, screen, turn = 0, mode = 'drive' }) {
       }
       const STOP = new Set(['cart', 'and', 'pay', 'the', 'my', 'some', 'for', 'then', 'checkout', 'add', 'buy', 'order']);
       const words = it.item.toLowerCase().split(/\W+/).filter((w) => w.length > 2 && !STOP.has(w));
+      const cartBtn = byPrefix(els, 'button', 'Cart');
+      const inCart = cartBtn ? Number(/\((\d+)\)/.exec(cartBtn.name)?.[1] || 0) : 0;
+      const wantsPay = /\b(pay|buy|purchase|order|checkout)\b/i.test(task);
+      if (inCart > 0) {
+        if (!wantsPay) { L(`done ${quote(`added to the cart (${inCart})`)}`); break; }
+        L(`tap #${cartBtn.id}`);
+        break;
+      }
       const add = find(els, (e) => e.role === 'button' && /^add /i.test(e.name) && words.some((w) => e.name.toLowerCase().includes(w)));
       if (!add) { L(`say ${quote(`The shop has no ${it.item}.`)}`); L('done "item not found"'); break; }
       L(`tap #${add.id}`);
-      L(`tap #${byPrefix(els, 'button', 'Cart').id}`);
       break;
     }
     case 'scroll': {

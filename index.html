@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Updraft</title>
   <meta name="description" content="Updraft: a voice and screen agent for your phone. Talk, it taps. Installs from the browser on Android, iPhone, iPad and desktop, with no app store.">
@@ -24,6 +26,7 @@
       <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Updraft</span></div>
       <div class="top-actions">
         <button class="pill-btn" id="install-btn" type="button" aria-label="Install the app">⤓ Install</button>
+        <button class="pill-btn" id="apps-btn" type="button" aria-label="Apps and permissions">🛡 Apps <span class="badge" id="apps-badge">0</span></button>
         <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">⚙︎</button>
       </div>
     </header>
@@ -44,6 +47,11 @@
       </div>
 
       <div class="surface" id="surface-photo" hidden>
+        <div class="photo-bar" id="photo-bar">
+          <label for="photo-app">Which app is this from?</label>
+          <select id="photo-app"></select>
+          <button class="link-btn" id="photo-add-app" type="button">Add an app</button>
+        </div>
         <div class="photo-empty" id="photo-empty">
           <p><b>Ask about any screen.</b> Share a screenshot of any app, or take a photo of a screen, and ask how to do something. Updraft explains it, points and draws on it. It never taps your real apps.</p>
           <div class="photo-pick">
@@ -66,11 +74,16 @@
         <div id="answer-body"></div>
       </article>
 
-      <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirm-text">
-        <div class="confirm-text"><b id="confirm-text"></b><small id="confirm-reason"></small></div>
+      <div class="blocked" id="blocked" hidden role="alert">
+        <div><b>Blocked.</b> <span id="blocked-text"></span></div>
+        <button type="button" class="pill-btn" id="blocked-open">Open Apps &amp; permissions</button>
+      </div>
+
+      <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirm-text" aria-describedby="confirm-preview confirm-reason">
+        <div class="confirm-text"><b id="confirm-text"></b><span class="confirm-preview" id="confirm-preview"></span><small id="confirm-reason"></small></div>
         <div class="confirm-actions">
           <button type="button" class="pill-btn" id="confirm-no">Cancel</button>
-          <button type="button" class="pill-btn primary" id="confirm-yes">Allow <span id="confirm-count"></span></button>
+          <button type="button" class="pill-btn primary" id="confirm-yes">Allow once <span id="confirm-count"></span></button>
         </div>
       </div>
 
@@ -111,6 +124,7 @@
       </label>
       <p class="hint" id="s-egress"></p>
       <div class="row">
+        <button type="button" class="pill-btn" id="s-apps">Apps &amp; permissions…</button>
         <button type="button" class="pill-btn" id="s-forget">Forget keys</button>
         <button type="button" class="pill-btn" id="s-reset">Reset practice phone</button>
       </div>
@@ -140,10 +154,33 @@
         <li><b>Drive</b> taps and types on the practice phone.</li>
         <li><b>Guide</b> explains, points and draws. Never taps.</li>
       </ul>
-      <p class="hint">Before sending, deleting, paying or signing in, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
+      <p class="hint">Updraft starts with no permissions. You choose next. Before sending, deleting, paying or calling, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
       <div class="row end">
         <button class="pill-btn" value="later">Later</button>
         <button class="pill-btn primary" value="demo" id="welcome-demo">See it work first</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="apps" class="sheet apps-sheet" aria-labelledby="apps-title">
+    <div class="apps-head">
+      <h2 id="apps-title" tabindex="-1">Apps &amp; permissions</h2>
+      <div class="apps-head-actions">
+        <button type="button" class="pill-btn danger" id="apps-stop" hidden>Stop</button>
+        <button type="button" class="pill-btn primary" id="apps-done">Done</button>
+      </div>
+    </div>
+    <div class="sr-only" id="apps-live" aria-live="polite"></div>
+    <div id="apps-body"></div>
+  </dialog>
+
+  <dialog id="voice-notice" class="sheet">
+    <form method="dialog">
+      <h2>About voice input</h2>
+      <p>Your browser turns speech into text and may send the audio to its speech service (for example Google or Apple). Updraft does not receive the audio.</p>
+      <div class="row end">
+        <button class="pill-btn" value="no">Not now</button>
+        <button class="pill-btn primary" value="yes">Got it, listen</button>
       </div>
     </form>
   </dialog>

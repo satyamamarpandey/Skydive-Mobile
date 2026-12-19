@@ -6,8 +6,9 @@ export function speechSupported() {
 }
 
 export class Voice {
-  constructor({ lang = '', onPartial = () => {}, onFinal = () => {}, onState = () => {}, onError = () => {} } = {}) {
+  constructor({ lang = '', allowed = () => true, onPartial = () => {}, onFinal = () => {}, onState = () => {}, onError = () => {} } = {}) {
     this.lang = lang;
+    this.allowed = allowed; // the device microphone permission
     this.onPartial = onPartial;
     this.onFinal = onFinal;
     this.onState = onState;
@@ -21,7 +22,7 @@ export class Voice {
   }
 
   start() {
-    if (!this.supported || this.rec) return false;
+    if (!this.supported || this.rec || !this.allowed()) return false;
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
     const rec = new R();
     rec.interimResults = true;

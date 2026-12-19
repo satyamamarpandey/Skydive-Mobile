@@ -21,6 +21,7 @@
   ],
   "screenshots": [
     { "src": "icons/screenshot-mobile.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Updraft searching the directory on the practice phone" },
+    { "src": "icons/screenshot-apps.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Apps and permissions: every app is off until you turn it on, with a drop-down of permissions per app" },
     { "src": "icons/screenshot-wide.png", "sizes": "1600x1000", "type": "image/png", "form_factor": "wide", "label": "Updraft on a desktop browser" }
   ],
   "shortcuts": [
