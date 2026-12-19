@@ -67,7 +67,62 @@ export async function* readSSE(body) {
   if (tail) yield tail;
 }
 
-async function failure(res, host) {
+const SECRET_PATTERNS = [
+  /sk-ant-[\w-]{8,}/g,
+  /sk-or-[\w-]{8,}/g,
+  /sk-[\w-]{16,}/g,
+  /AIza[\w-]{20,}/g,
+  /Bearer\s+[\w.~+/-]{12,}/gi,
+  /(?:api[_-]?key|x-api-key|authorization)["'=:\s]+[\w.~+/-]{12,}/gi,
+];
+
+/** Removes the key (when long enough) and anything shaped like a credential from text. Keys must never reach a message (I13). */
+export function redact(text, key) {
+  let out = String(text ?? '');
+  if (typeof key === 'string' && key.length >= 8) out = out.split(key).join('[redacted]');
+  for (const re of SECRET_PATTERNS) out = out.replace(re, '[redacted]');
+  return out;
+}
+
+/**
+ * Extra request-body fields that make a model answer sooner, decided by model id.
+ * A value of `undefined` means "omit this field". One level of nesting is merged.
+ */
+export function speedHints(provider, model) {
+  const m = String(model || '');
+  if (provider === 'anthropic') return /haiku/.test(m) ? { thinking: { type: 'disabled' } } : { output_config: { effort: 'low' } };
+  if (provider === 'gemini') return /^gemini-2\.5-flash/.test(m) ? { generationConfig: { thinkingConfig: { thinkingBudget: 0 } } } : {};
+  if (provider === 'openai') {
+    if (/^gpt-5/.test(m)) return { reasoning_effort: 'minimal', temperature: undefined };
+    if (/^o\d/.test(m)) return { reasoning_effort: 'low', temperature: undefined };
+  }
+  return {};
+}
+
+// provider:model pairs whose speed hints a server rejected (HTTP 400) this session.
+const hintRejected = new Set();
+export function _resetHintMemory() { hintRejected.clear(); }
+
+function withHints(body, hints) {
+  const out = { ...body };
+  for (const [k, v] of Object.entries(hints || {})) {
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? { ...out[k], ...v } : v;
+  }
+  return out;
+}
+
+/** POSTs the body with speed hints; one retry without them when the server answers 400. */
+async function post(fetchImpl, url, init, body, hintKey, hints) {
+  const use = hints && Object.keys(hints).length && !hintRejected.has(hintKey) ? hints : null;
+  let res = await fetchImpl(url, { ...init, body: JSON.stringify(withHints(body, use)) });
+  if (use && res.status === 400) {
+    hintRejected.add(hintKey);
+    res = await fetchImpl(url, { ...init, body: JSON.stringify(body) });
+  }
+  return res;
+}
+
+async function failure(res, host, key) {
   let detail = '';
   try {
     const j = await res.json();
@@ -76,7 +131,7 @@ async function failure(res, host) {
     try { detail = (await res.text()).slice(0, 200); } catch { /* ignore */ }
   }
   const hint = res.status === 401 || res.status === 403 ? ' Check the key in Settings.' : res.status === 429 ? ' Rate limited; try again shortly.' : '';
-  return new Error(`${host} answered ${res.status}${detail ? `: ${detail}` : ''}.${hint}`);
+  return new Error(redact(`${host} answered ${res.status}${detail ? `: ${detail}` : ''}.${hint}`, key));
 }
 
 /**
@@ -86,6 +141,15 @@ async function failure(res, host) {
  * The image, when given, is attached to the last user message.
  */
 export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
+  try {
+    yield* streamInner(cfg, req, fetchImpl);
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    throw new Error(redact(e?.message || String(e), cfg?.key));
+  }
+}
+
+async function* streamInner(cfg, req, fetchImpl) {
   const p = PROVIDERS[cfg.provider];
   if (!p) throw new Error(`Unknown provider ${cfg.provider}`);
   if (p.needsKey && !cfg.key) throw new Error(`${p.label} needs an API key. Add one in Settings, or pick Demo.`);
@@ -102,7 +166,7 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
       }
       return m;
     });
-    const res = await fetchImpl(`${base}/messages`, {
+    const res = await post(fetchImpl, `${base}/messages`, {
       method: 'POST',
       signal: req.signal,
       headers: {
@@ -111,14 +175,13 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system: req.system, messages, stream: true }),
-    });
-    if (!res.ok) throw await failure(res, safeHost(base));
+    }, { model, max_tokens: maxTokens, system: req.system, messages, stream: true }, `anthropic:${model}`, speedHints('anthropic', model));
+    if (!res.ok) throw await failure(res, safeHost(base), cfg.key);
     for await (const data of readSSE(res.body)) {
       let j;
       try { j = JSON.parse(data); } catch { continue; }
       if (j.type === 'content_block_delta' && j.delta?.text) yield j.delta.text;
-      if (j.type === 'error') throw new Error(j.error?.message || 'Anthropic stream error');
+      if (j.type === 'error') throw new Error(redact(j.error?.message || 'Anthropic stream error', cfg.key));
     }
     return;
   }
@@ -133,17 +196,16 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
       return { role: m.role === 'assistant' ? 'model' : 'user', parts };
     });
     const url = `${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
-    const res = await fetchImpl(url, {
+    const res = await post(fetchImpl, url, {
       method: 'POST',
       signal: req.signal,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: req.system }] },
-        contents,
-        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
-      }),
-    });
-    if (!res.ok) throw await failure(res, safeHost(base));
+    }, {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents,
+      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
+    }, `gemini:${model}`, speedHints('gemini', model));
+    if (!res.ok) throw await failure(res, safeHost(base), cfg.key);
     for await (const data of readSSE(res.body)) {
       let j;
       try { j = JSON.parse(data); } catch { continue; }
@@ -168,13 +230,13 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
   const body = { model, messages, stream: true, temperature: 0.2 };
   if (cfg.provider === 'openai') body.max_completion_tokens = maxTokens;
   else body.max_tokens = maxTokens;
-  const res = await fetchImpl(`${base}/chat/completions`, { method: 'POST', signal: req.signal, headers, body: JSON.stringify(body) });
-  if (!res.ok) throw await failure(res, safeHost(base));
+  const res = await post(fetchImpl, `${base}/chat/completions`, { method: 'POST', signal: req.signal, headers }, body, `${cfg.provider}:${model}`, speedHints(cfg.provider, model));
+  if (!res.ok) throw await failure(res, safeHost(base), cfg.key);
   for await (const data of readSSE(res.body)) {
     if (data === '[DONE]') break;
     let j;
     try { j = JSON.parse(data); } catch { continue; }
-    if (j.error) throw new Error(j.error.message || 'stream error');
+    if (j.error) throw new Error(redact(j.error.message || 'stream error', cfg.key));
     const t = j.choices?.[0]?.delta?.content;
     if (t) yield t;
   }

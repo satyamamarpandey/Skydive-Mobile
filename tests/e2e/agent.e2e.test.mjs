@@ -162,6 +162,7 @@ test('consent is bound to the host: a new server URL asks again, and Esc sends n
 test('settings: a key typed for one provider survives switching providers (B3)', async () => {
   const { page, context } = await open(browser, srv.url);
   await page.click('#settings-btn');
+  await page.check('#s-remember');
   await page.selectOption('#s-provider', 'openai');
   await page.fill('#s-key', 'sk-aaa');
   await page.selectOption('#s-provider', 'anthropic');

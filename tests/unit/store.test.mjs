@@ -65,3 +65,102 @@ test('a corrupt or unknown provider / models / baseUrls is sanitised on load', (
   assert.equal(load(memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 2, provider: 'constructor' }) })).provider, 'demo');
   assert.equal(load(memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 2, provider: 'openai' }) })).provider, 'openai');
 });
+
+import { migrate2to3 } from '../../js/store.js';
+
+const raw = (st) => JSON.parse(st.m.get('updraft.settings.v2'));
+
+test('schema 3: with the switch off no key reaches disk; with it on the key round-trips', () => {
+  const st = memoryStorage();
+  const s = load(st);
+  assert.equal(SCHEMA, 3);
+  assert.equal(s.rememberKeys, false);
+  s.keys.openai = 'sk-secret-key-value';
+  save(s, st);
+  assert.deepEqual(raw(st).keys, {});
+  assert.equal(s.keys.openai, 'sk-secret-key-value', 'the in-memory copy is untouched');
+  s.rememberKeys = true;
+  save(s, st);
+  assert.equal(raw(st).keys.openai, 'sk-secret-key-value');
+  assert.equal(load(st).keys.openai, 'sk-secret-key-value');
+});
+
+test('a risky origin never writes keys, and load() drops rememberKeys but keeps keys in memory', () => {
+  const st = memoryStorage();
+  const s = load(st);
+  s.keys.openai = 'sk-secret-key-value';
+  s.rememberKeys = true;
+  save(s, st, { risky: true });
+  assert.deepEqual(raw(st).keys, {});
+  st.setItem('updraft.settings.v2', JSON.stringify({ schema: 3, rememberKeys: true, keys: { openai: 'sk-secret-key-value' } }));
+  const l = load(st, { risky: true });
+  assert.equal(l.rememberKeys, false);
+  assert.equal(l.keys.openai, 'sk-secret-key-value');
+  save(l, st, { risky: true });
+  assert.deepEqual(raw(st).keys, {});
+});
+
+test('migrate2to3: keys present means remember on and a notice; none means off', () => {
+  const a = migrate2to3({ schema: 2, keys: { openai: 'k' } });
+  assert.equal(a.schema, 3);
+  assert.equal(a.rememberKeys, true);
+  assert.deepEqual(a.notices, ['keys-remembered']);
+  const b = migrate2to3({ schema: 2, keys: {} });
+  assert.equal(b.rememberKeys, false);
+  assert.deepEqual(b.notices, []);
+  assert.equal(migrate2to3({ schema: 2 }).rememberKeys, false);
+  for (const hostile of [{ schema: 2, keys: 5 }, { schema: 2, keys: [1], notices: 'x' }, { schema: 2, keys: { a: 1 } }, null, 7]) {
+    assert.doesNotThrow(() => migrate2to3(hostile));
+  }
+  assert.equal(migrate2to3({ schema: 2, keys: { a: 1 } }).rememberKeys, false, 'non-string keys do not count');
+});
+
+test('migrate2to3 is idempotent', () => {
+  for (const blob of [{ schema: 2, keys: { openai: 'k' } }, { schema: 2 }, {}]) {
+    const once = migrate2to3(blob);
+    assert.deepEqual(migrate2to3(once), once);
+  }
+});
+
+test('a schema-2 blob loads, keeps its key, and is told once; unknown notices are dropped', () => {
+  const st = memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 2, provider: 'openai', keys: { openai: 'sk-old' } }) });
+  const s = load(st);
+  assert.equal(s.schema, 3);
+  assert.equal(s.keys.openai, 'sk-old');
+  assert.equal(s.rememberKeys, true);
+  assert.deepEqual(s.notices, ['keys-remembered']);
+  const t = load(memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 3, notices: ['keys-remembered', 'nope', 5, 'keys-remembered'] }) }));
+  assert.deepEqual(t.notices, ['keys-remembered']);
+  assert.equal(load(memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 3, rememberKeys: 'yes' }) })).rememberKeys, false);
+});
+
+test('schema 99 is left alone; forgetKeys also turns remember off', async () => {
+  const newer = JSON.stringify({ schema: 99, keys: { openai: 'k' } });
+  const st = memoryStorage({ 'updraft.settings.v2': newer });
+  const s = load(st);
+  save({ ...s, rememberKeys: true }, st);
+  assert.equal(st.m.get('updraft.settings.v2'), newer);
+  const { forgetKeys } = await import('../../js/store.js');
+  const f = forgetKeys({ keys: { a: 'b' }, consented: { a: 'h' }, rememberKeys: true });
+  assert.equal(f.rememberKeys, false);
+  assert.deepEqual(f.keys, {});
+});
+
+test('adoptRemember: another tab turning "remember" off (or clearing storage) stops this tab writing keys back (I13)', async () => {
+  const { adoptRemember, save: saveS, SCHEMA: S } = await import('../../js/store.js');
+  const mem = () => ({ schema: S, rememberKeys: true, keys: { custom: 'sk-test-key-abcdef123456' } });
+  const disk = new Map();
+  const storage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v), removeItem: (k) => disk.delete(k) };
+
+  const a = adoptRemember(mem(), JSON.stringify({ schema: S, rememberKeys: false, keys: {} }));
+  assert.equal(a.rememberKeys, false);
+  saveS(a, storage);
+  assert.deepEqual(JSON.parse(disk.get('updraft.settings.v2')).keys, {});
+
+  assert.equal(adoptRemember(mem(), null).rememberKeys, false, 'storage cleared');
+  assert.equal(adoptRemember(mem(), 'not json').rememberKeys, false, 'corrupt');
+  assert.equal(adoptRemember(mem(), JSON.stringify({ schema: S, rememberKeys: true, keys: {} })).rememberKeys, true, 'still on elsewhere');
+  const off = { schema: S, rememberKeys: false, keys: {} };
+  assert.equal(adoptRemember(off, JSON.stringify({ schema: S, rememberKeys: true, keys: { custom: 'x' } })).rememberKeys, false, 'never turns it on');
+  assert.deepEqual(off.keys, {}, 'never takes keys from the other tab');
+});

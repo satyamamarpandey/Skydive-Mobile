@@ -27,7 +27,7 @@ test('static server: traversal and non-app files are refused; app files are serv
   const { port, address } = server.address();
   try {
     assert.equal(address, '127.0.0.1');
-    for (const bad of ['/js/..%2f.git/HEAD', `/..%2f${dir}/package.json`, '/.git/HEAD', '/tests/unit/safety.test.mjs', '/package.json', '/.gitignore', '/docs/ARCHITECTURE.md', '/js/%2e%2e/package.json', '/%2e%2e/%2e%2e/etc/passwd', '/js/..%5c..%5cpackage.json', '/js/x%00.js']) {
+    for (const bad of ['/js/..%2f.git/HEAD', `/..%2f${dir}/package.json`, '/.git/HEAD', '/tests/unit/safety.test.mjs', '/package.json', '/.gitignore', '/docs/ARCHITECTURE.md', '/js/%2e%2e/package.json', '/%2e%2e/%2e%2e/etc/passwd', '/js/..%5c..%5cpackage.json', '/js/x%00.js', '/.git/HEAD', '/.github/workflows/ci.yml', '/netlify.toml', '/scripts/build.mjs', '/.well-known/other.txt']) {
       const r = await raw(port, bad);
       assert.ok(r.status === 403 || r.status === 404 || r.status === 400, `${bad} -> ${r.status}`);
       assert.doesNotMatch(r.body, /"name": "updraft"|ref: refs/);
@@ -38,8 +38,35 @@ test('static server: traversal and non-app files are refused; app files are serv
       assert.match(r.head, /content-security-policy: .*frame-ancestors 'none'/i);
       assert.match(r.head, /x-content-type-options: nosniff/i);
       assert.match(r.head, /referrer-policy: no-referrer/i);
-      assert.match(r.head, /permissions-policy: microphone=\(self\)/i);
+      assert.match(r.head, /permissions-policy: .*microphone=\(self\)/i);
     }
+  } finally {
+    server.close();
+  }
+});
+
+test('/.well-known/security.txt is served as text/plain', async () => {
+  const server = createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const r = await raw(server.address().port, '/.well-known/security.txt');
+    assert.equal(r.status, 200);
+    assert.match(r.head, /content-type: text\/plain/i);
+    assert.match(r.body, /^Contact: /m);
+  } finally {
+    server.close();
+  }
+});
+
+test('createServer({root, overrides}): serves another root, and overrides map a URL path to a file', async () => {
+  const over = { '/sw.js': fileURLToPath(new URL('../../manifest.webmanifest', import.meta.url)) };
+  const server = createServer({ overrides: over });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const { port } = server.address();
+    assert.match((await raw(port, '/sw.js')).body, /"name"/);
+    delete over['/sw.js']; // mutable at runtime
+    assert.match((await raw(port, '/sw.js')).body, /VERSION/);
   } finally {
     server.close();
   }

@@ -13,51 +13,39 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
-// Only these are served: the app, and nothing else in the repository.
-const ALLOWED_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js']);
-const ALLOWED_DIRS = ['css', 'js', 'icons'];
+import { shipFiles } from './shiplist.mjs';
+import { SECURITY_HEADERS } from './headers.mjs';
 
-export const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
-  "connect-src 'self' https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; " +
-  "form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
-
-const SECURITY_HEADERS = {
-  'content-security-policy': CSP,
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'no-referrer',
-  'permissions-policy': 'microphone=(self), camera=(self), geolocation=(), payment=(), usb=()',
-  'cache-control': 'no-cache',
-};
+const HEADERS = Object.fromEntries(Object.entries(SECURITY_HEADERS).map(([k, v]) => [k.toLowerCase(), v]));
+export const CSP = SECURITY_HEADERS['Content-Security-Policy'];
 
 /** Maps a request path to a file under ROOT, or null if it must not be served. */
-export function resolvePath(rawPath) {
+export function resolvePath(rawPath, root = ROOT, overrides = {}) {
   let path;
   try { path = decodeURIComponent(rawPath); } catch { return null; }
   if (path.includes('\0') || path.includes('\\')) return null;
   if (path.endsWith('/')) path += 'index.html';
-  const file = normalize(join(ROOT, path));
-  const rel = relative(ROOT, file);
+  if (Object.hasOwn(overrides, path)) return overrides[path];
+  const file = normalize(join(root, path));
+  const rel = relative(root, file);
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
-  const parts = rel.split(sep);
-  if (parts.some((s) => s.startsWith('.'))) return null;
-  if (parts.length === 1 ? !ALLOWED_FILES.has(parts[0]) : !ALLOWED_DIRS.includes(parts[0])) return null;
+  if (!shipFiles(root).includes(rel.split(sep).join('/'))) return null;
   return file;
 }
 
-export function createServer() {
+export function createServer({ root = ROOT, overrides = {} } = {}) {
   return http.createServer(async (req, res) => {
     try {
-      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY_HEADERS).end(); return; }
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, HEADERS).end(); return; }
       const url = new URL(req.url, 'http://x');
-      const file = resolvePath(url.pathname);
-      if (!file) { res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
+      const file = resolvePath(url.pathname, root, overrides);
+      if (!file) { res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
       const st = await stat(file).catch(() => null);
-      if (!st || !st.isFile()) { res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
-      res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+      if (!st || !st.isFile()) { res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
+      res.writeHead(200, { ...HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
       res.end(req.method === 'HEAD' ? undefined : await readFile(file));
     } catch (e) {
-      res.writeHead(500, SECURITY_HEADERS).end(String(e));
+      res.writeHead(500, HEADERS).end(String(e));
     }
   });
 }

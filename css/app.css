@@ -66,7 +66,10 @@ a { color: var(--accent); }
   content: ''; position: absolute; width: calc(var(--phone-w, 300px) + 14px); height: calc(var(--phone-h, 600px) + 14px);
   border-radius: 34px; background: #05070f; box-shadow: 0 0 0 1px #2a355c, 0 30px 80px rgba(0, 0, 0, 0.5);
 }
-.phone-stack { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transform-origin: center; border-radius: 28px; overflow: hidden; }
+.phone-stack {
+  position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: 360px; height: 720px;
+  transform: translate(-50%, -50%) scale(var(--s, 1)); transform-origin: center; border-radius: 28px; overflow: hidden;
+}
 #phone { position: absolute; inset: 0; }
 #overlay-phone, #overlay-photo { position: absolute; inset: 0; pointer-events: none; }
 
@@ -172,7 +175,7 @@ a { color: var(--accent); }
 .mic.on { background: rgba(34, 211, 238, 0.25); border-color: var(--accent); box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.15); }
 .mic.unsupported { opacity: 0.5; }
 
-.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; min-height: 31px; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; }
 .chip:hover { color: var(--text); background: var(--panel); }
@@ -209,7 +212,7 @@ dialog .row.end { justify-content: flex-end; }
   .steps ol { max-height: 34dvh; }
 }
 @media (max-height: 640px) and (max-width: 899px) {
-  .chips { display: none; }
+  .chips { display: none; min-height: 0; }
 }
 
 /* =================== the practice phone =================== */
@@ -384,3 +387,18 @@ label.check input[type='checkbox'] { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- risky origin and update notice (P0) ---------- */
+.origin-warning {
+  flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: rgba(251, 191, 36, 0.14); border: 1px solid #fbbf24; border-radius: 12px; padding: 8px 12px; font-size: 13px; line-height: 1.4;
+}
+.origin-warning[hidden], .update-notice[hidden] { display: none; }
+.update-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: var(--panel-strong); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 12px; font-size: 13px;
+}
+.key-tips { margin: 6px 0; font-size: 13px; color: var(--muted); }
+.key-tips summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.key-tips ol { margin: 4px 0 4px 18px; padding: 0; line-height: 1.5; }
+dialog label.check input:disabled + * , dialog label.check.disabled { opacity: 0.6; }

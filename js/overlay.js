@@ -32,7 +32,7 @@ export class Overlay {
     this.companion.innerHTML = '<span class="c-ring"></span><span class="c-core"></span><span class="c-label"></span>';
     host.appendChild(this.companion);
     this.setSize(360, 720);
-    this.moveTo(300, 640, '');
+    this.moveTo(300, 640, '', 0);
   }
 
   setSize(w, h) {
@@ -64,7 +64,7 @@ export class Overlay {
     this.companion.classList.toggle('flip', px > this.w * 0.6);
     if (label != null) this.setLabel(label);
     this.pos = { x: px, y: py };
-    return new Promise((r) => setTimeout(r, ms));
+    return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
   }
 
   pulse() {

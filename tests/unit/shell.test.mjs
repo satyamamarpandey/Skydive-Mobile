@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 const root = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const read = (p) => readFile(root(p), 'utf8');
 
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'";
+import { cspFor } from '../../scripts/headers.mjs';
+
+const CSP = cspFor({ meta: true });
 
 test('index.html carries the exact CSP as the second head element, and no inline script or style', async () => {
   const html = await read('index.html');
@@ -46,7 +47,9 @@ test('one version everywhere, and the service worker caches every file', async (
   const app = await read('js/app.js');
   const swv = /const VERSION = '([^']+)'/.exec(sw)[1];
   const appv = /export const VERSION = '([^']+)'/.exec(app)[1];
-  assert.equal(pkg.version, '1.1.0');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  const changelog = await read('CHANGELOG.md');
+  assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(changelog)[1], pkg.version, 'CHANGELOG.md top entry must match the version');
   assert.equal(swv, pkg.version);
   assert.equal(appv, pkg.version);
   const shell = [...sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];')).matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]);

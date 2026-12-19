@@ -36,16 +36,27 @@ The local activity log (`localStorage`, newest 300 entries, never sent anywhere)
 npm start            # http://localhost:8080, bound to 127.0.0.1
 npm test             # unit tests (node:test)
 npm run test:e2e     # browser tests (Playwright, mobile emulation)
+npm run build        # dist/ for deployment
 ```
 
-The demo model needs no key. For a real model add a key in Settings (OpenAI, Anthropic, Gemini, OpenRouter, Ollama or any OpenAI-compatible server). The key stays in this browser and is sent only to the host you agreed to; changing the server URL asks again.
+The demo model needs no key. For a real model add a key in Settings (OpenAI, Anthropic, Gemini, OpenRouter, Ollama or any OpenAI-compatible server). By default the key is kept for this visit only; switch on "Remember this key on this device" in Settings to keep it in this browser. It is sent only to the host you agreed to; changing the server URL asks again.
 
 ## Deploy
 
-Serve the folder over HTTPS on **its own origin** (a dedicated domain or subdomain). `localStorage`, which holds API keys, is shared by every page on an origin, so do not host it under a shared origin such as `user.github.io/`. Send the headers in `_headers` (Content-Security-Policy with `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`); hosts that cannot send headers still get the policy from the `<meta>` tag and a script that refuses to run when framed.
+Serve the app over HTTPS on **its own origin** (a dedicated domain or subdomain). `localStorage` is shared by every page on an origin, so do not host it under a shared origin such as `user.github.io/`; Updraft warns when it detects one and then keeps API keys in memory only.
+
+```
+node scripts/build.mjs     # copy mode: writes dist/ (the app plus _headers), no dependency
+```
+
+- **Netlify:** `netlify.toml` already sets the build command, `dist` and Node 22.
+- **Cloudflare Pages:** build command `node scripts/build.mjs`, output directory `dist` (Pages has no config file for this).
+- Both hosts read `dist/_headers`, which is generated from `scripts/headers.mjs` (the same source the dev server and the `<meta>` policy use). There is no `_redirects` file: the app has no routes.
+- Turn off host features that rewrite HTML or JS (Cloudflare Rocket Loader, email obfuscation, auto-minify; Netlify asset optimisation, snippet injection). They break the CSP.
+- Security contact and policy: `SECURITY.md` and `.well-known/security.txt`. Owner tasks: `docs/OWNER-CHECKLIST.md`.
 
 ## Layout
 
-`js/apps.js` registry, capabilities and catalog · `js/permissions.js` policy model and screen filter · `js/safety.js` the gate · `js/agent.js` planner loop · `js/sandbox.js` practice phone · `js/store.js` settings (schema 2) · `js/audit.js` activity log · `docs/ARCHITECTURE.md` the design and security model.
+`js/apps.js` registry, capabilities and catalog · `js/permissions.js` policy model and screen filter · `js/safety.js` the gate · `js/agent.js` planner loop · `js/sandbox.js` practice phone · `js/store.js` settings (schema 3) · `js/origin.js` risky-origin check · `scripts/` headers, build and dev server · `js/audit.js` activity log · `docs/ARCHITECTURE.md` the design and security model.
 
 MIT licensed.

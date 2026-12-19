@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium, startServer, open, run, settingsBlob, devices } from './helpers.mjs';
 
+const VERSION = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 let srv;
 let browser;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -55,7 +56,7 @@ test('the service worker registers, controls the page after a reload, and the ap
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true);
   const keys = await page.evaluate(async () => (await caches.keys()).sort());
-  assert.ok(keys.includes('updraft-shell-1.1.0'), keys.join());
+  assert.ok(keys.includes(`updraft-shell-${VERSION}`), keys.join());
   await context.setOffline(true);
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === '1');
@@ -92,6 +93,7 @@ test('a page that frames the app gets a link instead of the app (S6)', async () 
     const res = await route.fetch();
     const headers = { ...res.headers() };
     delete headers['content-security-policy'];
+    delete headers['x-frame-options'];
     await route.fulfill({ response: res, headers });
   });
   await page.goto(`${srv.url}framed.html`);
@@ -118,7 +120,7 @@ test('window.updraft does not expose the settings (they hold API keys)', async (
   const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ keys: { openai: 'sk-secret' } }) });
   assert.equal(await page.evaluate(() => 'settings' in window.updraft), false);
   assert.equal(await page.evaluate(() => JSON.stringify(window.updraft.permissions())).then((s) => s.includes('sk-secret')), false);
-  assert.equal(await page.evaluate(() => window.updraft.VERSION), '1.1.0');
+  assert.equal(await page.evaluate(() => window.updraft.VERSION), VERSION);
   await context.close();
 });
 

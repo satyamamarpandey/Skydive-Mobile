@@ -5,7 +5,7 @@ import { PracticePhone, SCREEN_W, SCREEN_H } from './sandbox.js';
 import { Overlay } from './overlay.js';
 import { Agent } from './agent.js';
 import { PROVIDERS, egress, providerHost } from './providers.js';
-import { load, save, forgetKeys } from './store.js';
+import { load, save, forgetKeys, adoptRemember, STORAGE_KEY } from './store.js';
 import { Voice, speak, stopSpeaking, speechSupported } from './voice.js';
 import { initInstall, canPrompt, promptInstall, onInstallChange, isStandalone, platform, STEPS } from './install.js';
 import { describe } from './safety.js';
@@ -14,8 +14,9 @@ import { createAppsPanel } from './permissions-ui.js';
 import { appEnabled, canGuide, canSpeak, enabledPracticeIds, revokeAll } from './permissions.js';
 import { PRACTICE_IDS } from './apps.js';
 import * as audit from './audit.js';
+import { originRisk, originMessage } from './origin.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 if (window.top !== window.self) {
   // Framed by another page: a framing page could overlay Allow or a permission
@@ -34,13 +35,24 @@ if (window.top !== window.self) {
 
 function start() {
   const $ = (id) => document.getElementById(id);
-  const settings = load();
-  const PACE = { slow: 650, normal: 300, fast: 90 };
+  // I13: on a risky origin keys live in memory only, and any already on disk are removed now.
+  const appRootPath = new URL('./', document.baseURI).pathname;
+  const risk = originRisk({ protocol: location.protocol, hostname: location.hostname, appRootPath });
+  const settings = load(undefined, { risky: risk.risky });
+  if (risk.risky) save(settings, undefined, { risky: true });
+  const saveSettings = () => save(settings, undefined, { risky: risk.risky });
+  const PACE = { slow: { pause: 650, fly: 500 }, normal: { pause: 220, fly: 180 }, fast: { pause: 60, fly: 100 }, instant: { pause: 0, fly: 0 } };
+  const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const paceOf = (name) => {
+    const p = PACE[name] || PACE.normal;
+    return { pause: p.pause, fly: reducedMotion() ? 0 : p.fly };
+  };
   const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
   const SHARE_MAX_AGE_MS = 10 * 60 * 1000;
   const perms = () => settings.permissions;
 
   // ---------- surfaces ----------
+  fitPhone();
   const phoneEl = $('phone');
   const phone = new PracticePhone(phoneEl);
   const phoneOverlay = new Overlay($('overlay-phone'));
@@ -62,16 +74,14 @@ function start() {
   };
   let surface = 'phone';
 
+  // Only sets custom properties: the phone is absolutely placed and can never move its neighbours.
   function fitPhone() {
     const device = $('device');
-    const stack = $('phone-stack');
     const r = device.getBoundingClientRect();
-    const s = Math.max(0.3, Math.min(r.width / SCREEN_W, r.height / SCREEN_H, 1.4));
-    stack.style.transform = `scale(${s})`;
-    stack.style.width = `${SCREEN_W}px`;
-    stack.style.height = `${SCREEN_H}px`;
-    device.style.setProperty('--phone-w', `${SCREEN_W * s}px`);
-    device.style.setProperty('--phone-h', `${SCREEN_H * s}px`);
+    const sc = Math.max(0.3, Math.min(r.width / SCREEN_W, r.height / SCREEN_H, 1.4));
+    device.style.setProperty('--s', String(sc));
+    device.style.setProperty('--phone-w', `${SCREEN_W * sc}px`);
+    device.style.setProperty('--phone-h', `${SCREEN_H * sc}px`);
   }
   new ResizeObserver(fitPhone).observe($('device'));
   window.addEventListener('resize', fitPhone);
@@ -174,7 +184,8 @@ function start() {
   const agent = new Agent({
     surface: phone,
     overlay: phoneOverlay,
-    pace: PACE[settings.pace] ?? 300,
+    pace: paceOf(settings.pace).pause,
+    fly: paceOf(settings.pace).fly,
     policy: perms,
     config: () => ({
       provider: settings.provider,
@@ -202,11 +213,18 @@ function start() {
     },
   });
 
+  function applyPace() {
+    const p = paceOf(settings.pace);
+    agent.pace = p.pause;
+    agent.fly = p.fly;
+  }
+
   function setRunning(on) {
     document.body.classList.toggle('running', on);
     $('go').textContent = on ? '■' : '➤';
     $('go').setAttribute('aria-label', on ? 'Stop' : 'Run');
     $('settings-btn').disabled = on; // B7: the modal would hide Stop
+    if (!on) showUpdateIfIdle();
     panel.render();
   }
 
@@ -222,7 +240,7 @@ function start() {
       dlg.onclose = () => {
         dlg.onclose = null;
         const ok = dlg.returnValue === 'yes';
-        if (ok) { settings.consented[p] = host; save(settings); }
+        if (ok) { settings.consented[p] = host; saveSettings(); }
         resolve(ok);
       };
       dlg.showModal();
@@ -251,11 +269,16 @@ function start() {
     $('blocked').hidden = true;
     delete document.body.dataset.lastResult;
     const mode = surface === 'photo' ? 'guide' : forcedMode || settings.mode;
-    agent.pace = PACE[settings.pace] ?? 300;
+    applyPace();
     try {
       setRunning(true);
       addStep({ desc: `“${task}”`, status: 'ok', detail: `${mode} · ${PROVIDERS[settings.provider]?.label ?? settings.provider}` });
-      await agent.run(task, { mode });
+      const res = await agent.run(task, { mode });
+      const ft = [...(agent.stats?.firstTokenMs || [])].sort((x, y) => x - y);
+      if (settings.provider !== 'demo' && ft.length && res && !res.instant) {
+        const first = stepsEl.firstElementChild?.querySelector('small');
+        if (first) first.textContent += ` · first reply ${ft[Math.floor((ft.length - 1) / 2)]} ms`;
+      }
     } catch (e) {
       agent.ui.error(String(e?.message || e));
     } finally {
@@ -337,7 +360,7 @@ function start() {
       dlg.returnValue = '';
       dlg.onclose = () => {
         dlg.onclose = null;
-        if (dlg.returnValue === 'yes') { settings.voiceNoticeSeen = true; save(settings); say('Hold the mic to talk.', { spoken: false }); }
+        if (dlg.returnValue === 'yes') { settings.voiceNoticeSeen = true; saveSettings(); say('Hold the mic to talk.', { spoken: false }); }
       };
       dlg.showModal();
       return;
@@ -366,7 +389,7 @@ function start() {
   // ---------- modes and surfaces ----------
   function setMode(mode) {
     settings.mode = mode;
-    save(settings);
+    saveSettings();
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
     document.body.dataset.mode = mode;
   }
@@ -502,6 +525,8 @@ function start() {
     $('s-model').value = settings.models[p] || info.defaultModel;
     $('s-model').disabled = p === 'demo';
     $('s-key').value = settings.keys[p] || '';
+    $('s-key-tips').hidden = !info.needsKey;
+    refreshRemember();
     $('s-key-row').hidden = !info.needsKey && p !== 'custom';
     const hint = $('s-key-hint');
     hint.replaceChildren();
@@ -509,14 +534,38 @@ function start() {
       const a = document.createElement('a');
       a.href = info.keyUrl;
       a.target = '_blank';
-      a.rel = 'noopener';
+      a.rel = 'noopener noreferrer';
       a.textContent = new URL(info.keyUrl).host;
-      hint.append('Get a key at ', a, '. It is kept in this browser only.');
+      hint.append('Get a key at ', a, '.');
     } else if (p === 'ollama') hint.textContent = 'Run Ollama with OLLAMA_ORIGINS set to this page\'s address so the browser may reach it.';
     $('s-base-row').hidden = !(p === 'ollama' || p === 'custom' || p === 'openai' || p === 'openrouter');
     $('s-base').value = settings.baseUrls[p] || info.base || '';
     $('s-egress').textContent = egress(p, $('s-base').value);
   }
+  function refreshRemember() {
+    const box = $('s-remember');
+    box.checked = settings.rememberKeys && !risk.risky;
+    box.disabled = risk.risky;
+    $('s-remember-row').classList.toggle('disabled', risk.risky);
+    $('s-remember-hint').textContent = risk.risky
+      ? 'Not available on this address: keys are kept for this visit only.'
+      : box.checked
+        ? 'The key is saved in this browser\'s storage. Anyone with access to this browser profile can read it.'
+        : 'The key is kept until you close or reload Updraft.';
+  }
+  // Another tab turned "remember" off or forgot the keys: this tab must not write them back (I13).
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== localStorage || (e.key !== null && e.key !== STORAGE_KEY)) return;
+    adoptRemember(settings, e.key === null ? null : e.newValue);
+    if ($('settings').open) refreshRemember();
+  });
+  $('s-remember').addEventListener('change', () => {
+    if (risk.risky) { $('s-remember').checked = false; return; }
+    settings.rememberKeys = $('s-remember').checked;
+    readProviderFields(shownProvider);
+    saveSettings(); // turning it off removes keys from disk at once
+    refreshRemember();
+  });
   // Reads the fields for provider `p` (B3: the one shown, not the one selected now).
   function readProviderFields(p) {
     if (p !== 'demo') settings.models[p] = $('s-model').value.trim() || PROVIDERS[p].defaultModel;
@@ -531,8 +580,8 @@ function start() {
     settings.language = $('s-lang').value.trim();
     settings.speakReplies = $('s-speak').checked;
     settings.pace = $('s-pace').value;
-    agent.pace = PACE[settings.pace] ?? 300;
-    save(settings);
+    applyPace();
+    saveSettings();
   }
   sel.addEventListener('change', () => { readProviderFields(shownProvider); fillSettings(); });
   $('s-base').addEventListener('input', () => { $('s-egress').textContent = egress(sel.value, $('s-base').value); });
@@ -548,8 +597,9 @@ function start() {
   $('settings').addEventListener('close', () => readSettings());
   $('s-forget').addEventListener('click', () => {
     forgetKeys(settings);
-    save(settings);
+    saveSettings();
     $('s-key').value = '';
+    refreshRemember();
     say('Keys removed from this device.', { spoken: false });
   });
   $('s-reset').addEventListener('click', () => { phone.reset(); phoneOverlay.clear(); say('Practice phone reset.', { spoken: false }); });
@@ -576,7 +626,7 @@ function start() {
   }
   function setPerms(next, info = {}) {
     settings.permissions = next;
-    save(settings);
+    saveSettings();
     if (info.audit) {
       audit.record({ kind: 'perm', app: info.audit.app || '', outcome: info.audit.on ? 'granted' : 'revoked', desc: info.audit.desc || '' });
     }
@@ -603,7 +653,7 @@ function start() {
     },
     audit,
     onClose: () => {
-      if (!settings.permsOnboarded) { settings.permsOnboarded = true; save(settings); }
+      if (!settings.permsOnboarded) { settings.permsOnboarded = true; saveSettings(); }
       if (pendingDemo) {
         pendingDemo = false;
         if (appEnabled(perms(), 'directory')) { setMode('drive'); run('search for Jev'); }
@@ -653,7 +703,7 @@ function start() {
     w.onclose = () => {
       w.onclose = null;
       settings.onboarded = true;
-      save(settings);
+      saveSettings();
       pendingDemo = w.returnValue === 'demo';
       openApps({ firstRun: true, invoker: $('apps-btn') });
     };
@@ -662,8 +712,34 @@ function start() {
     openApps({ firstRun: true, migrated: true, invoker: $('apps-btn') });
   }
 
+  // ---------- origin warning ----------
+  if (risk.risky) {
+    $('origin-text').textContent = originMessage(risk, { hostname: location.hostname, appRootPath });
+    $('origin-hide').hidden = risk.insecure; // an insecure page cannot hide it
+    $('origin-hide').addEventListener('click', () => { $('origin-warning').hidden = true; });
+    $('origin-warning').hidden = false;
+  }
+
+  // One-time notices (shown through the bubble, then removed).
+  if (settings.notices.includes('keys-remembered') && !risk.risky) {
+    say('Your API key is saved on this device, as before. You can change that in Settings.', { spoken: false });
+  }
+  if (settings.notices.length) { settings.notices = []; saveSettings(); }
+
+  // ---------- update notice ----------
+  let updateReady = false;
+  function showUpdateIfIdle() {
+    if (updateReady && !agent.running) $('update-notice').hidden = false;
+  }
+  $('update-reload').addEventListener('click', () => location.reload());
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').then(() => receiveShared()).catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      updateReady = true;
+      showUpdateIfIdle();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(() => receiveShared()).catch(() => {});
   }
 
   // For tests and debugging in the console. Not the settings object: it holds API keys.

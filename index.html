@@ -23,6 +23,10 @@
 <body>
   <div class="app" id="app">
     <header class="topbar">
+      <div class="origin-warning" id="origin-warning" role="alert" hidden>
+        <span id="origin-text"></span>
+        <button type="button" class="pill-btn" id="origin-hide">Hide for now</button>
+      </div>
       <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Updraft</span></div>
       <div class="top-actions">
         <button class="pill-btn" id="install-btn" type="button" aria-label="Install the app">⤓ Install</button>
@@ -68,6 +72,10 @@
     </main>
 
     <section class="dock" aria-label="Ask Updraft">
+      <div class="update-notice" id="update-notice" role="status" hidden>
+        <span>Updraft was updated. Reload to use the new version.</span>
+        <button type="button" class="pill-btn primary" id="update-reload">Reload</button>
+      </div>
       <div class="bubble" id="bubble" hidden role="status" aria-live="polite"></div>
       <article class="answer" id="answer" hidden>
         <button class="icon-btn answer-close" id="answer-close" type="button" aria-label="Close answer">✕</button>
@@ -115,12 +123,24 @@
       </label>
       <label>Model <input id="s-model" type="text" spellcheck="false" autocapitalize="off"></label>
       <label id="s-key-row">API key <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="Stored on this device only"></label>
+      <label class="check" id="s-remember-row"><input id="s-remember" type="checkbox"> Remember this key on this device</label>
+      <p class="hint" id="s-remember-hint"></p>
+      <details id="s-key-tips" class="key-tips">
+        <summary>Keep your key safe (5 tips)</summary>
+        <ol>
+          <li>Create a key only for Updraft. Do not reuse one from another app.</li>
+          <li>Put it in its own project or workspace at your provider.</li>
+          <li>Set a hard monthly spend limit there. Alerts alone do not stop spending.</li>
+          <li>Give the key an expiry date if your provider offers one.</li>
+          <li>If you lose this device, delete the key at your provider. "Forget keys" here only clears this browser.</li>
+        </ol>
+      </details>
       <p class="hint" id="s-key-hint"></p>
       <label id="s-base-row">Server URL <input id="s-base" type="url" spellcheck="false" autocapitalize="off"></label>
       <label>Language you speak <input id="s-lang" type="text" placeholder="auto (e.g. en-US, fr-FR, hi-IN)" autocapitalize="off"></label>
       <label class="check"><input id="s-speak" type="checkbox"> Speak replies aloud (on this device)</label>
       <label>Speed
-        <select id="s-pace"><option value="slow">Slow, easy to follow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
+        <select id="s-pace"><option value="slow">Slow, easy to follow</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant, no animation</option></select>
       </label>
       <p class="hint" id="s-egress"></p>
       <div class="row">

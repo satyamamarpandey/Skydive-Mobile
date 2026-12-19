@@ -441,6 +441,8 @@ For the photo surface the message adds `The user says this screenshot is from: "
 
 ### 5.7 Storage schema and migration
 
+> **v1.2.0 (schema 3):** `SCHEMA = 3`. `DEFAULTS` gains `rememberKeys: false` and `notices: []` (known ids only, others dropped); `pace` accepts `instant`. `migrate2to3` sets `rememberKeys` to whether any key was stored and queues the notice `keys-remembered` for those users. `save(settings, storage, {risky})` writes `keys: {}` unless `rememberKeys === true && !risky`; `load(storage, {risky})` forces `rememberKeys` off. `forgetKeys` also clears `rememberKeys`. The code below shows schema 2; the rest is unchanged.
+
 `js/store.js`. Storage key becomes `updraft.settings.v2`. The object carries its own `schema` number.
 
 ```js
@@ -649,7 +651,7 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 
 ### 7.1 Assets
 
-1. The user's API keys (in `localStorage`).
+1. The user's API keys: in memory for the visit by default, in `localStorage` only while "Remember this key on this device" is on and the origin is not risky (I13, `js/origin.js`).
 2. What the user shares: tasks, screenshots, practice-phone content they typed.
 3. The user's intent: the agent does what they asked and no more.
 4. The integrity of the installed app shell (service-worker cache).
@@ -677,6 +679,7 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 - **I7.** A key is sent only to the host the user agreed to for that provider. Changing the host asks again.
 - **I8.** Nothing is sent to a provider for a screen the policy withholds.
 - **I9.** Stop works within one command: it aborts the stream, rejects a pending confirmation and stops speech.
+- **I13 (P0).** API keys are written to disk only while the user's "Remember on this device" switch is on and never on a risky origin (plain http, shared host, sub-path); keys on disk are removed on load there. Keys never appear in an error message (`providers.js` `redact`), the audit log, or diagnostics.
 
 ### 7.4 Threats
 
@@ -691,7 +694,7 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 | T7 | **Clickjacking** of Allow or of permission switches | Refuse to start when framed (S6); `frame-ancestors 'none'` where headers can be set | Hosts that cannot send headers rely on the script check |
 | T8 | **Service-worker cache poisoning / stale shell** | Cache only OK, same-origin, HTML responses as the shell; versioned cache; version test | A compromised origin can always replace the app; out of scope |
 | T9 | **Hostile share or deep link** | Shared text is ignored; a shared image never runs by itself and needs an app declaration; URL parameters cannot change policy (D7) | An attacker-chosen image is displayed |
-| T10 | **Other code on the same origin** reads keys (for example other projects under one `*.github.io` user site) | Documented: deploy on a dedicated origin. Optional "do not remember my key" (P2) | Real on shared origins. Stated in the README |
+| T10 | **Other code on the same origin** reads keys (for example other projects under one `*.github.io` user site) | Deploy on a dedicated origin; risky origins detected (`origin.js`) with a banner, and keys kept in memory only there (P0-2). Keys are session-only unless the user opts in (P0-3) | Real on shared origins for everything except keys. Stated in the README |
 | T11 | **Someone with the unlocked phone** | Out of scope. "Forget keys" and "Revoke all" exist | n/a |
 | T12 | **The user declares the wrong app for a screenshot** | Not preventable. Documented as declaration, not verification (D8) | By design |
 | T13 | **Speech recognition sends audio to the browser vendor** | Disclosed before first use (S10); device microphone switch | Vendor-side handling is outside Updraft's control |
@@ -714,6 +717,8 @@ Why each part:
 - `img-src 'self' data: blob:`: screenshots are loaded from a `blob:` URL and shown as a `data:` URL.
 - `connect-src 'self' https: http://localhost:* http://127.0.0.1:*`: the user may point "OpenAI-compatible server" at any HTTPS host, so a fixed host list is not possible in a static `<meta>`. Plain HTTP is allowed only to loopback, for Ollama and LM Studio. This matches what browsers allow anyway: an HTTPS page cannot call plain-HTTP LAN addresses (mixed content). Note for the README: Safari may block `http://localhost` from an HTTPS page; Chrome may show a local-network permission prompt.
 - `form-action 'self'`, `base-uri 'none'`, `object-src 'none'`: close the usual gaps.
+
+> **v1.2.0:** the headers now come from one module, `scripts/headers.mjs` (`cspFor`, `SECURITY_HEADERS`, `renderHeadersFile`), used by `serve.mjs`, `build.mjs`, the generated `_headers` and the `<meta>` tag (tests fail on drift). Added: `Strict-Transport-Security` (no `preload`), `X-Frame-Options: DENY`, COOP/CORP `same-origin`, a full `Permissions-Policy`, `Cache-Control: no-cache`. `node scripts/build.mjs` writes `dist/` for Netlify and Cloudflare Pages.
 
 Not possible in a `<meta>` tag: `frame-ancestors`. Where the host can send headers, send the same policy plus `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()`. `scripts/serve.mjs` MUST send these so tests run under the real policy. Ship a `_headers` file with the same values for hosts that read it (Netlify, Cloudflare Pages); it is ignored elsewhere.
 
@@ -897,7 +902,7 @@ All existing unit tests must still pass; where a test calls `gate()` on a mutati
 
 **Phase 4 (P2, only if time allows)**
 
-20. "Remember my key on this device" switch (S13).
+20. [x] "Remember my key on this device" switch (S13). Done in v1.2.0 (P0-3).
 21. Trusted Types: `require-trusted-types-for 'script'; trusted-types updraft-sandbox` with one policy in `sandbox.js`.
 
 ### Definition of done

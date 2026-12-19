@@ -1,0 +1,23 @@
+# Owner checklist
+
+Things only the repository owner can do. Tick each when done. Sections are added per phase.
+
+## P0 (v1.2.0)
+
+- [ ] Choose the production domain and host (Cloudflare Pages or Netlify). Build command `node scripts/build.mjs`, output directory `dist`. Give Updraft its own origin, not `user.github.io/...`.
+- [ ] Turn off host features that rewrite HTML or JS: Cloudflare Rocket Loader, email obfuscation, auto-minify; Netlify asset optimisation and snippet injection.
+- [ ] Enable 2FA or passkeys on GitHub, the domain registrar, DNS and the host.
+- [ ] Turn on the registrar lock.
+- [ ] Branch protection on `main`: pull request and the CI check required.
+- [ ] Enable secret scanning, push protection, Dependabot alerts and private vulnerability reporting.
+- [ ] Decide on HSTS preload. It is **not** sent today and is hard to undo.
+- [ ] Add a `Canonical:` line to `.well-known/security.txt` once the domain is fixed, and renew `Expires` before 2027-12-01.
+- [ ] If pushing `.github/workflows/*` is rejected, grant the token the `workflow` permission and push again.
+- [ ] Re-pick the default models with a live key (procedure below).
+
+### Procedure: re-pick default models
+
+1. Open Updraft with a real key. Pick a candidate model in Settings.
+2. Run the five demo chips on the practice phone. Each run's first line shows `first reply <n> ms`.
+3. Compare the figures across candidates, and the answers' quality.
+4. Change `defaultModel` for that provider in `js/providers.js`, bump the version and release.

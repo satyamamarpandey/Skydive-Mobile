@@ -11,11 +11,11 @@ let pw;
 try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
 export const { chromium, devices } = pw;
 
-export async function startServer() {
-  const server = createServer();
+export async function startServer(opts = {}) {
+  const server = createServer(opts);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
-  return { server, url: `http://127.0.0.1:${port}/`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
+  return { server, port, url: `http://127.0.0.1:${port}/`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }
 
 export const scanned = () => reconcile(defaultPermissions(), PRACTICE_IDS);
@@ -36,7 +36,7 @@ export { addRealApp, setCap, setApp, defaultPermissions };
 /** A settings blob: onboarded and permission-onboarded, fast pace, demo model. */
 export function settingsBlob(over = {}) {
   return {
-    schema: 2, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, language: '', consented: {},
+    schema: 3, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, language: '', consented: {}, rememberKeys: false, notices: [],
     voiceNoticeSeen: true, onboarded: true, permsOnboarded: true, pace: 'fast', permissions: recommended(), ...over,
   };
 }

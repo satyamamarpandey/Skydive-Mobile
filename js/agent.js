@@ -41,13 +41,14 @@ export class Agent {
    * config(): {provider, model, key, baseUrl, language}
    * policy(): the permissions object, read fresh for every command (null fails closed).
    */
-  constructor({ surface, overlay, ui = {}, config, streamImpl, pace = 260, policy = () => null, audit = auditLog }) {
+  constructor({ surface, overlay, ui = {}, config, streamImpl, pace = 260, fly = 180, policy = () => null, audit = auditLog }) {
     this.surface = surface;
     this.overlay = overlay;
     this.ui = ui;
     this.config = config;
     this.streamImpl = streamImpl || providerStream;
-    this.pace = pace;
+    this.pace = pace; // ms to wait after a command
+    this.fly = fly; // ms the companion takes to fly to a target (0: no animation)
     this.policy = policy;
     this.audit = audit;
     this.instant = new InstantMatcher();
@@ -124,8 +125,9 @@ export class Agent {
         this._state('working', '');
         const parser = new LineParser({ elements: screen0.elements, bounds: raw0 });
         this.turn = this._newTurn();
-        for (const c of [...parser.feed(instant), ...parser.flush()]) {
-          await this._handle(c);
+        const cmds = [...parser.feed(instant), ...parser.flush()];
+        for (let i = 0; i < cmds.length; i++) {
+          await this._handle(cmds[i], { more: i < cmds.length - 1 });
           if (this.turn.done != null) break;
         }
         this._summarise(result, mode);
@@ -170,14 +172,18 @@ export class Agent {
           this._check();
           if (first) { this.stats.firstTokenMs.push(Math.round(performance.now() - t0)); first = false; }
           reply += chunk;
-          for (const c of parser.feed(chunk)) {
+          const batch = parser.feed(chunk);
+          for (let i = 0; i < batch.length; i++) {
             if (this.turn.count >= MAX_COMMANDS_PER_TURN) break;
-            await this._handle(c);
+            await this._handle(batch[i], { more: i < batch.length - 1 });
             if (this.turn.done != null) break;
           }
           if (this.turn.done != null || this.turn.count >= MAX_COMMANDS_PER_TURN) break;
         }
-        if (this.turn.done == null) for (const c of parser.flush()) { await this._handle(c); if (this.turn.done != null) break; }
+        if (this.turn.done == null) {
+          const rest = parser.flush();
+          for (let i = 0; i < rest.length; i++) { await this._handle(rest[i], { more: i < rest.length - 1 }); if (this.turn.done != null) break; }
+        }
         this.stats.turns++;
         history.push({ role: 'assistant', content: reply.trim() || '(no commands)' });
         results = this.turn.results;
@@ -275,7 +281,8 @@ export class Agent {
     this.turn.done = `blocked: ${decision.reason}`;
   }
 
-  async _handle(cmd) {
+  /** more: another parsed command from the same batch is already waiting, so the post-command pause is skipped. */
+  async _handle(cmd, { more = false } = {}) {
     this._check();
     this.turn.count++;
     this.stats.commands++;
@@ -312,19 +319,19 @@ export class Agent {
     }
     if (decision.action === 'simulate') {
       this._state('working', 'Dry run');
-      if (point) { await this.overlay?.moveTo(point.x, point.y, 'would tap'); this.overlay?.pulse?.(); }
+      if (point) { await this.overlay?.moveTo(point.x, point.y, 'would tap', this.fly); this.overlay?.pulse?.(); }
       this.ui.step?.({ desc, status: 'planned', detail: decision.reason });
       this.turn.results.push(`${cmd.raw}: planned only (dry run)`);
       this.turn.ran++;
       entry('planned');
-      await this._sleep(this.pace);
+      if (!more) await this._sleep(this.pace);
       return;
     }
     let confirmed = false;
     let approvedSig = '';
     if (decision.action === 'confirm') {
       const focusBefore = this.surface.focused?.() ?? null;
-      if (point) await this.overlay?.moveTo(point.x, point.y);
+      if (point) await this.overlay?.moveTo(point.x, point.y, undefined, this.fly);
       this._state('paused', 'Waiting for you');
       const ok = await new Promise((resolve, reject) => {
         this._rejectConfirm = () => reject(new Stopped());
@@ -403,16 +410,16 @@ export class Agent {
     if (SHOW_VERBS.has(v)) {
       this._state('working', '');
       const at = this.overlay?.draw(cmd) || point;
-      if (at) await this.overlay?.moveTo(at.x, at.y, a.label || '');
+      if (at) await this.overlay?.moveTo(at.x, at.y, a.label || '', this.fly);
       this.ui.step?.({ desc, status: 'ok' });
       this.turn.ran++;
-      await this._sleep(this.pace);
+      if (!more) await this._sleep(this.pace);
       return;
     }
     if (MUTATING.has(v)) {
       this._state('working', '');
       if (point) {
-        await this.overlay?.moveTo(point.x, point.y, '');
+        await this.overlay?.moveTo(point.x, point.y, '', this.fly);
         this.overlay?.pulse?.();
       }
       // The cursor animation above takes time, and so does a toast covering a
@@ -460,7 +467,7 @@ export class Agent {
           return;
         }
       }
-      await this._sleep(this.pace);
+      if (!more) await this._sleep(this.pace);
       return;
     }
     this.ui.step?.({ desc, status: 'ok' });

@@ -1,7 +1,7 @@
 // Service worker: the app shell works offline once installed. Model requests
 // go straight to the network (they are cross-origin and never cached).
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `updraft-shell-${VERSION}`;
 const SHARE_CACHE = 'updraft-share';
 const SHARE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -20,6 +20,7 @@ const SHELL = [
   './js/install.js',
   './js/instant.js',
   './js/markdown.js',
+  './js/origin.js',
   './js/overlay.js',
   './js/permissions-ui.js',
   './js/permissions.js',
@@ -63,6 +64,11 @@ self.addEventListener('activate', (event) => {
 function isShellPage(url, res) {
   if (!res || !res.ok || res.type !== 'basic') return false;
   if (!(res.headers.get('content-type') || '').toLowerCase().startsWith('text/html')) return false;
+  return isShellUrl(url);
+}
+
+// The app's own address. Any other path in scope is not the app.
+function isShellUrl(url) {
   const root = new URL('./', self.registration.scope).pathname;
   return url.pathname === root || url.pathname === `${root}index.html`;
 }
@@ -91,18 +97,29 @@ self.addEventListener('fetch', (event) => {
 
   if (req.method !== 'GET' || url.origin !== location.origin) return;
 
-  // Pages: network first so updates arrive, cache when offline.
+  // Pages: the cached shell at once (stale-while-revalidate); the network only when there is none.
+  // Only for the app's own address: other paths go to the network untouched, and the shell
+  // is read from this version's cache only, never from another cache on the origin.
   if (req.mode === 'navigate') {
+    if (!isShellUrl(url)) return;
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (isShellPage(url, res)) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('./index.html', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html')),
+      (async () => {
+        const cached = await (await caches.open(CACHE)).match('./index.html');
+        const refresh = fetch(req)
+          .then(async (res) => {
+            if (isShellPage(url, res)) {
+              const c = await caches.open(CACHE);
+              await c.put('./index.html', res.clone());
+            }
+            return res;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(refresh);
+          return cached;
+        }
+        return (await refresh) || Response.error();
+      })(),
     );
     return;
   }

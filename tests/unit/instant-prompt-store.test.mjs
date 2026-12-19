@@ -75,6 +75,7 @@ test('settings store: defaults, round trip, forget keys, broken storage', () => 
   assert.deepEqual(s, DEFAULTS);
   s.provider = 'openai';
   s.keys.openai = 'sk-test';
+  s.rememberKeys = true;
   save(s, storage);
   assert.equal(load(storage).keys.openai, 'sk-test');
   forgetKeys(s);
