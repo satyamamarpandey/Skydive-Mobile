@@ -1,0 +1,95 @@
+name: iOS
+
+# Builds and tests the native iOS guide (docs/NATIVE-APPS-SPEC.md 1.4, 12.2). This is the only compile check before the owner's Mac.
+# GuideCore is tested with `swift test` (the recorded JavaScript calls in shared/golden are replayed through the Swift port),
+# then XcodeGen writes the project and xcodebuild builds every target and runs the app's tests on a simulator.
+# Nothing is signed, nothing is uploaded, and the token can only read the repository.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'shared/data/**'
+      - 'shared/golden/**'
+      - 'scripts/native/**'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'shared/data/**'
+      - 'shared/golden/**'
+      - 'scripts/native/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # XcodeGen release, pinned by version and by the SHA-256 of xcodegen.zip (computed when this file was written).
+      XCODEGEN_VERSION: 2.45.4
+      XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: The shared data, the golden files and the package resources are current; project.yml is self-consistent
+        run: |
+          node scripts/native/export-shared.mjs --check
+          node scripts/native/export-golden.mjs --check
+          node scripts/native/ios-sync-resources.mjs --check
+          node scripts/native/ios-validate.mjs
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: GuideCore tests (swift test)
+        working-directory: ios/Packages/GuideCore
+        run: swift test
+      - name: Install XcodeGen (pinned, checksum verified)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+      - name: Pick an iPhone simulator that this runner has
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for runtime in sorted(data, reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for d in data[runtime]:
+                  if d['name'].startswith('iPhone') and d['isAvailable']:
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "simulator: $UDID"
+      - name: Build every target and run the app tests (simulator, no signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Updraft.xcodeproj \
+            -scheme Updraft \
+            -destination "platform=iOS Simulator,id=${SIM_UDID}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 200

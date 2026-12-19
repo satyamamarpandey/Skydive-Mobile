@@ -1,0 +1,16 @@
+{
+  "note": "The golden modules this package claims (docs/NATIVE-APPS-SPEC.md 2.5). A function of a claimed module that is in shared/golden/manifest.json but not listed here, or listed here but not replayed, fails GoldenManifestTests.",
+  "modules": {
+    "commands": ["LineParser", "cleanLine", "normalizeKey", "parseAll", "parseLine", "quote", "takeQuoted", "targetPoint"],
+    "textnorm": ["displayText", "showBidi"],
+    "prompt": ["formatElements", "languageRule", "omitElementTable", "systemPrompt", "turnMessage"],
+    "i18n": ["isRtl", "pickLocale", "validateCatalog"],
+    "voice": ["chunkText", "speechTag", "validSpeechLang"],
+    "providers": ["egress", "isLocalUrl", "providerHost", "providerLabel", "redact", "safeHost", "speedHints"]
+  },
+  "notClaimed": {
+    "textnorm": ["collapseSpaced", "fold", "matchForms", "mixedScript", "skeleton", "squeezeCjk"],
+    "voice": ["pickVoice"],
+    "note": "textnorm: GateKit (phase I10). pickVoice: AVSpeechSynthesisVoice selection lives in the app. safety, permissions, apps, instant, audit, routines, markdown: not in GuideCore."
+  }
+}

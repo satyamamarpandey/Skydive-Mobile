@@ -1,0 +1,7 @@
+Updraft.xcodeproj/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/

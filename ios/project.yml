@@ -1,0 +1,135 @@
+# Updraft for iOS: the XcodeGen project (docs/NATIVE-APPS-SPEC.md 8.2). `xcodegen generate` in this folder writes
+# Updraft.xcodeproj (not committed). Nothing here has been compiled locally: the macOS workflow (.github/workflows/ios.yml)
+# is the first compile. Owner steps are in VERIFY-ON-MAC.md.
+name: Updraft
+
+options:
+  bundleIdPrefix: dev.updraft
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The one place the bundle identifier is chosen. The App Group (group.<id>.guide) and the Keychain group
+    # (<TeamPrefix>.<id>.shared) in the entitlements and Info.plist files are derived from it.
+    UPDRAFT_BUNDLE_ID: dev.updraft.ios
+    # The owner's Apple Team ID. Leave empty for simulator builds (CI signs nothing).
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ENABLE_MODULE_VERIFIER: NO
+
+packages:
+  GuideCore:
+    path: Packages/GuideCore
+
+targets:
+  Updraft:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+    dependencies:
+      - package: GuideCore
+      - target: UpdraftBroadcast
+      - target: UpdraftShare
+      - target: UpdraftWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID)
+        INFOPLIST_FILE: Config/App.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+
+  UpdraftBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Broadcast
+      - path: Shared/AppGroup.swift
+      - path: Shared/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: GuideCore
+      - sdk: ReplayKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).broadcast
+        INFOPLIST_FILE: Config/Broadcast.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Broadcast.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  UpdraftShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Shared/AppGroup.swift
+      - path: Shared/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: GuideCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).share
+        INFOPLIST_FILE: Config/Share.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Share.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  UpdraftWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/AppGroup.swift
+      - path: Shared/GuideActivityAttributes.swift
+      - path: Shared/PrivacyInfo.xcprivacy
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).widgets
+        INFOPLIST_FILE: Config/Widgets.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Widgets.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  UpdraftTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: Updraft
+      - package: GuideCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Updraft:
+    build:
+      targets:
+        Updraft: all
+        UpdraftBroadcast: all
+        UpdraftShare: all
+        UpdraftWidgets: all
+        UpdraftTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - UpdraftTests

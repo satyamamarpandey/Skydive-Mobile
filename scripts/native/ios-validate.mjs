@@ -1,0 +1,211 @@
+// Checks the iOS skeleton without a Mac (docs/NATIVE-APPS-SPEC.md 12.2, phase I0). Offline and fast (reads about 20 small files).
+//
+//   node scripts/native/ios-validate.mjs            print each check, exit 1 if one fails
+//
+// The five checks:
+//   1 paths      every path ios/project.yml refers to exists (sources, Info.plist, entitlements, local packages)
+//   2 graph      every dependency and scheme entry names a target or package that project.yml defines; no cycles
+//   3 identity   one App Group in every entitlements file; the Keychain group in the app and the share extension; every
+//                bundle id derives from UPDRAFT_BUNDLE_ID; extension plists name their extension point; purpose strings exist
+//   4 privacy    PrivacyInfo.xcprivacy is built into every shipped bundle, declares no tracking and no collected data
+//   5 workflow   .github/workflows/ios.yml is self-consistent: macOS runner, read-only token, every action pinned by a full
+//                commit SHA, runs xcodegen and xcodebuild test and swift test, and names scripts and folders that exist
+
+import { readFile, access } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseYaml } from './lib/mini-yaml.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const IOS = path.join(ROOT, 'ios');
+
+const exists = (p) => access(p).then(() => true, () => false);
+const read = (p) => readFile(p, 'utf8');
+
+// A property list as a flat view: the text between <key>NAME</key> and the next element, enough for the checks below.
+function plistString(xml, key) {
+  const m = new RegExp(`<key>${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</key>\\s*<string>([\\s\\S]*?)</string>`).exec(xml);
+  return m ? m[1] : null;
+}
+function plistStrings(xml, key) {
+  const m = new RegExp(`<key>${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</key>\\s*<array>([\\s\\S]*?)</array>`).exec(xml);
+  return m ? [...m[1].matchAll(/<string>([\s\S]*?)<\/string>/g)].map((x) => x[1]) : null;
+}
+const hasKey = (xml, key) => xml.includes(`<key>${key}</key>`);
+
+export async function loadProject() {
+  return parseYaml(await read(path.join(IOS, 'project.yml')));
+}
+
+/** Every path project.yml mentions, relative to ios/. */
+export function referencedPaths(project) {
+  const out = [];
+  for (const [name, p] of Object.entries(project.packages ?? {})) if (p.path) out.push({ what: `package ${name}`, rel: p.path });
+  for (const [name, t] of Object.entries(project.targets ?? {})) {
+    for (const s of t.sources ?? []) out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
+    const b = t.settings?.base ?? {};
+    for (const k of ['INFOPLIST_FILE', 'CODE_SIGN_ENTITLEMENTS']) if (b[k]) out.push({ what: `${name} ${k}`, rel: b[k] });
+  }
+  return out;
+}
+
+export async function check1(project) {
+  const problems = [];
+  const refs = referencedPaths(project);
+  for (const r of refs) if (!(await exists(path.join(IOS, r.rel)))) problems.push(`${r.what}: ios/${r.rel} does not exist`);
+  if (refs.length < 15) problems.push(`only ${refs.length} paths found in project.yml; the file may have lost its targets`);
+  for (const [name, p] of Object.entries(project.packages ?? {})) {
+    const pkg = path.join(IOS, p.path, 'Package.swift');
+    if (!(await exists(pkg))) problems.push(`package ${name}: ${p.path}/Package.swift is missing`);
+  }
+  return problems;
+}
+
+export function check2(project) {
+  const problems = [];
+  const targets = Object.keys(project.targets ?? {});
+  const packages = new Set(Object.keys(project.packages ?? {}));
+  const edges = new Map();
+  for (const [name, t] of Object.entries(project.targets ?? {})) {
+    edges.set(name, []);
+    for (const d of t.dependencies ?? []) {
+      if (d.target) {
+        if (!targets.includes(d.target)) problems.push(`${name} depends on target ${d.target}, which is not defined`);
+        edges.get(name).push(d.target);
+      } else if (d.package) {
+        if (!packages.has(d.package)) problems.push(`${name} depends on package ${d.package}, which is not declared under packages`);
+      } else if (!d.sdk) problems.push(`${name} has a dependency that is not a target, package or sdk: ${JSON.stringify(d)}`);
+    }
+  }
+  const seen = new Map();
+  const visit = (n, stack) => {
+    if (seen.get(n) === 2) return;
+    if (seen.get(n) === 1) { problems.push(`dependency cycle: ${[...stack, n].join(' -> ')}`); return; }
+    seen.set(n, 1);
+    for (const m of edges.get(n) ?? []) visit(m, [...stack, n]);
+    seen.set(n, 2);
+  };
+  for (const n of targets) visit(n, []);
+  for (const [sname, s] of Object.entries(project.schemes ?? {})) {
+    for (const t of Object.keys(s.build?.targets ?? {})) if (!targets.includes(t)) problems.push(`scheme ${sname} builds ${t}, which is not a target`);
+    for (const t of s.test?.targets ?? []) if (!targets.includes(typeof t === 'string' ? t : t.name)) problems.push(`scheme ${sname} tests ${t}, which is not a target`);
+  }
+  const need = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
+  for (const n of need) if (!targets.includes(n)) problems.push(`target ${n} is missing (spec 8.2)`);
+  const app = project.targets?.Updraft;
+  for (const n of need.slice(1)) if (!(app?.dependencies ?? []).some((d) => d.target === n)) problems.push(`the app does not embed ${n}`);
+  return problems;
+}
+
+export async function check3(project) {
+  const problems = [];
+  const idVar = '$(UPDRAFT_BUNDLE_ID)';
+  if (!project.settings?.base?.UPDRAFT_BUNDLE_ID) problems.push('settings.base.UPDRAFT_BUNDLE_ID is not set');
+  const group = `group.${idVar}.guide`;
+  const keychain = `$(AppIdentifierPrefix)${idVar.replace('$(UPDRAFT_BUNDLE_ID)', '$(UPDRAFT_BUNDLE_ID)')}.shared`;
+  const shipped = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
+  for (const name of shipped) {
+    const b = project.targets?.[name]?.settings?.base ?? {};
+    if (!String(b.PRODUCT_BUNDLE_IDENTIFIER ?? '').startsWith(idVar)) problems.push(`${name}: PRODUCT_BUNDLE_IDENTIFIER must start with ${idVar}`);
+    const ent = b.CODE_SIGN_ENTITLEMENTS && (await exists(path.join(IOS, b.CODE_SIGN_ENTITLEMENTS))) ? await read(path.join(IOS, b.CODE_SIGN_ENTITLEMENTS)) : null;
+    if (ent === null) { problems.push(`${name}: no entitlements file`); continue; }
+    const groups = plistStrings(ent, 'com.apple.security.application-groups');
+    if (!groups || groups.length !== 1 || groups[0] !== group) problems.push(`${name}: the App Group must be exactly ${group}, found ${JSON.stringify(groups)}`);
+    const kc = plistStrings(ent, 'keychain-access-groups');
+    const wantsKeychain = name === 'Updraft' || name === 'UpdraftShare';
+    if (wantsKeychain && (!kc || kc.length !== 1 || kc[0] !== keychain)) problems.push(`${name}: the Keychain group must be exactly ${keychain}, found ${JSON.stringify(kc)}`);
+    if (!wantsKeychain && kc) problems.push(`${name}: must not have the Keychain group (only the app and the share extension read the key)`);
+    const infoRel = b.INFOPLIST_FILE;
+    const info = infoRel && (await exists(path.join(IOS, infoRel))) ? await read(path.join(IOS, infoRel)) : null;
+    if (info === null) { problems.push(`${name}: no Info.plist`); continue; }
+    if (plistString(info, 'UpdraftAppGroup') !== group) problems.push(`${name}: Info.plist UpdraftAppGroup must be ${group}`);
+    if (name === 'Updraft') {
+      for (const k of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription']) {
+        const v = plistString(info, k);
+        if (!v || v.trim().length < 40) problems.push(`Updraft: ${k} is missing or too short to explain the purpose`);
+      }
+      if (hasKey(info, 'NSBluetoothAlwaysUsageDescription')) problems.push('Updraft: Bluetooth purpose string before phase I12 (spec 8.2)');
+      if (!(plistStrings(info, 'UIBackgroundModes') ?? []).includes('audio')) problems.push('Updraft: UIBackgroundModes must contain audio');
+      if (!/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/.test(info)) problems.push('Updraft: NSSupportsLiveActivities must be true');
+    } else {
+      const point = plistString(info, 'NSExtensionPointIdentifier');
+      const want = { UpdraftBroadcast: 'com.apple.broadcast-services-upload', UpdraftShare: 'com.apple.share-services', UpdraftWidgets: 'com.apple.widgetkit-extension' }[name];
+      if (point !== want) problems.push(`${name}: NSExtensionPointIdentifier must be ${want}, found ${point}`);
+    }
+  }
+  const bc = await read(path.join(IOS, 'Config/Broadcast.Info.plist')).catch(() => '');
+  if (plistString(bc, 'RPBroadcastProcessMode') !== 'RPBroadcastProcessModeSampleBuffer') problems.push('UpdraftBroadcast: RPBroadcastProcessMode must be RPBroadcastProcessModeSampleBuffer');
+  return problems;
+}
+
+export async function check4(project) {
+  const problems = [];
+  const xml = await read(path.join(IOS, 'Shared/PrivacyInfo.xcprivacy')).catch(() => null);
+  if (xml === null) return ['ios/Shared/PrivacyInfo.xcprivacy is missing'];
+  if (!/<key>NSPrivacyTracking<\/key>\s*<false\/>/.test(xml)) problems.push('NSPrivacyTracking must be false');
+  if (!/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/.test(xml)) problems.push('NSPrivacyTrackingDomains must be empty');
+  if (!/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/.test(xml)) problems.push('NSPrivacyCollectedDataTypes must be empty (docs/NATIVE-APPS-SPEC.md 8.2)');
+  for (const m of xml.matchAll(/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>([^<]+)<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>([\s\S]*?)<\/array>/g)) {
+    if (!/<string>[A-Z0-9]{4}\.\d<\/string>/.test(m[2])) problems.push(`${m[1]}: no valid reason code`);
+  }
+  for (const name of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
+    const paths = (project.targets?.[name]?.sources ?? []).map((s) => (typeof s === 'string' ? s : s.path));
+    if (!paths.some((p) => p === 'Shared' || p === 'Shared/PrivacyInfo.xcprivacy')) problems.push(`${name}: PrivacyInfo.xcprivacy is not part of the bundle`);
+  }
+  return problems;
+}
+
+export async function check5() {
+  const problems = [];
+  const file = path.join(ROOT, '.github/workflows/ios.yml');
+  const text = await read(file).catch(() => null);
+  if (text === null) return ['.github/workflows/ios.yml is missing'];
+  const wf = parseYaml(text);
+  const keys = Object.keys(wf.permissions ?? {});
+  if (keys.length !== 1 || wf.permissions.contents !== 'read') problems.push('permissions must be exactly { contents: read }');
+  for (const [name, job] of Object.entries(wf.jobs ?? {})) {
+    if (job.permissions) problems.push(`job ${name} widens the token permissions`);
+    if (!/^macos-/.test(String(job['runs-on']))) problems.push(`job ${name} must run on a macOS runner`);
+    for (const s of job.steps ?? []) {
+      if (s.uses && !/@[0-9a-f]{40}$/.test(s.uses)) problems.push(`action ${s.uses} is not pinned by a full commit SHA`);
+    }
+  }
+  if (/\bpull_request_target\b/.test(text)) problems.push('pull_request_target is not allowed');
+  if (/\$\{\{\s*(github\.event\.(issue|pull_request|comment|head_commit)|github\.head_ref)/.test(text)) problems.push('a workflow expression puts untrusted event text into the job');
+  const runs = Object.values(wf.jobs ?? {}).flatMap((j) => (j.steps ?? []).map((s) => s.run ?? '')).join('\n');
+  for (const need of ['swift test', 'xcodegen generate', 'xcodebuild test', 'scripts/native/ios-validate.mjs', 'CODE_SIGNING_ALLOWED=NO', 'shasum -a 256 -c']) {
+    if (!runs.includes(need)) problems.push(`the workflow never runs: ${need}`);
+  }
+  for (const rel of ['scripts/native/ios-validate.mjs', 'scripts/native/ios-sync-resources.mjs', 'scripts/native/export-shared.mjs', 'scripts/native/export-golden.mjs', 'ios/project.yml', 'ios/Packages/GuideCore/Package.swift']) {
+    if (runs.includes(rel) || rel === 'ios/project.yml') if (!(await exists(path.join(ROOT, rel)))) problems.push(`the workflow refers to ${rel}, which does not exist`);
+  }
+  const wd = Object.values(wf.jobs ?? {}).flatMap((j) => (j.steps ?? []).map((s) => s['working-directory']).filter(Boolean));
+  for (const d of wd) if (!(await exists(path.join(ROOT, d)))) problems.push(`working-directory ${d} does not exist`);
+  const triggers = JSON.stringify(wf.on ?? wf[true] ?? {});
+  for (const p of ['ios/**', 'shared/golden/**', 'shared/data/**', '.github/workflows/ios.yml']) if (!triggers.includes(p)) problems.push(`the workflow does not trigger on ${p}`);
+  const env = Object.values(wf.jobs ?? {}).map((j) => j.env ?? {});
+  const sha = env.map((e) => e.XCODEGEN_SHA256).find(Boolean);
+  if (!/^[0-9a-f]{64}$/.test(String(sha ?? ''))) problems.push('XCODEGEN_SHA256 is not a SHA-256');
+  return problems;
+}
+
+export async function validate() {
+  const project = await loadProject();
+  return [
+    { name: '1 paths: every path in project.yml exists', problems: await check1(project) },
+    { name: '2 graph: dependencies and schemes resolve', problems: check2(project) },
+    { name: '3 identity: App Group, Keychain group, bundle ids, purpose strings, extension points', problems: await check3(project) },
+    { name: '4 privacy: manifest in every bundle, no tracking, no collected data', problems: await check4(project) },
+    { name: '5 workflow: ios.yml is pinned, read-only, and consistent with the repository', problems: await check5() },
+  ];
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const results = await validate();
+  let bad = 0;
+  for (const r of results) {
+    console.log(`${r.problems.length ? 'FAIL' : 'ok  '} ${r.name}`);
+    for (const p of r.problems) { console.log(`       ${p}`); bad++; }
+  }
+  process.exit(bad ? 1 : 0);
+}
