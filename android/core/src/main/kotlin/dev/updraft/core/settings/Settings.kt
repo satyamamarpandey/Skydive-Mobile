@@ -69,6 +69,10 @@ data class Settings(
     val networkRecognizer: Boolean = false,
     val lanSendKey: Boolean = false,
     val rememberKeys: Boolean = false,
+    /** The optional lock of 7.4: saved keys are opened only after the device credential (a second Keystore key). */
+    val requireUnlock: Boolean = false,
+    /** The version of the prominent disclosure text the person agreed to (7.7); 0 = never. A changed text asks again. */
+    val disclosureVersion: Int = 0,
     val onboarded: Boolean = false,
     val notices: List<String> = emptyList(),
 ) {
@@ -106,6 +110,8 @@ data class Settings(
         put("networkRecognizer", networkRecognizer)
         put("lanSendKey", lanSendKey)
         put("rememberKeys", rememberKeys)
+        put("requireUnlock", requireUnlock)
+        put("disclosureVersion", disclosureVersion)
         put("onboarded", onboarded)
         put("notices", buildJsonArray { notices.forEach { add(JsonPrimitive(it)) } })
     }
@@ -167,6 +173,8 @@ object SettingsSanitizer {
             networkRecognizer = o["networkRecognizer"].bool() == true,
             lanSendKey = o["lanSendKey"].bool() == true,
             rememberKeys = o["rememberKeys"].bool() == true,
+            requireUnlock = o["requireUnlock"].bool() == true,
+            disclosureVersion = o["disclosureVersion"].num()?.let { if (it == Math.rint(it) && it >= 0 && it < 1000) it.toInt() else 0 } ?: 0,
             onboarded = o["onboarded"].bool() == true,
             notices = (o["notices"] as? JsonArray)?.mapNotNull { it.str() }?.filter { it in KNOWN_NOTICES }?.distinct() ?: emptyList(),
         )

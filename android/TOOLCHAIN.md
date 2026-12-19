@@ -61,3 +61,17 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
   (`okhttp-jvm`, `mockwebserver`, `mockwebserver3`) appear in the verification metadata only.
 * `core/src/test/resources/test-tls.p12` is a throw-away `localhost` identity (password `changeit`, made with `keytool`) that lets
   MockWebServer speak TLS; the production client never trusts it (`HostedHttp.client(tls = null)` uses the system anchors only).
+
+## Phase A6 additions (app shell)
+
+* **No new dependency.** The shell uses what 1.3 lists (Compose, activity-compose, lifecycle, core-ktx, coroutines) and the framework's
+  own `android.hardware.biometrics.BiometricPrompt` (no `androidx.biometric`). `verification-metadata.xml` and `allowed-deps.txt` are
+  unchanged; `verifyDeps` passes.
+* **Compose tests without a Compose test library.** `androidx.compose.ui:ui-test` is not on the list, so
+  `app/src/test/.../ui/ComposeHarness.kt` composes into a `ComposeView` with a `Recomposer` and a frame clock it ticks by hand, runs
+  `measureAndLayoutForTest()`, and reads the semantics tree from the root (`RootForTest`, `@InternalComposeUiApi`), the same tree
+  TalkBack reads. It does not use the choreographer: with the default Robolectric setup the choreographer of a sandbox that has run an
+  earlier Compose activity can stop delivering frames, which made recomposition-dependent tests order-dependent.
+* **Hand-kept shared data used by the shell:** `shared/data/sensitive-packages.json` (protected and sensitive packages and patterns,
+  recommended categories) and `shared/data/native-locales/en.json` (strings that exist only on the phone). Both are copied into
+  `:core`'s resources by `processResources`, next to the generated files.

@@ -1,0 +1,62 @@
+package dev.updraft.android.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.updraft.android.model.AppController
+import dev.updraft.android.model.Dest
+import dev.updraft.core.provider.Catalog
+import dev.updraft.core.settings.AskLevel
+import dev.updraft.core.settings.THEMES
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(c: AppController) {
+    val scope = rememberCoroutineScope()
+    val s = c.settings
+    val on = c.t("apps.on")
+    val off = c.t("apps.off")
+    ScreenFrame(c, c.t("settings.title"), leading = { BackButton(c) }) {
+        USubheading(c.t("settings.provider"))
+        UBody(c.t("n.home.provider", "provider" to Catalog.spec(s.provider).label))
+        UButton(c.t("n.settings.providerBtn"), onClick = { c.navigate(Dest.Provider) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+
+        USubheading(c.t("ui.mode.label"))
+        for (m in c.availableModes) {
+            UChoice(c.t("ui.mode.${m.id}"), s.mode == m, { c.setMode(m) }, detail = c.t("n.mode.${m.id}.title"))
+        }
+
+        USubheading(c.t("n.settings.askLevel"))
+        UChoice(c.t("n.ask.every"), s.askLevel == AskLevel.EVERY_ACTION, { c.setAskLevel(AskLevel.EVERY_ACTION) }, detail = c.t("n.ask.every.detail"))
+        UChoice(c.t("n.ask.matters"), s.askLevel == AskLevel.WHEN_IT_MATTERS, { c.setAskLevel(AskLevel.WHEN_IT_MATTERS) }, detail = c.t("n.ask.matters.detail"))
+        UBody(c.t("n.ask.sensitiveNote"))
+
+        USubheading(c.t("settings.uiLang"))
+        UButton(c.t("n.settings.languageBtn"), onClick = { c.navigate(Dest.Language) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+
+        USubheading(c.t("settings.theme"))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (th in THEMES) UChoice(c.t("settings.theme.$th"), s.theme == th, { c.setTheme(th) })
+        }
+
+        USubheading(c.t("n.settings.voice"))
+        USwitchRow(c.t("settings.speak"), s.speakReplies, { c.setSpeakReplies(it) }, on, off)
+        USwitchRow(c.t("n.settings.networkRecognizer"), s.networkRecognizer, { c.setNetworkRecognizer(it) }, on, off, detail = c.t("n.settings.networkRecognizer.detail"))
+
+        USubheading(c.t("n.settings.screen"))
+        USwitchRow(c.t("n.settings.screenToModel"), s.screenToModel, { c.setScreenToModel(it) }, on, off, detail = c.t("n.settings.screenToModel.detail"))
+
+        USubheading(c.t("n.settings.more"))
+        UButton(c.t("settings.appsBtn"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        UButton(c.t("n.home.activity"), onClick = { c.navigate(Dest.Activity) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        UButton(c.t("settings.diag.title"), onClick = { c.navigate(Dest.Diagnostics) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        UButton(c.t("n.settings.disclosureAgain"), onClick = { c.navigate(Dest.Disclosure) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        UButton(c.t("settings.forget"), onClick = { scope.launch { c.forgetKeys() } }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        UBody(c.t("settings.build", "version" to dev.updraft.android.BuildConfig.VERSION_NAME, "build" to dev.updraft.android.BuildConfig.FLAVOR))
+        UBody(c.t("n.settings.openSource"))
+    }
+}

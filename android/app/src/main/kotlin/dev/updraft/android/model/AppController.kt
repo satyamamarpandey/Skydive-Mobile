@@ -1,0 +1,690 @@
+package dev.updraft.android.model
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.updraft.android.data.Backing
+import dev.updraft.android.data.DeviceCredential
+import dev.updraft.android.data.KeyVault
+import dev.updraft.android.data.SystemActions
+import dev.updraft.android.data.SystemStatus
+import dev.updraft.android.data.TextStore
+import dev.updraft.android.data.VaultException
+import dev.updraft.android.data.VaultLockedException
+import dev.updraft.android.data.AppScanner
+import dev.updraft.core.audit.AuditEntry
+import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.gate.Mode
+import dev.updraft.core.i18n.Catalogs
+import dev.updraft.core.i18n.I18n
+import dev.updraft.core.i18n.NativeStrings
+import dev.updraft.core.policy.AppCategory
+import dev.updraft.core.policy.Cap
+import dev.updraft.core.policy.Caps
+import dev.updraft.core.policy.DevicePolicy
+import dev.updraft.core.policy.DeviceRegistry
+import dev.updraft.core.policy.DeviceStateCodec
+import dev.updraft.core.policy.InstalledApp
+import dev.updraft.core.policy.Permissions
+import dev.updraft.core.policy.SensitiveRules
+import dev.updraft.core.provider.Catalog
+import dev.updraft.core.provider.HostRules
+import dev.updraft.core.provider.ProviderException
+import dev.updraft.core.provider.ProviderId
+import dev.updraft.core.settings.AskLevel
+import dev.updraft.core.settings.AzureSettings
+import dev.updraft.core.settings.Settings
+import dev.updraft.core.settings.SettingsSanitizer
+import dev.updraft.core.settings.THEMES
+import dev.updraft.core.provider.AzureHost
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The version of the prominent disclosure text (spec 7.7). A test ties it to the text, so a changed text must change this. */
+const val DISCLOSURE_VERSION: Int = 1
+
+/** What the controller needs from the outside: storage, the OS, the vault. All of it is replaceable by a fake. */
+class Env(
+    val ownPackage: String,
+    /** `Flavor.MODEL_PLANNED_DRIVE`: false in `play`, which has no Drive mode (N6). */
+    val modelPlannedDrive: Boolean,
+    val settingsStore: TextStore,
+    val deviceStore: TextStore,
+    val audit: AuditLog,
+    val vaultFor: (locked: Boolean) -> KeyVault,
+    val scanner: AppScanner,
+    val credential: DeviceCredential,
+    val system: SystemStatus,
+    val actions: SystemActions,
+    val rules: SensitiveRules,
+    val deviceLanguages: () -> List<String> = { emptyList() },
+    val clock: () -> Long = System::currentTimeMillis,
+    val buildLabel: String = "",
+    val stopRun: () -> Unit = {},
+)
+
+/**
+ * All state of the shell and every change to it. Settings, permissions, keys and the disclosure change here and nowhere else (D6,
+ * D7): no function takes text that came from a model, a screen, an intent, a share or a notification, and the only callers are the
+ * screens, on a tap of the person. Persistence happens on every change; there is no Save button.
+ *
+ * State is Compose state, so a screen that reads it redraws. The controller itself needs no Android class.
+ */
+class AppController(private val env: Env, private val scope: CoroutineScope) {
+    // ----- settings, strings -----
+    private var settingsReadOnly = false
+    var settings: Settings by mutableStateOf(Settings())
+        private set
+    var strings: I18n by mutableStateOf(NativeStrings.create())
+        private set
+
+    // ----- permissions -----
+    private var policyState: DevicePolicy by mutableStateOf(DevicePolicy(DeviceRegistry(emptyList(), env.rules, env.ownPackage)))
+    val policy: DevicePolicy get() = policyState
+    val registry: DeviceRegistry get() = policyState.registry
+    var permissions: Permissions by mutableStateOf(Permissions())
+        private set
+    var userSensitive: Set<String> by mutableStateOf(emptySet())
+        private set
+    var scanState: ScanState by mutableStateOf(ScanState.Idle)
+        private set
+    var revokeArmed: Boolean by mutableStateOf(false)
+        private set
+    private var revokeJob: Job? = null
+
+    // ----- screens and messages -----
+    var dest: Dest by mutableStateOf(Dest.Home)
+        private set
+    private val backStack = ArrayList<Dest>()
+    var announcement: String by mutableStateOf("")
+        private set
+    var blocked: BlockedInfo? by mutableStateOf(null)
+        private set
+    var running: Boolean by mutableStateOf(false)
+        private set
+    var answer: String by mutableStateOf("")
+        private set
+    var accessibilityOn: Boolean by mutableStateOf(false)
+        private set
+    var restrictedHelp: Boolean by mutableStateOf(false)
+        private set
+    private var awaitingEnable = false
+
+    // ----- keys -----
+    private val sessionKeys = LinkedHashMap<String, String>()
+    /** Changes when the keys are replaced from outside the text field (unlock, forget), so a field shows the new value. */
+    var keysEpoch: Int by mutableIntStateOf(0)
+        private set
+    var keysLocked: Boolean by mutableStateOf(false)
+        private set
+
+    init {
+        val loaded = SettingsSanitizer.load(env.settingsStore.read(), env.modelPlannedDrive)
+        settingsReadOnly = loaded.newer
+        settings = loaded.settings
+        applyLocale()
+        val state = DeviceStateCodec.decode(env.deviceStore.read())
+        userSensitive = state.userSensitive
+        rebuildPolicy(emptyList())
+        permissions = Permissions.fromJson(state.permissions) ?: Permissions()
+        dest = if (settings.onboarded) Dest.Home else Dest.Onboarding(OnboardStep.WELCOME)
+        accessibilityOn = env.system.accessibilityEnabled()
+        openVaultAtStart()
+    }
+
+    // =========================================================================================================
+    // settings
+    // =========================================================================================================
+
+    private fun applyLocale() {
+        val tag = Catalogs.pickLocale(settings.uiLocale, env.deviceLanguages())
+        strings = NativeStrings.create().also { it.setLocale(tag) }
+    }
+
+    /** The language in use, and whether it reads right to left. */
+    val localeTag: String get() = strings.tag
+    val rtl: Boolean get() = strings.isRtl
+
+    private fun commitSettings(next: Settings) {
+        settings = next
+        if (!settingsReadOnly) {
+            try {
+                SettingsSanitizer.encode(next, env.settingsStore.read())?.let { env.settingsStore.write(it) }
+            } catch (_: java.io.IOException) {
+                // A full disk must not stop the app; the setting holds for this run.
+            }
+        }
+    }
+
+    val availableModes: List<Mode> get() = if (env.modelPlannedDrive) Mode.entries else Mode.entries.filter { it != Mode.DRIVE }
+
+    fun setMode(mode: Mode) {
+        if (mode !in availableModes) return
+        commitSettings(settings.copy(mode = mode))
+    }
+
+    fun setAskLevel(level: AskLevel) = commitSettings(settings.copy(askLevel = level))
+
+    fun setTheme(theme: String) {
+        if (theme in THEMES) commitSettings(settings.copy(theme = theme))
+    }
+
+    fun setUiLocale(tag: String) {
+        if (tag != "" && tag !in Catalogs.SUPPORTED) return
+        commitSettings(settings.copy(uiLocale = tag))
+        applyLocale()
+    }
+
+    fun setSpeechLang(tag: String) = commitSettings(settings.copy(speechLang = dev.updraft.core.voice.validSpeechLang(tag)))
+
+    fun setSpeakReplies(on: Boolean) = commitSettings(settings.copy(speakReplies = on))
+
+    fun setScreenToModel(on: Boolean) = commitSettings(settings.copy(screenToModel = on))
+
+    fun setNetworkRecognizer(on: Boolean) = commitSettings(settings.copy(networkRecognizer = on))
+
+    fun setLanSendKey(on: Boolean) = commitSettings(settings.copy(lanSendKey = on))
+
+    fun dismissNotice(id: String) = commitSettings(settings.copy(notices = settings.notices - id))
+
+    // =========================================================================================================
+    // navigation
+    // =========================================================================================================
+
+    fun navigate(to: Dest) {
+        if (to == dest) return
+        backStack.add(dest)
+        dest = to
+    }
+
+    /** Back: false when there is nothing to go back to (the activity then closes). */
+    fun back(): Boolean {
+        if (dest is Dest.Onboarding || backStack.isEmpty()) return false
+        dest = backStack.removeAt(backStack.size - 1)
+        return true
+    }
+
+    private fun goRoot(to: Dest) {
+        backStack.clear()
+        dest = to
+    }
+
+    fun onboardingNext() {
+        val d = dest as? Dest.Onboarding ?: return
+        when (d.step) {
+            OnboardStep.WELCOME -> dest = Dest.Onboarding(OnboardStep.DISCLOSURE)
+            OnboardStep.DISCLOSURE -> dest = Dest.Onboarding(OnboardStep.PROVIDER)
+            OnboardStep.PROVIDER -> {
+                dest = Dest.Onboarding(OnboardStep.APPS)
+                if (permissions.scannedAt == null) scan(silent = true)
+            }
+            OnboardStep.APPS -> finishOnboarding()
+        }
+    }
+
+    private fun finishOnboarding() {
+        commitSettings(settings.copy(onboarded = true))
+        goRoot(Dest.Home)
+    }
+
+    /** The panel's "Done". The first close ends onboarding (docs/ARCHITECTURE.md 6.3 step 4). */
+    fun closeApps() {
+        if (!settings.onboarded) finishOnboarding() else if (!back()) goRoot(Dest.Home)
+    }
+
+    // =========================================================================================================
+    // the prominent disclosure (spec 7.7)
+    // =========================================================================================================
+
+    val hasDisclosureConsent: Boolean get() = settings.disclosureVersion == DISCLOSURE_VERSION
+
+    /**
+     * "Turn on control". The system accessibility screen is opened only after the disclosure was agreed to, for the current text;
+     * otherwise the disclosure is shown first. Called by a tap only.
+     */
+    fun requestControl() {
+        if (!hasDisclosureConsent) {
+            if (dest !is Dest.Onboarding) navigate(Dest.Disclosure)
+            return
+        }
+        openAccessibilitySettings()
+    }
+
+    /** "Agree and continue": remember the version that was agreed to and go to the system screen. */
+    fun agreeDisclosure() {
+        commitSettings(settings.copy(disclosureVersion = DISCLOSURE_VERSION))
+        env.audit.record(AuditEntry(env.clock(), kind = "perm", outcome = "granted", desc = "Disclosure v$DISCLOSURE_VERSION agreed"))
+        if (dest is Dest.Onboarding) onboardingNext() else back()
+        openAccessibilitySettings()
+    }
+
+    /** "Not now": nothing is stored and nothing is opened; the app stays usable without control. */
+    fun declineDisclosure() {
+        if (dest is Dest.Onboarding) onboardingNext() else back()
+    }
+
+    private fun openAccessibilitySettings() {
+        awaitingEnable = true
+        restrictedHelp = false
+        env.actions.openAccessibilitySettings()
+    }
+
+    /** Called when the app comes back to the front: re-read what the OS says, and notice a refused (greyed-out) permission (spec 7.6). */
+    fun onResume() {
+        accessibilityOn = env.system.accessibilityEnabled()
+        if (accessibilityOn) {
+            awaitingEnable = false
+            restrictedHelp = false
+        } else if (awaitingEnable) {
+            restrictedHelp = true
+        }
+    }
+
+    fun openAppInfo() = env.actions.openAppInfo()
+
+    fun dismissRestrictedHelp() {
+        restrictedHelp = false
+        awaitingEnable = false
+    }
+
+    // =========================================================================================================
+    // messages
+    // =========================================================================================================
+
+    fun announce(text: String) {
+        announcement = text
+    }
+
+    /** `t(key, name = value, ...)` against the language in use. Reading it in a composable makes the screen follow a language change. */
+    fun t(key: String, vararg p: Pair<String, Any?>): String = strings.t(key, mapOf(*p))
+
+    // =========================================================================================================
+    // provider, model and keys
+    // =========================================================================================================
+
+    fun selectProvider(p: ProviderId) = commitSettings(settings.copy(provider = p))
+
+    fun setModel(p: ProviderId, model: String) {
+        val m = model.trim()
+        val models = if (m.isEmpty()) settings.models - p.id else if (HostRules.validModel(p, m)) settings.models + (p.id to m) else return
+        commitSettings(settings.copy(models = models))
+    }
+
+    /** A typed address for `custom-https` or `lan`. Returns false (and stores nothing) when it is not allowed. Consent for the old address goes. */
+    fun setBaseUrl(p: ProviderId, typed: String): Boolean {
+        if (p != ProviderId.CUSTOM_HTTPS && p != ProviderId.LAN) return false
+        val url = typed.trim().trimEnd('/')
+        if (url.isEmpty()) {
+            commitSettings(settings.copy(baseUrls = settings.baseUrls - p.id, consented = settings.consented - p.id))
+            return true
+        }
+        val probe = settings.copy(provider = p, baseUrls = settings.baseUrls + (p.id to url))
+        val ok = try { HostRules.resolve(probe.providerConfig()); true } catch (_: ProviderException) { false }
+        if (!ok) return false
+        commitSettings(probe.copy(provider = settings.provider, consented = settings.consented - p.id))
+        return true
+    }
+
+    /** Would [typed] be accepted as the address of [p]? No state is changed. */
+    fun baseUrlAllowed(p: ProviderId, typed: String): Boolean {
+        val url = typed.trim().trimEnd('/')
+        if (url.isEmpty()) return true
+        if (p != ProviderId.CUSTOM_HTTPS && p != ProviderId.LAN) return false
+        val probe = settings.copy(provider = p, baseUrls = settings.baseUrls + (p.id to url))
+        return try { HostRules.resolve(probe.providerConfig()); true } catch (_: ProviderException) { false }
+    }
+
+    fun setAzure(resource: String, host: AzureHost): Boolean {
+        val r = resource.trim()
+        if (r.isNotEmpty() && !HostRules.validAzureResource(r)) return false
+        commitSettings(settings.copy(azure = AzureSettings(r, host), consented = settings.consented - ProviderId.AZURE.id))
+        return true
+    }
+
+    /** The host the current provider's requests would go to, for the consent text; null when there is none yet. */
+    fun consentHost(): String? = settings.consentHost()
+
+    /** "I understand, continue": consent bound to the exact host (A5). */
+    fun grantConsent() {
+        val host = settings.consentHost() ?: return
+        commitSettings(settings.copy(consented = settings.consented + (settings.provider.id to host)))
+    }
+
+    fun revokeConsent() = commitSettings(settings.copy(consented = settings.consented - settings.provider.id))
+
+    fun keyFor(p: ProviderId): String = sessionKeys[p.id] ?: ""
+
+    fun hasKey(p: ProviderId): Boolean = sessionKeys[p.id]?.isNotEmpty() == true
+
+    /** Keeps the key for this session; with "Remember" on it is sealed in the vault too. The key is never part of settings. */
+    fun setKey(p: ProviderId, key: String) {
+        val k = key.trim()
+        if (k.isEmpty()) sessionKeys.remove(p.id) else sessionKeys[p.id] = k
+        if (settings.rememberKeys) persistKeys()
+    }
+
+    private fun vault(): KeyVault = env.vaultFor(settings.requireUnlock)
+
+    private fun persistKeys() {
+        try {
+            vault().save(sessionKeys.toMap())
+        } catch (_: VaultException) {
+            notice("vault-unavailable")
+            commitSettings(settings.copy(rememberKeys = false))
+            vault().let { v -> try { v.wipe() } catch (_: VaultException) { /* nothing more to do */ } }
+        }
+    }
+
+    private fun notice(id: String) {
+        if (id !in settings.notices) commitSettings(settings.copy(notices = settings.notices + id))
+    }
+
+    fun setRememberKeys(on: Boolean) {
+        if (on == settings.rememberKeys) return
+        commitSettings(settings.copy(rememberKeys = on))
+        if (on) {
+            persistKeys()
+            if (settings.rememberKeys) announce(t("n.keys.rememberOn"))
+        } else {
+            try { vault().wipe() } catch (_: VaultException) { /* nothing to remove */ }
+            announce(t("settings.rememberOff"))
+        }
+    }
+
+    /** Turns the optional unlock on or off (spec 7.4). Needs the device credential; the keys move to the other Keystore key. */
+    suspend fun setRequireUnlock(on: Boolean): Boolean {
+        if (on == settings.requireUnlock) return true
+        if (!env.credential.verify(t("n.credential.reasonKeys"))) {
+            announce(t("n.credential.refused"))
+            return false
+        }
+        val old = vault()
+        val keys = try { if (keysLocked) old.load() else sessionKeys.toMap() } catch (_: VaultException) { return false }
+        commitSettings(settings.copy(requireUnlock = on))
+        if (settings.rememberKeys) {
+            try {
+                vault().save(keys)
+                old.wipe()
+            } catch (_: VaultException) {
+                commitSettings(settings.copy(requireUnlock = !on))
+                return false
+            }
+        }
+        if (keysLocked) { sessionKeys.putAll(keys); keysLocked = false; keysEpoch++ }
+        announce(t(if (on) "n.keys.unlockOn" else "n.keys.unlockOff"))
+        return true
+    }
+
+    /** "Forget keys": the vault file and its Keystore key, and what is in memory. The lock goes with them. */
+    fun forgetKeys() {
+        for (locked in listOf(false, true)) try { env.vaultFor(locked).wipe() } catch (_: VaultException) { /* gone anyway */ }
+        sessionKeys.clear()
+        keysEpoch++
+        keysLocked = false
+        commitSettings(settings.copy(rememberKeys = false, requireUnlock = false, consented = emptyMap()))
+        announce(t("ui.keys.removed"))
+    }
+
+    private fun openVaultAtStart() {
+        if (!settings.rememberKeys) return
+        val v = vault()
+        try {
+            if (!v.exists()) return
+            sessionKeys.putAll(v.load())
+            keysEpoch++
+        } catch (_: VaultLockedException) {
+            keysLocked = true
+        } catch (_: VaultException) {
+            // A tampered or unreadable file: say so, forget it, never use it.
+            try { v.wipe() } catch (_: VaultException) { /* nothing */ }
+            commitSettings(settings.copy(rememberKeys = false, notices = (settings.notices + "vault-unavailable").distinct()))
+        }
+    }
+
+    /** "Unlock saved keys": the device credential, then the vault is read. */
+    suspend fun unlockKeys(): Boolean {
+        if (!keysLocked) return true
+        if (!env.credential.verify(t("n.credential.reasonKeys"))) { announce(t("n.credential.refused")); return false }
+        return try {
+            sessionKeys.putAll(vault().load())
+            keysLocked = false
+            keysEpoch++
+            true
+        } catch (_: VaultException) {
+            false
+        }
+    }
+
+    val vaultBacking: Backing get() = try { vault().backing } catch (_: VaultException) { Backing.NONE }
+
+    // =========================================================================================================
+    // apps and permissions (docs/ARCHITECTURE.md 5.2 and 6.2, spec 6.1 and 6.2)
+    // =========================================================================================================
+
+    private fun rebuildPolicy(apps: List<InstalledApp>) {
+        policyState = DevicePolicy(DeviceRegistry(apps, env.rules, env.ownPackage, userSensitive))
+    }
+
+    private fun saveDevice(next: Permissions) {
+        permissions = next
+        try {
+            env.deviceStore.write(DeviceStateCodec.encode(next, userSensitive))
+        } catch (_: java.io.IOException) {
+            // keep the state for this run
+        }
+    }
+
+    private fun log(app: String, on: Boolean, desc: String) {
+        env.audit.record(AuditEntry(env.clock(), kind = "perm", app = app, outcome = if (on) "granted" else "revoked", desc = desc.take(120)))
+    }
+
+    private fun name(pkg: String): String = isolate(registry.label(pkg))
+
+    /** The scan of the installed apps (the `Scan again` button, and once at start). Updates the status line the panel shows. */
+    fun scan(silent: Boolean = false) {
+        scope.launch {
+            if (!silent) scanState = ScanState.Scanning
+            val found = try {
+                env.scanner.scan()
+            } catch (_: RuntimeException) {
+                emptyList()
+            }
+            val before = permissions
+            val hadScan = before.scannedAt != null
+            val previous = before.apps.keys
+            rebuildPolicy(found)
+            val next = policy.reconcile(policy.normalize(before.toJson()), env.clock())
+            saveDevice(next)
+            val newOnes = next.apps.keys.filter { it !in previous }
+            val message = when {
+                !hadScan -> t("apps.found.all", "count" to registry.apps.size)
+                newOnes.isEmpty() -> t("apps.found.none", "count" to registry.apps.size)
+                else -> t("apps.found.new", "count" to newOnes.size, "names" to newOnes.joinToString(", ") { name(it) })
+            }
+            scanState = if (silent) ScanState.Idle else ScanState.Done(message)
+            if (!silent) announce(message)
+        }
+    }
+
+    /** The switch of an app row. A sensitive app asks for the device credential first (6.2). */
+    fun toggleApp(pkg: String, on: Boolean) {
+        scope.launch { setApp(pkg, on) }
+    }
+
+    suspend fun setApp(pkg: String, on: Boolean): Boolean {
+        val needs = on && policy.needsCredential(pkg)
+        val ok = needs && env.credential.verify(t("n.credential.reasonApp", "name" to name(pkg)))
+        if (needs && !ok) {
+            announce(t("n.credential.refused"))
+            return false
+        }
+        val next = policy.setApp(permissions, pkg, on, credentialOk = ok)
+        if (next === permissions) return false
+        saveDevice(next)
+        log(pkg, on, t("apps.log.appState", "name" to registry.label(pkg), "state" to t(if (on) "apps.state.on" else "apps.state.off")))
+        announce(t(if (on) "apps.announce.appOn" else "apps.announce.appOff", "name" to name(pkg)))
+        return true
+    }
+
+    fun toggleCap(pkg: String, cap: Cap, on: Boolean) {
+        scope.launch { setCap(pkg, cap, on) }
+    }
+
+    suspend fun setCap(pkg: String, cap: Cap, on: Boolean): Boolean {
+        val needs = on && policy.needsCredential(pkg, true, cap)
+        val ok = needs && env.credential.verify(t("n.credential.reasonApp", "name" to name(pkg)))
+        if (needs && !ok) {
+            announce(t("n.credential.refused"))
+            return false
+        }
+        val next = policy.setCap(permissions, pkg, cap, on, credentialOk = ok)
+        if (next === permissions) return false
+        saveDevice(next)
+        val state = t(if (on) "apps.state.on" else "apps.state.off")
+        log(pkg, on, t("apps.log.capState", "name" to registry.label(pkg), "cap" to Caps.label(cap), "state" to state))
+        var msg = t("apps.announce.cap", "name" to name(pkg), "cap" to Caps.label(cap), "state" to state)
+        if (on && cap in Caps.highRisk) msg += " " + t("apps.announce.askAfter", "word" to t("apps.ask.${cap.id}"))
+        announce(msg)
+        return true
+    }
+
+    fun toggleDevice(which: String, on: Boolean) {
+        val next = policy.setDevice(permissions, which, on)
+        if (next === permissions) return
+        saveDevice(next)
+        val label = t("device.$which.label")
+        log("", on, t("apps.log.appState", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
+        announce(t("apps.announce.app", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
+    }
+
+    /** "Allow recommended". */
+    fun allowRecommended() {
+        val next = policy.applyRecommended(permissions, env.clock())
+        saveDevice(next)
+        log("", true, "Allow recommended")
+        announce(t("n.apps.recommendedDone"))
+    }
+
+    /** Marks an app sensitive (always allowed; the app is switched off) or takes the mark off (needs the credential). */
+    fun markSensitive(pkg: String, on: Boolean) {
+        scope.launch {
+            if (on == (pkg in userSensitive)) return@launch
+            if (!on && !env.credential.verify(t("n.credential.reasonApp", "name" to name(pkg)))) {
+                announce(t("n.credential.refused"))
+                return@launch
+            }
+            userSensitive = if (on) userSensitive + pkg else userSensitive - pkg
+            rebuildPolicy(registry.apps)
+            var next = policy.normalize(permissions.toJson())
+            if (on && next.appEnabled(pkg)) next = policy.setApp(next, pkg, false)
+            saveDevice(next.copy(rev = permissions.rev + 1))
+            announce(t(if (on) "n.apps.markedSensitive" else "n.apps.unmarkedSensitive", "name" to name(pkg)))
+        }
+    }
+
+    /** First tap arms "Revoke all" for 4 seconds; the second tap does it, stops a running task and announces it. */
+    fun revokeTap() {
+        if (!revokeArmed) {
+            revokeArmed = true
+            revokeJob?.cancel()
+            revokeJob = scope.launch {
+                delay(REVOKE_WINDOW_MS)
+                revokeArmed = false
+            }
+            return
+        }
+        revokeJob?.cancel()
+        revokeArmed = false
+        if (running) env.stopRun()
+        running = false
+        saveDevice(policy.revokeAll(permissions))
+        log("", false, t("apps.log.revokeAll"))
+        announce(t("apps.revoked"))
+    }
+
+    /** The Stop button of the panel while a task runs (docs/ARCHITECTURE.md 6.2). */
+    fun stopRun() {
+        env.stopRun()
+        running = false
+        announce(t("ui.status.stopped"))
+    }
+
+    /** The run engine (A8) tells the shell whether a task is running. Not reachable from outside the process. */
+    fun markRunning(on: Boolean) {
+        running = on
+    }
+
+    /** Shows an answer (already text). It is only ever drawn through plain `Text` blocks. */
+    fun showAnswer(text: String) {
+        answer = text
+    }
+
+    fun closeAnswer() {
+        answer = ""
+    }
+
+    // ----- the Blocked card (D5, D6) -----
+
+    fun showBlockedApp(pkg: String) {
+        blocked = BlockedInfo(t("blocked.perm.app", "app" to name(pkg)), pkg)
+    }
+
+    fun showBlockedCap(pkg: String, cap: Cap) {
+        blocked = BlockedInfo(t("blocked.perm.cap", "app" to name(pkg), "cap" to Caps.label(cap)), pkg)
+    }
+
+    /** The one button of the card. It opens the panel at the app; it grants nothing. */
+    fun openBlocked() {
+        val app = blocked?.app
+        blocked = null
+        navigate(Dest.Apps(app))
+    }
+
+    fun dismissBlocked() {
+        blocked = null
+    }
+
+    // ----- helpers for screens -----
+
+    fun appCategory(pkg: String): AppCategory = registry.category(pkg)
+
+    fun recentActivity(app: String? = null, limit: Int = 50): List<AuditEntry> = env.audit.list(app, limit)
+
+    fun clearActivity() {
+        env.audit.clear()
+        announce(t("apps.activity.empty"))
+    }
+
+    /** Counts and facts for the diagnostics screen. No key, no task text, no app names. */
+    fun diagnostics(version: String, flavor: String): List<Pair<String, String>> = listOf(
+        "app" to "$version ${env.buildLabel}".trim(),
+        "flavor" to flavor,
+        "android" to "API ${env.system.sdkInt}",
+        "device" to env.system.deviceModel,
+        "language" to localeTag,
+        "direction" to if (rtl) "rtl" else "ltr",
+        "theme" to settings.theme,
+        "provider" to settings.provider.id,
+        "mode" to settings.mode.id,
+        "askLevel" to settings.askLevel.id,
+        "keysInMemory" to sessionKeys.size.toString(),
+        "vault" to (if (settings.rememberKeys) vaultBacking.id else "off"),
+        "keyLock" to if (settings.requireUnlock) "on" else "off",
+        "control" to if (accessibilityOn) "on" else "off",
+        "microphone" to if (env.system.microphoneGranted()) "granted" else "not granted",
+        "appsFound" to registry.apps.size.toString(),
+        "appsEnabled" to policy.enabledIds(permissions).size.toString(),
+        "disclosure" to if (hasDisclosureConsent) "v$DISCLOSURE_VERSION" else "not agreed",
+        "activityEntries" to env.audit.list(limit = 1000).size.toString(),
+    )
+
+    companion object {
+        const val REVOKE_WINDOW_MS = 4000L
+    }
+}
+
+/** Unicode isolates around text from another app, so that its direction cannot reorder the sentence it sits in. */
+fun isolate(s: String): String = "\u2068$s\u2069"

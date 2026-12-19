@@ -3,30 +3,42 @@ package dev.updraft.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.lifecycleScope
+import dev.updraft.android.data.ActivitySystemActions
+import dev.updraft.android.model.AppController
+import dev.updraft.android.model.Env
+import dev.updraft.android.ui.IconLoader
+import dev.updraft.android.ui.LocalIconLoader
+import dev.updraft.android.ui.UpdraftApp
 
-/** Empty shell. The onboarding, disclosure and settings screens are phase A6. */
+/**
+ * The shell. The intent that started it is never read: it carries no task, no setting, no permission and no URL (D7, spec 3.3: no
+ * deep link, no custom scheme). What the screens show is state of [AppController] and nothing else.
+ */
 class MainActivity : ComponentActivity() {
+    private lateinit var controller: AppController
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        Text(text = stringResource(R.string.skeleton_title), style = MaterialTheme.typography.headlineMedium)
-                        Text(text = stringResource(R.string.skeleton_body), style = MaterialTheme.typography.bodyLarge)
-                        Text(text = "dist: ${Flavor.NAME}", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
+        enableEdgeToEdge()
+        val app = application as? UpdraftApplication
+        val env: Env = app?.container?.also { it.actions = ActivitySystemActions(this) }?.env() ?: error("the application class is not UpdraftApplication")
+        controller = AppController(env, lifecycleScope)
+        controller.scan(silent = true)
+        val icons = IconLoader { pkg ->
+            try { packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() } catch (_: android.content.pm.PackageManager.NameNotFoundException) { null }
         }
+        setContent {
+            CompositionLocalProvider(LocalIconLoader provides icons) { UpdraftApp(controller) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        controller.onResume()
     }
 }

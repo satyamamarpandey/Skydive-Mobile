@@ -1,0 +1,62 @@
+{
+  "note": "Hand-kept (docs/NATIVE-APPS-SPEC.md 1.1, 6.2). Android package ids and patterns. Never produced by scripts/native/export-shared.mjs. A package is matched on its lower-case name. 'protected' can never be enabled by anyone; 'sensitive' needs the device credential to enable, never counts as recommended and always asks before acting.",
+  "version": 1,
+  "protected": {
+    "packages": [
+      "android",
+      "com.android.permissioncontroller",
+      "com.google.android.permissioncontroller",
+      "com.android.packageinstaller",
+      "com.google.android.packageinstaller",
+      "com.android.vpndialogs",
+      "com.android.credentialmanager",
+      "com.google.android.gms.credentialmanager"
+    ],
+    "patterns": ["permissioncontroller", "packageinstaller", "vpndialogs"]
+  },
+  "sensitive": {
+    "packages": [
+      "com.android.settings",
+      "com.android.systemui",
+      "com.android.vending",
+      "com.sec.android.app.samsungapps",
+      "com.amazon.venezia",
+      "org.fdroid.fdroid",
+      "com.aurora.store",
+      "com.google.android.apps.walletnfcrel",
+      "com.google.android.apps.nbu.paisa.user",
+      "com.google.android.apps.authenticator2",
+      "com.azure.authenticator",
+      "com.microsoft.authenticator",
+      "com.authy.authy",
+      "com.paypal.android.p2pmobile",
+      "com.venmo",
+      "com.squareup.cash",
+      "com.samsung.android.spay",
+      "com.samsung.android.samsungpass",
+      "com.onepassword.android",
+      "com.agilebits.onepassword",
+      "com.x8bit.bitwarden",
+      "com.lastpass.lpandroid",
+      "com.dashlane",
+      "keepass2android.keepass2android",
+      "org.keepassdx.keepassdx",
+      "com.google.android.apps.fitness",
+      "com.google.android.apps.healthdata",
+      "com.android.healthconnect.controller",
+      "com.sec.android.app.shealth",
+      "com.google.android.apps.safetyhub",
+      "com.android.devicelockcontroller",
+      "com.google.android.apps.work.clouddpc"
+    ],
+    "patterns": [
+      "bank", "wallet", "pay", "authenticator", "otp", "2fa", "password", "keepass", "passkey", "vault", "health", "finance",
+      "crypto", "brokerage", "insurance", "creditcard"
+    ],
+    "segments": ["gov", "bank", "pay", "wallet", "ids", "eid"]
+  },
+  "recommended": {
+    "androidCategories": ["audio", "video", "image", "maps", "news"],
+    "patterns": ["deskclock", "calculator", "clock"]
+  }
+}
