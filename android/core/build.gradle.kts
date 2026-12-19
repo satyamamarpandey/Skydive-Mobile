@@ -24,7 +24,10 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(17) }
 // loads is copied; a changed file in shared/data is picked up by the next build.
 tasks.named<ProcessResources>("processResources") {
     from(rootDir.resolve("../shared/data")) {
-        include("unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json", "practice-apps.json", "locales/*.json")
+        include(
+            "unicode-sets.json", "confusables.json", "risk-words.json", "back-words.json", "practice-apps.json", "prompts.json",
+            "locales/*.json", "instant-grammar/*.json",
+        )
         into("updraft/shared")
     }
 }
@@ -44,6 +47,10 @@ dependencies {
     // No android.* import is allowed in this module (docs/NATIVE-APPS-SPEC.md 1.1).
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
+    // Providers (A5): the hosted-provider client. OkHttp is pure JVM, so the core stays free of android.* imports.
+    api(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

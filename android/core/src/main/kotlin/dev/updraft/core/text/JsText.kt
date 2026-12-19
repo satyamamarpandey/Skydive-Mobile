@@ -47,3 +47,27 @@ internal fun StringBuilder.appendCp(cp: Int): StringBuilder = appendCodePoint(cp
 
 /** [isJsSpace] for other packages of the core. */
 fun isJsSpaceInternal(cp: Int): Boolean = isJsSpace(cp)
+
+/** `JSON.stringify(s)` for a string: quotes, the short escapes, `\u00xx` for other controls and `\udxxx` for a lone surrogate. */
+fun jsonQuote(s: String): String {
+    val sb = StringBuilder(s.length + 2).append('"')
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        when {
+            c == '"' -> sb.append("\\\"")
+            c == '\\' -> sb.append("\\\\")
+            c == '\u0008' -> sb.append('\\').append('b')
+            c == '\u000C' -> sb.append("\\f")
+            c == '\n' -> sb.append("\\n")
+            c == '\r' -> sb.append("\\r")
+            c == '\t' -> sb.append("\\t")
+            c < ' ' -> sb.append("\\u").append(c.code.toString(16).padStart(4, '0'))
+            Character.isHighSurrogate(c) && i + 1 < s.length && Character.isLowSurrogate(s[i + 1]) -> { sb.append(c).append(s[i + 1]); i++ }
+            Character.isSurrogate(c) -> sb.append("\\u").append(c.code.toString(16).padStart(4, '0'))
+            else -> sb.append(c)
+        }
+        i++
+    }
+    return sb.append('"').toString()
+}

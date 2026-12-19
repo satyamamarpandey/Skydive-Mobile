@@ -1,0 +1,200 @@
+package dev.updraft.core.settings
+
+import dev.updraft.core.gate.Mode
+import dev.updraft.core.i18n.Catalogs
+import dev.updraft.core.provider.AzureHost
+import dev.updraft.core.provider.HostRules
+import dev.updraft.core.provider.LanTarget
+import dev.updraft.core.provider.ProviderConfig
+import dev.updraft.core.provider.ProviderException
+import dev.updraft.core.provider.ProviderId
+import dev.updraft.core.voice.STABLE_MAX_MS
+import dev.updraft.core.voice.STABLE_MIN_MS
+import dev.updraft.core.voice.STABLE_MS
+import dev.updraft.core.voice.validSpeechLang
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
+
+/** The schema of the native settings file ("native 1"). There is no migration from the PWA's schema 6 (spec 2.2). */
+const val SETTINGS_SCHEMA = 1
+
+val THEMES = listOf("auto", "dark", "light", "contrast")
+val KNOWN_NOTICES = listOf("keys-remembered", "vault-unavailable")
+
+/**
+ * How often the app asks before acting (docs/NATIVE-APPS-SPEC.md 6.3). The *Hands-free session* is not a setting: it is time-bound,
+ * started by touch with the device credential and gone after a reboot, so it can never be stored or restored from a file.
+ */
+enum class AskLevel(val id: String) {
+    EVERY_ACTION("every"), WHEN_IT_MATTERS("matters"),
+    ;
+
+    companion object {
+        fun of(id: String?): AskLevel? = entries.firstOrNull { it.id == id }
+    }
+}
+
+data class AzureSettings(val resource: String = "", val host: AzureHost = AzureHost.OPENAI)
+
+/**
+ * The native settings. No key is ever part of it (keys live in the Keystore vault, A6) and no permission either (the apps and
+ * permissions panel stores its own file). Everything here is the person's own choice, made in Updraft's settings screen: no
+ * intent, share, notification, workflow or model output may change it (D6, A14).
+ */
+data class Settings(
+    val provider: ProviderId = ProviderId.DEMO,
+    val models: Map<String, String> = emptyMap(),
+    /** The typed addresses of `custom-https` and `lan`. */
+    val baseUrls: Map<String, String> = emptyMap(),
+    val azure: AzureSettings = AzureSettings(),
+    /** Per provider, the host the person agreed to send requests to. A different host has no consent. */
+    val consented: Map<String, String> = emptyMap(),
+    val mode: Mode = Mode.DRY_RUN,
+    val askLevel: AskLevel = AskLevel.WHEN_IT_MATTERS,
+    val uiLocale: String = "",
+    val speechLang: String = "",
+    val theme: String = "auto",
+    val speechRate: Double = 1.0,
+    val stableMs: Int = STABLE_MS,
+    val speakReplies: Boolean = false,
+    val screenToModel: Boolean = true,
+    val networkRecognizer: Boolean = false,
+    val lanSendKey: Boolean = false,
+    val rememberKeys: Boolean = false,
+    val onboarded: Boolean = false,
+    val notices: List<String> = emptyList(),
+) {
+    /** The configuration a request needs, with the key from the vault (never from this file). */
+    fun providerConfig(key: String = ""): ProviderConfig = ProviderConfig(
+        provider = provider, model = models[provider.id] ?: "", key = key, baseUrl = baseUrls[provider.id] ?: "",
+        azureResource = azure.resource, azureHost = azure.host, lanSendKey = lanSendKey,
+    )
+
+    /** The host consent for the current provider is bound to, or null when there is nothing to send to yet. */
+    fun consentHost(): String? = try {
+        if (provider == ProviderId.DEMO) null else HostRules.resolve(providerConfig()).host
+    } catch (_: ProviderException) {
+        null
+    }
+
+    fun hasConsent(): Boolean = provider == ProviderId.DEMO || (consentHost()?.let { consented[provider.id] == it } ?: false)
+
+    fun toJson(): JsonObject = buildJsonObject {
+        put("schema", SETTINGS_SCHEMA)
+        put("provider", provider.id)
+        put("models", JsonObject(models.mapValues { JsonPrimitive(it.value) }))
+        put("baseUrls", JsonObject(baseUrls.mapValues { JsonPrimitive(it.value) }))
+        put("azure", buildJsonObject { put("resource", azure.resource); put("host", azure.host.id) })
+        put("consented", JsonObject(consented.mapValues { JsonPrimitive(it.value) }))
+        put("mode", mode.id)
+        put("askLevel", askLevel.id)
+        put("uiLocale", uiLocale)
+        put("speechLang", speechLang)
+        put("theme", theme)
+        put("speechRate", speechRate)
+        put("stableMs", stableMs)
+        put("speakReplies", speakReplies)
+        put("screenToModel", screenToModel)
+        put("networkRecognizer", networkRecognizer)
+        put("lanSendKey", lanSendKey)
+        put("rememberKeys", rememberKeys)
+        put("onboarded", onboarded)
+        put("notices", buildJsonArray { notices.forEach { add(JsonPrimitive(it)) } })
+    }
+}
+
+/** The result of reading the file. [newer]: a newer app wrote it, so it must be left alone (never overwritten). */
+class LoadedSettings(val settings: Settings, val newer: Boolean)
+
+object SettingsSanitizer {
+    private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
+    private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonElement?.bool(): Boolean? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    private fun JsonElement?.num(): Double? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
+
+    /**
+     * The sanitiser: run on every load, whatever wrote the file (the ported rules of js/store.js `sanitize`).
+     * Only string values survive; an unknown provider falls back to the offline demo; a stored address is only ever a valid
+     * HTTPS address (custom) or a local-network address shape (lan); consent survives only for the exact host it was given for;
+     * a key is never read. [allowDrive] is false in the `play` flavor, where model-planned Drive does not exist (N6).
+     */
+    fun sanitize(raw: JsonElement?, allowDrive: Boolean = true): Settings {
+        val o = raw.obj() ?: return Settings()
+        val provider = ProviderId.of(o["provider"].str()) ?: ProviderId.DEMO
+        val models = LinkedHashMap<String, String>()
+        o["models"].obj()?.forEach { (k, v) ->
+            val p = ProviderId.of(k)
+            val m = v.str()
+            if (p != null && p != ProviderId.DEMO && m != null && HostRules.validModel(p, m)) models[k] = m
+        }
+        val urls = LinkedHashMap<String, String>()
+        o["baseUrls"].obj()?.forEach { (k, v) ->
+            val u = v.str() ?: return@forEach
+            try {
+                when (ProviderId.of(k)) {
+                    ProviderId.CUSTOM_HTTPS -> { HostRules.customHttps(u); urls[k] = u.trim().trimEnd('/') }
+                    ProviderId.LAN -> { LanTarget.parse(u); urls[k] = u.trim().trimEnd('/') }
+                    else -> Unit
+                }
+            } catch (_: ProviderException) {
+                // a bad address is dropped, and with it the consent given for it
+            }
+        }
+        val az = o["azure"].obj()
+        val resource = az?.get("resource").str()?.takeIf { HostRules.validAzureResource(it) } ?: ""
+        val azureHost = AzureHost.of(az?.get("host").str()) ?: AzureHost.OPENAI
+        val rate = o["speechRate"].num()?.let { Math.min(2.0, Math.max(0.5, Math.round(it * 10) / 10.0)) } ?: 1.0
+        val stable = o["stableMs"].num()?.let { Math.min(STABLE_MAX_MS.toDouble(), Math.max(STABLE_MIN_MS.toDouble(), Math.round(it).toDouble())).toInt() } ?: STABLE_MS
+        val askRaw = o["askLevel"]
+        val ask = if (askRaw == null) AskLevel.WHEN_IT_MATTERS else AskLevel.of(askRaw.str()) ?: AskLevel.EVERY_ACTION // garbage fails closed
+        val mode = (Mode.of(o["mode"].str()) ?: Mode.DRY_RUN).let { if (it == Mode.DRIVE && !allowDrive) Mode.DRY_RUN else it }
+        val base = Settings(
+            provider = provider, models = models, baseUrls = urls, azure = AzureSettings(resource, azureHost), mode = mode, askLevel = ask,
+            uiLocale = o["uiLocale"].str()?.takeIf { it in Catalogs.SUPPORTED } ?: "",
+            speechLang = validSpeechLang(o["speechLang"].str()),
+            theme = o["theme"].str()?.takeIf { it in THEMES } ?: "auto",
+            speechRate = rate, stableMs = stable,
+            speakReplies = o["speakReplies"].bool() == true,
+            screenToModel = o["screenToModel"].bool() ?: true,
+            networkRecognizer = o["networkRecognizer"].bool() == true,
+            lanSendKey = o["lanSendKey"].bool() == true,
+            rememberKeys = o["rememberKeys"].bool() == true,
+            onboarded = o["onboarded"].bool() == true,
+            notices = (o["notices"] as? JsonArray)?.mapNotNull { it.str() }?.filter { it in KNOWN_NOTICES }?.distinct() ?: emptyList(),
+        )
+        // Consent is bound to a host string: it survives only for the host the current configuration would send to.
+        val consented = LinkedHashMap<String, String>()
+        o["consented"].obj()?.forEach { (k, v) ->
+            val p = ProviderId.of(k) ?: return@forEach
+            val given = v.str() ?: return@forEach
+            if (p == ProviderId.DEMO) return@forEach
+            val host = try { HostRules.resolve(base.copy(provider = p).providerConfig()).host } catch (_: ProviderException) { null }
+            if (host != null && host == given) consented[k] = given
+        }
+        return base.copy(consented = consented)
+    }
+
+    /** Reads the file's text. Anything unreadable is the defaults; a newer schema is the defaults and [LoadedSettings.newer]. */
+    fun load(text: String?, allowDrive: Boolean = true): LoadedSettings {
+        if (text.isNullOrBlank()) return LoadedSettings(Settings(), false)
+        val v = try { Json.parseToJsonElement(text) } catch (_: Exception) { return LoadedSettings(Settings(), false) }
+        val schema = (v as? JsonObject)?.get("schema").num()
+        if (schema != null && schema > SETTINGS_SCHEMA) return LoadedSettings(Settings(), true)
+        return LoadedSettings(sanitize(v, allowDrive), false)
+    }
+
+    /** The text to write, or null when [existing] was written by a newer app (never overwrite what a newer version wrote). */
+    fun encode(settings: Settings, existing: String? = null): String? {
+        if (existing != null && load(existing).newer) return null
+        return settings.toJson().toString()
+    }
+
+}

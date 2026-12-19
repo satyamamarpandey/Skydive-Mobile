@@ -9,8 +9,8 @@ import kotlinx.serialization.json.JsonObject
 object Replay {
     class Outcome(val total: Int, val skipped: Int, val failures: List<String>)
 
-    fun module(module: String, diverged: Set<String> = emptySet()): Outcome {
-        val cases = Golden.cases(module)
+    fun module(module: String, diverged: Set<String> = Golden.diverged(module), only: Set<String>? = null): Outcome {
+        val cases = Golden.cases(module).filter { only == null || it.function in only }
         val failures = ArrayList<String>()
         var skipped = 0
         for (c in cases) {
@@ -19,7 +19,14 @@ object Replay {
                 continue
             }
             try {
-                if (c.isSession) {
+                if (c.isSession && c.module == "instant") {
+                    val (results, state) = AgentGolden.runInstantSession(c.calls)
+                    val expected = c.calls.map { it.jsonObjectResult() }
+                    for (i in expected.indices) {
+                        if (!Canon.equal(results[i], expected[i])) failures.add("${c.hash} session call $i: expected ${expected[i]} got ${results[i]}")
+                    }
+                    if (!Canon.equal(state, c.state)) failures.add("${c.hash} session state: expected ${c.state} got $state")
+                } else if (c.isSession) {
                     val (results, state) = GoldenRegistry.runSession(c.args, c.calls)
                     val expected = c.calls.map { it.jsonObjectResult() }
                     for (i in expected.indices) {

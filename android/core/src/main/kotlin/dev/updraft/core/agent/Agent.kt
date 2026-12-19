@@ -1,0 +1,882 @@
+package dev.updraft.core.agent
+
+import dev.updraft.core.audit.AuditEntry
+import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.audit.auditDescribe
+import dev.updraft.core.commands.Bounds
+import dev.updraft.core.commands.Command
+import dev.updraft.core.commands.Element
+import dev.updraft.core.commands.LineParser
+import dev.updraft.core.commands.MUTATING
+import dev.updraft.core.commands.OBSERVE_VERBS
+import dev.updraft.core.commands.ParseError
+import dev.updraft.core.commands.ParseOptions
+import dev.updraft.core.commands.ParsedLine
+import dev.updraft.core.commands.SHOW_VERBS
+import dev.updraft.core.commands.Verb
+import dev.updraft.core.commands.targetPoint
+import dev.updraft.core.driver.DeviceContext
+import dev.updraft.core.driver.DeviceGate
+import dev.updraft.core.driver.ExecOpts
+import dev.updraft.core.driver.ExecResult
+import dev.updraft.core.driver.Frame
+import dev.updraft.core.driver.GateToken
+import dev.updraft.core.driver.ImageReason
+import dev.updraft.core.driver.Origin
+import dev.updraft.core.driver.Screen
+import dev.updraft.core.driver.ScreenKind
+import dev.updraft.core.driver.Surface
+import dev.updraft.core.gate.GateContext
+import dev.updraft.core.gate.Mode
+import dev.updraft.core.gate.Part
+import dev.updraft.core.gate.SafetyGate
+import dev.updraft.core.gate.TargetRef
+import dev.updraft.core.gate.Verdict
+import dev.updraft.core.gate.describeI18n
+import dev.updraft.core.gate.describeParts
+import dev.updraft.core.i18n.I18n
+import dev.updraft.core.instant.InstantMatcher
+import dev.updraft.core.instant.ScreenSize
+import dev.updraft.core.policy.Cap
+import dev.updraft.core.policy.ModelView
+import dev.updraft.core.policy.Permissions
+import dev.updraft.core.policy.Surface as GateSurface
+import dev.updraft.core.prompt.Prompts
+import dev.updraft.core.prompt.omitElementTable
+import dev.updraft.core.prompt.turnMessage
+import dev.updraft.core.provider.Message
+import dev.updraft.core.provider.ModelRequest
+import dev.updraft.core.provider.ModelStream
+import dev.updraft.core.text.displayText
+import dev.updraft.core.text.fold
+import dev.updraft.core.text.jsString
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+const val MAX_TURNS = 8
+const val MAX_COMMANDS_PER_TURN = 14
+const val MAX_CONFIRMS_PER_RUN = 3
+const val TOUCH_LINE = "the user touched the screen; look at it again"
+
+/** True when [text] already appears in the user's own words (after folding), so the model added nothing. */
+fun containedIn(text: String, task: String): Boolean {
+    val t = fold(text)
+    return t.isEmpty() || fold(task).contains(t)
+}
+
+private fun jsJoin(v: kotlinx.serialization.json.JsonElement?): String = v.jsString() ?: ""
+
+/** What the user approved, to compare with what is under the command now. */
+fun signature(t: Element?): String {
+    if (t == null) return ""
+    val j = t.json
+    return listOf("app", "role", "name", "risk", "opens").joinToString("|") { jsJoin(j[it]) }
+}
+
+/** The settings the loop reads fresh for every run. */
+class RunConfig(val language: String = "", val langs: List<String>? = null)
+
+/** What a step looked like, for the steps list. [loc] is the translated form when an [I18n] was given. */
+class StepInfo(
+    val status: String,
+    val detail: String = "",
+    val desc: String = "",
+    val parts: List<Part> = emptyList(),
+    val loc: dev.updraft.core.gate.Described? = null,
+    val decision: Verdict? = null,
+    val detailKey: String? = null,
+)
+
+class ConfirmInfo(val modelWritten: Boolean)
+
+class Blocked(val app: String, val cap: String, val code: String, val reason: String)
+
+class RunResult(
+    var ok: Boolean = true,
+    var summary: String = "",
+    var turns: Int = 0,
+    var commands: Int = 0,
+    var instant: Boolean = false,
+    var blocked: Blocked? = null,
+)
+
+/** The screen of the person's phone: everything the loop shows. Defaults do nothing. */
+interface AgentUi {
+    fun state(state: String, label: String) {}
+    fun step(info: StepInfo) {}
+    fun say(text: String, key: String? = null) {}
+    fun answer(text: String) {}
+    fun done(result: RunResult) {}
+    fun error(message: String) {}
+    fun blocked(blocked: Blocked, result: RunResult) {}
+
+    /** Ask the person. Never answered by the agent. A pending call is cancelled when the run pauses (it is not a decline). */
+    suspend fun confirm(cmd: Command, decision: Verdict, target: Element?, info: ConfirmInfo): Boolean = false
+    fun cancelConfirm() {}
+    fun paused(on: Boolean, reason: String) {}
+}
+
+/** The companion and ink layer (optional). */
+interface Overlay {
+    suspend fun moveTo(x: Double, y: Double, label: String?, ms: Int) {}
+    fun setState(state: String, label: String) {}
+    fun pulse() {}
+    fun clear() {}
+    fun draw(cmd: Command): Pair<Double, Double>? = null
+}
+
+/**
+ * The settle hook (replaces the PWA's fixed `pace`): called after a command that is not followed by another in the same batch,
+ * to wait until the screen has settled. [result] is the execution result for an acting command, null for the others.
+ * A driver passes one that waits for accessibility events; [Settle.pace] is the fixed delay of the PWA.
+ */
+fun interface Settle {
+    suspend fun settle(cmd: Command, result: ExecResult?)
+
+    companion object {
+        val none = Settle { _, _ -> }
+        fun pace(ms: Long) = Settle { _, _ -> if (ms > 0) delay(ms) }
+    }
+}
+
+private class Stopped : RuntimeException("stopped", null, false, false)
+private class BreakStream : RuntimeException(null, null, false, false)
+
+private sealed interface ConfirmOutcome {
+    data object Paused : ConfirmOutcome
+    data class Answer(val ok: Boolean) : ConfirmOutcome
+}
+
+private class TurnState {
+    val results = ArrayList<String>()
+    var acted = 0
+    var done: String? = null
+    var count = 0
+    var refused = 0
+    var ran = 0
+    var failed: String? = null
+    var lastRefusal = ""
+    var declined = false
+
+    /** `look` was written: another turn is needed to deliver the frame. */
+    var looked = false
+}
+
+/**
+ * The planner loop (js/agent.js; Freefall's brain/loop.py). Each turn: read the screen, reduce it to the model view the
+ * permissions allow, send it with the task, stream the reply, and run every command line the moment its newline arrives,
+ * through the safety gate, the platform's [DeviceGate] and the current mode. Fresh screen next turn, until `done`, a stop, a
+ * permission refusal (which ends the run), or the turn limit.
+ *
+ * The loop is the only code that decides what runs: it issues a [GateToken] after the gate said run, and a driver that has no
+ * token cannot act. [policy] is read fresh for every command (null fails closed).
+ */
+class Agent(
+    var surface: Surface,
+    private val ui: AgentUi = object : AgentUi {},
+    private val config: () -> RunConfig,
+    private val model: ModelStream,
+    private val policy: () -> Permissions?,
+    private val access: (Permissions) -> String = { "" },
+    private val audit: AuditLog? = null,
+    var overlay: Overlay? = null,
+    private val settle: Settle = Settle.pace(260),
+    private val fly: Int = 180,
+    private val i18n: I18n? = null,
+    private val native: Boolean = false,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    val instant = InstantMatcher(clock)
+
+    private val runningFlag = AtomicBoolean(false)
+    val running: Boolean get() = runningFlag.get()
+
+    @Volatile var paused = false
+        private set
+    @Volatile private var stopped = false
+    @Volatile private var discard = false
+    @Volatile private var touched = false
+    @Volatile private var pauseReason = "touch"
+    @Volatile private var turnJob: Job? = null
+    @Volatile private var wake: CompletableDeferred<Unit>? = null
+    @Volatile private var confirmBox: CompletableDeferred<ConfirmOutcome>? = null
+
+    private var mode = Mode.DRIVE
+    private var task = ""
+    private var intent: String? = null
+    private var kind = ScreenKind.PHONE
+    private var confirms = 0
+    private var blocked: Blocked? = null
+    private var lookNext = false
+
+    /** The notes the model wrote this run. */
+    val notes = ArrayList<String>()
+
+    /** The say, answer and show commands that ran (what "Save guide" keeps). */
+    val executed = ArrayList<Command>()
+
+    private var turn = TurnState()
+    val turnCommandCount: Int get() = turn.count
+    val turnDeclined: Boolean get() = turn.declined
+
+    var firstTokenMs = ArrayList<Int>()
+        private set
+
+    private val gate: SafetyGate get() = SafetyGate(surface.registry)
+
+    /** Stop works at any time, also while paused or waiting for a confirmation (I9). */
+    fun stop() {
+        if (!running) return
+        stopped = true
+        turnJob?.cancel()
+        confirmBox?.completeExceptionally(Stopped())
+        wake?.complete(Unit)
+    }
+
+    /** Pause: nothing new runs until [resume]. A pending confirmation is cancelled first and counts as "the screen changed". */
+    fun pause(reason: String = "touch"): Boolean {
+        if (!running || paused || stopped) return false
+        paused = true
+        pauseReason = reason
+        confirmBox?.complete(ConfirmOutcome.Paused)
+        ui.cancelConfirm()
+        ui.paused(true, reason)
+        return true
+    }
+
+    /** Never automatic. Drops the rest of the current turn and starts the next one on a fresh snapshot. */
+    fun resume(): Boolean {
+        if (!paused) return false
+        paused = false
+        discard = true
+        touched = true
+        turnJob?.cancel()
+        ui.paused(false, pauseReason)
+        wake?.complete(Unit)
+        return true
+    }
+
+    private suspend fun whenResumed() {
+        while (paused && !stopped) {
+            val d = CompletableDeferred<Unit>()
+            wake = d
+            if (!(paused && !stopped)) break
+            d.await()
+        }
+        wake = null
+        check()
+    }
+
+    private fun check() {
+        if (stopped) throw Stopped()
+    }
+
+    private fun setState(s: String, label: String) {
+        overlay?.setState(s, label)
+        ui.state(s, label)
+    }
+
+    private fun currentPolicy(): Permissions? = try { policy() } catch (_: Exception) { null }
+
+    private fun record(e: AuditEntry) {
+        try { audit?.record(e) } catch (_: Exception) { /* the log is best effort */ }
+    }
+
+    private fun view(raw: Screen, p: Permissions?): Screen = ModelView.of(raw, p, surface.registry)
+
+    private fun verdictApp(d: Verdict): String = when (d) {
+        is Verdict.Run -> d.meta?.app ?: ""
+        is Verdict.Simulate -> d.meta.app
+        is Verdict.Confirm -> d.meta.app
+        is Verdict.Refuse -> d.app ?: ""
+    }
+
+    private fun verdictRisk(d: Verdict): String = when (d) {
+        is Verdict.Run -> d.meta?.risk ?: ""
+        is Verdict.Simulate -> d.meta.risk
+        is Verdict.Confirm -> d.meta.risk
+        is Verdict.Refuse -> ""
+    }
+
+    /** Runs one request. Resolves to a summary. [intent] is the tag of the entry point (never decides anything). */
+    suspend fun run(taskText: String, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult {
+        if (!runningFlag.compareAndSet(false, true)) throw IllegalStateException("A task is already running")
+        stopped = false
+        mode = runMode
+        task = taskText
+        intent = runIntent
+        notes.clear()
+        executed.clear()
+        blocked = null
+        paused = false
+        discard = false
+        touched = false
+        lookNext = false
+        confirms = 0
+        firstTokenMs = ArrayList()
+        turnsDone = 0
+        commandsDone = 0
+        val result = RunResult()
+        try {
+            val raw0 = surface.snapshot()
+            kind = raw0.kind
+
+            // A screenshot needs a declared app before anything leaves the device.
+            if (raw0.kind == ScreenKind.PHOTO) {
+                val key = surface.currentApp().id
+                if (currentPolicy()?.canGuide(key) != true) {
+                    val cam = key == "@camera"
+                    blocked = if (cam) {
+                        Blocked(key, "camera", "perm:camera", "The live camera is off. Turn it on in Apps & permissions.")
+                    } else {
+                        Blocked(
+                            key, "screenshot", "perm:photo",
+                            if (key.isNotEmpty()) "Screenshots from that app are not permitted. Turn it on in Apps & permissions." else "First tell me which app this screenshot is from.",
+                        )
+                    }
+                    record(entry(key, "", "", "refused", false, blocked!!.code, if (cam) "Live camera task refused" else "Screenshot task refused", "run"))
+                    return blockedResult(result)
+                }
+            }
+
+            val screen0 = view(raw0, currentPolicy())
+            val instantText = if (raw0.kind == ScreenKind.PHONE && mode != Mode.GUIDE) {
+                instant.match(taskText, ScreenSize(raw0.width, raw0.height), config().langs)
+            } else {
+                null
+            }
+            if (instantText != null) {
+                result.instant = true
+                setState("working", "")
+                val parser = LineParser(ParseOptions(screen0.elements, Bounds(raw0.width, raw0.height), native))
+                turn = TurnState()
+                val cmds = parser.feed(instantText) + parser.flush()
+                for (i in cmds.indices) {
+                    handle(cmds[i], i < cmds.size - 1, Origin.USER)
+                    if (turn.done != null) break
+                }
+                if (!touched) {
+                    summarise(result)
+                    result.commands = commandsDone
+                    return end(result)
+                }
+                discard = false // touched during an instant command: carry on with the model on a fresh screen
+            }
+
+            val cfg = config()
+            val history = ArrayList<Message>()
+            var results: List<String> = emptyList()
+            if (touched) { touched = false; results = listOf(TOUCH_LINE) }
+            var turnNo = 0
+            while (turnNo < MAX_TURNS) {
+                check()
+                whenResumed() // never auto-resumes
+                discard = false
+                if (touched) { touched = false; results = results + TOUCH_LINE }
+                val tj = Job(currentCoroutineContext()[Job])
+                turnJob = tj
+                val raw = surface.snapshot()
+                val pol = currentPolicy()
+                val screen = view(raw, pol)
+                overlay?.clear()
+                setState("thinking", "")
+                for (i in history.indices) if (history[i].role == "user") history[i] = history[i].copy(content = omitElementTable(history[i].content))
+                val photoApp = if (raw.kind == ScreenKind.PHOTO) photoAppName(surface.currentApp().id, pol) else ""
+                history.add(
+                    Message(
+                        "user",
+                        turnMessage(
+                            task = taskText, screen = screen, turn = turnNo, results = results, notes = notes, language = cfg.language,
+                            access = if (raw.kind == ScreenKind.PHONE && pol != null) access(pol) else "", photoApp = photoApp,
+                        ),
+                    ),
+                )
+                val parser = LineParser(ParseOptions(screen.elements, Bounds(raw.width, raw.height), native))
+                turn = TurnState()
+                val reply = StringBuilder()
+                val t0 = monotonicMs()
+                var first = true
+                val frame: Frame? = when {
+                    raw.kind == ScreenKind.PHOTO -> surface.image(ImageReason.PHOTO)
+                    lookNext -> surface.image(ImageReason.LOOK)
+                    else -> null
+                }
+                lookNext = false
+                val req = ModelRequest(Prompts.system(mode.id), history.toList(), frame, if (mode == Mode.GUIDE) 1200 else 700)
+                try {
+                    withContext(tj) {
+                        try {
+                            model.stream(req).collect { chunk ->
+                                check()
+                                if (discard) throw BreakStream()
+                                if (first) { firstTokenMs.add((monotonicMs() - t0).toInt()); first = false }
+                                reply.append(chunk)
+                                val batch = parser.feed(chunk)
+                                for (i in batch.indices) {
+                                    if (turn.count >= MAX_COMMANDS_PER_TURN) break
+                                    handle(batch[i], i < batch.size - 1, Origin.MODEL)
+                                    if (turn.done != null) break
+                                }
+                                if (turn.done != null || turn.count >= MAX_COMMANDS_PER_TURN) throw BreakStream()
+                            }
+                        } catch (_: BreakStream) {
+                            // the turn ended early on purpose
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    // Resume aborts the stream on purpose; anything else is a real failure.
+                    if (!(discard && !stopped)) throw e
+                } finally {
+                    tj.cancel() // the turn's own job never outlives the turn (it would keep the run's parent active)
+                }
+                if (turn.done == null && !discard) {
+                    val rest = parser.flush()
+                    for (i in rest.indices) {
+                        handle(rest[i], i < rest.size - 1, Origin.MODEL)
+                        if (turn.done != null) break
+                    }
+                }
+                turnsDone++
+                history.add(Message("assistant", reply.toString().trim().ifEmpty { "(no commands)" }))
+                results = turn.results.toList()
+
+                if (touched && blocked == null && turn.failed == null && turn.done == null && turnNo < MAX_TURNS - 1) {
+                    touched = false
+                    results = turn.results + TOUCH_LINE
+                    turnNo++
+                    continue
+                }
+                if (blocked != null) break
+                if (turn.failed != null) { result.ok = false; result.summary = turn.failed!!; break }
+                if (turn.done != null) { result.summary = turn.done!!; if (turn.declined) result.ok = false; break }
+                if (turn.count == 0) {
+                    // Prose only: show it rather than looping on it.
+                    val prose = parser.prose.joinToString(" ").take(600)
+                    if (prose.isNotEmpty()) ui.say(prose)
+                    result.summary = if (prose.isNotEmpty()) "answered" else "the model wrote no commands"
+                    result.ok = prose.isNotEmpty()
+                    break
+                }
+                // B2: every command that reached the gate was refused.
+                if (turn.ran == 0 && turn.refused > 0) {
+                    result.ok = false
+                    result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+                    break
+                }
+                // Nothing on screen changed (Dry-run, Guide, or a turn that only talked): another turn would see the same screen.
+                if (!(turn.looked && mode == Mode.DRIVE) && (mode != Mode.DRIVE || turn.acted == 0)) {
+                    result.summary = if (mode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "finished"
+                    break
+                }
+                if (turnNo == MAX_TURNS - 1) { result.summary = "stopped after $MAX_TURNS turns"; result.ok = false }
+                turnNo++
+            }
+            result.turns = turnsDone
+            result.commands = commandsDone
+            if (blocked != null) return blockedResult(result)
+            return end(result)
+        } catch (e: Stopped) {
+            return stoppedResult(result)
+        } catch (e: CancellationException) {
+            if (stopped) return stoppedResult(result)
+            throw e
+        } catch (e: Exception) {
+            if (stopped) return stoppedResult(result)
+            result.ok = false
+            result.summary = e.message ?: e.toString()
+            setState("error", "Error")
+            ui.error(result.summary)
+            return result
+        } finally {
+            turnJob = null
+            runningFlag.set(false)
+        }
+    }
+
+    private var turnsDone = 0
+    private var commandsDone = 0
+
+    private fun stoppedResult(result: RunResult): RunResult {
+        result.ok = false
+        result.summary = "stopped"
+        setState("paused", "Stopped")
+        ui.done(result)
+        return result
+    }
+
+    private fun photoAppName(key: String, p: Permissions?): String =
+        if (key == "other") "an app that is not in the user's list" else p?.real?.get(key)?.name ?: ""
+
+    private fun summarise(result: RunResult) {
+        if (blocked != null) return
+        val f = turn.failed
+        if (f != null) { result.ok = false; result.summary = f; return }
+        val d = turn.done
+        if (d != null) { result.summary = d; if (turn.declined) result.ok = false; return }
+        if (turn.ran == 0 && turn.refused > 0) {
+            result.ok = false
+            result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+            return
+        }
+        result.summary = if (mode == Mode.DRY_RUN) "dry run: nothing was changed" else "done"
+    }
+
+    private fun end(result: RunResult): RunResult {
+        if (blocked != null) return blockedResult(result)
+        setState(if (result.ok) "done" else "paused", if (result.ok) "" else "Stopped")
+        ui.done(result)
+        return result
+    }
+
+    private fun blockedResult(result: RunResult): RunResult {
+        val b = blocked!!
+        result.ok = false
+        result.blocked = Blocked(b.app, b.cap, b.code, b.reason)
+        result.summary = "blocked: ${b.reason}"
+        result.turns = turnsDone
+        result.commands = commandsDone
+        setState("paused", "Blocked")
+        ui.blocked(result.blocked!!, result)
+        ui.done(result)
+        return result
+    }
+
+    private fun block(decision: Verdict) {
+        val d = decision as? Verdict.Refuse
+        val code = decision.code
+        blocked = Blocked(d?.app ?: "", d?.cap ?: if (code == "perm:app") "app" else "", code, decision.reason)
+        turn.done = "blocked: ${decision.reason}"
+    }
+
+    private fun blockWith(app: String, code: String, reason: String, cap: String = "") {
+        blocked = Blocked(app, cap, code, reason)
+        turn.done = "blocked: $reason"
+    }
+
+    private fun entry(app: String, verb: String, risk: String, outcome: String, confirmed: Boolean, code: String, desc: String, kindOverride: String = "cmd") =
+        AuditEntry(t = clock(), kind = kindOverride, surface = kind.id, app = app, verb = verb, risk = risk, outcome = outcome, confirmed = confirmed, code = code, desc = desc)
+
+    private suspend fun doSettle(cmd: Command, r: ExecResult?) {
+        settle.settle(cmd, r)
+        check()
+    }
+
+    private fun deviceJudge(cmd: Command, base: Verdict, target: Element?, origin: Origin): Verdict {
+        val dg: DeviceGate = surface.deviceGate ?: return base
+        val ctx = DeviceContext(surface.fidelity, surface.currentApp(), surface.registry, task, origin, target, surface.focused())
+        return DeviceGate.combine(base, dg.judge(cmd, base, ctx))
+    }
+
+    /** more: another parsed command from the same batch is already waiting, so the post-command pause is skipped. */
+    private suspend fun handle(parsed: ParsedLine, more: Boolean, origin: Origin) {
+        check()
+        if (paused) whenResumed()
+        if (discard) return // the user touched the screen: what is left of this turn is dropped
+        if (turn.failed != null) return // a failed step (also a failed `expect`) ends the rest of the turn
+        turn.count++
+        commandsDone++
+        val isPhone = kind == ScreenKind.PHONE
+        val cmd = parsed as? Command
+        val mutating = cmd != null && cmd.verb in MUTATING
+        val target: Element? = if (mutating && isPhone) surface.resolve(cmd) else null
+        val frontApp = surface.currentApp().id
+        val parts: List<Part> = if (cmd == null) listOf(Part.Name(displayText(parsed.raw).take(120))) else describeParts(cmd, target)
+        val desc = parts.joinToString("") { it.value }
+        val loc = if (cmd != null && i18n != null) describeI18n(cmd, i18n, target) else null
+        fun step(status: String, detail: String = "", decision: Verdict? = null, detailKey: String? = null) =
+            ui.step(StepInfo(status, detail, desc, parts, loc, decision, detailKey))
+        if (parsed is ParseError) {
+            step("error", parsed.error)
+            turn.results.add("${parsed.raw}: not run (${parsed.error})")
+            return
+        }
+        cmd!!
+        val gateSurface: GateSurface? = if (isPhone) surface.gateSurface else GateSurface.PHOTO
+        fun ctxFor(t: Element?) = GateContext(
+            mode = mode, policy = currentPolicy(), app = surface.currentApp().id.ifEmpty { frontApp },
+            target = TargetRef.Given(t), focused = surface.focused(), surface = gateSurface,
+        )
+        fun judge(t: Element?): Verdict = deviceJudge(cmd, gate.gate(cmd, ctxFor(t)), t, origin)
+
+        val decision = judge(target)
+        val point = targetPoint(cmd)
+        fun rec(outcome: String, confirmed: Boolean = false, code: String = decision.code, dec: Verdict = decision) =
+            record(entry(verdictApp(dec).ifEmpty { frontApp }, cmd.verb.word, verdictRisk(dec), outcome, confirmed, code, auditDescribe(cmd, target)))
+
+        if (decision is Verdict.Refuse) {
+            step("refused", decision.reason, decision)
+            turn.results.add("${cmd.raw}: refused (${decision.reason})")
+            turn.refused++
+            turn.lastRefusal = decision.reason
+            if (cmd.verb in MUTATING) rec("refused")
+            if (decision.code.startsWith("perm:")) block(decision) // D5: a permission refusal ends the run
+            return
+        }
+        if (decision is Verdict.Simulate) {
+            setState("working", "Dry run")
+            if (point != null) { overlay?.moveTo(point.first, point.second, "would tap", fly); overlay?.pulse() }
+            step("planned", decision.reason, decision)
+            turn.results.add("${cmd.raw}: planned only (dry run)")
+            turn.ran++
+            rec("planned")
+            if (!more) doSettle(cmd, null)
+            return
+        }
+        var confirmed = false
+        var approvedSig = ""
+        if (decision is Verdict.Confirm) {
+            val focusBefore = surface.focused()
+            if (point != null) overlay?.moveTo(point.first, point.second, null, fly)
+            setState("paused", "Waiting for you")
+            if (confirms >= MAX_CONFIRMS_PER_RUN) {
+                val why = "Updraft already asked you $MAX_CONFIRMS_PER_RUN times in this task, so it stopped. Start a new task to continue."
+                step("refused", why)
+                turn.results.add("${cmd.raw}: refused ($why)")
+                turn.refused++
+                rec("refused", code = "limit:confirm")
+                blockWith(verdictApp(decision), "limit:confirm", why)
+                return
+            }
+            confirms++
+            // The pill shows what is live under the command (the target, or the focused field), never the model's words.
+            val pillTarget = if (target != null && target.json["preview"].let { it != null && it.jsString().orEmpty().isNotEmpty() }) target else (surface.focused() ?: target)
+            // Both what is typed now and the draft it lands on: `type "\n"` sends a draft written earlier.
+            val pending = listOf(if (cmd.verb == Verb.TYPE) cmd.args.text ?: "" else "", pillTarget?.json?.get("draft").jsString() ?: "")
+            val modelWritten = pending.any { it.isNotBlank() && !containedIn(it, task) }
+            val outcome = awaitConfirm(cmd, decision, pillTarget, ConfirmInfo(modelWritten))
+            check()
+            if (outcome is ConfirmOutcome.Paused) {
+                val why = "the user touched the screen"
+                step("refused", why, null, "ui.step.touched")
+                turn.results.add("${cmd.raw}: not run ($why)")
+                rec("refused", code = "paused")
+                return
+            }
+            if (!(outcome as ConfirmOutcome.Answer).ok) {
+                step("cancelled", "you said no", null, "ui.step.declined")
+                turn.results.add("${cmd.raw}: the user declined")
+                ui.say("Okay, I did not do that.", "ui.okay")
+                turn.done = "cancelled: you declined a step"
+                turn.declined = true
+                rec("declined")
+                return
+            }
+            // The screen and the permissions may have changed while the pill was up.
+            val target2: Element? = if (isPhone) surface.resolve(cmd) else null
+            val focusAfter = surface.focused()
+            val decision2 = judge(target2)
+            if (decision2 is Verdict.Refuse && decision2.code.startsWith("perm:")) {
+                step("refused", decision2.reason)
+                turn.results.add("${cmd.raw}: refused (${decision2.reason})")
+                turn.refused++
+                rec("refused", code = decision2.code, dec = decision2)
+                block(decision2)
+                return
+            }
+            val same = signature(target2 ?: focusAfter) == signature(target ?: focusBefore)
+            if (!same || (decision2 !is Verdict.Confirm && decision2 !is Verdict.Run)) {
+                val why = "the screen changed while you were deciding"
+                step("refused", why)
+                turn.results.add("${cmd.raw}: not run ($why)")
+                turn.refused++
+                turn.lastRefusal = why
+                turn.failed = "stopped: $why"
+                rec("refused", code = "changed")
+                return
+            }
+            confirmed = true
+            approvedSig = signature(target2)
+        }
+
+        // Run it.
+        val v = cmd.verb
+        val a = cmd.args
+        when {
+            v == Verb.SAY -> {
+                executed.add(cmd); ui.say(a.text ?: ""); step("ok"); turn.ran++
+                return
+            }
+            v == Verb.NOTE -> {
+                notes.add(a.text ?: ""); step("ok"); turn.ran++
+                return
+            }
+            v == Verb.DONE -> {
+                turn.done = if (a.text.isNullOrEmpty()) "done" else a.text; step("ok"); turn.ran++
+                return
+            }
+            v == Verb.WAIT -> {
+                step("ok"); turn.ran++
+                delay(minOf(a.ms ?: 0.0, 3000.0).toLong())
+                check()
+                return
+            }
+            v == Verb.ANSWER -> {
+                executed.add(cmd); ui.answer(a.text ?: ""); step("ok"); turn.ran++
+                return
+            }
+            v in OBSERVE_VERBS -> {
+                observe(cmd, ::step)
+                return
+            }
+            v in SHOW_VERBS -> {
+                executed.add(cmd)
+                setState("working", "")
+                val at = overlay?.draw(cmd) ?: point
+                if (at != null) overlay?.moveTo(at.first, at.second, a.label ?: "", fly)
+                step("ok")
+                turn.ran++
+                if (!more) doSettle(cmd, null)
+                return
+            }
+        }
+        if (v in MUTATING) {
+            setState("working", "")
+            if (point != null) {
+                overlay?.moveTo(point.first, point.second, "", fly)
+                overlay?.pulse()
+            }
+            // A touch during the flight pauses before the command lands, not after.
+            if (paused) whenResumed()
+            if (discard) return // also when the user paused and resumed during the flight
+            // The cursor animation above takes time, and so does a toast covering a button: judge again what is under the
+            // command now, right before it runs.
+            var token: GateToken? = null
+            if (isPhone) {
+                val targetNow = surface.resolve(cmd)
+                val decisionNow = judge(targetNow)
+                if (decisionNow is Verdict.Refuse && decisionNow.code.startsWith("perm:")) {
+                    step("refused", decisionNow.reason)
+                    turn.results.add("${cmd.raw}: refused (${decisionNow.reason})")
+                    turn.refused++
+                    rec("refused", code = decisionNow.code, dec = decisionNow)
+                    block(decisionNow)
+                    return
+                }
+                val approved = decisionNow is Verdict.Run || (confirmed && decisionNow is Verdict.Confirm && signature(targetNow) == approvedSig)
+                if (!approved) {
+                    val why = "the screen changed before this step could run"
+                    step("refused", why)
+                    turn.results.add("${cmd.raw}: not run ($why)")
+                    turn.refused++
+                    turn.lastRefusal = why
+                    turn.failed = "stopped: $why"
+                    rec("refused", code = "changed")
+                    return
+                }
+                token = GateToken(surface.currentApp().id.ifEmpty { frontApp }, v.word, signature(targetNow), currentPolicy()?.rev ?: 0, clock() + TOKEN_MS, decisionNow)
+            } else {
+                token = GateToken(frontApp, v.word, "", currentPolicy()?.rev ?: 0, clock() + TOKEN_MS, decision)
+            }
+            val p = currentPolicy()
+            val f = surface.currentApp().id.ifEmpty { frontApp }
+            val reveal = f == "home" || (p != null && p.can(surface.registry, f, Cap.READ))
+            val r = surface.execute(cmd, token, ExecOpts(reveal) { id -> currentPolicy()?.appEnabled(id) == true })
+            turn.acted++
+            turn.ran++
+            step(if (r.ok) "ok" else "error", r.text)
+            turn.results.add("${cmd.raw}: ${if (r.ok) "ok" else "failed"}${if (r.text.isNotEmpty()) " (${r.text})" else ""}")
+            rec(if (r.ok) "ran" else "failed", confirmed)
+            // Backstop: the front app must be the home screen or a permitted app.
+            if (isPhone) {
+                val cur = surface.currentApp().id
+                if (cur.isNotEmpty() && cur != "home" && currentPolicy()?.appEnabled(cur) != true) {
+                    surface.home()
+                    val label = surface.registry.label(cur)
+                    record(entry(cur, v.word, "", "contained", false, "perm:app", "Contained: $label was entered without permission"))
+                    blockWith(cur, "perm:app", "$label is not permitted. Turn it on in Apps & permissions.", "app")
+                    return
+                }
+            }
+            if (!more) doSettle(cmd, r)
+            return
+        }
+        step("ok")
+    }
+
+    /**
+     * waitfor, expect and look (4.11, 4.13). They read the screen and change nothing, and they compare only against the
+     * policy-filtered model view, never the raw tree (A3 carry-over): a row the person has not permitted the model to read has
+     * no name here, so it cannot be probed by waiting for it.
+     */
+    private suspend fun observe(cmd: Command, step: (String, String, Verdict?, String?) -> Unit) {
+        val text = cmd.args.text ?: ""
+        suspend fun onScreen(): Boolean {
+            val v = view(surface.snapshot(), currentPolicy())
+            val want = fold(text)
+            return want.isNotEmpty() && ModelView.namesOnScreen(v).any { fold(it).contains(want) }
+        }
+        when (cmd.verb) {
+            Verb.LOOK -> {
+                lookNext = true
+                turn.looked = true
+                step("ok", "", null, null)
+                turn.ran++
+            }
+            Verb.EXPECT -> {
+                if (onScreen()) {
+                    step("ok", "", null, null); turn.ran++
+                    turn.results.add("${cmd.raw}: ok")
+                } else {
+                    val why = "expected text is not on the screen"
+                    step("error", why, null, null)
+                    turn.results.add("${cmd.raw}: failed ($why)")
+                    turn.failed = "stopped: $why"
+                }
+            }
+            else -> { // waitfor
+                val limit = (cmd.args.ms ?: 0.0).toLong()
+                var waited = 0L
+                var found = onScreen()
+                while (!found && waited < limit) {
+                    delay(POLL_MS)
+                    check()
+                    waited += POLL_MS
+                    found = onScreen()
+                }
+                if (found) {
+                    step("ok", "", null, null); turn.ran++
+                    turn.results.add("${cmd.raw}: ok")
+                } else {
+                    val why = "the text did not appear on the screen in time"
+                    step("error", why, null, null)
+                    turn.results.add("${cmd.raw}: failed ($why)")
+                    turn.failed = "stopped: $why"
+                }
+            }
+        }
+    }
+
+    private suspend fun awaitConfirm(cmd: Command, decision: Verdict, target: Element?, info: ConfirmInfo): ConfirmOutcome = coroutineScope {
+        val box = CompletableDeferred<ConfirmOutcome>()
+        confirmBox = box
+        val job = launch {
+            try {
+                box.complete(ConfirmOutcome.Answer(ui.confirm(cmd, decision, target, info)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                box.completeExceptionally(e)
+            }
+        }
+        try {
+            box.await()
+        } finally {
+            confirmBox = null
+            job.cancel()
+        }
+    }
+
+    private companion object {
+        const val TOKEN_MS = 400L
+        const val POLL_MS = 100L
+    }
+}

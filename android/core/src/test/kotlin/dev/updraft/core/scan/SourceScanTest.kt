@@ -83,9 +83,22 @@ class SourceScanTest {
         return found
     }
 
+    /**
+     * The regex subset is for logic that reads Unicode text (grammar, gate, risk words). The provider package is ASCII protocol
+     * code (hosts, headers, secrets shapes, `data:` lines); it is scoped out of rule 1 and held to [providerRules] instead.
+     */
+    private val textSources: List<File> = mainSources.filterNot { it.invariantSeparatorsPath.contains("/provider/") }
+
+    @Test fun providerSourcesUseNoUnicodePropertyClassesAndNoRegexForNaturalLanguage() {
+        for (f in mainSources.filter { it.invariantSeparatorsPath.contains("/provider/") }) {
+            val text = f.readText()
+            for (w in listOf("\\p{", "\\P{", "UNICODE_CASE", "UNICODE_CHARACTER_CLASS")) assertTrue("${f.path} uses $w", !text.contains(w))
+        }
+    }
+
     @Test fun mainSourcesHoldNoRegexOutsideTheSubset() {
         val bad = ArrayList<String>()
-        for (f in mainSources) for (lit in regexLiterals(f.readText())) {
+        for (f in textSources) for (lit in regexLiterals(f.readText())) {
             val v = regexViolations(lit)
             if (v.isNotEmpty()) bad.add("${f.path}: /$lit/ $v")
         }
@@ -94,7 +107,7 @@ class SourceScanTest {
 
     @Test fun mainSourcesUseNoRegexFlagsAndNoRegexForUnicodeText() {
         val forbidden = listOf("IGNORE_CASE", "CASE_INSENSITIVE", "UNICODE_CASE", "RegexOption", "\\p{", "\\P{", "\\b", "\\w")
-        for (f in mainSources) {
+        for (f in textSources) {
             val text = f.readText().lines().filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") || it.trimStart().startsWith("/*") }.joinToString("\n")
             for (w in forbidden) assertTrue("${f.path} uses $w", !text.contains(w))
         }

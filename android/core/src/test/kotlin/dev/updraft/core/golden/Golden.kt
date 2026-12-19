@@ -47,6 +47,9 @@ object Golden {
 
     fun manifest(): JsonObject = Json.parseToJsonElement(File(goldenDir, "manifest.json").readText()).jsonObject
 
+    /** The case hashes the divergence file lists for [module] (a port's replay skips exactly these). */
+    fun diverged(module: String): Set<String> = divergenceRows().filter { it.size >= 2 && it[1] == module }.map { it[0] }.toSet()
+
     /** The case hashes listed in the rows of DIVERGENCES.md (a row is `| hash | module | port | reason |`). */
     fun divergenceRows(): List<List<String>> =
         File(goldenDir, "DIVERGENCES.md").readLines()

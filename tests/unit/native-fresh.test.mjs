@@ -93,7 +93,12 @@ test('DIVERGENCES.md exists and has no rows for commands, textnorm, safety, perm
   const text = await read('shared/golden/DIVERGENCES.md');
   const rows = text.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Case hash|---)/.test(l));
   for (const m of PROTECTED) assert.ok(!rows.some((r) => r.split('|')[2]?.trim() === m), `a divergence is listed for ${m}`);
-  assert.equal(rows.length, 0, 'no divergence is expected yet');
+  // Other modules may list a divergence (spec 2.5), but only by case hash, with a port and a reason.
+  for (const r of rows) {
+    const [, hash, mod, port, reason] = r.split('|').map((c) => c.trim());
+    assert.match(hash, /^[0-9a-f]{16}$/, r);
+    assert.ok(mod && port && reason && reason.length > 10, `a divergence needs a module, a port and a reason: ${r}`);
+  }
 });
 
 test('shared/data is exactly what export-shared.mjs writes now (unicode-sets only when Node has the same Unicode version)', async () => {

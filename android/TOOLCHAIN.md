@@ -49,3 +49,15 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
   so `~/.gradle/init.d/maven-central-mirror.init.gradle.kts` points `mavenCentral()` at Google's mirror of Maven Central
   (`maven-central.storage-download.googleapis.com/maven2`) and `~/.gradle/gradle.properties` raises the repository retry
   count. Dependency verification makes the mirror safe: a wrong byte fails the build. CI and developer machines need neither.
+
+## Phase A5 additions (OkHttp)
+
+* Added through the version catalog (`okhttp` 5.5.1, `okhttp-mockwebserver` 5.5.1; `:core` declares `api(libs.okhttp)` and
+  `testImplementation` for MockWebServer and `kotlinx-coroutines-test`). `gradle/verification-metadata.xml` was regenerated with
+  `./gradlew build --write-verification-metadata sha256` and `gradle/allowed-deps.txt` with `./gradlew writeAllowedDeps`; the diff
+  of both was read. New runtime artifacts: `okhttp`, `okhttp-android`, `okio`, `okio-jvm`. `okhttp-android` 5.5.1 depends on
+  `androidx.startup:startup-runtime` 1.2.0, which raises the existing 1.1.1 entry (the startup `InitializationProvider` stays removed
+  from the merged manifest by `app/src/main/AndroidManifest.xml`, and `ManifestSurfaceTest` still passes). Test-only additions
+  (`okhttp-jvm`, `mockwebserver`, `mockwebserver3`) appear in the verification metadata only.
+* `core/src/test/resources/test-tls.p12` is a throw-away `localhost` identity (password `changeit`, made with `keytool`) that lets
+  MockWebServer speak TLS; the production client never trusts it (`HostedHttp.client(tls = null)` uses the system anchors only).

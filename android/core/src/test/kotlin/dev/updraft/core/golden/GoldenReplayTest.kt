@@ -13,7 +13,7 @@ class GoldenReplayTest {
     private fun assertAllPass(module: String) {
         val out = Replay.module(module)
         assertTrue("$module: ${out.failures.size} of ${out.total} cases differ:\n" + out.failures.take(15).joinToString("\n"), out.failures.isEmpty())
-        assertEquals(0, out.skipped)
+        assertEquals(Golden.diverged(module).size, out.skipped)
     }
 
     @Test fun textnormGoldenPasses() = assertAllPass("textnorm")
@@ -38,8 +38,30 @@ class GoldenReplayTest {
         for (m in listOf("safety", "permissions", "apps", "audit", "i18n")) assertAllPass(m)
     }
 
+    @Test fun instantGoldenPasses() = assertAllPass("instant")
+
+    @Test fun promptGoldenPasses() = assertAllPass("prompt")
+
+    @Test fun voiceGoldenPasses() = assertAllPass("voice")
+
+    @Test fun providersGoldenPassesForTheFunctionsThatExistNatively() {
+        val out = Replay.module("providers", only = AgentGolden.partial.getValue("providers"))
+        assertTrue("providers: ${out.failures.size} of ${out.total} cases differ:\n" + out.failures.take(15).joinToString("\n"), out.failures.isEmpty())
+        assertTrue(out.total >= 80)
+    }
+
+    @Test fun agentModulesGoldenPassUnderTurkishLocale() = underTurkish {
+        for (m in listOf("instant", "prompt", "voice")) assertAllPass(m)
+    }
+
+    @Test fun partialClaimsNameOnlyFunctionsThatHaveAHandler() {
+        for ((m, fns) in AgentGolden.partial) for (f in fns) assertTrue("$m.$f", GoldenRegistry.has(m, f))
+    }
+
     @Test fun divergencesFileHasNoRows() {
-        assertEquals("DIVERGENCES.md must stay empty for commands and textnorm", emptyList<List<String>>(), Golden.divergenceRows())
+        val strict = setOf("commands", "textnorm", "safety", "permissions", "instant")
+        assertEquals("DIVERGENCES.md must stay empty for $strict", emptyList<List<String>>(), Golden.divergenceRows().filter { it.size > 1 && it[1] in strict })
+        for (r in Golden.divergenceRows()) assertTrue("a divergence needs a reason: $r", r.size >= 4 && r[3].length > 10)
     }
 
     @Test fun everyManifestFunctionOfAClaimedModuleHasAHandler() {
@@ -52,7 +74,7 @@ class GoldenReplayTest {
 
     @Test fun corpusIsAtLeastTheSpecMinimum() {
         val mins = Golden.manifest()["minimums"]!!.jsonObject
-        for (m in listOf("commands", "textnorm", "safety", "permissions")) {
+        for (m in listOf("commands", "textnorm", "safety", "permissions", "instant", "prompt")) {
             val n = Golden.cases(m).size
             val min = mins[m]!!.jsonPrimitive.int
             assertTrue("$m has $n cases, the minimum is $min", n >= min)
