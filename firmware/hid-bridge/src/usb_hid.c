@@ -109,14 +109,9 @@ bool usb_hid_send(const proto_report_t *r)
 
 void usb_hid_send_neutral_all(void)
 {
-    static const proto_rpt_kind_t kinds[] = { PROTO_RPT_MOUSE, PROTO_RPT_KEYBOARD, PROTO_RPT_CONSUMER };
-    size_t i;
+    proto_report_t r[3];
+    size_t i, n;
     if (!tud_mounted()) return;
-    for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
-        proto_report_t r;
-        memset(&r, 0, sizeof r);
-        r.kind = (uint8_t)kinds[i];
-        if (!glue_hid_profile_has(s_profile, kinds[i])) continue;
-        (void)usb_hid_send(&r);        /* best effort: the endpoint may be busy; the caller repeats */
-    }
+    n = glue_neutral_reports((uint8_t)s_profile, r);
+    for (i = 0; i < n; i++) (void)usb_hid_send(&r[i]);        /* best effort: the endpoint may be busy; the caller repeats */
 }

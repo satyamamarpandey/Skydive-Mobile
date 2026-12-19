@@ -203,8 +203,19 @@ static bool is_motion_op(uint8_t op)
            op == PROTO_OP_TEXT || op == PROTO_OP_CONSUMER || op == PROTO_OP_HOME;
 }
 
-static bool profile_has_mouse(const proto_t *p) { return p->profile != PROTO_PROFILE_KEYBOARD_ONLY; }
-static bool profile_has_keyboard(const proto_t *p) { return p->profile != PROTO_PROFILE_POINTER_ONLY; }
+bool proto_profile_valid(uint8_t profile) { return profile < PROTO_PROFILE_COUNT; }
+bool proto_profile_has_mouse(uint8_t profile)
+{
+    return profile == PROTO_PROFILE_COMPOSITE || profile == PROTO_PROFILE_POINTER_ONLY || profile == PROTO_PROFILE_BLE_HID ||
+           profile == PROTO_PROFILE_BLE_POINTER_ONLY;
+}
+bool proto_profile_has_keyboard(uint8_t profile)
+{
+    return profile == PROTO_PROFILE_COMPOSITE || profile == PROTO_PROFILE_KEYBOARD_ONLY || profile == PROTO_PROFILE_BLE_HID ||
+           profile == PROTO_PROFILE_BLE_KEYBOARD_ONLY;
+}
+static bool profile_has_mouse(const proto_t *p) { return proto_profile_has_mouse(p->profile); }
+static bool profile_has_keyboard(const proto_t *p) { return proto_profile_has_keyboard(p->profile); }
 
 static proto_err_t build_job(const proto_t *p, uint8_t op, const uint8_t *pl, size_t n, proto_job_t *j)
 {

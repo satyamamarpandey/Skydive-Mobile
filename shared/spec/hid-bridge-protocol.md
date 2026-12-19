@@ -262,15 +262,52 @@ the 16 newest events; on overflow the oldest is dropped (the state is always rea
 ## 10. `info` characteristic (read)
 
 14 bytes: `ver(1)=1`, firmware major, minor, patch (3), profile (1), state (1), build hash (8 bytes). The app refuses
-a board whose `ver` it does not know.
+a board whose `ver` it does not know. The `profile` byte is a number from section 11; a client that does not know a
+number MUST treat the board as having no usable output rather than guess. The build hash is the first 8 bytes of the
+SHA-256 of the firmware's ELF file, stamped into the image by the build (ESP-IDF application descriptor); a build
+that was not stamped reports a hash derived from its version and build time instead, so the field is never all zero.
+`firmware/hid-bridge/tools/build_hash.py` prints the same 8 bytes from a built `firmware.bin`.
 
 ## 11. Profiles
 
-`0 composite` (mouse, keyboard, consumer), `1 keyboard_only` (keyboard, consumer), `2 pointer_only` (mouse),
-`3 ble_hid` (F3, all three over HID-over-GATT). Chosen at build time or by a button gesture at power-on, never by a
-command. `allow_shift` is a build property of a profile, set only after the typing test (spec 9.7 item 1) shows
-Shift works. `keyboard_only` refuses `move`, `button`, `wheel`, `home`; `pointer_only` refuses `key`, `text`,
-`consumer`.
+| # | Name | Output | Devices |
+|---|---|---|---|
+| 0 | `composite` | USB HID | mouse, keyboard, consumer |
+| 1 | `keyboard_only` | USB HID | keyboard, consumer |
+| 2 | `pointer_only` | USB HID | mouse |
+| 3 | `ble_hid` | Bluetooth HID over GATT | mouse, keyboard, consumer |
+| 4 | `ble_keyboard_only` | Bluetooth HID over GATT | keyboard, consumer |
+| 5 | `ble_pointer_only` | Bluetooth HID over GATT | mouse |
+
+Chosen at power-on (a button gesture, stored in the board's non-volatile memory) or fixed by a build flag, never by
+a command. `allow_shift` is a build property, set only after the typing test (spec 9.7 item 1) shows Shift works.
+`keyboard_only` and `ble_keyboard_only` refuse `move`, `button`, `wheel`, `home`; `pointer_only` and `ble_pointer_only`
+refuse `key`, `text`, `consumer` (`E_PROFILE`).
+
+**BLE HID profiles (3 to 5).** The board is a Bluetooth keyboard and mouse to the phone and the Updraft app's command
+peripheral on the *same* connection: one GATT table holds the HID service (UUID `0x1812`, with Device Information and
+Battery) and the command service of section 1. There is one bond, one pairing window and one encryption key for both;
+the command service is unchanged and everything in sections 1 to 9 applies as written. In these profiles the board
+exposes **no USB HID device**. The HID service is the same report map as the USB profile with the same devices (3 =
+0, 4 = 1, 5 = 2: byte for byte), with one Report characteristic per input report (Report Reference id and type
+`input`), plus the keyboard LED output report; every characteristic requires an encrypted link with a 16-byte key.
+Reports are sent as notifications only while the link is encrypted and bonded and the host has enabled notifications of
+every input report of the profile; until then they stay queued in the core and nothing is lost, and when the link drops
+the host releases all keys and buttons by itself.
+
+Safety semantics are the USB ones, unchanged: the stop button, the heartbeat timeout and link loss produce the same
+neutral reports (all zero, one per device of the profile) through the same path; the independent stall failsafe sends
+neutral reports directly and discards anything queued. The latch, the 100 ms budget of the stop gesture and the state
+machine do not depend on the output.
+
+The advertisement of a BLE profile carries the HID service UUID and a GAP appearance (`0x03C0` generic HID for 3,
+`0x03C1` keyboard for 4, `0x03C2` mouse for 5) next to the command service UUID; the name is `Updraft HID` (3),
+`Updraft Keys` (4) or `Updraft Mouse` (5) so two boards can be told apart.
+
+A change of profile between a USB profile and a BLE one, or between two BLE ones, changes what the phone has bonded
+(its cached GATT table). The board therefore erases the pairing secret and the bond when it starts with a different
+profile than it last ran in such a case (not for USB to USB), and the owner pairs again. The USB profiles 0 to 2 keep
+their bond across changes among themselves.
 
 ## 12. Key map (text command)
 
@@ -314,6 +351,17 @@ Decisions made in phase F2 (board glue), also reflected in the summary:
 16. The check-value blink code for the digit 0 is a long blink (section 9).
 17. The `info` build hash is the first 8 bytes of the firmware image's SHA-256 (the ESP-IDF application descriptor).
 
+Decisions made in phase F3 (BLE HID and profiles):
+18. Profiles 4 and 5 (`ble_keyboard_only`, `ble_pointer_only`) were added next to 3 so a keyboard-only Bluetooth device
+    exists for the iPhone Shift problem (research: a composite accessory with a mouse role loses Shift on iOS; a
+    keyboard-only one types correctly). The research found that two HID services in one device did not fix it, so the
+    separate-profile option is two separate devices: one board in profile 4 and one in 5, or one board in profile 4 and a
+    USB board in profile 2.
+19. In the BLE profiles one connection is the HID link and the command link (section 11); one bond slot serves both.
+20. The profile is chosen at power-on by a button gesture and stored; a change that touches Bluetooth erases secret and
+    bond (section 11). The build flag `BRIDGE_PROFILE` is the default of a board that never had a choice stored.
+21. The `info` build hash falls back to a derived value when the image is not stamped, so it is never blank (section 10).
+
 ## 15. Conformance map
 
 Every row of 10.3 and every transition of 10.5 is covered by a named host test (`firmware/hid-bridge/test/`):
@@ -333,3 +381,4 @@ Every row of 10.3 and every transition of 10.5 is covered by a named host test (
 | every state transition, LED | `test_state.c` |
 | pairing | `test_state.c`: pairing group |
 | stop latch (exhaustive over opcodes) | `test_latch.c` |
+| BLE HID profiles: devices, report map, GATT layout, readiness, neutral reports on stop and heartbeat, selection window, stored profile, build hash | `test_glue_profile.c` |

@@ -21,6 +21,16 @@ void glue_led_check(glue_led_t *l, uint8_t value, uint32_t now_ms)
 
 void glue_led_check_stop(glue_led_t *l) { l->check_active = false; }
 
+void glue_led_select(glue_led_t *l, uint8_t profile, uint32_t now_ms)
+{
+    l->select_active = true;
+    l->select_n = (uint8_t)(profile + 1u);
+    l->select_ble = glue_profile_transport(profile) == GLUE_XPORT_BLE;
+    l->select_start_ms = now_ms;
+}
+
+void glue_led_select_stop(glue_led_t *l) { l->select_active = false; }
+
 static uint32_t digit_ms(uint8_t d)
 {
     return d == 0 ? ZERO_ON_MS + BLINK_OFF_MS : (uint32_t)d * (BLINK_ON_MS + BLINK_OFF_MS);
@@ -55,6 +65,13 @@ static bool check_on(const glue_led_t *l, uint32_t now_ms)
 glue_rgb_t glue_led_render(const glue_led_t *l, proto_led_t mode, uint32_t now_ms)
 {
     glue_rgb_t off = {0, 0, 0};
+    if (l->select_active) {
+        uint32_t blink = BLINK_ON_MS + BLINK_OFF_MS;
+        uint32_t t = (uint32_t)(now_ms - l->select_start_ms) % ((uint32_t)l->select_n * blink + DIGIT_GAP_MS);
+        glue_rgb_t usb = {0, 200, 200}, ble = {160, 0, 255};
+        if (t < (uint32_t)l->select_n * blink && (t % blink) < BLINK_ON_MS) return l->select_ble ? ble : usb;
+        return off;
+    }
     switch (mode) {
     case PROTO_LED_GREEN_SLOW: {
         glue_rgb_t c = {0, 200, 0};

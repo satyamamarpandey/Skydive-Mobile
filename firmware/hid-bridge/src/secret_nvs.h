@@ -12,4 +12,7 @@ bool secret_nvs_load(uint8_t secret[PROTO_SECRET_LEN]);       /* false: unpaired
 bool secret_nvs_store(const uint8_t secret[PROTO_SECRET_LEN]);
 void secret_nvs_erase(void);
 bool secret_nvs_encrypted(void);
+/* The output profile chosen at power-on (not a secret; it lives in the same namespace). */
+bool secret_nvs_profile_load(uint8_t *profile);               /* false: never stored, or the stored blob is bad */
+bool secret_nvs_profile_store(uint8_t profile);
 #endif

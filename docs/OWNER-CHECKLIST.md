@@ -190,3 +190,9 @@ Full list: `firmware/hid-bridge/HARDWARE.md` section 7. The ones that need a dec
 - [ ] **Flash encryption and secure boot** are off. Both are irreversible; decide before shipping boards.
 - [ ] **USB VID/PID.** The board uses Espressif's VID `0x303A` with a private-use PID `0x4008`. Get your own before distributing boards.
 - [ ] **Power, pairing and stop tests** on a real board and iPhone: USB power from the iPhone, legacy pairing refused, pairing outside the button window refused, a bad command rejected (ATT `0x84`), power cycle never arms, stop-to-release under 100 ms, the typing (Shift) test from spec 9.7 item 1.
+- [ ] **Bluetooth HID mode (F3), HARDWARE.md tests 16–23.** The first three are unproven assumptions:
+  - iOS Settings pairs "Updraft HID" as a keyboard and keeps it connected.
+  - The app can reach the command service on the same Bluetooth link while iOS holds it for HID. If not, use a USB profile for input and Bluetooth for commands only.
+  - Pointer feel over Bluetooth is acceptable; tune the connection interval if not.
+  - Then: Shift in profile 3 versus the keyboard-only profile 4, the power-on profile gesture, bond erasure on a profile change, and the build hash.
+- [ ] **Profile selection window in release builds.** Keep it (press the button in the first 3 s after power-up to step profiles), or build with `BRIDGE_PROFILE_SELECT=0`.

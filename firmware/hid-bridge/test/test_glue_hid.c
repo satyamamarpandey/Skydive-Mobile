@@ -98,7 +98,10 @@ static void test_hid_ble_profile_has_no_usb_device(void)
 {
     uint8_t d[GLUE_HID_DESC_MAX];
     TEST_ASSERT_EQUAL(0, glue_hid_descriptor(PROTO_PROFILE_BLE_HID, d, sizeof d));
-    TEST_ASSERT_FALSE(glue_hid_profile_has(PROTO_PROFILE_BLE_HID, PROTO_RPT_MOUSE));
+    TEST_ASSERT_EQUAL(0, glue_hid_descriptor(PROTO_PROFILE_BLE_KEYBOARD_ONLY, d, sizeof d));
+    TEST_ASSERT_EQUAL(0, glue_hid_descriptor(PROTO_PROFILE_BLE_POINTER_ONLY, d, sizeof d));
+    /* F3: the BLE profiles do produce reports (over HID-over-GATT), they just have no USB descriptor */
+    TEST_ASSERT_TRUE(glue_hid_profile_has(PROTO_PROFILE_BLE_HID, PROTO_RPT_MOUSE));
 }
 
 static void test_hid_every_report_the_core_can_make_is_covered_by_the_composite_descriptor(void)

@@ -109,8 +109,11 @@ typedef enum {
     PROTO_PROFILE_COMPOSITE = 0,
     PROTO_PROFILE_KEYBOARD_ONLY,
     PROTO_PROFILE_POINTER_ONLY,
-    PROTO_PROFILE_BLE_HID
+    PROTO_PROFILE_BLE_HID,           /* 3: mouse + keyboard + consumer over HID-over-GATT (phase F3) */
+    PROTO_PROFILE_BLE_KEYBOARD_ONLY, /* 4: keyboard + consumer over HID-over-GATT (types Shift correctly on iPhone) */
+    PROTO_PROFILE_BLE_POINTER_ONLY   /* 5: mouse over HID-over-GATT */
 } proto_profile_t;
+#define PROTO_PROFILE_COUNT 6u
 
 typedef enum { PROTO_BTN_LEFT = 1, PROTO_BTN_RIGHT = 2, PROTO_BTN_MIDDLE = 3 } proto_mouse_btn_t;
 typedef enum { PROTO_ACT_DOWN = 1, PROTO_ACT_UP = 2, PROTO_ACT_CLICK = 3 } proto_action_t;
@@ -223,6 +226,11 @@ bool     proto_frame_mac_ok(const uint8_t *buf, size_t len, const uint8_t key[PR
 size_t   proto_event_encode(const proto_event_t *ev, const uint8_t nonce[PROTO_NONCE_LEN], uint8_t *out, size_t cap);
 size_t   proto_info_encode(const proto_t *p, const uint8_t fw[3], const uint8_t build_hash[8], uint8_t out[14]);
 #define  PROTO_INFO_LEN 14u
+
+/* ---- profiles (proto_core.c): which report kinds a profile has. False for an unknown profile. ---- */
+bool     proto_profile_valid(uint8_t profile);
+bool     proto_profile_has_mouse(uint8_t profile);
+bool     proto_profile_has_keyboard(uint8_t profile);    /* keyboard and consumer control go together */
 
 /* ---- key map (proto_keymap.c) ---- */
 bool     proto_keymap_char(char c, uint8_t *usage, bool *shift);

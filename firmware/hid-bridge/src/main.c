@@ -6,6 +6,7 @@
 #include "board_config.h"
 #include "bridge.h"
 #include "ble_cmd.h"
+#include "ble_hid.h"
 #include "glue.h"
 #include "safety.h"
 #include "secret_nvs.h"
@@ -35,6 +36,7 @@ static TaskHandle_t s_task;
 static struct { uint8_t d[NOTE_LEN]; uint8_t n; } s_notes[NOTE_MAX];
 static uint8_t s_note_count;
 static bool s_want_disconnect, s_want_bond_erase;
+static bool s_ble_out;                    /* the reports go out as Bluetooth HID (profiles 3 to 5) instead of over USB */
 
 uint32_t bridge_now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 void bridge_poke(void) { if (s_task) xTaskNotifyGive(s_task); }
@@ -55,8 +57,8 @@ static void op_notify(void *c, const uint8_t *d, size_t n)
 static void op_disconnect(void *c) { (void)c; s_want_disconnect = true; }
 static bool op_store(void *c, const uint8_t *s) { (void)c; return secret_nvs_store(s); }
 static void op_erase(void *c) { (void)c; secret_nvs_erase(); s_want_bond_erase = true; }
-static bool op_hid_ready(void *c) { (void)c; return usb_hid_ready(); }
-static bool op_hid_send(void *c, const proto_report_t *r) { (void)c; return usb_hid_send(r); }
+static bool op_hid_ready(void *c) { (void)c; return s_ble_out ? ble_hid_ready() : usb_hid_ready(); }
+static bool op_hid_send(void *c, const proto_report_t *r) { (void)c; return s_ble_out ? ble_hid_send(r) : usb_hid_send(r); }
 
 /* ---- calls from the BLE host task ---- */
 proto_err_t bridge_rx(const uint8_t *frame, size_t len)
@@ -94,12 +96,20 @@ bool bridge_pairing_window(void)
     return w;
 }
 
+/* First 8 bytes of the ELF SHA-256 stamped into the image by the build; a derived value (never blank) if it is not. */
+static void build_hash(const esp_app_desc_t *app, uint8_t hash[8])
+{
+    glue_build_hash(app->app_elf_sha256, BRIDGE_FW_STRING " " __DATE__ " " __TIME__, hash);
+}
+
 void bridge_info(uint8_t out[PROTO_INFO_LEN])
 {
     const esp_app_desc_t *app = esp_app_get_description();
     const uint8_t fw[3] = { BRIDGE_FW_MAJOR, BRIDGE_FW_MINOR, BRIDGE_FW_PATCH };
+    uint8_t hash[8];
+    build_hash(app, hash);
     lock();
-    (void)proto_info_encode(&s_proto, fw, app->app_elf_sha256, out);   /* first 8 bytes of the ELF SHA-256 = build hash */
+    (void)proto_info_encode(&s_proto, fw, hash, out);
     unlock();
 }
 
@@ -114,6 +124,7 @@ static void flush_deferred(void)
     disc = s_want_disconnect; s_want_disconnect = false;
     erase = s_want_bond_erase; s_want_bond_erase = false;
     unlock();
+    if (s_ble_out) ble_hid_flush();      /* the stop button's neutral reports first, before any event notification */
     for (i = 0; i < n; i++) ble_cmd_notify(local[i].d, local[i].n);
     if (disc) ble_cmd_disconnect();
     if (erase) ble_cmd_erase_bonds();
@@ -143,7 +154,50 @@ static void bridge_task(void *arg)
     }
 }
 
-static void failsafe_release(void) { usb_hid_send_neutral_all(); }
+static void failsafe_release(void)
+{
+    if (s_ble_out) ble_hid_failsafe(); else usb_hid_send_neutral_all();
+}
+
+/* Power-on profile selection (HARDWARE.md section 8). Runs before USB and the radio start, so nothing can be commanded
+ * while it is open. GPIO 0 (the BOOT button) cannot be held at reset (that selects the ROM loader), so the gesture is
+ * "press during the first seconds": each press steps to the next profile, the LED blinks the number. */
+static uint8_t choose_profile(bool *rebond)
+{
+    uint8_t stored = 0, def = (uint8_t)BRIDGE_PROFILE, old, chosen;
+    const uint8_t mask = (uint8_t)(BRIDGE_PROFILE_MASK & GLUE_PROFILE_MASK_ALL);
+    bool have = secret_nvs_profile_load(&stored);
+    old = have ? stored : def;
+    chosen = old;
+#if BRIDGE_PROFILE_SELECT
+    {
+        glue_psel_t sel;
+        glue_led_t led;
+        uint8_t shown;
+        if (!(mask & (1u << chosen))) chosen = def;
+        glue_psel_init(&sel, chosen, mask, safety_button_down(), bridge_now_ms());
+        glue_led_init(&led);
+        shown = sel.profile;
+        glue_led_select(&led, shown, bridge_now_ms());
+        for (;;) {
+            uint32_t now = bridge_now_ms();
+            bool done = glue_psel_feed(&sel, safety_button_down(), now);
+            if (sel.profile != shown) { shown = sel.profile; glue_led_select(&led, shown, now); }
+            safety_led_set(glue_led_render(&led, PROTO_LED_OFF, now));
+            if (done) break;
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
+        glue_led_select_stop(&led);
+        safety_led_set(glue_led_render(&led, PROTO_LED_OFF, bridge_now_ms()));
+        chosen = sel.profile;
+    }
+#else
+    chosen = def;                          /* build-time profile only: the window does not exist, a stored choice is ignored */
+#endif
+    *rebond = have ? glue_profile_needs_rebond(old, chosen) : false;
+    if (!have || chosen != old) (void)secret_nvs_profile_store(chosen);
+    return chosen;
+}
 
 void app_main(void)
 {
@@ -152,23 +206,34 @@ void app_main(void)
         .secret_erase = op_erase, .hid_ready = op_hid_ready, .hid_send = op_hid_send,
     };
     uint8_t secret[PROTO_SECRET_LEN];
-    proto_profile_t profile = (proto_profile_t)BRIDGE_PROFILE;
+    proto_profile_t profile;
+    bool rebond = false;
+    uint8_t hash[8];
+    char hex[17];
 
     s_lock = xSemaphoreCreateMutex();
-    proto_init(&s_proto, profile, BRIDGE_ALLOW_SHIFT != 0);      /* state IDLE: a reset or power cycle never starts armed */
-    glue_init(&s_glue, &s_proto, &ops);
-
     if (safety_init(NULL) != ESP_OK) ESP_LOGE(TAG, "button setup failed");
     if (secret_nvs_init() != ESP_OK) safety_fault_blink();       /* fail closed: no radio without safe storage */
-    if (secret_nvs_load(secret)) { proto_load_secret(&s_proto, secret); memset(secret, 0, sizeof secret); }
+    profile = (proto_profile_t)choose_profile(&rebond);
+    s_ble_out = glue_profile_transport((uint8_t)profile) == GLUE_XPORT_BLE;
+    proto_init(&s_proto, profile, BRIDGE_ALLOW_SHIFT != 0);      /* state IDLE: a reset or power cycle never starts armed */
+    glue_init(&s_glue, &s_proto, &ops);
+    if (rebond) {
+        /* The profile changed in a way the iPhone's Bluetooth bond depends on: start unpaired. The bond itself is erased
+         * by the bridge task once the radio stack is up (s_want_bond_erase); the owner pairs again (HARDWARE.md section 8). */
+        secret_nvs_erase();
+        s_want_bond_erase = true;
+    } else if (secret_nvs_load(secret)) { proto_load_secret(&s_proto, secret); memset(secret, 0, sizeof secret); }
     glue_btn_init(&s_btn, safety_button_down());
 
-    if (usb_hid_init(profile) != ESP_OK) { ESP_LOGE(TAG, "USB init failed"); safety_fault_blink(); }
-    if (ble_cmd_init() != ESP_OK) { ESP_LOGE(TAG, "BLE init failed"); safety_fault_blink(); }
+    if (!s_ble_out && usb_hid_init(profile) != ESP_OK) { ESP_LOGE(TAG, "USB init failed"); safety_fault_blink(); }   /* BLE HID: no USB device at all */
+    if (ble_cmd_init((uint8_t)profile) != ESP_OK) { ESP_LOGE(TAG, "BLE init failed"); safety_fault_blink(); }
 
     if (xTaskCreate(bridge_task, "bridge", 6144, NULL, configMAX_PRIORITIES - 4, &s_task) != pdPASS) safety_fault_blink();
     safety_set_task(s_task);
     safety_start_heartbeat_timer(failsafe_release);
-    ESP_LOGI(TAG, "up: profile %d, paired %s, nvs %s", (int)profile, proto_secret(&s_proto) ? "yes" : "no",
-             secret_nvs_encrypted() ? "encrypted" : "plain (dev)");
+    build_hash(esp_app_get_description(), hash);
+    glue_build_hash_hex(hash, hex);
+    ESP_LOGI(TAG, "up: fw %s build %s, profile %d (%s), paired %s, nvs %s", BRIDGE_FW_STRING, hex, (int)profile,
+             glue_profile_name((uint8_t)profile), proto_secret(&s_proto) ? "yes" : "no", secret_nvs_encrypted() ? "encrypted" : "plain (dev)");
 }

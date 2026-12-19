@@ -7,8 +7,14 @@
  * definition not authenticated, so that flag would lock out every client. The per-frame MAC is what authenticates
  * the app (protocol section 9).
  *
- * New pairings at link level are possible only while the board is in PAIRING (button held 5 s). */
+ * New pairings at link level are possible only while the board is in PAIRING (button held 5 s).
+ *
+ * BLE HID profiles (3 to 5): the same single connection also carries the HID service (ble_hid.c). The iPhone's system
+ * is the HID host, the Updraft app is the command client, both over one encrypted, bonded link, so one bond slot and
+ * one pairing window serve both. */
 #include "ble_cmd.h"
+#include "ble_hid.h"
+#include "board_config.h"
 #include "bridge.h"
 #include "glue.h"
 #include "proto_uuids.h"
@@ -36,6 +42,8 @@ static uint16_t s_conn = NO_CONN;
 static uint16_t s_event_handle;
 static volatile bool s_subscribed;
 static uint8_t s_own_addr_type;
+static uint8_t s_profile;
+static bool s_hid;                 /* a BLE HID profile: advertise and serve the HID service as well */
 
 static void advertise(void);
 
@@ -43,6 +51,12 @@ static void advertise(void);
 static bool link_ok(const struct ble_gap_conn_desc *d)
 {
     return d->sec_state.encrypted && d->sec_state.key_size >= 16 && d->sec_state.bonded;
+}
+
+bool ble_cmd_link_ok(uint16_t conn)
+{
+    struct ble_gap_conn_desc d;
+    return ble_gap_conn_find(conn, &d) == 0 && link_ok(&d);
 }
 
 static int cmd_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
@@ -127,6 +141,13 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         if (ev->connect.status == 0) {
             s_conn = ev->connect.conn_handle;
             s_subscribed = false;
+            if (s_hid) {
+                /* HID wants a short interval: ask for 15 to 30 ms (what iOS grants an accessory), no slave latency. */
+                struct ble_gap_upd_params up = { .itvl_min = BRIDGE_BLE_ITVL_MIN, .itvl_max = BRIDGE_BLE_ITVL_MAX, .latency = 0,
+                                                 .supervision_timeout = 200, .min_ce_len = 0, .max_ce_len = 0 };
+                ble_hid_on_connect(ev->connect.conn_handle);
+                (void)ble_gap_update_params(ev->connect.conn_handle, &up);
+            }
             bridge_link_changed(true);
         } else {
             advertise();
@@ -136,6 +157,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         s_conn = NO_CONN;
         s_subscribed = false;
+        if (s_hid) ble_hid_on_disconnect();
         bridge_link_changed(false);
         advertise();
         break;
@@ -162,6 +184,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
             bool on = ev->subscribe.cur_notify && ble_gap_conn_find(ev->subscribe.conn_handle, &d) == 0 && link_ok(&d);
             s_subscribed = on;
             if (on) bridge_notifications_enabled();     /* a nonce sent before this point would have been lost */
+        } else if (s_hid) {
+            ble_hid_on_subscribe(ev->subscribe.attr_handle, ev->subscribe.cur_notify != 0);
         }
         break;
 
@@ -179,18 +203,23 @@ static void advertise(void)
 {
     struct ble_hs_adv_fields f, rsp;
     struct ble_gap_adv_params p;
-    static const char NAME[] = "Updraft HID";
+    const char *name = glue_ble_name(s_profile);
+    static const ble_uuid16_t HID16[1] = { BLE_UUID16_INIT(0x1812) };
     int rc;
     memset(&f, 0, sizeof f);
     f.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
     f.uuids128 = (ble_uuid128_t *)&UUID_SERVICE;
     f.num_uuids128 = 1;
     f.uuids128_is_complete = 1;
+    if (s_hid) {                       /* what iOS looks for in Settings > Bluetooth: the HID service and an appearance (29 of 31 bytes) */
+        f.uuids16 = HID16; f.num_uuids16 = 1; f.uuids16_is_complete = 1;
+        f.appearance = glue_ble_appearance(s_profile); f.appearance_is_present = 1;
+    }
     rc = ble_gap_adv_set_fields(&f);
     if (rc != 0) { ESP_LOGE(TAG, "adv fields: %d", rc); return; }
     memset(&rsp, 0, sizeof rsp);
-    rsp.name = (const uint8_t *)NAME;
-    rsp.name_len = sizeof NAME - 1;
+    rsp.name = (const uint8_t *)name;
+    rsp.name_len = (uint8_t)strlen(name);
     rsp.name_is_complete = 1;
     (void)ble_gap_adv_rsp_set_fields(&rsp);
     memset(&p, 0, sizeof p);
@@ -226,9 +255,12 @@ static void host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
-esp_err_t ble_cmd_init(void)
+esp_err_t ble_cmd_init(uint8_t profile)
 {
-    int rc = nimble_port_init();
+    int rc;
+    s_profile = profile;
+    s_hid = glue_profile_transport(profile) == GLUE_XPORT_BLE;
+    rc = nimble_port_init();
     if (rc != ESP_OK) return (esp_err_t)rc;
     ble_hs_cfg.reset_cb = on_reset;
     ble_hs_cfg.sync_cb = on_sync;
@@ -244,7 +276,11 @@ esp_err_t ble_cmd_init(void)
     rc = ble_gatts_count_cfg(GATT_SVCS);
     if (rc == 0) rc = ble_gatts_add_svcs(GATT_SVCS);
     if (rc != 0) return ESP_FAIL;
-    (void)ble_svc_gap_device_name_set("Updraft HID");
+    if (s_hid) {
+        if (ble_hid_register(profile) != ESP_OK) return ESP_FAIL;
+        (void)ble_svc_gap_device_appearance_set(glue_ble_appearance(profile));
+    }
+    (void)ble_svc_gap_device_name_set(glue_ble_name(profile));
     ble_store_config_init();
     nimble_port_freertos_init(host_task);
     return ESP_OK;

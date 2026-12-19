@@ -8,9 +8,14 @@
 #include "sdkconfig.h"
 #include <string.h>
 
+#if defined(BRIDGE_RELEASE) && !defined(CONFIG_NVS_ENCRYPTION)
+#error "a release build must have encrypted NVS (sdkconfig.release.defaults)"
+#endif
+
 static const char *TAG = "secret";
 #define NS  "updraft"
 #define KEY "secret"
+#define PKEY "profile"
 
 bool secret_nvs_encrypted(void)
 {
@@ -71,4 +76,29 @@ void secret_nvs_erase(void)
         (void)nvs_commit(h);
         nvs_close(h);
     }
+}
+
+bool secret_nvs_profile_load(uint8_t *profile)
+{
+    nvs_handle_t h;
+    uint8_t blob[GLUE_PBLOB_LEN];
+    size_t len = sizeof blob;
+    bool ok = false;
+    if (nvs_open(NS, NVS_READONLY, &h) != ESP_OK) return false;
+    if (nvs_get_blob(h, PKEY, blob, &len) == ESP_OK) ok = glue_profile_blob_decode(blob, len, profile);
+    nvs_close(h);
+    return ok;
+}
+
+bool secret_nvs_profile_store(uint8_t profile)
+{
+    nvs_handle_t h;
+    uint8_t blob[GLUE_PBLOB_LEN];
+    bool ok = false;
+    glue_profile_blob_encode(profile, blob);
+    if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
+        ok = nvs_set_blob(h, PKEY, blob, sizeof blob) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    return ok;
 }

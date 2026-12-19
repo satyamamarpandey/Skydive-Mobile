@@ -34,12 +34,9 @@ static const uint8_t DESC_CONSUMER[] = {
 
 bool glue_hid_profile_has(proto_profile_t profile, proto_rpt_kind_t kind)
 {
-    switch (profile) {
-    case PROTO_PROFILE_COMPOSITE:     return kind == PROTO_RPT_MOUSE || kind == PROTO_RPT_KEYBOARD || kind == PROTO_RPT_CONSUMER;
-    case PROTO_PROFILE_KEYBOARD_ONLY: return kind == PROTO_RPT_KEYBOARD || kind == PROTO_RPT_CONSUMER;
-    case PROTO_PROFILE_POINTER_ONLY:  return kind == PROTO_RPT_MOUSE;
-    default:                          return false;   /* BLE HID (phase F3) has no USB device */
-    }
+    if (kind == PROTO_RPT_MOUSE) return proto_profile_has_mouse((uint8_t)profile);
+    if (kind == PROTO_RPT_KEYBOARD || kind == PROTO_RPT_CONSUMER) return proto_profile_has_keyboard((uint8_t)profile);
+    return false;
 }
 
 size_t glue_hid_encode(const proto_report_t *r, uint8_t *rid, uint8_t out[GLUE_HID_MAX_DATA])
@@ -71,12 +68,32 @@ static size_t put(uint8_t *out, size_t cap, size_t at, const uint8_t *src, size_
     return at + n;
 }
 
-size_t glue_hid_descriptor(proto_profile_t profile, uint8_t *out, size_t cap)
+size_t glue_hid_report_map(uint8_t profile, uint8_t *out, size_t cap)
 {
     size_t n = 0;
-    if (profile > PROTO_PROFILE_POINTER_ONLY) return 0;
-    if (glue_hid_profile_has(profile, PROTO_RPT_MOUSE))    n = put(out, cap, n, DESC_MOUSE, sizeof DESC_MOUSE);
-    if (n != (size_t)-1 && glue_hid_profile_has(profile, PROTO_RPT_KEYBOARD)) n = put(out, cap, n, DESC_KEYBOARD, sizeof DESC_KEYBOARD);
-    if (n != (size_t)-1 && glue_hid_profile_has(profile, PROTO_RPT_CONSUMER)) n = put(out, cap, n, DESC_CONSUMER, sizeof DESC_CONSUMER);
+    proto_profile_t pr = (proto_profile_t)profile;
+    if (!proto_profile_valid(profile)) return 0;
+    if (glue_hid_profile_has(pr, PROTO_RPT_MOUSE))    n = put(out, cap, n, DESC_MOUSE, sizeof DESC_MOUSE);
+    if (n != (size_t)-1 && glue_hid_profile_has(pr, PROTO_RPT_KEYBOARD)) n = put(out, cap, n, DESC_KEYBOARD, sizeof DESC_KEYBOARD);
+    if (n != (size_t)-1 && glue_hid_profile_has(pr, PROTO_RPT_CONSUMER)) n = put(out, cap, n, DESC_CONSUMER, sizeof DESC_CONSUMER);
     return n == (size_t)-1 ? 0 : n;
+}
+
+size_t glue_hid_descriptor(proto_profile_t profile, uint8_t *out, size_t cap)
+{
+    if (glue_profile_transport((uint8_t)profile) != GLUE_XPORT_USB) return 0;   /* BLE profiles: no USB device */
+    return glue_hid_report_map((uint8_t)profile, out, cap);
+}
+
+size_t glue_neutral_reports(uint8_t profile, proto_report_t out[3])
+{
+    static const proto_rpt_kind_t kinds[3] = { PROTO_RPT_MOUSE, PROTO_RPT_KEYBOARD, PROTO_RPT_CONSUMER };
+    size_t i, n = 0;
+    for (i = 0; i < 3; i++) {
+        if (!glue_hid_profile_has((proto_profile_t)profile, kinds[i])) continue;
+        memset(&out[n], 0, sizeof out[n]);
+        out[n].kind = (uint8_t)kinds[i];
+        n++;
+    }
+    return n;
 }

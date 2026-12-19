@@ -22,13 +22,33 @@
 #define BRIDGE_LED_BRIGHTNESS 40      /* 0..255, applied to the 0..255 pattern colours */
 #endif
 
-/* USB profile (shared/spec/hid-bridge-protocol.md section 11). Fixed at build time, never by a command.
- * 0 composite, 1 keyboard_only, 2 pointer_only. 3 (BLE HID) is phase F3 and is refused at compile time. */
+/* Output profile (shared/spec/hid-bridge-protocol.md section 11). Fixed at power-on, never by a command.
+ *   0 composite   1 keyboard_only   2 pointer_only          USB HID device (the cable to the phone)
+ *   3 ble_hid     4 ble_keyboard_only   5 ble_pointer_only  Bluetooth HID over GATT (no USB device at all)
+ * BRIDGE_PROFILE is the profile of a board that has never had another one chosen. With BRIDGE_PROFILE_SELECT 1 (the
+ * default) a button gesture in the first seconds after power-up can change it (HARDWARE.md section 8); the choice is
+ * kept in NVS. With 0 the profile is exactly BRIDGE_PROFILE on every start and the gesture window does not exist. */
 #ifndef BRIDGE_PROFILE
 #define BRIDGE_PROFILE 0
 #endif
-#if BRIDGE_PROFILE < 0 || BRIDGE_PROFILE > 2
-#error "BRIDGE_PROFILE must be 0, 1 or 2 (3 = BLE HID arrives with phase F3)"
+#if BRIDGE_PROFILE < 0 || BRIDGE_PROFILE > 5
+#error "BRIDGE_PROFILE must be 0 to 5"
+#endif
+#ifndef BRIDGE_PROFILE_SELECT
+#define BRIDGE_PROFILE_SELECT 1
+#endif
+/* Profiles the gesture may choose (bit n = profile n). A bridge that must never be a Bluetooth keyboard can drop 3 to 5: 0x07. */
+#ifndef BRIDGE_PROFILE_MASK
+#define BRIDGE_PROFILE_MASK 0x3F
+#endif
+
+/* Connection interval asked of the iPhone in the BLE HID profiles, in 1.25 ms units (iOS wants min 15 ms, and
+ * max at least 15 ms above min: Apple's accessory guidelines). Tune after the pointer test on a real iPhone. */
+#ifndef BRIDGE_BLE_ITVL_MIN
+#define BRIDGE_BLE_ITVL_MIN 12
+#endif
+#ifndef BRIDGE_BLE_ITVL_MAX
+#define BRIDGE_BLE_ITVL_MAX 24
 #endif
 
 /* Shift in typed text: off until the typing test on a real iPhone (spec 9.7 item 1) shows it works. */
@@ -37,7 +57,8 @@
 #endif
 
 #define BRIDGE_FW_MAJOR 0
-#define BRIDGE_FW_MINOR 2
+#define BRIDGE_FW_STRING "0.3.0"
+#define BRIDGE_FW_MINOR 3
 #define BRIDGE_FW_PATCH 0
 
 /* Main loop period and watchdog (ms). The task watchdog itself is set in sdkconfig (2 s, panic and reboot). */

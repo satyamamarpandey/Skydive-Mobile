@@ -55,6 +55,10 @@ typedef struct {
     bool     check_active;
     uint8_t  tens, ones;
     uint32_t start_ms;
+    bool     select_active;        /* power-on profile selection (phase F3): shows the profile number */
+    uint8_t  select_n;             /* blink count = profile + 1 */
+    bool     select_ble;
+    uint32_t select_start_ms;
 } glue_led_t;
 
 void       glue_led_init(glue_led_t *l);
@@ -63,6 +67,10 @@ void       glue_led_init(glue_led_t *l);
 void       glue_led_check(glue_led_t *l, uint8_t value, uint32_t now_ms);
 void       glue_led_check_stop(glue_led_t *l);
 uint32_t   glue_led_check_cycle_ms(uint8_t value);
+/* Profile selection display (only during the power-on window, before any command can arrive): the profile
+ * index + 1 as blinks, cyan for a USB profile, violet for a BLE one, a 1.5 s pause, repeated. Overrides every mode. */
+void       glue_led_select(glue_led_t *l, uint8_t profile, uint32_t now_ms);
+void       glue_led_select_stop(glue_led_t *l);
 glue_rgb_t glue_led_render(const glue_led_t *l, proto_led_t mode, uint32_t now_ms);
 
 /* ------------------------------------------------------------------------------------------------
@@ -78,9 +86,78 @@ bool   glue_hid_profile_has(proto_profile_t profile, proto_rpt_kind_t kind);
 /* Body of the report for the USB HID class (the report ID is returned separately). Returns the body length,
  * 0 for an unknown kind. Mouse 5 (buttons, x, y, wheel, pan), keyboard 8 (modifiers, 0, key, 0 x5), consumer 2. */
 size_t glue_hid_encode(const proto_report_t *r, uint8_t *rid, uint8_t out[GLUE_HID_MAX_DATA]);
-/* Report descriptor for a profile; returns its length, 0 if cap is too small or the profile has no USB device
- * (BLE-only profile). */
+/* Report descriptor for the USB device of a profile; returns its length, 0 if cap is too small or the profile
+ * has no USB device (the BLE profiles 3 to 5: they are served by glue_hid_report_map over HID-over-GATT). */
 size_t glue_hid_descriptor(proto_profile_t profile, uint8_t *out, size_t cap);
+/* The same bytes for any valid profile, USB or BLE: the HID-over-GATT Report Map characteristic of the BLE
+ * profiles is byte for byte the descriptor of the USB profile with the same devices (3 = composite,
+ * 4 = keyboard_only, 5 = pointer_only), so one set of host-tested descriptors serves both transports. */
+size_t glue_hid_report_map(uint8_t profile, uint8_t *out, size_t cap);
+/* The all-zero reports that release everything of a profile (one per kind it has, mouse, keyboard, consumer
+ * order). Used by the independent failsafe on either transport. Returns how many (0 for an unknown profile). */
+size_t glue_neutral_reports(uint8_t profile, proto_report_t out[3]);
+
+/* ------------------------------------------------------------------------------------------------
+ * Profiles and transports (phase F3). Profile numbers are the `info` byte 4 (protocol section 11).
+ * ---------------------------------------------------------------------------------------------- */
+typedef enum { GLUE_XPORT_USB = 0, GLUE_XPORT_BLE = 1 } glue_xport_t;
+#define GLUE_PROFILE_MASK_ALL 0x3Fu                /* bit n = profile n may be chosen */
+glue_xport_t glue_profile_transport(uint8_t profile);          /* profiles 0..2 USB, 3..5 BLE HID */
+const char  *glue_profile_name(uint8_t profile);               /* "composite", ..., "?" for an unknown number */
+/* The profile after `cur` (wrapping) whose bit is set in mask; cur itself if mask allows nothing else. */
+uint8_t      glue_profile_next(uint8_t cur, uint8_t mask);
+/* Changing between these two profiles changes what the iPhone has bonded (its cached GATT table, or whether the
+ * board is a Bluetooth keyboard at all), so the bond and the pairing secret are erased: the owner pairs again. */
+bool         glue_profile_needs_rebond(uint8_t old_profile, uint8_t new_profile);
+/* Stored choice: "PF" profile ~profile (4 bytes). */
+#define GLUE_PBLOB_LEN 4u
+void         glue_profile_blob_encode(uint8_t profile, uint8_t out[GLUE_PBLOB_LEN]);
+bool         glue_profile_blob_decode(const uint8_t *blob, size_t len, uint8_t *profile);
+
+/* Power-on selection window. It runs before USB and the radio are started, so no command can arrive during it.
+ * The button is read as a level, debounced: each press (after the button was up for 30 ms) steps to the next
+ * allowed profile. The window closes 3 s after the last press (or after the start), at most 15 s in all. A button
+ * that is already down at start counts only after it has been released (a held button never changes anything). */
+#define GLUE_PSEL_WINDOW_MS   3000u
+#define GLUE_PSEL_MAX_MS      15000u
+#define GLUE_PSEL_DEBOUNCE_MS 30u
+typedef struct {
+    uint8_t  profile, mask;
+    bool     changed, armed, up_valid;
+    uint32_t start_ms, last_ms, up_since_ms;
+} glue_psel_t;
+void glue_psel_init(glue_psel_t *s, uint8_t profile, uint8_t mask, bool level_down, uint32_t now_ms);
+/* Returns true once the window is closed; s->profile is then the choice and s->changed says whether a press moved it. */
+bool glue_psel_feed(glue_psel_t *s, bool level_down, uint32_t now_ms);
+
+/* ------------------------------------------------------------------------------------------------
+ * HID over GATT (BLE profiles 3 to 5). The board is a Bluetooth keyboard and mouse to the iPhone on the very
+ * link that the Updraft app uses for commands (one connection, two roles).
+ * ---------------------------------------------------------------------------------------------- */
+#define GLUE_HOGP_MAX_REPORTS 4u
+#define GLUE_HOGP_INPUT  1u        /* Report Reference descriptor "report type" values */
+#define GLUE_HOGP_OUTPUT 2u
+typedef struct {
+    uint8_t kind;                  /* proto_rpt_kind_t */
+    uint8_t report_id;             /* the Report ID in the report map */
+    uint8_t type;                  /* GLUE_HOGP_INPUT or GLUE_HOGP_OUTPUT */
+    uint8_t len;                   /* body length without the report ID */
+} glue_hogp_report_t;
+/* The Report characteristics of the HID service for a profile: its input reports, then the keyboard LED output
+ * report (the descriptor declares it, so the characteristic must exist). Returns the count, 0 for a USB profile. */
+size_t glue_hogp_layout(uint8_t profile, glue_hogp_report_t out[GLUE_HOGP_MAX_REPORTS]);
+/* The board may send a report only on an encrypted, bonded link, and only when the host has switched on
+ * notifications of every input report of the profile (bit `report_id` of subscribed_mask). */
+bool glue_hogp_ready(uint8_t profile, uint8_t subscribed_mask, bool link_ok);
+/* GAP appearance and advertised name of a BLE profile (0 and the default name for a USB profile). */
+uint16_t     glue_ble_appearance(uint8_t profile);
+const char  *glue_ble_name(uint8_t profile);
+
+/* Build hash for `info` (8 bytes): the first 8 bytes of the image's ELF SHA-256 from the application descriptor;
+ * if that field is all zero (not stamped), a hash of `fallback` (version and build time) so the field is never
+ * blank. Never all zero. */
+void glue_build_hash(const uint8_t elf_sha256[32], const char *fallback, uint8_t out[8]);
+void glue_build_hash_hex(const uint8_t hash[8], char out[17]);
 
 /* ------------------------------------------------------------------------------------------------
  * Secret blob kept in encrypted NVS: "UDSB" ver pad[3] secret[32] crc32(LE) = 44 bytes.

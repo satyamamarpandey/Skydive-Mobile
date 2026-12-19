@@ -19,12 +19,15 @@ Versions are pinned in `platformio.ini` and `dependencies.lock`.
 ```
 cd firmware/hid-bridge
 pio run -e esp32s3-dev      # development: plain NVS, console on UART, no eFuse written
-pio run -e esp32s3          # release: encrypted NVS, silent. First boot burns eFuse KEY5 (irreversible).
+pio run -e esp32s3          # release: encrypted NVS, silent, -Werror. First boot burns eFuse KEY5 (irreversible).
+pio run -e esp32s3-ble-dev  # development, default profile 3: the board starts as a Bluetooth keyboard and mouse
 ```
 
 The images land in `.pio/build/<env>/` (`bootloader.bin`, `partitions.bin`, `firmware.bin`).
 To change the board's pins or profile, add `-D` flags to `build_flags` of the environment, for example
 `-DBRIDGE_PIN_LED=38` (DevKitC-1 v1.1) or `-DBRIDGE_PROFILE=1` (keyboard only). See `src/board_config.h`.
+Every image contains all six profiles (USB and Bluetooth HID); `BRIDGE_PROFILE` is only the default of a board that has no
+stored choice. Profiles: `HARDWARE.md` section 8.
 A 4 MB or 16 MB flash board: change `CONFIG_ESPTOOLPY_FLASHSIZE_8MB` in `sdkconfig.defaults` (and `board_upload.flash_size`).
 
 ## 3. Put the board in flash mode
@@ -45,9 +48,19 @@ pio run -e esp32s3-dev -t upload
 pio device monitor -e esp32s3-dev          # development build only: the log, 115200 baud, on the UART port
 ```
 
-Expected log of the development build: `bridge: up: profile 0, paired no, nvs plain (dev)`, then NimBLE messages.
+Expected log of the development build: `bridge: up: fw 0.3.0 build <hash>, profile 0 (composite), paired no, nvs plain (dev)`, then NimBLE messages.
 
 The release build prints nothing at all.
+
+## 4a. Choose the profile, check the build
+
+After a flash the board starts in the default profile (0, or 3 for `esp32s3-ble-dev`). To change it: unplug, plug in, and **press the
+button during the first 3 seconds** (the LED blinks the profile number; each press steps to the next; cyan = USB, violet = Bluetooth).
+The choice is stored. Do not hold the button while plugging in (GPIO 0 low at reset selects flash mode). Changing between a USB and a
+Bluetooth profile erases the pairing, so pair again afterwards (`HARDWARE.md` section 8.4).
+
+To know which build is on a board: `python3 tools/build_hash.py .pio/build/<env>/firmware.bin` prints a 16-digit hash; the board reports the same
+digits in `info` (the app shows it in Settings) and the development build logs it at boot.
 
 ## 5. Erase everything (back to factory, forgets pairing)
 
