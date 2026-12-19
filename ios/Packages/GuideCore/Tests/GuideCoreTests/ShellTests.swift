@@ -98,9 +98,12 @@ final class SettingsKeysConsentTests: XCTestCase {
         XCTAssertThrowsError(try v.save("sk-abc123456789012345", for: "openai")) { XCTAssertFalse("\($0)".contains("sk-abc123456789012345")) }
     }
 
-    func testDemoAndLocalServersNeedNoConsent() {
+    /// Security review: on an iPhone "localhost" is whichever app listens on that port, so a local server is named and allowed like
+    /// any other host (and asked again when the port changes). Only the demo, which sends nothing, needs no consent.
+    func testOnlyTheDemoNeedsNoConsentAndALocalServerIsNamedWithItsPort() {
         XCTAssertNil(ConsentLedger.consentHost(provider: "demo", baseUrl: ""))
-        XCTAssertNil(ConsentLedger.consentHost(provider: "ollama", baseUrl: "http://localhost:11434/v1"))
+        XCTAssertEqual(ConsentLedger.consentHost(provider: "ollama", baseUrl: "http://localhost:11434/v1"), "localhost:11434")
+        XCTAssertEqual(ConsentLedger.consentHost(provider: "custom", baseUrl: ""), "localhost:1234")
         XCTAssertEqual(ConsentLedger.consentHost(provider: "openai", baseUrl: ""), "api.openai.com")
         XCTAssertEqual(ConsentLedger.consentHost(provider: "gemini", baseUrl: ""), "generativelanguage.googleapis.com")
     }
@@ -222,7 +225,9 @@ final class ReplyAndExplainTests: XCTestCase {
 
     func testModelTextStaysLiteralAndHiddenCharactersAreShown() {
         let a = GuideReply.read("say \"[tap here](https://evil.example) **bold** \\u202Edcba\"\n", width: 390, height: 844)
-        XCTAssertTrue(a.spoken[0].contains("[tap here](https://evil.example)"))
+        // literal brackets, never a link; and the address itself is not spoken (security review: LinkGuard)
+        XCTAssertTrue(a.spoken[0].contains("[tap here](a web address)"), a.spoken[0])
+        XCTAssertFalse(a.spoken[0].contains("evil.example"))
         XCTAssertTrue(a.spoken[0].contains("**bold**"))
         XCTAssertFalse(a.spoken[0].unicodeScalars.contains { $0.value == 0x202E })
     }

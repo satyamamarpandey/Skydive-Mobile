@@ -47,6 +47,10 @@ Shown by the app on the first use of each host (guide session, Explain tab and t
 
 > Updraft will send your question and screen pictures to {host}. A broadcast shows everything on your screen, including notifications and other people's messages. Turn on a Focus mode first if that matters.
 
+**`ios.consent.bodyLocalServer`** (used in place of `ios.consent.body` when the provider is a server on this iPhone: `{host}` is then `localhost` or `127.0.0.1` with its port, and consent is asked again when the port changes)
+
+> Updraft will send your question and screen pictures to {host}, a server on this iPhone. Whichever app is listening at that address receives them, so use this only with a server app you trust and keep it running. A broadcast shows everything on your screen, including notifications and other people's messages.
+
 **`ios.consent.allow`**
 
 > Allow {host}
@@ -65,7 +69,7 @@ Shown by the app on the first use of each host (guide session, Explain tab and t
 
 ## 4. Before every broadcast session (shown every time)
 
-`body` is used when the provider is a host on the internet; `bodyLocal` when the provider is the demo or a server on this iPhone. The system broadcast picker appears only after the person has tapped the start button of this sheet, and a session sends nothing until the broadcast is also running.
+`body` is used when the provider is a host on the internet or a server on this iPhone (which is named by address and port: another app receives the pictures); `bodyLocal` only for the demo, which sends nothing. The system broadcast picker appears only after the person has tapped the start button of this sheet, and a session sends nothing until the broadcast is also running.
 
 **`ios.consent.broadcast.title`**
 

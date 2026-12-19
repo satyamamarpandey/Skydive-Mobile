@@ -23,7 +23,7 @@ final class SubmissionPackTests: XCTestCase {
         let copy = try Self.page("CONSENT-COPY.md")
         let en = NativeStrings.english
         func text(_ k: String) -> String? { if case .text(let s)? = en[k] { return s }; return nil }
-        let keys = ["ios.onboarding.welcome.body", "ios.onboarding.privacy.title", "ios.onboarding.privacy.body", "ios.consent.title", "ios.consent.body", "ios.consent.allow", "ios.consent.decline",
+        let keys = ["ios.onboarding.welcome.body", "ios.onboarding.privacy.title", "ios.onboarding.privacy.body", "ios.consent.title", "ios.consent.body", "ios.consent.bodyLocalServer", "ios.consent.allow", "ios.consent.decline",
                     "ios.consent.broadcast.title", "ios.consent.broadcast.body", "ios.consent.broadcast.bodyLocal", "ios.consent.broadcast.start", "ios.session.focusTip",
                     "ios.speech.disclosure.title", "ios.speech.disclosure.body", "ios.speech.allow", "ios.speech.decline", "ios.settings.pip", "ios.settings.pip.note",
                     "ios.intent.needsOnboarding", "ios.intent.needsConsent", "ios.share.needsOnboarding", "ios.share.noteConsent", "egress.remote", "voicenotice.body", "settings.rememberOn"]

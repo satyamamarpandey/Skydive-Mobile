@@ -64,6 +64,10 @@ public struct FrameState: Codable, Equatable, Sendable {
     public var t: Double
     /// Changes at the start of every broadcast, so `seq` restarting at 1 is never mistaken for an old frame.
     public var e: Int
+    /// Milliseconds when the extension last said "I am still running" (`FrameStore.touch`). The screen may not change for a long
+    /// time, so `t` alone cannot tell a quiet broadcast from an extension that iOS killed without calling `broadcastFinished`.
+    /// Other apps cannot write this file (it is in the App Group), unlike a Darwin notification, which any app can post.
+    public var a: Double?
 }
 
 public struct FrameStoreError: Error, Equatable, CustomStringConvertible {
@@ -84,6 +88,12 @@ public final class FrameStore: @unchecked Sendable {
     private let lock = NSLock()
     private var seq = 0
     private var epoch = 0
+    private var lastState: FrameState?
+
+    /// The extension rewrites `state.json` at most this often to say it is alive.
+    public static let touchEveryMs = 2_000.0
+    /// A state nobody refreshed for this long belongs to a broadcast that is gone: its picture must not be sent or kept.
+    public static let aliveWindowMs = 10_000.0
 
     public init(fileSystem: FileSystem, root: String, clock: SessionClock, keep: Int = ExtensionBudget.framesKept, maxBytes: Int = ExtensionBudget.maxJPEGBytes) {
         fs = fileSystem; self.root = root; self.clock = clock; self.keep = keep; self.maxBytes = maxBytes
@@ -98,7 +108,7 @@ public final class FrameStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         try fs.createDirectory(framesDir)
         removeEverything()
-        seq = 0
+        seq = 0; lastState = nil
         epoch = Int(clock.nowMs) & 0x7FFF_FFFF
     }
 
@@ -111,11 +121,43 @@ public final class FrameStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let next = seq + 1
         try fs.write(Data(jpeg), to: framePath(next))
-        let state = FrameState(seq: next, w: width, h: height, t: clock.nowMs, e: epoch)
+        let now = clock.nowMs
+        let state = FrameState(seq: next, w: width, h: height, t: now, e: epoch, a: now)
         try fs.write(try JSONEncoder().encode(state), to: statePath)
-        seq = next
+        seq = next; lastState = state
         prune(newest: next)
         return state
+    }
+
+    /// The extension is still running: refresh the "alive" time in `state.json` (at most every `touchEveryMs`). Does nothing
+    /// before the first frame and after `deleteAll`, so a late call can never bring a deleted state back.
+    public func touch() {
+        lock.lock(); defer { lock.unlock() }
+        guard seq > 0, var s = lastState else { return }
+        let now = clock.nowMs
+        guard abs(now - (s.a ?? s.t)) >= Self.touchEveryMs else { return }
+        s.a = now
+        guard let d = try? JSONEncoder().encode(s), (try? fs.write(d, to: statePath)) != nil else { return }
+        lastState = s
+    }
+
+    /// True while the broadcast that wrote the newest frame is known to be running: its state was written or refreshed within
+    /// `aliveWindowMs`. False when there is no state, or the extension stopped without cleaning up (killed, crashed).
+    public func isLive(nowMs: Double) -> Bool {
+        guard let s = latestState() else { return false }
+        let age = nowMs - (s.a ?? s.t)
+        return age >= -Self.aliveWindowMs && age <= Self.aliveWindowMs
+    }
+
+    /// Deletes pictures left behind by a broadcast that is gone (the extension was killed before it could delete them).
+    /// Returns true when something was deleted. A running broadcast is left alone.
+    @discardableResult
+    public func purgeIfDead(nowMs: Double) -> Bool {
+        if isLive(nowMs: nowMs) { return false }
+        lock.lock(); defer { lock.unlock() }
+        let had = !fs.list(framesDir).isEmpty || fs.exists(statePath) || fs.exists("\(root)/\(Self.cropFile)")
+        if had { removeEverything() }
+        return had
     }
 
     /// The state of the newest frame, or nil when there is none or the file is unreadable.
@@ -149,7 +191,7 @@ public final class FrameStore: @unchecked Sendable {
     public func deleteAll() {
         lock.lock(); defer { lock.unlock() }
         removeEverything()
-        seq = 0
+        seq = 0; lastState = nil
     }
 
     private func removeEverything() {

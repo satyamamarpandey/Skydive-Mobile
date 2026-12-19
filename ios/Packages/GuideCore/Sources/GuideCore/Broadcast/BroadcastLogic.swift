@@ -40,6 +40,7 @@ public final class BroadcastSampler: @unchecked Sendable {
     /// are the upright ones, so a landscape app reaches the model the right way up.
     public func handle(width: Int, height: Int, orientation: FrameOrientation, hash: () -> LumaHash?, encode: (_ plan: OrientationPlan.Plan) -> [UInt8]?) -> Outcome {
         lock.lock(); defer { lock.unlock() }
+        store.touch() // "still running", whether or not this buffer is looked at (rate-limited inside)
         guard sampler.shouldLook(at: clock.nowMs) else { counts.tooSoon += 1; return .tooSoon }
         guard let h = hash() else { counts.failed += 1; return .noHash }
         guard sampler.consider(h) == .send else { counts.unchanged += 1; return .unchanged }
@@ -55,6 +56,10 @@ public final class BroadcastSampler: @unchecked Sendable {
             return .writeFailed("\(error)")
         }
     }
+
+    /// Called by the extension's own timer, because ReplayKit may deliver no buffer at all while the screen does not change:
+    /// keeps `state.json` marked alive so the app can tell a quiet broadcast from an extension that was killed.
+    public func heartbeat() { store.touch() }
 
     /// The broadcast ended: delete every file, then tell the app.
     public func finish() {

@@ -73,9 +73,13 @@ public final class GuideReplyReader {
     private let height: Double
     private let strings: LocationPhrase.Strings
     private var autoNumber = 0
+    private let userWords: [String]
+    private let linkWord: String
 
-    public init(width: Double, height: Double, strings: LocationPhrase.Strings = .english) {
-        self.width = width; self.height = height; self.strings = strings
+    /// `userWords` are the user's own goal or question: a web address is spoken only when its host is in them (`LinkGuard`).
+    /// The default is the strictest: no address from the model is ever spoken.
+    public init(width: Double, height: Double, strings: LocationPhrase.Strings = .english, userWords: [String] = [], linkWord: String = LinkGuard.defaultWord) {
+        self.width = width; self.height = height; self.strings = strings; self.userWords = userWords; self.linkWord = linkWord
         self.parser = LineParser(ParseOptions(elements: nil, bounds: Bounds(width: width, height: height)))
     }
 
@@ -91,14 +95,20 @@ public final class GuideReplyReader {
         case .command(let c):
             guard c.verb.allowedInGuide else { return .refused(c.verb.rawValue) }
             switch c.verb {
-            case .say: return .say(ModelText.clean(c.args.text, max: ModelText.sayMax))
-            case .done: return .done(ModelText.clean(c.args.text, max: ModelText.sayMax))
+            // what is spoken or shown on the Lock Screen never carries a web address the user did not name (the written answer,
+            // shown only inside the app as plain text that cannot be tapped, keeps the model's words)
+            case .say: return .say(spoken(c.args.text, max: ModelText.sayMax))
+            case .done: return .done(spoken(c.args.text, max: ModelText.sayMax))
             case .answer: return .answer(UTF16Text.prefix(jsTrim(TextNorm.displayText(TextNorm.showBidi(c.args.text))), ModelText.answerMax))
             case .clear: return .clear
             case .point, .box, .circle, .arrow, .step: return step(c)
             default: return nil // note, wait, label, move: no effect in the guide
             }
         }
+    }
+
+    private func spoken(_ s: String?, max: Int) -> String {
+        UTF16Text.prefix(LinkGuard.neutralize(ModelText.clean(s, max: max), userWords: userWords, word: linkWord), max)
     }
 
     private func step(_ c: Command) -> ReplyEvent? {
@@ -112,7 +122,7 @@ public final class GuideReplyReader {
             m = Marker(kind: kind, x: a.x ?? 0, y: a.y ?? 0, w: a.w ?? 0, h: a.h ?? 0, r: a.r ?? 0, x2: a.x2 ?? 0, y2: a.y2 ?? 0, imageWidth: width, imageHeight: height)
         }
         if c.verb == .step { m.number = Int(a.k ?? 0) }
-        let label = ModelText.clean(a.label, max: ModelText.labelMax)
+        let label = spoken(a.label, max: ModelText.labelMax)
         m.label = label
         guard m.x.isFinite, m.y.isFinite else { return nil }
         let (ax, ay): (Double, Double)

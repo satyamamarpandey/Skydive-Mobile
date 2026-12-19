@@ -837,11 +837,13 @@ No intent changes settings, keys, provider or consent (I6). An intent that would
 
 ### 8.5 IPC, storage, privacy
 
-- App Group container: `frames/` (at most 3 JPEGs, file protection `completeUnlessOpen`, deleted when the broadcast ends and at app start), `state.json`, `crop.jpg`. Darwin notifications carry no payload. No frame is ever written outside the App Group or kept after the session.
+- App Group container: `frames/` (at most 3 JPEGs, file protection `completeUnlessOpen`, excluded from backups, deleted when the broadcast ends and at app start), `state.json`, `crop.jpg`. Darwin notifications carry no payload. No frame is ever written outside the App Group or kept after the session.
+- **Darwin notifications are hints, never proof** (security review of I0 to I9): any app on the iPhone can post them. Whether a broadcast is running is decided from `state.json`, which only Updraft's processes can write: the extension refreshes an "alive" time `a` in it every 2 s, and a state not refreshed for 10 s is a dead broadcast, whose frame is never sent and is deleted (`FrameStore.isLive`, `purgeIfDead`). When a session ends for any reason, including "the broadcast ended", the app asks the extension to stop. The residual of a forged notification is that a session or a broadcast ends early.
+- A server on this device (`ollama`, `custom`) needs host consent like any other host, bound to `localhost:<port>`: on an iPhone that address is whichever app listens there. The request URL is built only when the address checker and Foundation's `URL` agree on scheme, host and port (`Providers.assertSameTarget`).
 - API keys in the Keychain (7.4), shared access group so the share extension can make its one request. Never in `UserDefaults`, never in the App Group files.
 - A frame leaves the device only inside a session with a goal the user gave, after consent naming the provider host, at the pacing above. The consent sheet says plainly that a broadcast shows **everything** on the screen, including notifications and other people's messages, and recommends a Focus mode during a session.
 - The system's own recording indicator is always visible during a broadcast; the app never hides or delays stopping. Stop is one tap on the Live Activity, the Control Center control, the status-bar indicator or the app.
-- Model output: parsed by the ported grammar; only Guide verbs have any effect in this part; text is rendered with `Text` (no Markdown links, no `AttributedString` from model text); nothing from the model can open a URL or run a shortcut (I5, I10).
+- Model output: parsed by the ported grammar; only Guide verbs have any effect in this part; text is rendered with `Text` (no Markdown links, no `AttributedString` from model text); nothing from the model can open a URL or run a shortcut (I5, I10). What is spoken, shown on the Live Activity or returned to a Shortcut carries no web address unless its host is in the user's own goal or question (`LinkGuard`); the written answer inside the app keeps the model's words as plain text.
 - No analytics, no third-party SDK.
 
 ### 8.6 App Store review risks (owner decides how to answer each)

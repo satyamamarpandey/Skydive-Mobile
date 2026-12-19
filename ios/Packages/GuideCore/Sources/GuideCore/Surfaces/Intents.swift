@@ -167,6 +167,9 @@ public struct ScreenshotIntentRunner: Sendable {
             default: return .failed(l.t("ios.explain.noAnswer"))
             }
         }
-        return .text(UTF16Text.prefix(answer.plainText, Self.maxAnswerChars))
+        // The Shortcut usually speaks this text ("screenshot, explain, speak") and can hand it to any other action, so it never
+        // carries a web address that came from the picture rather than from the question.
+        let text = LinkGuard.neutralize(answer.plainText, userWords: [question ?? ""], word: l.t("ios.guide.linkWord"))
+        return .text(UTF16Text.prefix(text, Self.maxAnswerChars))
     }
 }

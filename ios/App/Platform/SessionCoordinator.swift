@@ -62,8 +62,9 @@ final class SessionCoordinator: ObservableObject, SessionSink {
             DarwinObserver(name: DarwinNotice.ended(group: group)) { [weak self] in self?.session.broadcastEnded() },
             DarwinObserver(name: DarwinNotice.stopRequested(group: group)) { [weak self] in self?.session.stop() },
         ]
-        // a broadcast that is already running (started from Control Center before the goal was given) has written a frame
-        if frames.latestState() != nil { session.broadcastStarted() }
+        // A broadcast that is already running (started from Control Center before the goal was given) has written a frame and
+        // keeps its state fresh. Pictures left by a broadcast that is gone (the extension was killed) are deleted, never adopted.
+        if frames.isLive(nowMs: clock.nowMs) { session.broadcastStarted() } else { frames.purgeIfDead(nowMs: clock.nowMs) }
         return result
     }
 
@@ -76,6 +77,9 @@ final class SessionCoordinator: ObservableObject, SessionSink {
     func repeatStep() { session.repeatStep() }
     func stop() { session.stop() }
     func setSuspended(_ on: Bool) { session.setSuspended(on) }
+
+    /// The app came to the front: delete pictures a dead broadcast left in the App Group (a running one is left alone).
+    func purgeDeadFrames() { frames.purgeIfDead(nowMs: clock.nowMs) }
 
     /// Starts the microphone if the user turned voice on and the language can be recognised (on the device, or over the
     /// network after the disclosure). Returns what the view must do next.
@@ -99,12 +103,15 @@ final class SessionCoordinator: ObservableObject, SessionSink {
         scheduleTick(s.nextTickMs)
         flag.set(active: s.phase != .idle && !isEnded(s.phase))
         liveActivity.apply(s, localizer: localizer())
-        if case .ended(let reason) = s.phase, !tornDown {
+        if case .ended = s.phase, !tornDown {
             tornDown = true
             recognizer.stop()
             observers = []
             tick?.cancel(); tick = nil
-            if reason != .broadcastEnded { DarwinNotifier().post(DarwinNotice.stop(group: SharedIdentity.appGroup)) }
+            // Always ask the extension to stop, also when the session ended because "the broadcast ended": that news arrives as a
+            // Darwin notification, which any app can post. If it was false the broadcast would go on recording with no session;
+            // if it was true nobody is listening and the post does nothing.
+            DarwinNotifier().post(DarwinNotice.stop(group: SharedIdentity.appGroup))
         }
         if !s.audioNeeded, audioActive, case .ended = s.phase { audio.deactivate(); audioActive = false }
         onChange?()

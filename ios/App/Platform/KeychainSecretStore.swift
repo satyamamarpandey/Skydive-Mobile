@@ -38,7 +38,10 @@ final class KeychainSecretStore: GroupedSecretStore, @unchecked Sendable {
 
     func write(_ secret: String, account: String) throws {
         let data = Data(secret.utf8)
-        let update = SecItemUpdate(query(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        // the protection class is set again on every save, so an item can never keep a weaker one it was once created with
+        let changes: [String: Any] = [kSecValueData as String: data,
+                                      kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        let update = SecItemUpdate(query(account) as CFDictionary, changes as CFDictionary)
         if update == errSecSuccess { return }
         guard update == errSecItemNotFound else { throw SecretStoreError("Keychain update failed (\(update))") }
         var add = query(account)

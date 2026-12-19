@@ -84,6 +84,19 @@ public enum Providers {
         if p.base == nil || !exactlyEqual(trimmed, p.base!) { throw AddressError(description: "This provider's address cannot be changed.") }
     }
 
+    /// The address rules above are decided by `ParsedURL`, but the connection is opened by Foundation's `URL`, which reads some
+    /// strings differently (a backslash, a tab inside the host, user info). A request is built only when both agree on scheme,
+    /// host and port and there is no user info, so no spelling can pass the check as "localhost" and connect somewhere else.
+    static func assertSameTarget(_ url: String, as base: String) throws {
+        let refused = AddressError(description: "The address is not written in a form Updraft accepts.")
+        for u in base.unicodeScalars where u.value <= 0x20 || u.value == 0x7F || u == "\\" || u == "@" { throw refused }
+        guard let want = ParsedURL(base), want.username.isEmpty, want.password.isEmpty, let got = URL(string: url) else { throw refused }
+        guard got.user == nil, got.password == nil, got.scheme?.lowercased() == want.scheme, let host = got.host?.lowercased(), host == want.hostname else { throw refused }
+        let defaults = ["http": 80, "https": 443]
+        let gotPort = got.port.flatMap { $0 == defaults[want.scheme] ? nil : String($0) } ?? ""
+        guard gotPort == want.port else { throw refused }
+    }
+
     // MARK: redaction
 
     private static let space = "\\x{9}-\\x{D}\\x{20}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}"
@@ -434,6 +447,7 @@ public enum ProviderEncoder {
                     .init(key: "temperature", value: .number(0.2))]
             body.append(.init(key: cfg.provider == "openai" ? "max_completion_tokens" : "max_tokens", value: .number(Double(req.maxTokens))))
         }
+        do { try Providers.assertSameTarget(url, as: base) } catch { throw ProviderError(description: Providers.redact("\(error)", cfg.key)) }
         let plain = Array(JSONValue.object(body).serialized().utf8)
         let hinted = hints.isEmpty ? plain : Array(JSONValue.object(Providers.withHints(body, hints)).serialized().utf8)
         return HTTPRequestSpec(url: url, headers: headers, body: hinted, bodyWithoutHints: plain)

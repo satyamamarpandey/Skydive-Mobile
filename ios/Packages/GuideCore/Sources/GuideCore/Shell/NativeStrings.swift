@@ -22,7 +22,10 @@ public enum NativeStrings {
         // consent
         "ios.consent.title": "Send to {host}?",
         "ios.consent.body": "Updraft will send your question and screen pictures to {host}. A broadcast shows everything on your screen, including notifications and other people's messages. Turn on a Focus mode first if that matters.",
+        "ios.consent.bodyLocalServer": "Updraft will send your question and screen pictures to {host}, a server on this iPhone. Whichever app is listening at that address receives them, so use this only with a server app you trust and keep it running. A broadcast shows everything on your screen, including notifications and other people's messages.",
         "ios.consent.allow": "Allow {host}",
+        // said in place of a web address the guide was not asked about (LinkGuard)
+        "ios.guide.linkWord": "a web address",
         "ios.consent.decline": "Not now",
         "ios.consent.broadcast.title": "Start this session?",
         "ios.consent.broadcast.body": "While the broadcast runs, everything on your screen can be sent to {host}: notifications, messages from other people, passwords you type. A Focus mode helps. You can stop at any time from the red status bar, Control Center, or this app.",

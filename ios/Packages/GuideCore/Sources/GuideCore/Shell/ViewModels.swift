@@ -136,8 +136,9 @@ public struct ConsentPrompt: Equatable, Sendable {
 
     public static func make(provider: String, baseUrl: String, ledger: ConsentLedger, _ l: Localizer) -> ConsentPrompt? {
         guard let host = ConsentLedger.consentHost(provider: provider, baseUrl: baseUrl), !ledger.isGranted(host: host) else { return nil }
+        let local = Providers.table[provider]?.local == true
         return ConsentPrompt(kind: .host, host: host, title: l.t("ios.consent.title", ["host": host]),
-                             body: l.t("ios.consent.body", ["host": host]) + "\n\n" + Providers.egress(provider, baseUrl, l),
+                             body: l.t(local ? "ios.consent.bodyLocalServer" : "ios.consent.body", ["host": host]) + "\n\n" + Providers.egress(provider, baseUrl, l),
                              allow: l.t("ios.consent.allow", ["host": host]), decline: l.t("ios.consent.decline"))
     }
 
@@ -145,6 +146,7 @@ public struct ConsentPrompt: Equatable, Sendable {
     public static func broadcast(host: String?, _ l: Localizer) -> ConsentPrompt {
         let target = host ?? ""
         return ConsentPrompt(kind: .broadcast, host: target, title: l.t("ios.consent.broadcast.title"),
+                             // nil only for the demo, which sends nothing; a server on this iPhone is named like any other host
                              body: host == nil ? l.t("ios.consent.broadcast.bodyLocal") : l.t("ios.consent.broadcast.body", ["host": target]),
                              allow: l.t("ios.consent.broadcast.start"), decline: l.t("ios.consent.decline"))
     }
@@ -205,7 +207,8 @@ public enum ExplainEngine {
         let req = ModelRequest(system: Prompts.system(.guide), messages: [ChatMessage(role: "user", content: Prompts.turnMessage(turn))],
                                image: ImageAttachment(mime: "image/jpeg", base64: Data(image.jpeg).base64EncodedString()), maxTokens: 900)
         let cfg = ProviderConfig(provider: s.provider, model: s.model, key: key, baseUrl: s.baseUrl)
-        let reader = GuideReplyReader(width: Double(image.width), height: Double(image.height), strings: LocationPhrase.Strings(l))
+        let reader = GuideReplyReader(width: Double(image.width), height: Double(image.height), strings: LocationPhrase.Strings(l),
+                                      userWords: [question], linkWord: l.t("ios.guide.linkWord"))
         var result = GuideAnswer()
         do {
             for try await piece in client.stream(cfg, req) {

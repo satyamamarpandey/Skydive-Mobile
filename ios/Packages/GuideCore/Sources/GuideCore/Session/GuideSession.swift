@@ -8,6 +8,9 @@ import Foundation
 public protocol FrameSource: Sendable {
     func latest() -> (state: FrameState, frame: Frame)?
     func deleteAll()
+    /// The broadcast that wrote the newest frame is still running (see `FrameStore.isLive`). There is no default on purpose:
+    /// a source that cannot tell must say so itself.
+    func isLive(nowMs: Double) -> Bool
 }
 
 extension FrameStore: FrameSource {}
@@ -314,6 +317,9 @@ public final class GuideSession {
 
     private func sendTurn() {
         guard let (state, frame) = frames.latest() else { return }
+        // The extension can be killed without telling anyone (memory, a crash), and any app can post the "started" notification.
+        // A picture is sent only while the extension itself keeps saying it is alive; otherwise the broadcast is over.
+        guard frames.isLive(nowMs: clock.nowMs) else { finish(.broadcastEnded); return }
         let s = settings.value
         let key = vault.key(for: s.provider) ?? ""
         guard let info = Providers.table[s.provider], !(info.needsKey && key.isEmpty), s.baseUrlProblem == nil else { finish(.error(localizer().t("ios.explain.needKey", ["provider": Providers.label(s.provider, localizer())]))); return }
@@ -330,7 +336,9 @@ public final class GuideSession {
         let req = ModelRequest(system: Prompts.system(.guide), messages: [ChatMessage(role: "user", content: Prompts.turnMessage(turn))],
                                image: ImageAttachment(mime: "image/jpeg", base64: Data(frame.jpeg).base64EncodedString()), maxTokens: 700)
         let cfg = ProviderConfig(provider: s.provider, model: s.model, key: key, baseUrl: s.baseUrl)
-        let reader = GuideReplyReader(width: Double(frame.width), height: Double(frame.height), strings: LocationPhrase.Strings(l))
+        // only the goal counts as the user's own words: the microphone also hears videos and other people (AT13)
+        let reader = GuideReplyReader(width: Double(frame.width), height: Double(frame.height), strings: LocationPhrase.Strings(l),
+                                      userWords: [goal], linkWord: l.t("ios.guide.linkWord"))
         _ = state
         lastTurnHadPlace = false; replaySteps = []; lastSpoken = []
         let client = model, gen = generation
@@ -372,7 +380,8 @@ public final class GuideSession {
             replaySteps.append(st)
             replay = ReplayItem(frame: frame, steps: replaySteps)
         case .clear: replay = nil; replaySteps = []
-        case .answer(let t): if message.isEmpty { message = t }
+        // the message is also the last line of the Live Activity (Lock Screen): no address the user did not name
+        case .answer(let t): if message.isEmpty { message = LinkGuard.neutralize(t, userWords: [goal], word: localizer().t("ios.guide.linkWord")) }
         case .done: doneSeen = true
         case .refused, .malformed: break
         }
@@ -389,7 +398,11 @@ public final class GuideSession {
         } else {
             failures = 0
             if answer.isEmpty {
-                if !reader.prose.isEmpty { let t = ModelText.clean(reader.prose.joined(separator: " "), max: ModelText.sayMax); message = t; told.append(t); enqueue(t) }
+                if !reader.prose.isEmpty {
+                    let l = localizer()
+                    let t = UTF16Text.prefix(LinkGuard.neutralize(ModelText.clean(reader.prose.joined(separator: " "), max: ModelText.sayMax), userWords: [goal], word: l.t("ios.guide.linkWord")), ModelText.sayMax)
+                    message = t; told.append(t); enqueue(t)
+                }
                 else { let t = localizer().t("ios.session.noReply"); message = t; enqueue(t) }
             }
         }

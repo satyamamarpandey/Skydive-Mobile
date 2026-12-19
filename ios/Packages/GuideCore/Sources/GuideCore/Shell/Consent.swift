@@ -1,7 +1,9 @@
 import Foundation
 
 /// Consent per host (docs/NATIVE-APPS-SPEC.md 8.5, I2): a picture or a question leaves the iPhone only for a host the
-/// user allowed by name. The demo provider and a server on this device send nothing out, so they need no consent.
+/// user allowed by name. The demo provider sends nothing and needs no consent. A "server on this device" does need it: on an
+/// iPhone `localhost` is not the user's own machine but whichever app is listening on that port, so the user is asked once per
+/// host and port, and asked again when the port changes.
 public struct ConsentRecord: Codable, Equatable, Sendable {
     public var host: String
     public var version: Int
@@ -33,9 +35,9 @@ public final class ConsentLedger: @unchecked Sendable, ConsentReading {
 
     private static func key(_ host: String) -> String { host.lowercased() }
 
-    /// The host a request of this provider would reach, or nil when it needs no consent (demo, local server).
+    /// The host a request of this provider would reach, or nil when it needs no consent (only the demo, which sends nothing).
     public static func consentHost(provider: String, baseUrl: String) -> String? {
-        guard let p = Providers.table[provider], provider != "demo", !p.local, !p.builtin else { return nil }
+        guard let p = Providers.table[provider], provider != "demo", !p.builtin else { return nil }
         let h = Providers.providerHost(provider, baseUrl)
         return h.isEmpty ? nil : h
     }

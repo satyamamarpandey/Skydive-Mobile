@@ -121,6 +121,9 @@ final class FakeFrames: FrameSource, @unchecked Sendable {
     func put(w: Int = 390, h: Int = 844, epoch: Int = 1) { lock.lock(); seq += 1; current = (FrameState(seq: seq, w: w, h: h, t: 0, e: epoch), TestJPEG.frame(w: w, h: h)); lock.unlock() }
     func latest() -> (state: FrameState, frame: Frame)? { lock.lock(); defer { lock.unlock() }; return current.map { ($0.0, $0.1) } }
     func deleteAll() { lock.lock(); current = nil; deleted += 1; lock.unlock() }
+    /// Tests set this to false to play an extension that was killed without cleaning up.
+    var live = true
+    func isLive(nowMs: Double) -> Bool { live }
 }
 
 final class FakeSpeech: SpeechOutput {

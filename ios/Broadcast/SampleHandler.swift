@@ -14,10 +14,16 @@ import VideoToolbox
 ///  - the screen is compared as a 32 x 32 luma hash taken straight from the pixel buffer (1,024 reads), never copied
 ///  - only when the hash changed is the frame scaled (long edge at most 1,024 px) and encoded (JPEG 0.6), inside an autoreleasepool
 ///  - at most 3 frames stay on disk; `broadcastFinished` and the app's stop request delete them all
+///  - a 2 s timer rewrites the small state file (about 80 bytes) so the app knows the extension is alive; it holds no picture
 /// Not compiled locally; verified only by the macOS workflow. (device): measure the real ceiling and the real frame cost.
 class SampleHandler: RPBroadcastSampleHandler {
     private var sampler: BroadcastSampler?
     private var stopObserver: DarwinObserver?
+    /// Says "still running" every two seconds (`BroadcastSampler.heartbeat`). ReplayKit may deliver no buffer while the screen
+    /// does not change, and iOS can kill this extension without calling `broadcastFinished`; the app sends a picture only while
+    /// this keeps `state.json` fresh, and deletes what a dead broadcast left behind. (device): check a session survives a screen
+    /// that stays still for a minute.
+    private var heartbeat: DispatchSourceTimer?
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let root = SharedIdentity.container else {
@@ -32,6 +38,11 @@ class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         self.sampler = sampler
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+        timer.schedule(deadline: .now() + .seconds(2), repeating: .seconds(2))
+        timer.setEventHandler { [weak sampler] in sampler?.heartbeat() }
+        timer.resume()
+        heartbeat = timer
         // the app asks for the end of the broadcast this way: there is no API to stop another process's broadcast
         stopObserver = DarwinObserver(name: DarwinNotice.stop(group: SharedIdentity.appGroup)) { [weak self] in
             self?.finishBroadcastWithError(Self.error("Updraft stopped the broadcast."))
@@ -39,6 +50,7 @@ class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func broadcastFinished() {
+        heartbeat?.cancel(); heartbeat = nil
         sampler?.finish()
         sampler = nil
         stopObserver = nil

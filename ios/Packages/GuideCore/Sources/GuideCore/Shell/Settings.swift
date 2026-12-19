@@ -60,7 +60,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Why the address cannot be used, or nil. Only the local-server providers take an address of their own.
     public var baseUrlProblem: String? {
         guard Providers.table[provider]?.local == true, !baseUrl.isEmpty else { return nil }
-        do { try Providers.assertBaseUrl(provider, baseUrl) } catch { return "\(error)" }
+        var base = baseUrl
+        while base.hasSuffix("/") { base.removeLast() }
+        do { try Providers.assertBaseUrl(provider, baseUrl); try Providers.assertSameTarget(base + "/chat/completions", as: base) } catch { return "\(error)" }
         return nil
     }
 }
