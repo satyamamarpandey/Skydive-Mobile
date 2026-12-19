@@ -48,6 +48,10 @@ public enum Verb: String, CaseIterable, Sendable {
 }
 
 public let validKeys: Set<String> = ["enter", "back", "home", "backspace", "tab", "escape", "space", "up", "down", "left", "right"]
+/// The global actions of the native grammar (docs/NATIVE-APPS-SPEC.md 4.13): `press recents`, `press notifications`, `press quicksettings`.
+/// Parsed only with `ParseOptions.native`; with it off the parser is exactly `js/commands.js` (the golden files). A driver that cannot do
+/// one of them refuses it. On the iPhone controller `recents` is the App Switcher; the other two have no keyboard shortcut and are refused.
+public let nativeKeys: Set<String> = ["recents", "notifications", "quicksettings"]
 private let keyAliases: [String: String] = [
     "return": "enter", "go": "enter", "submit": "enter", "search": "enter",
     "esc": "escape", "del": "backspace", "delete": "backspace",
@@ -133,7 +137,10 @@ public struct ParseOptions: Equatable, Sendable {
     public var elements: [Element]?
     /// Rejects coordinates outside the screen.
     public var bounds: Bounds?
-    public init(elements: [Element]? = nil, bounds: Bounds? = nil) { self.elements = elements; self.bounds = bounds }
+    /// The native grammar additions (docs/NATIVE-APPS-SPEC.md 4.13) that this port has: `press recents|notifications|quicksettings`.
+    /// Off by default, and off means exactly the JavaScript grammar.
+    public var native: Bool
+    public init(elements: [Element]? = nil, bounds: Bounds? = nil, native: Bool = false) { self.elements = elements; self.bounds = bounds; self.native = native }
 }
 
 public struct CommandArgs: Equatable, Sendable {
@@ -301,10 +308,10 @@ private func takeQuoted(_ rest: ArraySlice<Unicode.Scalar>) -> (String, String)?
 }
 
 /// The key a `press` names, or `nil`.
-public func normalizeKey(_ k: String?) -> String? {
+public func normalizeKey(_ k: String?, native: Bool = false) -> String? {
     let key = jsTrim(k ?? "").lowercased()
     let n = keyAliases[key] ?? key
-    return validKeys.contains(n) ? n : nil
+    return validKeys.contains(n) || (native && nativeKeys.contains(n)) ? n : nil
 }
 
 // MARK: - cleanLine
@@ -532,7 +539,7 @@ public func parseLine(_ line: String, _ opts: ParseOptions = ParseOptions()) -> 
     case .press:
         if let e = refElement { return cmd { $0.element = e } }
         let first = tokens.first.map(scalarString)
-        guard let key = normalizeKey(first) else { return err(jsTrim("press: unknown key \(first ?? "")")) }
+        guard let key = normalizeKey(first, native: opts.native) else { return err(jsTrim("press: unknown key \(first ?? "")")) }
         return cmd { $0.key = key }
 
     case .focus:

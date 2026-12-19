@@ -30,7 +30,8 @@ packages:
   GuideCore:
     path: Packages/GuideCore
   # The iPhone controller's safety layer and perception logic (docs/NATIVE-APPS-SPEC.md 12.4, phases I10 and I11). Linked by the test
-  # target only: the guide app is submitted alone, before the controller (scripts/native/ios-validate.mjs, check 6). I14 links it to Updraft.
+  # target and by the separate controller app (UpdraftController, phase I14), never by the four guide targets: the guide app is submitted
+  # alone, before the controller (scripts/native/ios-validate.mjs, check 6).
   GateKit:
     path: Packages/GateKit
   # The HID bridge client (docs/NATIVE-APPS-SPEC.md 12.4, phase I12): codec, session, pairing, reconnect. Linked by the test target only, like
@@ -131,13 +132,103 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
 
+  # ---- The controller (phase I14). A separate app with its own bundle id, App Group, Keychain group and extensions, so the four guide targets
+  # above stay free of controller code and the guide app stays submittable alone. It reuses the guide's App/ and Shared/ sources (provider,
+  # key, language, consent) except the app entry point and the App Intents. Written but not finished: completion waits for the owner's 9.7
+  # hardware go/no-go. Check 6 of scripts/native/ios-validate.mjs enforces the split.
+  UpdraftController:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - UpdraftApp.swift
+          - Intents
+      - path: Shared
+      - path: Controller
+      - path: ControllerApp
+      - path: ControllerShared
+    dependencies:
+      - package: GuideCore
+      - package: GateKit
+      - package: BridgeKit
+      - package: ControllerKit
+      - target: UpdraftControllerBroadcast
+      - target: UpdraftControllerWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller
+        INFOPLIST_FILE: Config/Controller.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Controller.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+
+  UpdraftControllerBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ControllerBroadcast
+      - path: Shared/AppGroup.swift
+      - path: Shared/FileManagerFileSystem.swift
+      - path: Shared/DarwinNotifier.swift
+      - path: Shared/JPEGEncoder.swift
+      - path: Shared/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: GuideCore
+      - sdk: ReplayKit.framework
+      - sdk: VideoToolbox.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller.broadcast
+        INFOPLIST_FILE: Config/ControllerBroadcast.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/ControllerBroadcast.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  UpdraftControllerWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ControllerWidgets
+      - path: ControllerShared
+      - path: Shared/AppGroup.swift
+      - path: Shared/DarwinNotifier.swift
+      - path: Shared/PrivacyInfo.xcprivacy
+      - path: App/Platform/UserDefaultsStore.swift
+    dependencies:
+      - package: GuideCore
+      - package: ControllerKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller.widgets
+        INFOPLIST_FILE: Config/ControllerWidgets.Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/ControllerWidgets.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  UpdraftControllerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ControllerAppTests
+    dependencies:
+      - target: UpdraftController
+      - package: ControllerKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller.tests
+        GENERATE_INFOPLIST_FILE: YES
+
   UpdraftTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: AppTests
-      # The controller's app-side code (the Vision call and the luma conversion). Compiled and tested here, not shipped: it joins
-      # the Updraft target when the controller is submitted (phase I14). Never in an extension (spec 9.2).
+      # The controller's app-side code (the Vision call, the luma conversion, the board's link). Compiled and tested here, and shipped only
+      # by the separate UpdraftController app (phase I14), never by a guide target. Never in an extension (spec 9.2).
       - path: Controller
     dependencies:
       - target: Updraft
@@ -165,3 +256,17 @@ schemes:
       config: Debug
       targets:
         - UpdraftTests
+
+  UpdraftController:
+    build:
+      targets:
+        UpdraftController: all
+        UpdraftControllerBroadcast: all
+        UpdraftControllerWidgets: all
+        UpdraftControllerTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - UpdraftControllerTests

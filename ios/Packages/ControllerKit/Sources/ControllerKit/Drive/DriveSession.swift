@@ -1,0 +1,511 @@
+import Foundation
+import GuideCore
+import GateKit
+@preconcurrency import BridgeKit
+
+// The planner loop of the iPhone controller (docs/NATIVE-APPS-SPEC.md 3.2, 4.14, 12.4 phase I14; `Agent.kt` of the Android core): per turn read the
+// screen (the OCR table of the newest frame), ask the model, run each command line the moment its newline arrives, until `done`, a stop, a
+// permission refusal (which ends the run), or the turn limit. The loop decides nothing about safety: every acting command goes to the
+// `DriveActor`, which resolves, gates, confirms and executes it. Everything here works with no network and no model when it stops.
+
+public struct DriveConfig: Equatable, Sendable {
+    public var language: String
+    public var langs: [String]
+    public init(language: String = "", langs: [String] = []) { self.language = language; self.langs = langs }
+}
+
+public protocol DriveModel: Sendable {
+    func stream(_ req: ModelRequest) -> AsyncThrowingStream<String, Error>
+}
+
+/// The app's provider behind the seam: GuideCore's client and the configured provider.
+public struct ClientDriveModel: DriveModel {
+    public let client: ModelClient
+    public let config: @Sendable () -> ProviderConfig
+    public init(client: ModelClient, config: @escaping @Sendable () -> ProviderConfig) { self.client = client; self.config = config }
+    public func stream(_ req: ModelRequest) -> AsyncThrowingStream<String, Error> { client.stream(config(), req) }
+}
+
+/// What a run says aloud when it is told to stop: the stop word of every shipped language, matched on partial results as well (a stop
+/// that is heard too often only makes Updraft more careful).
+public enum StopWords {
+    private static let words: Set<String> = ["stop", "stopp", "halt", "para", "parar", "detente", "alto", "pare", "arrete", "arretez", "berhenti", "dur", "durdur", "стоп", "стой", "стой", "стоп", "रुको", "रुकिए", "बंद", "थामो", "থামো", "رک", "رکو", "قف", "توقف"]
+    private static let cjk = ["止まれ", "止めて", "ストップ", "やめて", "停止", "停下", "别动", "停"]
+
+    public static func matches(_ text: String) -> Bool {
+        let f = MatchText.fold(text)
+        if f.isEmpty { return false }
+        for tok in f.split(separator: " ") {
+            let bare = String(tok).trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.symbols))
+            if words.contains(MatchText.fold(bare)) { return true }
+        }
+        return cjk.contains { f.contains(MatchText.fold($0)) }
+    }
+}
+
+public final class DriveSession: @unchecked Sendable {
+    public static let maxTurns = 8
+    public static let maxCommandsPerTurn = 14
+    public static let settleWaitMs = 1_200.0
+
+    private struct StopSignal: Error {}
+
+    private final class TurnState: @unchecked Sendable {
+        var results: [String] = []
+        var acted = 0, ran = 0, refused = 0, count = 0
+        var done: String?
+        var failed: String?
+        var lastRefusal = ""
+        var declined = false
+    }
+
+    private let actor: DriveActor
+    private let env: DriveEnvironment
+    private let model: DriveModel
+    private let broker: ConfirmationBroker
+    private let tracker: FrontAppTracker
+    private let audit: AuditLog?
+    private let readiness: @Sendable () -> DriveReadiness
+    private let config: @Sendable () -> DriveConfig
+    private let screens: SensitiveScreens
+    private let kill: KillSwitch?
+    private let instant: InstantMatcher
+    public weak var ui: DriveUI?
+
+    private let lock = NSLock()
+    private var running = false
+    private var stopReason: StopReason?
+    private var paused = false
+    private var pauseReason = ""
+    private var discard = false
+    private var wake: CheckedContinuation<Void, Never>?
+    private var turnTask: Task<Void, Error>?
+    private var mode = DriveMode.dryRun
+    private var task = ""
+    private var snap = DriveSnapshot()
+    private var commandsDone = 0
+    private var blocked: DriveBlock?
+    private var notes: [String] = []
+    /// The say, answer and show commands that ran.
+    public private(set) var executed: [Command] = []
+
+    public init(actor: DriveActor, env: DriveEnvironment, model: DriveModel, broker: ConfirmationBroker, tracker: FrontAppTracker, audit: AuditLog?,
+                readiness: @escaping @Sendable () -> DriveReadiness, config: @escaping @Sendable () -> DriveConfig = { DriveConfig() },
+                kill: KillSwitch? = nil, screens: SensitiveScreens = .shared, ui: DriveUI? = nil) {
+        self.actor = actor; self.env = env; self.model = model; self.broker = broker; self.tracker = tracker; self.audit = audit
+        self.readiness = readiness; self.config = config; self.kill = kill; self.screens = screens; self.ui = ui
+        let clock = env.clock
+        self.instant = InstantMatcher(now: { clock.nowMs })
+        actor.setShouldStop { [weak self] in self?.shouldStop ?? true }
+        broker.onChange = { [weak self] p in self?.confirmationChanged(p) }
+        tracker.onUnexpectedChange = { [weak self] in self?.pause("the screen changed without Updraft") }
+        kill?.onEngage { [weak self] in self?.stop(.killSwitch) }
+    }
+
+    // MARK: state
+
+    public var isActive: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    public var snapshot: DriveSnapshot { lock.lock(); defer { lock.unlock() }; return snap }
+    public var currentStopReason: StopReason? { lock.lock(); defer { lock.unlock() }; return stopReason }
+
+    private var shouldStop: Bool {
+        lock.lock(); let s = stopReason != nil; lock.unlock()
+        return s || (kill?.isEngaged ?? false)
+    }
+
+    private func publish(_ change: (inout DriveSnapshot) -> Void) {
+        lock.lock(); change(&snap); let s = snap; lock.unlock()
+        ui?.snapshotChanged(s)
+    }
+
+    private func confirmationChanged(_ p: ConfirmationBroker.Pending?) {
+        publish {
+            $0.confirmation = p?.display
+            if p != nil { $0.phase = .awaitingConfirmation } else if $0.phase == .awaitingConfirmation { $0.phase = .working }
+        }
+    }
+
+    // MARK: stopping, pausing
+
+    /// Every stop path ends here (the app's Stop, the Live Activity, Control Center, the board's button, a lost link, the end of the broadcast,
+    /// a failed self-test, the kill switch, the person's voice). It takes effect at once, mid-gesture: the Hands release everything, a pending
+    /// confirmation is cancelled, the model stream is cancelled. It needs no network and no model, and works in every state, also paused.
+    public func stop(_ reason: StopReason) {
+        lock.lock()
+        let was = running
+        if was, stopReason == nil { stopReason = reason }
+        let t = turnTask
+        let w = wake; wake = nil
+        lock.unlock()
+        actor.stop()
+        t?.cancel()
+        w?.resume()
+    }
+
+    /// Nothing new runs until `resume`. A confirmation that is up is cancelled first.
+    @discardableResult
+    public func pause(_ reason: String) -> Bool {
+        lock.lock()
+        guard running, !paused, stopReason == nil else { lock.unlock(); return false }
+        paused = true; pauseReason = reason
+        lock.unlock()
+        broker.cancel()
+        publish { $0.phase = .paused(reason) }
+        return true
+    }
+
+    /// Never automatic. Drops the rest of the turn and starts the next on a fresh screen.
+    @discardableResult
+    public func resume() -> Bool {
+        lock.lock()
+        guard paused else { lock.unlock(); return false }
+        paused = false; discard = true
+        let t = turnTask
+        let w = wake; wake = nil
+        lock.unlock()
+        publish { $0.phase = .working }
+        t?.cancel()
+        w?.resume()
+        return true
+    }
+
+    private func whenResumed() async throws {
+        while true {
+            lock.lock()
+            if stopReason != nil { lock.unlock(); throw StopSignal() }
+            if !paused { lock.unlock(); return }
+            lock.unlock()
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                lock.lock()
+                if paused, stopReason == nil { wake = c; lock.unlock() } else { lock.unlock(); c.resume() }
+            }
+        }
+    }
+
+    private func checkStop() throws {
+        if shouldStop {
+            lock.lock(); if stopReason == nil, kill?.isEngaged == true { stopReason = .killSwitch }; lock.unlock()
+            throw StopSignal()
+        }
+    }
+
+    // MARK: inputs from outside
+
+    /// What the recogniser heard. "Stop" always counts (also while Updraft speaks); a confirmation number does not count while it speaks.
+    public func heard(_ text: String, whileSpeaking: Bool) {
+        guard isActive else { return }
+        if StopWords.matches(text) { stop(.spokenStop); return }
+        broker.heard(text, duringSpeech: whileSpeaking)
+    }
+
+    public func boardEvent(_ e: BoardEvent) {
+        switch e {
+        case .stopPressed: stop(.boardButton)
+        case .linkLost:
+            lock.lock(); let drive = running && mode == .drive; lock.unlock()
+            if drive { stop(.linkLoss) }
+        case .confirmed(let id): broker.boardConfirmed(requestId: id)
+        case .confirmTimedOut: broker.boardTimedOut()
+        case .armed: break
+        }
+    }
+
+    public func broadcastEnded() { stop(.broadcastEnded) }
+    public func selfTestFailed() { stop(.selfTestFailed) }
+
+    /// Every frame the broadcast delivers, in order: the belief about the front app, and the pause when the screen changed on its own.
+    public func frameArrived(_ f: ScreenFrame) { tracker.observe(f) }
+
+    /// About every 250 ms while a run is active: the confirmation's 24 s.
+    public func tick() { broker.tick() }
+
+    // MARK: audit
+
+    private func record(_ e: AuditEntry) { audit?.record(e) }
+
+    private func entry(kind: String = "cmd", app: String = "", verb: String = "", risk: String = "", outcome: String, confirmed: Bool = false, code: String = "", desc: String = "") -> AuditEntry {
+        AuditEntry(t: env.clock.nowMs, kind: kind, app: app, verb: verb, risk: risk, outcome: outcome, confirmed: confirmed, code: code, desc: desc)
+    }
+
+    // MARK: the run
+
+    /// Runs one request. The result says how it ended; it never throws.
+    public func run(task taskText: String, mode runMode: DriveMode) async -> DriveResult {
+        lock.lock()
+        if running { lock.unlock(); var r = DriveResult(); r.ok = false; r.summary = "a task is already running"; return r }
+        running = true; stopReason = nil; paused = false; discard = false; mode = runMode; task = taskText
+        commandsDone = 0; blocked = nil; notes = []; executed = []
+        lock.unlock()
+        defer { lock.lock(); running = false; turnTask = nil; lock.unlock() }
+        actor.beginRun()
+        tracker.reset()
+        publish { $0 = DriveSnapshot(); $0.mode = runMode; $0.task = taskText; $0.phase = .thinking }
+
+        var result = DriveResult()
+        if let b = DrivePreflight.check(mode: runMode, readiness()) {
+            record(entry(kind: "run", outcome: "refused", code: b.code, desc: "Run not started"))
+            result.ok = false; result.summary = "blocked: \(b.message)"
+            result.blocked = DriveBlock(app: "", code: b.code, reason: b.message)
+            publish { $0.phase = .blocked }
+            return result
+        }
+        do {
+            try await loop(&result)
+        } catch is StopSignal {
+            return stoppedResult(&result)
+        } catch is CancellationError {
+            if currentStopReason != nil || shouldStop { return stoppedResult(&result) }
+            result.ok = false; result.summary = "cancelled"
+        } catch {
+            if currentStopReason != nil || shouldStop { return stoppedResult(&result) }
+            result.ok = false; result.summary = "\(error)"
+            publish { $0.phase = .error(result.summary) }
+            return result
+        }
+        if currentStopReason != nil || shouldStop { return stoppedResult(&result) }
+        result.commands = commandsDone
+        if let b = blocked {
+            result.ok = false; result.blocked = b; result.summary = "blocked: \(b.reason)"
+            publish { $0.phase = .blocked }
+        } else {
+            publish { $0.phase = result.ok ? .done : .error(result.summary) }
+        }
+        return result
+    }
+
+    private func stoppedResult(_ r: inout DriveResult) -> DriveResult {
+        lock.lock(); let why = stopReason ?? (kill?.isEngaged == true ? StopReason.killSwitch : StopReason.appStop); lock.unlock()
+        actor.stop()
+        r.ok = false; r.stopped = why; r.summary = "stopped: \(why.message)"; r.commands = commandsDone
+        record(entry(kind: "stop", outcome: "stopped", code: why.auditCode, desc: "Stopped: \(why.message)"))
+        publish { $0.phase = .stopped(why); $0.confirmation = nil }
+        return r
+    }
+
+    private func loop(_ result: inout DriveResult) async throws {
+        let runMode = mode
+        // The person's own words may be an instant command ("go home", "scroll down"): those run as the person's, in both modes.
+        if let first = env.frames.newest() {
+            let t = first.table
+            if let text = instant.match(task, screen: ScreenSize(width: t.frameWidth, height: t.frameHeight), langs: config().langs) {
+                result.instant = true
+                publish { $0.phase = .working }
+                let parser = LineParser(ParseOptions(elements: t.elements, bounds: Bounds(width: t.frameWidth, height: t.frameHeight), native: true))
+                let turn = TurnState()
+                let cmds = parser.feed(text) + parser.flush()
+                for (i, c) in cmds.enumerated() {
+                    try await handle(c, more: i < cmds.count - 1, origin: .user, turn: turn)
+                    if turn.done != nil { break }
+                }
+                if !discardTaken() { summarise(turn, &result); result.commands = commandsDone; return }
+            }
+        }
+
+        var history: [ChatMessage] = []
+        var results: [String] = []
+        var turnNo = 0
+        while turnNo < Self.maxTurns {
+            try checkStop()
+            try await whenResumed()
+            _ = discardTaken()
+            guard let frame = env.frames.newest() else { result.ok = false; result.summary = "there is no picture of the screen"; return }
+            let t = frame.table
+            let isBlocked = screens.blocked(ocrText: t.texts) != nil
+            let cfg = config()
+            publish { $0.phase = .thinking }
+            for i in history.indices where history[i].role == "user" { history[i].content = Prompts.omitElementTable(history[i].content) }
+            history.append(ChatMessage(role: "user", content: ActPrompt.turn(task: task, frame: frame, front: env.front(), registry: env.registry(), permissions: env.permissions(), turn: turnNo,
+                                                                         results: results, notes: notes, language: cfg.language, blocked: isBlocked)))
+            let req = ModelRequest(system: ActPrompt.system(mode: runMode), messages: history, image: nil, maxTokens: 700)
+            let parser = LineParser(ParseOptions(elements: isBlocked ? nil : t.elements, bounds: Bounds(width: t.frameWidth, height: t.frameHeight), native: true))
+            let turn = TurnState()
+            let reply = ReplyBox()
+            let stream = model.stream(req)
+            let job = Task { [self] in
+                for try await chunk in stream {
+                    try Task.checkCancellation()
+                    try checkStop()
+                    reply.text += chunk
+                    let batch = parser.feed(chunk)
+                    for (i, c) in batch.enumerated() {
+                        if turn.count >= Self.maxCommandsPerTurn { break }
+                        try await handle(c, more: i < batch.count - 1, origin: .model, turn: turn)
+                        if turn.done != nil { break }
+                    }
+                    if turn.done != nil || turn.count >= Self.maxCommandsPerTurn { break }
+                }
+            }
+            lock.lock(); turnTask = job; lock.unlock()
+            do { try await job.value } catch is CancellationError {
+                lock.lock(); let dropped = discard && stopReason == nil; lock.unlock()
+                if !dropped { throw CancellationError() }
+            }
+            lock.lock(); turnTask = nil; lock.unlock()
+            try checkStop()
+            if turn.done == nil, !discardPeek() {
+                let rest = parser.flush()
+                for (i, c) in rest.enumerated() {
+                    try await handle(c, more: i < rest.count - 1, origin: .model, turn: turn)
+                    if turn.done != nil { break }
+                }
+            }
+            history.append(ChatMessage(role: "assistant", content: reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "(no commands)" : reply.text))
+            results = turn.results
+            // A pause (or a resume that dropped the turn) never ends the run by itself: wait for the person, then look at the screen again.
+            if isPaused || discardPeek() {
+                try await whenResumed()
+                _ = discardTaken()
+                results = turn.results + [Self.touchLine]
+                turnNo += 1
+                continue
+            }
+            if blocked != nil { return }
+            if let f = turn.failed { result.ok = false; result.summary = f; return }
+            if let d = turn.done { result.summary = d; if turn.declined { result.ok = false }; return }
+            if turn.count == 0 {
+                let prose = parser.prose.joined(separator: " ")
+                if !prose.isEmpty { ui?.speak(UTF16Text.prefix(prose, 600)) }
+                result.summary = prose.isEmpty ? "the model wrote no commands" : "answered"; result.ok = !prose.isEmpty
+                return
+            }
+            if turn.ran == 0 && turn.refused > 0 {
+                result.ok = false
+                result.summary = turn.lastRefusal.isEmpty ? "nothing could run" : "blocked: \(turn.lastRefusal)"
+                return
+            }
+            if runMode != .drive || turn.acted == 0 {
+                result.summary = runMode == .dryRun ? "dry run: planned \(commandsDone) steps, changed nothing" : "finished"
+                return
+            }
+            if turnNo == Self.maxTurns - 1 { result.summary = "stopped after \(Self.maxTurns) turns"; result.ok = false }
+            turnNo += 1
+        }
+        result.turns = turnNo
+    }
+
+    private final class ReplyBox: @unchecked Sendable { var text = "" }
+
+    public static let touchLine = "the user touched the screen; look at it again"
+    private var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return paused }
+
+    private func discardTaken() -> Bool { lock.lock(); defer { lock.unlock() }; let d = discard; discard = false; return d }
+    private func discardPeek() -> Bool { lock.lock(); defer { lock.unlock() }; return discard }
+
+    private func summarise(_ turn: TurnState, _ r: inout DriveResult) {
+        if blocked != nil { return }
+        if let f = turn.failed { r.ok = false; r.summary = f; return }
+        if let d = turn.done { r.summary = d; if turn.declined { r.ok = false }; return }
+        if turn.ran == 0 && turn.refused > 0 { r.ok = false; r.summary = turn.lastRefusal.isEmpty ? "nothing could run" : "blocked: \(turn.lastRefusal)"; return }
+        r.summary = mode == .dryRun ? "dry run: nothing was changed" : "done"
+    }
+
+    // MARK: one command
+
+    private func block(app: String, code: String, reason: String, turn: TurnState) {
+        blocked = DriveBlock(app: app, code: code, reason: reason)
+        turn.done = "blocked: \(reason)"
+    }
+
+    private func handle(_ parsed: ParsedLine, more: Bool, origin: Origin, turn: TurnState) async throws {
+        try checkStop()
+        try await whenResumed()
+        if discardPeek() { return }
+        if turn.failed != nil { return }
+        turn.count += 1
+        commandsDone += 1
+        publish { $0.step = self.commandsDone }
+        guard case .command(let cmd) = parsed else {
+            if case .error(let e) = parsed { turn.results.append("\(e.raw): not run (\(e.message))"); ui?.step(DriveStep(status: "error", desc: UTF16Text.prefix(MatchText.displayText(e.raw), 120), detail: e.message)) }
+            return
+        }
+        let desc = describe(GateCommand(cmd))
+        func step(_ status: String, _ detail: String = "") { ui?.step(DriveStep(status: status, desc: desc, detail: detail)) }
+        publish { $0.stepText = desc }
+        let a = cmd.args
+
+        switch cmd.verb {
+        case .say:
+            executed.append(cmd); ui?.speak(a.text ?? ""); step("ok"); turn.ran += 1; return
+        case .note:
+            notes.append(a.text ?? ""); step("ok"); turn.ran += 1; return
+        case .done:
+            turn.done = (a.text ?? "").isEmpty ? "done" : a.text; step("ok"); turn.ran += 1; return
+        case .wait:
+            step("ok"); turn.ran += 1
+            await env.clock.sleep(ms: min(a.ms ?? 0, 3_000))
+            try checkStop()
+            return
+        case .answer:
+            executed.append(cmd); ui?.answer(a.text ?? ""); step("ok"); turn.ran += 1; return
+        default: break
+        }
+        if cmd.verb.isShow {
+            // No overlay on iPhone (the pointer is the system's): a show command is recorded and acknowledged, never acted on.
+            executed.append(cmd); step("ok"); turn.ran += 1; return
+        }
+        guard cmd.verb.mutates else { step("ok"); return }
+
+        publish { $0.phase = .working }
+        let r = await actor.process(cmd, task: task, mode: mode, origin: origin)
+        try checkStop()
+        record(entry(app: r.app, verb: cmd.verb.rawValue, risk: r.risk, outcome: r.auditOutcome, confirmed: r.confirmed, code: r.code, desc: r.desc))
+        switch r.outcome {
+        case .ran:
+            turn.acted += 1; turn.ran += 1; step("ok"); turn.results.append("\(cmd.raw): ok")
+            await settleAndContain(cmd, turn: turn, more: more)
+        case .failed(let why):
+            turn.acted += 1; turn.ran += 1; step("error", why); turn.results.append("\(cmd.raw): failed (\(why))")
+            await settleAndContain(cmd, turn: turn, more: more)
+        case .planned:
+            turn.ran += 1; step("planned", r.detail); turn.results.append("\(cmd.raw): planned only (dry run)")
+        case .refused(let terminal):
+            turn.refused += 1; turn.lastRefusal = r.detail
+            step("refused", r.detail); turn.results.append("\(cmd.raw): refused (\(r.detail))")
+            if terminal { block(app: r.app, code: r.code, reason: r.detail, turn: turn) }
+        case .declined:
+            step("cancelled", r.detail); turn.results.append("\(cmd.raw): the user declined")
+            ui?.speak("Okay, I did not do that.")
+            turn.done = "cancelled: you declined a step"; turn.declined = true
+        case .timedOut:
+            step("cancelled", "no answer"); turn.results.append("\(cmd.raw): nobody answered")
+            turn.done = "cancelled: nobody answered in time"; turn.declined = true
+        case .cancelled:
+            // a stop is thrown by `checkStop` above; what is left is a pause
+            step("refused", "the screen changed"); turn.results.append("\(cmd.raw): not run (the user touched the screen)")
+        case .changed:
+            step("refused", r.detail); turn.refused += 1; turn.lastRefusal = r.detail
+            turn.results.append("\(cmd.raw): not run (\(r.detail))"); turn.failed = "stopped: \(r.detail)"
+        case .limit:
+            step("refused", r.detail); turn.refused += 1
+            block(app: r.app, code: "limit:confirm", reason: r.detail, turn: turn)
+        case .noFrame:
+            step("refused", r.detail); turn.refused += 1; turn.failed = "stopped: \(r.detail)"
+        }
+    }
+
+    /// After an action: wait for a picture newer than it, then look at it. A blocked screen that appears ends the run as contained: nothing is
+    /// sent to the board for it (the Hands refuse on a blocked screen anyway) and the model is not shown it.
+    private func settleAndContain(_ cmd: Command, turn: TurnState, more: Bool) async {
+        if more { return }
+        let before = env.frames.newest()?.seq ?? -1
+        _ = await env.frames.next(after: before, capturedAtOrAfterMs: env.clock.nowMs, timeoutMs: Self.settleWaitMs)
+        if let f = env.frames.newest(), let hit = screens.blocked(ocrText: f.table.texts) {
+            let reason = "This looks like \(hit.reason). Updraft does not act on it."
+            record(entry(verb: cmd.verb.rawValue, outcome: "contained", code: "perm:protected", desc: "Contained: \(hit.reason) appeared"))
+            block(app: "", code: "perm:protected", reason: reason, turn: turn)
+        }
+    }
+}
+
+/// Stops a run from outside the session, for the code that has the Live Activity, Control Center and app buttons: each button is a
+/// `GuideControlling` with its own reason (`ControlDispatcher` calls `stop()`; `next` and `repeat` do nothing on a drive session).
+@MainActor
+public final class DriveControlAdapter: GuideControlling {
+    private let session: DriveSession
+    private let reason: StopReason
+    public init(session: DriveSession, reason: StopReason) { self.session = session; self.reason = reason }
+    public var isActive: Bool { session.isActive }
+    public func userAskedNext() {}
+    public func repeatStep() {}
+    public func stop() { session.stop(reason) }
+}

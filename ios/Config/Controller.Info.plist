@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>UpdraftAppGroup</key>
+	<string>group.$(UPDRAFT_BUNDLE_ID).controller</string>
+	<key>UpdraftKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).shared</string>
+	<key>CFBundleDisplayName</key>
+	<string>Updraft Controller</string>
+	<key>CFBundleName</key>
+	<string>UpdraftController</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Updraft uses Bluetooth to talk to your Updraft board, the small device that plugs into or pairs with your iPhone and acts as its keyboard and pointer. It connects only to that board, and only while you use the controller.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Updraft listens to your question while a guide session is running, so you can ask by voice. Audio is turned into text on your iPhone where your language allows it and is never saved.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Updraft turns your spoken question into text. It uses on-device recognition where your language supports it; otherwise it asks you first.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>bluetooth-central</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

@@ -52,8 +52,11 @@ public protocol Eyes: Sendable {
 /// Proof that the gate allowed one command. Only this module can make one.
 public struct GateToken: Equatable, Sendable {
     public let id: UInt64
+    /// When the issuer judged the command, on the issuer's own millisecond clock; 0 when it did not say (tests). Hands that have a deadline
+    /// (the iPhone's click token, 1,500 ms, docs/NATIVE-APPS-SPEC.md 9.5) count it from here.
+    public let issuedAtMs: Double
     let command: Command
-    init(id: UInt64, command: Command) { self.id = id; self.command = command }
+    init(id: UInt64, command: Command, issuedAtMs: Double = 0) { self.id = id; self.command = command; self.issuedAtMs = issuedAtMs }
 }
 
 /// A command the gate allowed, ready for `Hands`. No public initialiser.
@@ -88,6 +91,16 @@ public struct Driver: Sendable {
     public let eyes: any Eyes
     public let hands: any Hands
     public init(eyes: any Eyes, hands: any Hands) { self.eyes = eyes; self.hands = hands }
+}
+
+/// The one door by which a driver's Actor makes a `GatedAction` outside this module (docs/NATIVE-APPS-SPEC.md 6.6 rule 1; Android's
+/// `ActorBase.gated`). It is an SPI, so it is not part of the ordinary API: only a file that says `@_spi(Actor) import GuideCore` can call
+/// it, and a source scan in ControllerKit's tests allows exactly one such file (the Actor). The gate's verdict must have been `run` (or
+/// `confirm` and the user's yes) immediately before.
+public enum ActorSupport {
+    @_spi(Actor) public static func gated(_ command: Command, id: UInt64, issuedAtMs: Double) -> GatedAction {
+        GatedAction(token: GateToken(id: id, command: command, issuedAtMs: issuedAtMs))
+    }
 }
 
 /// A token issuer for tests inside this package only (`@testable import`). Production code gets tokens from the gate.

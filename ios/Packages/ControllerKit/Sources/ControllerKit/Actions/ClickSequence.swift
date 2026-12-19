@@ -73,7 +73,10 @@ final class ClickSequence {
     func arrive(at target: PointerTarget, scope: ActionScope) async -> Result<MoveReport, ControllerFailure> {
         guard let start = await planner.freshFrame(minSeq: -1, notBeforeMs: clock.nowMs - planner.config.maxFrameAgeMs) else { return .failure(.noFreshFrame) }
         if blocked(start) { return .failure(.screenChanged("a blocked screen is showing")) }
-        let token = ClickToken(textHash: target.hash, box: target.box, frameSeq: start.seq, issuedAtMs: clock.nowMs)
+        // The 1,500 ms of the click token start when the gate issued the action's `GateToken` (the Actor judges and performs in one step, so
+        // that is a few milliseconds before this line); an action that did not say starts the clock here. Never later than now.
+        let issued = min(scope.issuedAtMs ?? clock.nowMs, clock.nowMs)
+        let token = ClickToken(textHash: target.hash, box: target.box, frameSeq: start.seq, issuedAtMs: issued)
         let clockRef = clock, screensRef = screens
         let result = await planner.move(to: target.aim, tolerance: target.tolerance(planner.config.tolerancePx), scope: scope) { f in
             if clockRef.nowMs - token.issuedAtMs >= VisualRecheck.maxTokenAgeMs { return .screenChanged("the token is too old") }

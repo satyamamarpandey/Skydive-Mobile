@@ -201,6 +201,9 @@ export async function check5(workflowText) {
 export const SHIPPED_TARGETS = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
 const SHIPPED_DIRS = ['App', 'Shared', 'Broadcast', 'Share', 'Widgets'];
 const CONTROLLER_PACKAGES = new Set(['GateKit', 'BridgeKit', 'ControllerKit']);
+// Phase I14: the controller is a SEPARATE app (own bundle id, App Group, Keychain group and extensions), so the four guide targets stay free of
+// controller code. These targets, and only these, may link the controller packages and compile the controller's folders.
+export const CONTROLLER_TARGETS = ['UpdraftController', 'UpdraftControllerBroadcast', 'UpdraftControllerWidgets', 'UpdraftControllerTests'];
 
 export async function swiftImports(dir) {
   const out = [];
@@ -226,10 +229,11 @@ export function controllerLeakProblems(project, files, yml, plists = []) {
     for (const d of t.dependencies ?? []) {
       if (shipped && d.package && CONTROLLER_PACKAGES.has(d.package)) problems.push(`${name} links the controller package ${d.package}: only the test target may until the controller is submitted`);
       if (d.sdk && /bluetooth/i.test(d.sdk)) problems.push(`${name} links ${d.sdk}`);
+      if (shipped && d.target && CONTROLLER_TARGETS.includes(d.target)) problems.push(`${name} depends on the controller target ${d.target}`);
     }
     for (const src of t.sources ?? []) {
       const sp = typeof src === 'string' ? src : src.path;
-      if (shipped && /^Controller(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: the controller's app-side code is in the test bundle only until phase I14`);
+      if (shipped && /^Controller[A-Za-z]*(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: the controller's code is in the separate controller app (UpdraftController) and the test bundle only`);
       if (shipped && /(^|\/)Packages\/(GateKit|BridgeKit|ControllerKit)(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: a controller package is linked, never compiled in as source`);
     }
   }
@@ -262,6 +266,59 @@ async function controllerLeaks(project) {
   return controllerLeakProblems(project, files, await read(path.join(IOS, 'project.yml')), plists);
 }
 
+/** The controller app (phase I14): its own identity, Bluetooth purpose string and background mode, its private Keychain group, and nothing of it in the guide's files. */
+export async function controllerAppProblems(project, consentCopy, files = null) {
+  const problems = [];
+  const idVar = '$(UPDRAFT_BUNDLE_ID)';
+  const group = `group.${idVar}.controller`;
+  const priv = `$(AppIdentifierPrefix)${idVar}.controller`;
+  const shared = `$(AppIdentifierPrefix)${idVar}.shared`;
+  const get = async (rel) => (files?.[rel] ?? (await read(path.join(IOS, rel)).catch(() => null)));
+  const names = { UpdraftController: 'Config/Controller', UpdraftControllerBroadcast: 'Config/ControllerBroadcast', UpdraftControllerWidgets: 'Config/ControllerWidgets' };
+  for (const [name, base] of Object.entries(names)) {
+    const t = project.targets?.[name];
+    if (!t) { problems.push(`controller target ${name} is missing`); continue; }
+    const b = t.settings?.base ?? {};
+    const suffix = { UpdraftController: '.controller', UpdraftControllerBroadcast: '.controller.broadcast', UpdraftControllerWidgets: '.controller.widgets' }[name];
+    if (b.PRODUCT_BUNDLE_IDENTIFIER !== `${idVar}${suffix}`) problems.push(`${name}: PRODUCT_BUNDLE_IDENTIFIER must be ${idVar}${suffix}`);
+    const info = await get(b.INFOPLIST_FILE ?? `${base}.Info.plist`), ent = await get(b.CODE_SIGN_ENTITLEMENTS ?? `${base}.entitlements`);
+    if (info === null || ent === null) { problems.push(`${name}: Info.plist or entitlements missing`); continue; }
+    const groups = plistStrings(ent, 'com.apple.security.application-groups');
+    if (!groups || groups.length !== 1 || groups[0] !== group) problems.push(`${name}: the App Group must be exactly ${group}, found ${JSON.stringify(groups)} (the controller does not share frames with the guide app)`);
+    if (plistString(info, 'UpdraftAppGroup') !== group) problems.push(`${name}: Info.plist UpdraftAppGroup must be ${group}`);
+    const kc = plistStrings(ent, 'keychain-access-groups');
+    if (name === 'UpdraftController') {
+      // the board's pairing secret lives in the FIRST group, which only this app has (KeychainBoardSecretStore fails closed otherwise)
+      if (!kc || kc[0] !== priv || kc.slice(1).some((g) => g !== shared)) problems.push(`${name}: keychain-access-groups must be [${priv}] first, then optionally ${shared}; found ${JSON.stringify(kc)}`);
+      const bt = plistString(info, 'NSBluetoothAlwaysUsageDescription');
+      if (!bt || bt.trim().length < 40) problems.push(`${name}: NSBluetoothAlwaysUsageDescription is missing or too short`);
+      else if (!consentCopy.includes(bt)) problems.push('CONSENT-COPY.md does not quote NSBluetoothAlwaysUsageDescription exactly under its controller section');
+      const modes = plistStrings(info, 'UIBackgroundModes') ?? [];
+      if (JSON.stringify([...modes].sort()) !== JSON.stringify(['audio', 'bluetooth-central'])) problems.push(`${name}: UIBackgroundModes must be exactly [audio, bluetooth-central], found ${JSON.stringify(modes)}`);
+      for (const k of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription']) if (!plistString(info, k)) problems.push(`${name}: ${k} is missing`);
+      const need = ['GuideCore', 'GateKit', 'BridgeKit', 'ControllerKit'];
+      for (const n of need) if (!(t.dependencies ?? []).some((d) => d.package === n)) problems.push(`${name} does not link ${n}`);
+      for (const n of ['UpdraftControllerBroadcast', 'UpdraftControllerWidgets']) if (!(t.dependencies ?? []).some((d) => d.target === n)) problems.push(`${name} does not embed ${n}`);
+      const srcs = (t.sources ?? []).map((x) => (typeof x === 'string' ? x : x.path));
+      for (const n of ['App', 'Shared', 'Controller', 'ControllerApp', 'ControllerShared']) if (!srcs.includes(n)) problems.push(`${name} does not compile ${n}`);
+      const app = (t.sources ?? []).find((x) => x.path === 'App');
+      if (!(app?.excludes ?? []).includes('UpdraftApp.swift')) problems.push(`${name} must exclude App/UpdraftApp.swift (two @main entry points)`);
+    } else {
+      if (kc) problems.push(`${name}: must not have a Keychain group`);
+      if (hasKey(info, 'NSBluetoothAlwaysUsageDescription') || (plistStrings(info, 'UIBackgroundModes') ?? []).length) problems.push(`${name}: no Bluetooth string or background mode outside the controller app`);
+      const srcs = (t.sources ?? []).map((x) => (typeof x === 'string' ? x : x.path));
+      if (!srcs.some((p) => p === 'Shared' || p === 'Shared/PrivacyInfo.xcprivacy')) problems.push(`${name}: PrivacyInfo.xcprivacy is not part of the bundle`);
+    }
+  }
+  if (!project.schemes?.UpdraftController) problems.push('the UpdraftController scheme is missing');
+  // nothing of the controller's identity leaks into the guide's entitlements
+  for (const rel of ['Config/App.entitlements', 'Config/Broadcast.entitlements', 'Config/Share.entitlements', 'Config/Widgets.entitlements']) {
+    const ent = await get(rel);
+    if (ent && /\.controller/.test(ent)) problems.push(`${rel} names the controller's groups`);
+  }
+  return problems;
+}
+
 export async function check6(project) {
   const problems = [];
   const sub = path.join(IOS, 'submission');
@@ -286,9 +343,10 @@ export async function check6(project) {
   const modes = plistStrings(info, 'UIBackgroundModes') ?? [];
   if (modes.length !== 1 || modes[0] !== 'audio') problems.push(`Updraft: UIBackgroundModes must be exactly [audio], found ${JSON.stringify(modes)}`);
   const targets = Object.keys(project.targets ?? {}).sort();
-  const want = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftTests', 'UpdraftWidgets'];
-  if (JSON.stringify(targets) !== JSON.stringify(want)) problems.push(`the guide app has exactly these targets ${want.join(', ')}; found ${targets.join(', ')}`);
+  const want = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftTests', 'UpdraftWidgets', ...CONTROLLER_TARGETS].sort();
+  if (JSON.stringify(targets) !== JSON.stringify(want)) problems.push(`the project has exactly these targets ${want.join(', ')}; found ${targets.join(', ')}`);
   problems.push(...(await controllerLeaks(project)));
+  problems.push(...(await controllerAppProblems(project, text['CONSENT-COPY.md'] ?? '')));
   const dev = await read(path.join(ROOT, 'docs/DEVICE-TEST-CHECKLIST.md')).catch(() => '');
   if (!/^## iOS guide app/m.test(dev) || (dev.match(/^\| G\d+ \|/gm) ?? []).length < 20) problems.push('docs/DEVICE-TEST-CHECKLIST.md needs the "iOS guide app" section with at least 20 G rows');
   const priv = await read(path.join(IOS, 'Shared/PrivacyInfo.xcprivacy')).catch(() => '');

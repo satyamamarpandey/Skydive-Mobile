@@ -104,3 +104,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 200
+      - name: Build the controller app and its extensions and run its tests (simulator, no signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Updraft.xcodeproj \
+            -scheme UpdraftController \
+            -destination "platform=iOS Simulator,id=${SIM_UDID}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee "$RUNNER_TEMP/xcodebuild-controller.log" | tail -n 200

@@ -413,7 +413,7 @@ struct SimFastPath: AppFastPath {
 // MARK: building blocks for tests
 
 func makeCommand(_ line: String, elements: [Element]? = nil) -> Command {
-    guard case .command(let c)? = parseLine(line, ParseOptions(elements: elements)) else { fatalError("not a command: \(line)") }
+    guard case .command(let c)? = parseLine(line, ParseOptions(elements: elements, native: true)) else { fatalError("not a command: \(line)") }
     return c
 }
 

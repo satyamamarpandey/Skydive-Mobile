@@ -2,7 +2,7 @@
 
 The iPhone controller's Hands (docs/NATIVE-APPS-SPEC.md 12.4, phase I13): `HidBridgeHands` turns an allowed command into what the HID bridge board can do.
 
-**Status: written but not finished. Completion waits for the owner's 9.7 hardware go/no-go.** Everything here is complete as code and as far as a simulated pointer, board and broadcast can test it on Linux. Nothing has moved a real pointer. Pure Swift (Foundation, GuideCore, GateKit, BridgeKit); no UIKit, Vision or CoreBluetooth. Not linked by the guide app: only the test bundle links it (`scripts/native/ios-validate.mjs`, check 6). The one piece of device code, the pasteboard, is `ios/Controller/Hands/UIPasteboardWriter.swift`.
+**Status: written but not finished. Completion waits for the owner's 9.7 hardware go/no-go.** Everything here is complete as code and as far as a simulated pointer, board and broadcast can test it on Linux. Nothing has moved a real pointer. Pure Swift (Foundation, GuideCore, GateKit, BridgeKit); no UIKit, Vision or CoreBluetooth. Not linked by the guide app: only the test bundle and the separate `UpdraftController` app link it (`scripts/native/ios-validate.mjs`, check 6). The one piece of device code, the pasteboard, is `ios/Controller/Hands/UIPasteboardWriter.swift`.
 
 ## Why a package of its own
 
@@ -46,3 +46,22 @@ GateKit is "Foundation and GuideCore only" (the safety layer and perception: no 
 2. **Recents and Spotlight as verbs.** The line grammar (`validKeys`) has no `recents` or `spotlight`; `ShortcutMap` has them (`open` uses Spotlight), but a model cannot ask for the App Switcher. Adding `press recents` changes the grammar and its golden files, which are not this phase's.
 3. **The token.** `GateToken` carries only the command, so the click token (text hash, box, frame number) is built when `perform` starts, from the command (an element's name and box are what the gate judged) and the newest frame. The 1,500 ms start at that moment: with 5 frames a second a tap needing three corrections can run out of time and ends as "the token is too old", which is the safe side. Whether the age should start at the gate is the spec's call (9.5).
 4. **The pointer hides.** AssistiveTouch hides its pointer after a few idle seconds; the tracker then loses it and the planner homes (about 400 ms). 9.7 item 2 will show how often.
+
+
+## Phase I14: DriveSession on iPhone (written but not finished: completion waits for the owner's 9.7 hardware go/no-go)
+
+`Sources/ControllerKit/Drive/`: `DriveActor` (resolve, gate, device gate, confirm, re-judge, execute as one serial section; the only file that imports GuideCore's `@_spi(Actor)` and the only caller of `Hands.perform`), `ConfirmationBroker` (unspoken two-digit number, board button, finger; 24 s; three wrong numbers cancel; `isPending` is the Hands' `ConfirmationState`), `DriveSession` (planner loop, Dry-run and Drive, every stop path, pause and resume), `DrivePreflight` (what a run needs), `ActPrompt`, `AuditLog`, `KillSwitch`, `FrontAppTracker` (the belief and the `HandsObserver`), `BoardEvents`, `DriveActivity` (what the Live Activity shows), `ControllerSettings`. The device side is in `ios/ControllerApp`, `ControllerShared`, `ControllerWidgets`, `ControllerBroadcast`, built only by the `UpdraftController` targets of `project.yml`.
+
+Decisions:
+
+- **Where the code lives.** A separate app, `UpdraftController` (own bundle id, App Group `group.<id>.controller`, private Keychain group, Bluetooth string and `bluetooth-central` mode, its own broadcast and widget extensions). The four guide targets are unchanged. Check 6 enforces the split and names the controller targets.
+- **Recents.** `press recents|notifications|quicksettings` parse only with `ParseOptions.native` (GuideCore; with it off the golden parity is untouched). `recents` is the App Switcher shortcut; the other two have no keyboard shortcut and the Hands refuse them (`notSupported`). The device gate treats `press recents` like any acting `press`: with an unknown front app it is refused (spec 9.4 lets only `open`, `press home` and show verbs run then). Widening that to recents is the owner's call.
+- **The GateToken clock** (question 3 above, answered). The 1,500 ms of the click token count from the moment the Actor issues the `GateToken`, which is its final judgement on the newest frame, a few milliseconds before `perform`, as 9.5 says ("issue a GateToken ... move; then ... younger than 1,500 ms"). `GateToken.issuedAtMs` carries it; `ActionScope.issuedAtMs` hands it to `ClickSequence`. An action with no time starts the clock at the move, as in I13. A tap that needs many corrections can run out of time: the safe side.
+- **Signature.** `app|role|name|risk|opens|idName` (driver.md section 11); on an OCR row risk, opens and idName are empty. The approval compare also allows 24 px of jitter.
+- **Pay and credentials.** Refused (`perm:pay`, `perm:credentials`) unless "allow with board button" is on; then the only channel is the board's button, and no number is shown. Both also need the app's `pay` capability for pay.
+- **Start.** A Drive run needs a paired, connected, armed board with a mouse, a calibration, a live broadcast with a frame under 5 s old, a passed self-test, the accepted disclosure, the provider allowed and the kill switch off. A Dry-run needs everything but the board and the calibration (it moves nothing).
+- **`open`** names only a declared app or home (Spotlight opens anything; an undeclared name is `perm:app`).
+- **Touch confirmation** is not offered until `touchDistinguishable` (9.7 item 7) is on; the Live Activity has only Stop.
+- **Frames** go to the model never in I14 (the model gets the OCR table only; a blocked screen gets no text at all).
+
+Device items added: OCR cost per frame at 720 px (9.7 item 4), whether AssistiveTouch's pointer is tracked at the extension's hash policy, the Live Activity layouts, Control Center toggle, speech while the app is in the background (item 5), the 24 s confirmation on the Lock Screen.

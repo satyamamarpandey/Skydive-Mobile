@@ -99,7 +99,7 @@ final class SourceRulesTests: XCTestCase {
         var currentTarget = ""
         for line in yml.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("  "), !line.hasPrefix("    "), line.hasSuffix(":") { currentTarget = String(line.dropFirst(2).dropLast()) }
-            if line.contains("package: ControllerKit") { XCTAssertEqual(currentTarget, "UpdraftTests", "only the test bundle links ControllerKit") }
+            if line.contains("package: ControllerKit") { XCTAssertTrue(currentTarget == "UpdraftTests" || currentTarget.hasPrefix("UpdraftController"), "only the test bundle and the controller app link ControllerKit: \(currentTarget)") }
         }
     }
 }

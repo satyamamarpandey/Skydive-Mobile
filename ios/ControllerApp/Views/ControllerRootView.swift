@@ -1,0 +1,153 @@
+import BridgeKit
+import ControllerKit
+import GuideCore
+import SwiftUI
+
+/// The controller's tabs: Drive, Board, Setup, Settings (the guide's provider and language screen, reused). Every string is verbatim. English
+/// only until the controller's strings are localised. Not compiled locally; verified only by the macOS workflow.
+struct ControllerRootView: View {
+    var body: some View {
+        TabView {
+            DriveView().tabItem { Label("Drive", systemImage: "hand.point.up.left") }
+            BoardTab().tabItem { Label("Board", systemImage: "cable.connector") }
+            SetupView().tabItem { Label("Setup", systemImage: "checklist") }
+            SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+    }
+}
+
+private struct BoardTab: View {
+    @EnvironmentObject var bridge: BridgeController
+    var body: some View { NavigationStack { BoardInfoView(controller: bridge).navigationTitle("Board") } }
+}
+
+struct DriveView: View {
+    @EnvironmentObject var drive: DriveCoordinator
+    @State private var task = ""
+    @State private var mode: DriveMode = .dryRun
+
+    private var running: Bool { drive.snapshot.phase.isRunning }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if drive.kill.isEngaged {
+                    Section {
+                        Text(verbatim: "The controller is switched off.")
+                        Button("Turn it on") { drive.kill.release(); drive.refreshBlocker() }
+                    }
+                }
+                Section {
+                    TextField("What should Updraft do?", text: $task).disabled(running)
+                    Picker("Mode", selection: $mode) { Text(verbatim: "Dry run: plan only").tag(DriveMode.dryRun); Text(verbatim: "Drive: act, asking first").tag(DriveMode.drive) }
+                        .pickerStyle(.segmented).disabled(running)
+                    if let b = (mode == .drive ? drive.blocker : nil) { Text(verbatim: b.message).font(.footnote).foregroundStyle(.secondary) }
+                    if running { Button("Stop", role: .destructive) { drive.stopAll(.appStop) } }
+                    else { Button(mode == .drive ? "Run" : "Plan") { drive.start(task: task, mode: mode) } }
+                }
+                if let c = drive.snapshot.confirmation { ConfirmationCard(c: c) }
+                if case .paused = drive.snapshot.phase { Section { Button("Resume") { drive.resume() } } }
+                Section {
+                    Text(verbatim: statusText).font(.footnote)
+                    ForEach(Array(drive.steps.enumerated()), id: \.offset) { _, s in Text(verbatim: "\(s.status): \(s.desc)\(s.detail.isEmpty ? "" : " (\(s.detail))")").font(.footnote) }
+                } header: { Text(verbatim: "Steps") }
+                if let r = drive.lastResult { Section { Text(verbatim: r.summary) } header: { Text(verbatim: "Result") } }
+            }
+            .navigationTitle("Drive")
+        }
+    }
+
+    private var statusText: String {
+        switch drive.snapshot.phase {
+        case .idle: return "Ready."
+        case .thinking: return "Thinking."
+        case .working: return "Working."
+        case .awaitingConfirmation: return "Waiting for you."
+        case .paused(let why): return "Paused: \(why)."
+        case .done: return "Done."
+        case .stopped(let r): return "Stopped: \(r.message)."
+        case .blocked: return "Stopped for safety."
+        case .error(let m): return "Stopped: \(m)"
+        }
+    }
+}
+
+/// The confirmation, in the app. The number is shown here and on the Lock Screen and is never spoken. There is no Allow button unless the
+/// touch channel was offered (only where iOS tells a finger from the pointer, a device item): the pointer could press it.
+private struct ConfirmationCard: View {
+    @EnvironmentObject var drive: DriveCoordinator
+    let c: ConfirmationDisplay
+    @State private var pressedAt: Date?
+
+    var body: some View {
+        Section {
+            Text(verbatim: c.description).font(.headline)
+            if c.modelWritten { Text(verbatim: "The text was written by the model.").font(.footnote) }
+            if !c.preview.isEmpty { Text(verbatim: c.preview).font(.system(.body, design: .monospaced)) }
+            ForEach(c.reasons, id: \.self) { Text(verbatim: $0).font(.footnote).foregroundStyle(.secondary) }
+            if c.boardButtonOnly { Text(verbatim: "Press the button on the board once. Nothing else can allow this.") }
+            else {
+                if c.channels.contains(.spokenNumber) { Text(verbatim: c.code).font(.system(size: 56, weight: .bold, design: .rounded)).accessibilityLabel("Confirmation number") }
+                Text(verbatim: "Say the number, or press the board's button once. Say no to cancel.").font(.footnote)
+            }
+            Button("Cancel", role: .cancel) { drive.decline() }
+            if c.channels.contains(.touch) {
+                Text(verbatim: "Allow").frame(maxWidth: .infinity).padding().background(.tint, in: RoundedRectangle(cornerRadius: 10))
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { _ in if pressedAt == nil { pressedAt = Date() } }
+                        .onEnded { _ in
+                            // `fromFinger` is what iOS reports about the event; until the owner's test (9.7 item 7) shows it can, the channel is not offered at all
+                            drive.touch(allow: true, fromFinger: true, heldMs: Date().timeIntervalSince(pressedAt ?? Date()) * 1000); pressedAt = nil
+                        })
+            }
+        }
+    }
+}
+
+struct SetupView: View {
+    @EnvironmentObject var drive: DriveCoordinator
+    @EnvironmentObject var guide: AppEnvironment
+    @State private var appName = ""
+    @State private var revision = 0
+
+    var body: some View {
+        let s = drive.settings
+        NavigationStack {
+            Form {
+                Section {
+                    Text(verbatim: "Updraft Controller drives your iPhone through the Updraft board, a keyboard and pointer, and reads the screen with the broadcast. It asks before every action. It never acts on a passcode, password, payment or Settings screen. You can stop it at any time: the Stop button, the board's button, the Lock Screen, Control Center, or by saying stop.").font(.footnote)
+                    Toggle("I understand and accept", isOn: Binding(get: { s.settings.disclosureAccepted }, set: { v in s.update { $0.disclosureAccepted = v }; drive.refreshBlocker(); revision += 1 }))
+                }
+                Section {
+                    Text(verbatim: drive.calibrationText.isEmpty ? "Turn on AssistiveTouch, start the broadcast, then calibrate once." : drive.calibrationText).font(.footnote)
+                    Button("Calibrate the pointer") { drive.calibrate() }.disabled(drive.calibrating)
+                } header: { Text(verbatim: "Pointer") }
+                Section {
+                    TextField("App name, as it appears under its icon", text: $appName).textInputAutocapitalization(.words)
+                    Button("Add app") { s.declare(appName); appName = ""; revision += 1 }.disabled(appName.isEmpty)
+                    ForEach(s.registry.apps, id: \.id) { a in
+                        Toggle(a.name, isOn: Binding(get: { s.permissions.appEnabled(a.id) }, set: { v in s.setApp(a.id, enabled: v); revision += 1 }))
+                    }
+                } header: { Text(verbatim: "Apps Updraft may use") } footer: { Text(verbatim: "Everything is off until you turn it on. Sensitive apps need your device passcode and are not offered here.") }
+                Section {
+                    Toggle("Allow payments and sign-ins with the board button", isOn: Binding(get: { s.settings.allowPayWithBoardButton }, set: { v in s.update { $0.allowPayWithBoardButton = v }; revision += 1 }))
+                    Text(verbatim: "Off by default. When on, a payment or sign-in step is allowed only by pressing the button on the board. The app's number and touch never allow it.").font(.footnote)
+                }
+                Section {
+                    Text(verbatim: drive.selfTestText).font(.footnote)
+                    Button("Revoke all", role: .destructive) { s.revokeAll(); revision += 1 }
+                    Button("Switch the controller off", role: .destructive) { drive.kill.engage(); drive.refreshBlocker() }
+                }
+                Section {
+                    ForEach(drive.audit.list(limit: 20).indices, id: \.self) { i in
+                        let e = drive.audit.list(limit: 20)[i]
+                        Text(verbatim: "\(e.outcome): \(e.desc)").font(.footnote)
+                    }
+                    Button("Clear the log", role: .destructive) { drive.audit.clear(); revision += 1 }
+                } header: { Text(verbatim: "Activity log (on this phone only)") }
+            }
+            .navigationTitle("Setup")
+            .id(revision)
+        }
+    }
+}

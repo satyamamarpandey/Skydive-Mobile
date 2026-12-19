@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validate, loadProject, check1, check2, check3, check4, check5, check6, referencedPaths, controllerLeakProblems } from '../../scripts/native/ios-validate.mjs';
+import { validate, loadProject, check1, check2, check3, check4, check5, check6, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml } from '../../scripts/native/lib/mini-yaml.mjs';
 
@@ -90,7 +90,7 @@ test('ios validate check 6: BridgeKit may sit in the repository and in the test 
   assert.ok(project.packages.BridgeKit, 'BridgeKit is registered');
   assert.ok(project.targets.UpdraftTests.dependencies.some((d) => d.package === 'BridgeKit'), 'the test bundle links it');
   for (const [name, t] of Object.entries(project.targets)) {
-    if (name !== 'UpdraftTests') assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'BridgeKit'), `${name} must not link BridgeKit`);
+    if (!['UpdraftTests', ...CONTROLLER_TARGETS].includes(name)) assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'BridgeKit'), `${name} must not link BridgeKit`);
   }
   assert.deepEqual(controllerLeakProblems(project, [], ''), []);
   assert.deepEqual(await check6(project), []);
@@ -153,7 +153,7 @@ test('ios validate check 6: ControllerKit may sit in the repository and in the t
   assert.ok(project.packages.ControllerKit, 'ControllerKit is registered');
   assert.ok(project.targets.UpdraftTests.dependencies.some((d) => d.package === 'ControllerKit'), 'the test bundle links it');
   for (const [name, t] of Object.entries(project.targets)) {
-    if (name !== 'UpdraftTests') assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'ControllerKit'), `${name} must not link ControllerKit`);
+    if (!['UpdraftTests', ...CONTROLLER_TARGETS].includes(name)) assert.ok(!(t.dependencies ?? []).some((d) => d.package === 'ControllerKit'), `${name} must not link ControllerKit`);
   }
   assert.deepEqual(controllerLeakProblems(project, [], ''), []);
   assert.deepEqual(await check6(project), []);
@@ -212,4 +212,51 @@ test('mini yaml: the subset it reads, and it refuses what it does not know', () 
   const y = parseYaml('a: 1 # c\nb:\n  - x: 2\n    y: [p, q]\n  - z\nc: |\n  line1\n  line2\nd: "q # not a comment"\n');
   assert.deepEqual(y, { a: '1', b: [{ x: '2', y: ['p', 'q'] }, 'z'], c: 'line1\nline2', d: 'q # not a comment' });
   assert.throws(() => parseYaml('a: {b: 1}\n'));
+});
+
+test('ios validate check 6 (phase I14): the controller is a separate app; the four guide targets stay free of it', async () => {
+  const project = await fresh();
+  assert.deepEqual(await check6(project), []);
+  const consent = await readFile(new URL('../../ios/submission/CONSENT-COPY.md', import.meta.url), 'utf8');
+  assert.deepEqual(await controllerAppProblems(project, consent), []);
+  for (const shipped of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
+    const p = await fresh();
+    p.targets[shipped].sources = [...p.targets[shipped].sources, { path: 'ControllerApp' }];
+    assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes(`${shipped} compiles ControllerApp`)), shipped);
+    const q = await fresh();
+    q.targets[shipped].dependencies = [...(q.targets[shipped].dependencies ?? []), { target: 'UpdraftController' }];
+    assert.ok(controllerLeakProblems(q, [], '').some((m) => m.includes('depends on the controller target')), shipped);
+  }
+});
+
+test('ios validate check 6 (phase I14): the controller app has its own groups, the Bluetooth string and mode, and the string is quoted', async () => {
+  const project = await fresh();
+  const consent = await readFile(new URL('../../ios/submission/CONSENT-COPY.md', import.meta.url), 'utf8');
+  assert.ok((await controllerAppProblems(project, '')).some((m) => m.includes('does not quote NSBluetoothAlwaysUsageDescription')));
+  const ctl = await readFile(new URL('../../ios/Config/Controller.entitlements', import.meta.url), 'utf8');
+  const swapped = ctl.replace('$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).controller</string>\n\t\t<string>$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).shared', '$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).shared</string>\n\t\t<string>$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).controller');
+  assert.notEqual(swapped, ctl);
+  assert.ok((await controllerAppProblems(project, consent, { 'Config/Controller.entitlements': swapped })).some((m) => m.includes('keychain-access-groups must be')));
+  const info = await readFile(new URL('../../ios/Config/Controller.Info.plist', import.meta.url), 'utf8');
+  const noMode = info.replace('<string>bluetooth-central</string>', '');
+  assert.ok((await controllerAppProblems(project, consent, { 'Config/Controller.Info.plist': noMode })).some((m) => m.includes('UIBackgroundModes must be exactly')));
+  const guideGroup = ctl.replace('.controller</string>\n\t</array>\n\t<key>keychain', '.guide</string>\n\t</array>\n\t<key>keychain');
+  assert.ok((await controllerAppProblems(project, consent, { 'Config/Controller.entitlements': guideGroup })).some((m) => m.includes('App Group must be exactly')));
+});
+
+test('ios validate check 6 (phase I14): only the controller app has Bluetooth, and no guide file names the controller groups', async () => {
+  const project = await fresh();
+  const plist = (x) => `<plist><dict>${x}</dict></plist>`;
+  const bt = plist('<key>NSBluetoothAlwaysUsageDescription</key><string>x</string>');
+  assert.ok(controllerLeakProblems(project, [], '', [{ file: 'Config/Widgets.Info.plist', text: bt }]).some((m) => m.includes('Bluetooth')));
+  const g = await readFile(new URL('../../ios/Config/App.entitlements', import.meta.url), 'utf8');
+  assert.ok(!/\.controller/.test(g));
+  for (const f of ['Config/Controller.Info.plist']) {
+    const t = await readFile(new URL('../../ios/' + f, import.meta.url), 'utf8');
+    assert.ok(t.includes('NSBluetoothAlwaysUsageDescription') && t.includes('bluetooth-central'));
+  }
+  for (const f of ['Config/App.Info.plist', 'Config/Broadcast.Info.plist', 'Config/Share.Info.plist', 'Config/Widgets.Info.plist']) {
+    const t = await readFile(new URL('../../ios/' + f, import.meta.url), 'utf8');
+    assert.ok(!t.includes('Bluetooth') && !t.includes('bluetooth'), f);
+  }
 });

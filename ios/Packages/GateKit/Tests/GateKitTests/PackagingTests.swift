@@ -41,7 +41,9 @@ final class PackagingTests: XCTestCase {
         for s in sections.dropFirst() {
             let name = s.prefix { $0 != ":" }
             let controller = s.contains("path: Controller"), gate = s.contains("package: GateKit")
-            if name == "Tests" { XCTAssertTrue(controller && gate, "the test bundle compiles Controller and links GateKit") } else { XCTAssertFalse(controller, "Updraft\(name) compiles Controller"); XCTAssertFalse(gate, "Updraft\(name) links GateKit") }
+            if name == "Tests" { XCTAssertTrue(controller && gate, "the test bundle compiles Controller and links GateKit") }
+            else if name.hasPrefix("Controller") { /* phase I14: the separate controller app and its extensions; ios-validate check 6 holds the line */ }
+            else { XCTAssertFalse(controller, "Updraft\(name) compiles Controller"); XCTAssertFalse(gate, "Updraft\(name) links GateKit") }
         }
     }
 

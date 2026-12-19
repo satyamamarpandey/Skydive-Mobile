@@ -4,7 +4,7 @@ import Foundation
 
 /// The app-side owner of the board connection (docs/NATIVE-APPS-SPEC.md 9.1, phase I12): builds the BridgeKit link from the CoreBluetooth
 /// transport, the Keychain store and CryptoKit's HMAC; drives its timer; publishes what the board screen shows. Main actor only.
-/// Compiled in the test bundle until the controller joins the app (phase I14); nothing creates it yet.
+/// Compiled in the test bundle and in the controller app (`UpdraftController`, phase I14); the guide app does not have it.
 @MainActor
 final class BridgeController: ObservableObject {
     @Published private(set) var linkState: LinkState = .off
@@ -13,7 +13,10 @@ final class BridgeController: ObservableObject {
     /// Set by `submitCode`; the view shows it next to the entry field.
     @Published private(set) var codeProblem: String?
 
-    private let link: BridgeLink
+    /// The link, for `BridgeLinkPort` (which submits commands on the main queue). Nothing else may call it.
+    let link: BridgeLink
+    /// Every link event, after the board screen's own handling: the controller forwards it to `BridgeLinkPort.handle` and the drive session.
+    var onLinkEvent: ((LinkEvent) -> Void)?
     private let transport: CoreBluetoothBridgeTransport
     private let store: KeychainBoardSecretStore
     private var timer: Timer?
@@ -68,6 +71,7 @@ final class BridgeController: ObservableObject {
     }
 
     private func handle(_ event: LinkEvent) {
+        defer { onLinkEvent?(event) }
         switch event {
         case let .state(s): linkState = s; updateTimer()
         case let .info(i): info = i

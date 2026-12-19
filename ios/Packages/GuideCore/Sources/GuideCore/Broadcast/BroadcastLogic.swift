@@ -17,11 +17,13 @@ public final class BroadcastSampler: @unchecked Sendable {
     private let group: String
     private let clock: SessionClock
     private var sampler: FrameSampler
+    private let maxEdge: Int
     private let lock = NSLock()
     public private(set) var counts = (wrote: 0, unchanged: 0, tooSoon: 0, failed: 0)
 
-    public init(store: FrameStore, notifier: Notifier, group: String, clock: SessionClock, sampler: FrameSampler = FrameSampler()) {
-        self.store = store; self.notifier = notifier; self.group = group; self.clock = clock; self.sampler = sampler
+    /// `maxEdge` is the longest side of a written frame (1,024; the controller's pacing, spec 9.2, uses 720).
+    public init(store: FrameStore, notifier: Notifier, group: String, clock: SessionClock, sampler: FrameSampler = FrameSampler(), maxEdge: Int = ScalePlan.maxEdge) {
+        self.store = store; self.notifier = notifier; self.group = group; self.clock = clock; self.sampler = sampler; self.maxEdge = maxEdge
     }
 
     public func start() throws {
@@ -44,7 +46,7 @@ public final class BroadcastSampler: @unchecked Sendable {
         guard sampler.shouldLook(at: clock.nowMs) else { counts.tooSoon += 1; return .tooSoon }
         guard let h = hash() else { counts.failed += 1; return .noHash }
         guard sampler.consider(h) == .send else { counts.unchanged += 1; return .unchanged }
-        guard let plan = OrientationPlan.make(sourceWidth: width, sourceHeight: height, orientation: orientation) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
+        guard let plan = OrientationPlan.make(sourceWidth: width, sourceHeight: height, orientation: orientation, maxEdge: maxEdge) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
         guard let jpeg = encode(plan) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
         do {
             let state = try store.append(jpeg: jpeg, width: plan.width, height: plan.height)

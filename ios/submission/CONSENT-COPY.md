@@ -155,3 +155,21 @@ None of these sends anything without the host being allowed first; the intents q
 
 > Nothing is sent until you allow this host.
 
+
+---
+
+## Controller (the separate app `UpdraftController`, phase I14)
+
+Written but not finished: completion waits for the owner's 9.7 hardware go/no-go. None of this belongs to the guide app, whose purpose strings are above. The controller is a different app with its own bundle id, App Group and Keychain group; only it has a Bluetooth purpose string, the `bluetooth-central` background mode and the private Keychain group that holds the board's pairing secret.
+
+**`NSBluetoothAlwaysUsageDescription`** (controller app only)
+
+> Updraft uses Bluetooth to talk to your Updraft board, the small device that plugs into or pairs with your iPhone and acts as its keyboard and pointer. It connects only to that board, and only while you use the controller.
+
+**Disclosure the person accepts before the first run (Setup screen)**
+
+> Updraft Controller drives your iPhone through the Updraft board, a keyboard and pointer, and reads the screen with the broadcast. It asks before every action. It never acts on a passcode, password, payment or Settings screen. You can stop it at any time: the Stop button, the board's button, the Lock Screen, Control Center, or by saying stop.
+
+**Pay and sign-in option (off by default)**
+
+> When on, a payment or sign-in step is allowed only by pressing the button on the board. The app's number and touch never allow it.

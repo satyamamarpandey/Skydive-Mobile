@@ -5,6 +5,9 @@ import Foundation
 final class ActionScope: @unchecked Sendable {
     private let lock = NSLock()
     private var flag = false
+    /// When the gate issued the token of this action, on the controller clock (nil: not said, the click token then starts at the move).
+    let issuedAtMs: Double?
+    init(issuedAtMs: Double? = nil) { self.issuedAtMs = issuedAtMs }
     func cancel() { lock.lock(); flag = true; lock.unlock() }
     var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return flag }
 }
@@ -74,6 +77,24 @@ final class Sender: @unchecked Sendable {
         case .timedOut: return .linkLost
         }
         return scope.isCancelled ? .cancelled : nil
+    }
+
+    /// The safety commands (`hold`, `release`, `expect_confirm`), which the boards accept while a confirmation is pending, to every board
+    /// (`onlyPointer`: the board that has the button). Not cancellable by an action's scope: a stop must still be able to hold and release.
+    /// Returns the first failure; every board is tried.
+    func playSafety(_ command: BridgeCommand, onlyPointer: Bool = false) async -> ControllerFailure? {
+        precondition(!command.isMotion, "motion never goes this way")
+        var first: ControllerFailure?
+        for p in onlyPointer ? [pointer] : [pointer] + (keyboard.map { [$0] } ?? []) {
+            bump()
+            switch await p.send(command) {
+            case .accepted: break
+            case .refused(let e): first = first ?? Sender.failure(refused: e)
+            case .dropped(let why): first = first ?? Sender.failure(dropped: why)
+            case .rejected(let e): first = first ?? Sender.failure(rejected: e)
+            }
+        }
+        return first
     }
 
     /// Releases every button and key on every board, whatever else is going on. Used on every exit of an action that may have a button

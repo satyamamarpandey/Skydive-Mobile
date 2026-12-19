@@ -77,10 +77,26 @@ public final class HidBridgeHands: Hands, @unchecked Sendable {
         pasteboard?.clear()
     }
 
+    /// A confirmation is about to be shown (spec 9.4): "the app sends the board `hold`, which makes the board reject motion until `release`".
+    /// With `boardRequest` the board's button may answer too (`expect_confirm`, at most 24,000 ms): the board lights its white pulse and
+    /// the one press that does not stop sends `confirm(id)`. Whatever is running is cancelled first, so nothing is in flight. Returns the
+    /// failure when a board did not take it (the caller then does not show a confirmation that cannot be answered safely).
+    public func freezeForConfirmation(boardRequest: (id: UInt32, timeoutMs: Int)?) async -> ControllerFailure? {
+        lock.lock(); let s = scope; lock.unlock()
+        s?.cancel()
+        sender.releaseEverything()
+        if let f = await sender.playSafety(.hold) { return f }
+        if let r = boardRequest, let f = await sender.playSafety(.expectConfirm(requestId: r.id, timeoutMs: r.timeoutMs), onlyPointer: true) { return f }
+        return nil
+    }
+
+    /// The confirmation was answered (or abandoned): `release` on every board. After a stop the boards refuse it, which is right.
+    public func thawAfterConfirmation() async -> ControllerFailure? { await sender.playSafety(.release) }
+
     public func perform(_ action: GatedAction) async -> ActionResult {
         let cmd = action.command
         guard cmd.verb.mutates else { return .unsupported }
-        let mine = ActionScope()
+        let mine = ActionScope(issuedAtMs: action.token.issuedAtMs > 0 ? action.token.issuedAtMs : nil)
         guard begin(mine) else { return .failed(ControllerFailure.busy.message) }
         defer { end() }
 
@@ -166,6 +182,10 @@ public final class HidBridgeHands: Hands, @unchecked Sendable {
         switch key {
         case "home": steps = Keys.steps(for: .home, profile: profile)
         case "back": steps = Keys.steps(for: .back, profile: profile)
+        // `press recents` (native grammar, spec 4.13) is the App Switcher shortcut. Notifications and Quick Settings (Control Center) are swipes
+        // from the screen edge, which a keyboard cannot make: refused, not guessed.
+        case "recents": steps = Keys.steps(for: .appSwitcher, profile: profile)
+        case "notifications", "quicksettings": return .notSupported("\(key) has no keyboard shortcut on iPhone")
         default:
             guard let c = Keys.command(forKey: key) else { return .notSupported("the key \"\(key)\"") }
             steps = [c]
