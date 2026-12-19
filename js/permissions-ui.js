@@ -370,7 +370,7 @@ export function createAppsPanel(ctx) {
       },
     }, revokeArmed ? 'Tap again to revoke everything' : 'Revoke all');
 
-    ctx.body.replaceChildren(
+    ctx.body.replaceChildren(...[
       h('p', { class: 'hint', text: INTRO }),
       migrated ? h('p', { class: 'hint note', text: 'New in this version: Updraft now needs your permission per app.' }) : null,
       device,
@@ -378,7 +378,7 @@ export function createAppsPanel(ctx) {
       real,
       activity,
       h('div', { class: 'apps-foot' }, revoke),
-    );
+    ].filter(Boolean));
     ctx.dialog.scrollTop = scrollTop;
     if (activeFid) ctx.body.querySelector(`[data-fid="${CSS.escape(activeFid)}"]`)?.focus({ preventScroll: true });
   }

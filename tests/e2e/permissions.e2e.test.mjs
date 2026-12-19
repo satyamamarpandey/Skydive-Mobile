@@ -21,6 +21,8 @@ test('first run: welcome, then the Apps panel scans six apps, all off; Allow rec
   const states = await page.locator('#apps-body .app-row > .sw').evaluateAll((els) => els.map((e) => e.getAttribute('aria-checked')));
   assert.deepEqual(states, Array(6).fill('false'));
   assert.match(await page.locator('#apps').textContent(), /do not let a web app see or control the other apps/);
+  // Regression: an absent optional section must not render as the text "null".
+  assert.equal(await page.locator('#apps-body').evaluate((b) => [...b.childNodes].filter((n) => n.nodeType === 3 && /null|undefined/.test(n.textContent)).length), 0);
   await page.locator('#apps-recommended').click();
   const after = await page.locator('#apps-body .app-row > .sw').evaluateAll((els) => els.map((e) => e.getAttribute('aria-checked')));
   assert.deepEqual(after, Array(6).fill('true'));
