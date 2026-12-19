@@ -1,0 +1,1136 @@
+{
+ "note": "Hand-written fixture boxes (frame pixels, y down) for the OCR table goldens, five scripts. `expected` is checked by hand against the layout rules in OcrLayout.swift.",
+ "cases": [
+  {
+   "name": "latin-settings-list",
+   "script": "Latin",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "9:41",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "c": 0.95
+    },
+    {
+     "text": "Wi-Fi",
+     "x": 150,
+     "y": 62,
+     "w": 90,
+     "h": 34,
+     "c": 0.95
+    },
+    {
+     "text": "Wi-Fi",
+     "x": 20,
+     "y": 140,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Home Network",
+     "x": 230,
+     "y": 140,
+     "w": 110,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 140,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Bluetooth",
+     "x": 20,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "On",
+     "x": 320,
+     "y": 192,
+     "w": 24,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 192,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Cellular",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 244,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Personal Hotspot",
+     "x": 20,
+     "y": 296,
+     "w": 150,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Off",
+     "x": 322,
+     "y": 296,
+     "w": 28,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 296,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Ask to join networks lets this device join known networks automatically.",
+     "x": 20,
+     "y": 380,
+     "w": 350,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Network",
+     "x": 20,
+     "y": 440,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Name",
+     "x": 85,
+     "y": 440,
+     "w": 45,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "faint",
+     "x": 20,
+     "y": 500,
+     "w": 40,
+     "h": 22,
+     "c": 0.1
+    },
+    {
+     "text": "   ",
+     "x": 20,
+     "y": 520,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Cancel",
+     "x": 170,
+     "y": 700,
+     "w": 50,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "9:41",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "Wi-Fi",
+     "x": 150,
+     "y": 62,
+     "w": 90,
+     "h": 34,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 3,
+     "name": "Wi-Fi",
+     "x": 20,
+     "y": 140,
+     "w": 60,
+     "h": 22,
+     "line": 2,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 4,
+     "name": "Home Network",
+     "x": 230,
+     "y": 140,
+     "w": 110,
+     "h": 22,
+     "line": 2,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 5,
+     "name": "Bluetooth",
+     "x": 20,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "line": 3,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "On",
+     "x": 320,
+     "y": 192,
+     "w": 24,
+     "h": 22,
+     "line": 3,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 7,
+     "name": "Cellular",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "line": 4,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 8,
+     "name": "Personal Hotspot",
+     "x": 20,
+     "y": 296,
+     "w": 150,
+     "h": 22,
+     "line": 5,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 9,
+     "name": "Off",
+     "x": 322,
+     "y": 296,
+     "w": 28,
+     "h": 22,
+     "line": 5,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 10,
+     "name": "Ask to join networks lets this device join known networks automatically.",
+     "x": 20,
+     "y": 380,
+     "w": 350,
+     "h": 22,
+     "line": 6,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 11,
+     "name": "Network Name",
+     "x": 20,
+     "y": 440,
+     "w": 110,
+     "h": 22,
+     "line": 7,
+     "dir": "ltr",
+     "tappable": "possible"
+    },
+    {
+     "id": 12,
+     "name": "Cancel",
+     "x": 170,
+     "y": 700,
+     "w": 50,
+     "h": 22,
+     "line": 8,
+     "dir": "ltr",
+     "tappable": "possible"
+    }
+   ],
+   "direction": "ltr"
+  },
+  {
+   "name": "cyrillic-settings-list",
+   "script": "Cyrillic",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "9:41",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "c": 0.95
+    },
+    {
+     "text": "Настройки",
+     "x": 140,
+     "y": 62,
+     "w": 110,
+     "h": 34,
+     "c": 0.95
+    },
+    {
+     "text": "Основные",
+     "x": 20,
+     "y": 140,
+     "w": 100,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 140,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Экран и яркость",
+     "x": 20,
+     "y": 192,
+     "w": 160,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 192,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Пароль",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Не задан",
+     "x": 290,
+     "y": 244,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 244,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "Отмена",
+     "x": 165,
+     "y": 700,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "9:41",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "Настройки",
+     "x": 140,
+     "y": 62,
+     "w": 110,
+     "h": 34,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 3,
+     "name": "Основные",
+     "x": 20,
+     "y": 140,
+     "w": 100,
+     "h": 22,
+     "line": 2,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 4,
+     "name": "Экран и яркость",
+     "x": 20,
+     "y": 192,
+     "w": 160,
+     "h": 22,
+     "line": 3,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 5,
+     "name": "Пароль",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "line": 4,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "Не задан",
+     "x": 290,
+     "y": 244,
+     "w": 60,
+     "h": 22,
+     "line": 4,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 7,
+     "name": "Отмена",
+     "x": 165,
+     "y": 700,
+     "w": 60,
+     "h": 22,
+     "line": 5,
+     "dir": "ltr",
+     "tappable": "possible"
+    }
+   ],
+   "direction": "ltr"
+  },
+  {
+   "name": "devanagari-settings-list",
+   "script": "Devanagari",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "सेटिंग्स",
+     "x": 150,
+     "y": 62,
+     "w": 90,
+     "h": 34,
+     "c": 0.95
+    },
+    {
+     "text": "वाई-फ़ाई",
+     "x": 20,
+     "y": 140,
+     "w": 90,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "चालू",
+     "x": 310,
+     "y": 140,
+     "w": 34,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 140,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "ब्लूटूथ",
+     "x": 20,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 192,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "सामान्य",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 244,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "रद्द करें",
+     "x": 160,
+     "y": 700,
+     "w": 70,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "सेटिंग्स",
+     "x": 150,
+     "y": 62,
+     "w": 90,
+     "h": 34,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "वाई-फ़ाई",
+     "x": 20,
+     "y": 140,
+     "w": 90,
+     "h": 22,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 3,
+     "name": "चालू",
+     "x": 310,
+     "y": 140,
+     "w": 34,
+     "h": 22,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 4,
+     "name": "ब्लूटूथ",
+     "x": 20,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "line": 2,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 5,
+     "name": "सामान्य",
+     "x": 20,
+     "y": 244,
+     "w": 70,
+     "h": 22,
+     "line": 3,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "रद्द करें",
+     "x": 160,
+     "y": 700,
+     "w": 70,
+     "h": 22,
+     "line": 4,
+     "dir": "ltr",
+     "tappable": "possible"
+    }
+   ],
+   "direction": "ltr"
+  },
+  {
+   "name": "arabic-settings-list-rtl",
+   "script": "Arabic",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "٩:٤١",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "c": 0.95
+    },
+    {
+     "text": "الإعدادات",
+     "x": 140,
+     "y": 62,
+     "w": 110,
+     "h": 34,
+     "c": 0.95
+    },
+    {
+     "text": "الواي فاي",
+     "x": 270,
+     "y": 140,
+     "w": 100,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "المنزل",
+     "x": 60,
+     "y": 140,
+     "w": 70,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "‹",
+     "x": 20,
+     "y": 140,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "بلوتوث",
+     "x": 290,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "‹",
+     "x": 20,
+     "y": 192,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "عام",
+     "x": 330,
+     "y": 244,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "‹",
+     "x": 20,
+     "y": 244,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "رقم 123",
+     "x": 290,
+     "y": 296,
+     "w": 80,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "إلغاء",
+     "x": 170,
+     "y": 700,
+     "w": 50,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "٩:٤١",
+     "x": 170,
+     "y": 14,
+     "w": 50,
+     "h": 20,
+     "line": 0,
+     "dir": "rtl",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "الإعدادات",
+     "x": 140,
+     "y": 62,
+     "w": 110,
+     "h": 34,
+     "line": 1,
+     "dir": "rtl",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 3,
+     "name": "الواي فاي",
+     "x": 270,
+     "y": 140,
+     "w": 100,
+     "h": 22,
+     "line": 2,
+     "dir": "rtl",
+     "tappable": "likely"
+    },
+    {
+     "id": 4,
+     "name": "المنزل",
+     "x": 60,
+     "y": 140,
+     "w": 70,
+     "h": 22,
+     "line": 2,
+     "dir": "rtl",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 5,
+     "name": "بلوتوث",
+     "x": 290,
+     "y": 192,
+     "w": 80,
+     "h": 22,
+     "line": 3,
+     "dir": "rtl",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "عام",
+     "x": 330,
+     "y": 244,
+     "w": 40,
+     "h": 22,
+     "line": 4,
+     "dir": "rtl",
+     "tappable": "likely"
+    },
+    {
+     "id": 7,
+     "name": "رقم 123",
+     "x": 290,
+     "y": 296,
+     "w": 80,
+     "h": 22,
+     "line": 5,
+     "dir": "rtl",
+     "tappable": "possible"
+    },
+    {
+     "id": 8,
+     "name": "إلغاء",
+     "x": 170,
+     "y": 700,
+     "w": 50,
+     "h": 22,
+     "line": 6,
+     "dir": "rtl",
+     "tappable": "possible"
+    }
+   ],
+   "direction": "rtl"
+  },
+  {
+   "name": "cjk-settings-list",
+   "script": "Han and Kana",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "设置",
+     "x": 170,
+     "y": 62,
+     "w": 50,
+     "h": 34,
+     "c": 0.95
+    },
+    {
+     "text": "无线",
+     "x": 20,
+     "y": 140,
+     "w": 34,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "局域网",
+     "x": 56,
+     "y": 140,
+     "w": 50,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "已连接",
+     "x": 270,
+     "y": 140,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 140,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "蓝牙",
+     "x": 20,
+     "y": 192,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 192,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "通用",
+     "x": 20,
+     "y": 244,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "›",
+     "x": 358,
+     "y": 244,
+     "w": 12,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "設定",
+     "x": 20,
+     "y": 296,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "キャンセル",
+     "x": 20,
+     "y": 348,
+     "w": 90,
+     "h": 22,
+     "c": 0.95
+    },
+    {
+     "text": "取消",
+     "x": 175,
+     "y": 700,
+     "w": 40,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "设置",
+     "x": 170,
+     "y": 62,
+     "w": 50,
+     "h": 34,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "无线局域网",
+     "x": 20,
+     "y": 140,
+     "w": 86,
+     "h": 22,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 3,
+     "name": "已连接",
+     "x": 270,
+     "y": 140,
+     "w": 60,
+     "h": 22,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 4,
+     "name": "蓝牙",
+     "x": 20,
+     "y": 192,
+     "w": 40,
+     "h": 22,
+     "line": 2,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 5,
+     "name": "通用",
+     "x": 20,
+     "y": 244,
+     "w": 40,
+     "h": 22,
+     "line": 3,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "設定",
+     "x": 20,
+     "y": 296,
+     "w": 40,
+     "h": 22,
+     "line": 4,
+     "dir": "ltr",
+     "tappable": "possible"
+    },
+    {
+     "id": 7,
+     "name": "キャンセル",
+     "x": 20,
+     "y": 348,
+     "w": 90,
+     "h": 22,
+     "line": 5,
+     "dir": "ltr",
+     "tappable": "possible"
+    },
+    {
+     "id": 8,
+     "name": "取消",
+     "x": 175,
+     "y": 700,
+     "w": 40,
+     "h": 22,
+     "line": 6,
+     "dir": "ltr",
+     "tappable": "possible"
+    }
+   ],
+   "direction": "ltr"
+  },
+  {
+   "name": "latin-tab-bar",
+   "script": "Latin",
+   "frame": [
+    390,
+    844
+   ],
+   "boxes": [
+    {
+     "text": "Today",
+     "x": 20,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "c": 0.95
+    },
+    {
+     "text": "Games",
+     "x": 110,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "c": 0.95
+    },
+    {
+     "text": "Apps",
+     "x": 210,
+     "y": 790,
+     "w": 45,
+     "h": 18,
+     "c": 0.95
+    },
+    {
+     "text": "Search",
+     "x": 300,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "c": 0.95
+    },
+    {
+     "text": "Featured",
+     "x": 20,
+     "y": 120,
+     "w": 100,
+     "h": 24,
+     "c": 0.95
+    },
+    {
+     "text": "See All",
+     "x": 310,
+     "y": 120,
+     "w": 60,
+     "h": 22,
+     "c": 0.95
+    }
+   ],
+   "expected": [
+    {
+     "id": 1,
+     "name": "Featured",
+     "x": 20,
+     "y": 120,
+     "w": 100,
+     "h": 24,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 2,
+     "name": "See All",
+     "x": 310,
+     "y": 120,
+     "w": 60,
+     "h": 22,
+     "line": 0,
+     "dir": "ltr",
+     "tappable": "unlikely"
+    },
+    {
+     "id": 3,
+     "name": "Today",
+     "x": 20,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 4,
+     "name": "Games",
+     "x": 110,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 5,
+     "name": "Apps",
+     "x": 210,
+     "y": 790,
+     "w": 45,
+     "h": 18,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    },
+    {
+     "id": 6,
+     "name": "Search",
+     "x": 300,
+     "y": 790,
+     "w": 60,
+     "h": 18,
+     "line": 1,
+     "dir": "ltr",
+     "tappable": "likely"
+    }
+   ],
+   "direction": "ltr"
+  }
+ ]
+}

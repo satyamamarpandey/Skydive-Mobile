@@ -57,6 +57,9 @@ jobs:
       - name: GuideCore tests (swift test)
         working-directory: ios/Packages/GuideCore
         run: swift test
+      - name: GateKit tests (swift test; the safety layer and perception, with the golden replays)
+        working-directory: ios/Packages/GateKit
+        run: swift test
       - name: Install XcodeGen (pinned, checksum verified)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"

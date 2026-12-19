@@ -29,6 +29,10 @@ settings:
 packages:
   GuideCore:
     path: Packages/GuideCore
+  # The iPhone controller's safety layer and perception logic (docs/NATIVE-APPS-SPEC.md 12.4, phases I10 and I11). Linked by the test
+  # target only: the guide app is submitted alone, before the controller (scripts/native/ios-validate.mjs, check 6). I14 links it to Updraft.
+  GateKit:
+    path: Packages/GateKit
 
 targets:
   Updraft:
@@ -124,9 +128,13 @@ targets:
     platform: iOS
     sources:
       - path: AppTests
+      # The controller's app-side code (the Vision call and the luma conversion). Compiled and tested here, not shipped: it joins
+      # the Updraft target when the controller is submitted (phase I14). Never in an extension (spec 9.2).
+      - path: Controller
     dependencies:
       - target: Updraft
       - package: GuideCore
+      - package: GateKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).tests

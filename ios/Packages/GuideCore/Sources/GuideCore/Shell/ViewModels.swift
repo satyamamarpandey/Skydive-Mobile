@@ -126,13 +126,15 @@ public final class ProviderSettingsModel {
 
 /// What the consent sheet shows. Nil when no consent is needed.
 public struct ConsentPrompt: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable { case host, broadcast }
+    public enum Kind: Equatable, Sendable { case host, broadcast, intentStart }
     public var kind: Kind
     public var host: String
     public var title: String
     public var body: String
     public var allow: String
     public var decline: String
+    /// The goal a Shortcut or Siri supplied, shown on the start sheet (empty for the other kinds).
+    public var goal: String = ""
 
     public static func make(provider: String, baseUrl: String, ledger: ConsentLedger, _ l: Localizer) -> ConsentPrompt? {
         guard let host = ConsentLedger.consentHost(provider: provider, baseUrl: baseUrl), !ledger.isGranted(host: host) else { return nil }
@@ -140,6 +142,14 @@ public struct ConsentPrompt: Equatable, Sendable {
         return ConsentPrompt(kind: .host, host: host, title: l.t("ios.consent.title", ["host": host]),
                              body: l.t(local ? "ios.consent.bodyLocalServer" : "ios.consent.body", ["host": host]) + "\n\n" + Providers.egress(provider, baseUrl, l),
                              allow: l.t("ios.consent.allow", ["host": host]), decline: l.t("ios.consent.decline"))
+    }
+
+    /// The sheet that shows a goal left by a Shortcut or Siri. Allow here is the person's own Start tap: an intent never starts a session.
+    public static func intentStart(goal: String, _ l: Localizer) -> ConsentPrompt {
+        var p = ConsentPrompt(kind: .intentStart, host: "", title: l.t("ios.intent.start.title"), body: l.t("ios.intent.start.body"),
+                              allow: l.t("ios.intent.start.allow"), decline: l.t("ios.consent.decline"))
+        p.goal = goal
+        return p
     }
 
     /// The sheet before a broadcast session starts: it says plainly that everything on the screen is visible (docs/NATIVE-APPS-SPEC.md 8.5).

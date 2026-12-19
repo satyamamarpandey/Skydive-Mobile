@@ -10,6 +10,7 @@ struct ConsentSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(verbatim: prompt.title).font(.title2.bold())
+            if !prompt.goal.isEmpty { Text(verbatim: prompt.goal).font(.headline).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10)) }
             ScrollView { Text(verbatim: prompt.body).font(.body) }
             Button { onAllow() } label: { Text(verbatim: prompt.allow).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
             Button { onDecline() } label: { Text(verbatim: prompt.decline).frame(maxWidth: .infinity) }.buttonStyle(.bordered)

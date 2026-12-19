@@ -19,6 +19,34 @@ public enum PendingIntentAction: Codable, Equatable, Sendable {
     case showConsent(host: String)
 }
 
+/// What the app does with a pending action when it comes to the front (security review: a Shortcut-supplied goal must never
+/// start a session or turn the microphone on by itself). The only way to a running session is the person's own tap on Start in
+/// the app: `.proposeStart` fills the goal field and shows the goal on a sheet; nothing here begins anything.
+public enum PendingApplication: Equatable, Sendable {
+    /// Prefill the goal and show it on the start sheet. The session begins only when the person taps Start.
+    case proposeStart(goal: String)
+    /// Show the consent sheet for this host.
+    case showConsent(host: String)
+    /// Open the guide tab (nothing to prefill).
+    case focusGoalField
+    /// Nothing to do (not onboarded yet, or a session is already running).
+    case none
+}
+
+public enum PendingIntentRouting {
+    /// Decides what the app shows for a pending action. Pure; the app decides nothing else. No case starts a session.
+    public static func application(for action: PendingIntentAction, sessionIsIdle: Bool, onboardingDone: Bool) -> PendingApplication {
+        guard onboardingDone else { return .none }
+        switch action {
+        case .startGuide(let g):
+            let goal = ModelText.clean(g, max: PendingIntentStore.goalMax)
+            return sessionIsIdle && !goal.isEmpty ? .proposeStart(goal: goal) : .none
+        case .openAsk: return .focusGoalField
+        case .showConsent(let h): return .showConsent(host: h)
+        }
+    }
+}
+
 /// One pending action in the App Group. Written by an intent, read once by the app, expires after two minutes.
 public final class PendingIntentStore: @unchecked Sendable {
     public static let storageKey = "updraft.pending.v1"

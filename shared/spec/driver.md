@@ -83,6 +83,8 @@ What the platform stage receives (`DeviceContext`): the command, the base verdic
 registry, the user's task text, the **origin** of the command (`USER` for instant commands and numbers the person said, `MODEL` for
 everything the model wrote), the live target and the focused element.
 
+Swift note: `DeviceGates.combine` keeps the base action exactly as above, but where both verdicts are confirmations it also keeps the device stage's reasons, so a restriction such as "only the board's button confirms this" (spec 9.4, H6) survives the ported gate's own confirmation.
+
 ### 4.1 The E22 hand-over (A3 note 2)
 
 The ported gate asks about a control with no structural safety label only when `ctx.surface == PHONE` (rule E22 of `ARCHITECTURE.md`

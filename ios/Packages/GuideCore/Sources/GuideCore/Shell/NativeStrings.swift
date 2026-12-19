@@ -134,6 +134,9 @@ public enum NativeStrings {
         // Shortcuts, Siri and the Action Button
         "ios.intent.needsOnboarding": "Open Updraft once to set it up, then try again.",
         "ios.intent.needsConsent": "Open Updraft and allow {host} first. Nothing was sent.",
+        "ios.intent.start.title": "Start a guide with this goal?",
+        "ios.intent.start.body": "A Shortcut or Siri asked Updraft to guide you with the goal below. Nothing has started and the microphone is off. Updraft starts only when you tap Start.",
+        "ios.intent.start.allow": "Start",
         "ios.intent.noSession": "No guide session is running.",
         "ios.intent.emptyGoal": "Say what you want to do first.",
         "ios.intent.explainFailed": "Updraft could not explain that picture.",

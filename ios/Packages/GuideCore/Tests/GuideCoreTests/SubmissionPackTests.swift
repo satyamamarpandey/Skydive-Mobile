@@ -73,11 +73,17 @@ final class SubmissionPackTests: XCTestCase {
         XCTAssertEqual(info["NSSupportsLiveActivities"] as? Bool, true)
         let ats = try XCTUnwrap(info["NSAppTransportSecurity"] as? [String: Any])
         XCTAssertEqual(Array(ats.keys), ["NSAllowsLocalNetworking"])
-        for name in ["BridgeKit", "GateKit"] { XCTAssertFalse(FileManager.default.fileExists(atPath: Repo.root.appendingPathComponent("ios/Packages/\(name)").path), name) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Repo.root.appendingPathComponent("ios/Packages/BridgeKit").path), "BridgeKit")
+        // GateKit exists (phases I10 and I11) but only the test bundle links it: no shipped target depends on it or imports it
+        let yml = try String(contentsOf: Repo.root.appendingPathComponent("ios/project.yml"), encoding: .utf8)
+        for target in ["Updraft", "UpdraftBroadcast", "UpdraftShare", "UpdraftWidgets"] {
+            let block = yml.components(separatedBy: "\n  \(target):\n").dropFirst().first.map { $0.components(separatedBy: "\n\n").first ?? $0 } ?? ""
+            XCTAssertFalse(block.contains("GateKit") || block.contains("path: Controller"), target)
+        }
         // the controller's hands do not exist in this build: the only Hands in the app sources are NullHands
         for f in AppSourceRulesTests.swiftFiles("ios/App") + AppSourceRulesTests.swiftFiles("ios/Share") + AppSourceRulesTests.swiftFiles("ios/Widgets") + AppSourceRulesTests.swiftFiles("ios/Broadcast") {
             let c = AppSourceRulesTests.code(f.text)
-            XCTAssertFalse(c.contains("CoreBluetooth") || c.contains("HidBridge") || c.contains(": Hands"), f.path)
+            XCTAssertFalse(c.contains("CoreBluetooth") || c.contains("HidBridge") || c.contains(": Hands") || c.contains("import GateKit") || c.contains("import Vision"), f.path)
         }
     }
 

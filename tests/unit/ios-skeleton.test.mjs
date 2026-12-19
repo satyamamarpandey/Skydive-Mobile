@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, loadProject, check1, check2, check3, check4, check6, referencedPaths } from '../../scripts/native/ios-validate.mjs';
+import { validate, loadProject, check1, check2, check3, check4, check6, referencedPaths, controllerLeakProblems } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml } from '../../scripts/native/lib/mini-yaml.mjs';
 
@@ -63,6 +63,25 @@ test('ios validate check 6: a missing page, a controller piece, a stray permissi
   const problems = await check6(p);
   assert.ok(problems.some((m) => m.includes('exactly these targets')), problems.join('\n'));
   assert.ok(problems.some((m) => m.includes('package BridgeKit')), problems.join('\n'));
+});
+
+test('ios validate check 6: GateKit may sit in the repository and in the test bundle, never in the guide app', async () => {
+  const project = await fresh();
+  assert.ok(project.packages.GateKit, 'GateKit is registered');
+  assert.ok(project.targets.UpdraftTests.dependencies.some((d) => d.package === 'GateKit'));
+  assert.deepEqual(controllerLeakProblems(project, [], ''), []);
+  for (const shipped of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
+    const p = await fresh();
+    p.targets[shipped].dependencies = [...(p.targets[shipped].dependencies ?? []), { package: 'GateKit' }];
+    assert.ok(controllerLeakProblems(p, [], '').some((m) => m.includes(`${shipped} links the controller package GateKit`)), shipped);
+    const q = await fresh();
+    q.targets[shipped].sources = [...q.targets[shipped].sources, { path: 'Controller' }];
+    assert.ok(controllerLeakProblems(q, [], '').some((m) => m.includes(`${shipped} compiles Controller`)), shipped);
+  }
+  const leak = [{ file: 'App/Views/X.swift', text: 'import SwiftUI\nimport Vision\n' }, { file: 'Broadcast/SampleHandler.swift', text: 'import GateKit\n' }, { file: 'Controller/VisionOcrReader.swift', text: 'import Vision\n' }];
+  const found = controllerLeakProblems(await fresh(), leak, '');
+  assert.equal(found.length, 2, found.join('\n'));
+  assert.ok(controllerLeakProblems(await fresh(), [], 'x: CoreBluetooth').some((m) => m.includes('Bluetooth')));
 });
 
 test('ios resources: the files GuideCore reads are exact copies of shared/data', async () => {

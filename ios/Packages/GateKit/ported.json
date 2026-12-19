@@ -1,0 +1,13 @@
+{
+  "note": "The golden modules this package claims (docs/NATIVE-APPS-SPEC.md 2.5, phase I10). A function of a claimed module that is in shared/golden/manifest.json but not listed here, or listed here but not replayed, fails GoldenManifestTests. GuideCore claims commands, prompt, i18n, voice and providers; its textnorm subset (displayText, showBidi) is replayed here too, with the rest of textnorm.",
+  "modules": {
+    "textnorm": ["collapseSpaced", "displayText", "fold", "matchForms", "mixedScript", "showBidi", "skeleton", "squeezeCjk"],
+    "safety": ["classify", "describe", "describeParts", "gate", "isRisky"],
+    "permissions": ["accessSummary", "addRealApp", "allowAll", "appEnabled", "applyRecommended", "can", "canGuide", "canSpeak", "defaultPermissions", "enabledPracticeIds", "maySpeak", "normalizePermissions", "reconcile", "removeRealApp", "revokeAll", "setAllowUnlisted", "setApp", "setCap", "setDevice", "setRealApp", "setRealCap", "viewScreen"],
+    "apps": ["appName", "appOffers", "resolveApp", "slug"],
+    "instant": ["InstantMatcher", "asciiDigits", "grammarOrder"]
+  },
+  "notClaimed": {
+    "note": "audit (I14), routines and markdown (I15), commands, prompt, i18n, voice and providers (GuideCore) are not part of GateKit."
+  }
+}

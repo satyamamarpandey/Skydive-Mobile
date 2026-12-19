@@ -1,0 +1,91 @@
+{
+  "note": "Hand-kept (docs/NATIVE-APPS-SPEC.md 1.1, 9.4). Never produced by scripts/native/export-shared.mjs. The text of the iPhone screens on which the controller never acts and from which no frame is sent to a model (decision N18): passcode and password prompts, Apple Account, Wallet and Apple Pay sheets, Face ID, Trust This Computer, permission alerts, Settings, bank and payment names, the App Store purchase sheet. Matching is on the OCR text of the whole frame, folded like every risk word (textnorm fold and skeleton), a phrase counting only between non-letters; phrases in Chinese, Japanese and Korean match anywhere. Every language is active at once. A wrong or short phrase can only add a block, never remove one. The non-English phrases need a native reviewer (VERIFY-ON-MAC.md).",
+  "version": 1,
+  "matching": "A screen blocks when any of its rules matches. A rule is a list of groups; it matches when every group has at least one phrase on the screen.",
+  "screens": [
+    {
+      "id": "passcode",
+      "reason": "a passcode or password prompt",
+      "rules": [
+        [
+          ["enter passcode","enter your passcode","confirm passcode","new passcode","verify passcode","wrong passcode","incorrect passcode","passcode","enter password","enter your password","incorrect password","password","passcodes","código de acceso","contraseña","code d’accès","code d'accès","mot de passe","saisissez le code","passwort","kennwort","code eingeben","código de acesso","senha","digite o código","kode sandi","kata sandi","masukkan kode sandi","parola","şifre","şifrenizi girin","код-пароль","пароль","введите код-пароль","رمز المرور","كلمة المرور","أدخل رمز المرور","पासकोड","पासवर्ड","পাসকোড","পাসওয়ার্ড","پاس کوڈ","پاس ورڈ","输入密码","密码","密碼","口令","パスコード","パスワード"]
+        ]
+      ]
+    },
+    {
+      "id": "apple-account",
+      "reason": "an Apple Account sign-in",
+      "rules": [
+        [
+          ["apple account","apple id","sign in with apple","sign in to icloud","icloud password","cuenta de apple","compte apple","apple-konto","apple account passwort","conta apple","akun apple","apple hesabı","учётная запись apple","учетная запись apple","аккаунт apple","حساب apple","apple खाता","apple অ্যাকাউন্ট","apple اکاؤنٹ","apple 账户","apple 账号","apple账户","apple账号","apple アカウント","appleアカウント"]
+        ]
+      ]
+    },
+    {
+      "id": "face-id",
+      "reason": "a Face ID, Touch ID or side-button confirmation",
+      "rules": [
+        [
+          ["face id","touch id","optic id","double click to pay","double-click to pay","double click to install","double-click to install","double click to subscribe","double-click to subscribe","confirm with side button","confirm with touch id","confirm with face id","pay with passcode"]
+        ]
+      ]
+    },
+    {
+      "id": "wallet-pay",
+      "reason": "a Wallet or Apple Pay sheet, or a card form",
+      "rules": [
+        [
+          ["apple pay","wallet","add card","add credit or debit card","card number","security code","cvv","cvc","expiry date","expiration date","payment method","payment methods","billing address","google pay","gpay","samsung pay","tarjeta de crédito","número de tarjeta","numéro de carte","kartennummer","número do cartão","nomor kartu","kart numarası","номер карты","رقم البطاقة","कार्ड नंबर","কার্ড নম্বর","کارڈ نمبر","卡号","卡號","信用卡","カード番号","クレジットカード"]
+        ]
+      ]
+    },
+    {
+      "id": "trust-computer",
+      "reason": "a Trust This Computer prompt",
+      "rules": [
+        [
+          ["trust this computer","don't trust","don’t trust","confiar en este ordenador","confiar en esta computadora","faire confiance à cet ordinateur","diesem computer vertrauen","confiar neste computador","percayai komputer ini","bu bilgisayara güven","доверять этому компьютеру","الوثوق بهذا الكمبيوتر","इस कंप्यूटर पर भरोसा","信任此电脑","信任此電腦","このコンピュータを信頼"]
+        ]
+      ]
+    },
+    {
+      "id": "permission-alert",
+      "reason": "a system permission alert",
+      "rules": [
+        [
+          ["would like to access","would like to send you notifications","would like to use bluetooth","would like to find and connect to devices on your local network","would like to use your current location","would like to record","allow while using app","allow once","allow full access","allow paste","don't allow","don’t allow","allow access to all photos","quiere acceder","no permitir","souhaite accéder","ne pas autoriser","möchte auf","nicht erlauben","quer acessar","não permitir","ingin mengakses","jangan izinkan","erişmek istiyor","i̇zin verme","izin verme","хочет получить доступ","не разрешать","يريد الوصول","عدم السماح","एक्सेस करना चाहता है","अनुमति न दें","অনুমতি দেবেন না","اجازت نہ دیں","想要访问","不允许","不允許","にアクセスしようとしています","許可しない"]
+        ]
+      ]
+    },
+    {
+      "id": "settings",
+      "reason": "the Settings app",
+      "rules": [
+        [
+          ["settings","ajustes","réglages","einstellungen","configurações","pengaturan","ayarlar","настройки","الإعدادات","सेटिंग्स","সেটিংস","ترتیبات","设置","設定"],
+          ["airplane mode","wi-fi","bluetooth","cellular","mobile data","personal hotspot","screen time","general","accessibility","battery","privacy & security","face id & passcode","siri & search","control center","display & brightness","apple account","passwords","modo avión","mode avion","flugmodus","modo avião","mode pesawat","uçak modu","авиарежим","وضع الطيران","एयरप्लेन मोड","বিমান মোড","ہوائی جہاز موڈ","飞行模式","機内モード"]
+        ]
+      ]
+    },
+    {
+      "id": "bank-payment",
+      "reason": "a bank or payment app",
+      "rules": [
+        [
+          ["paypal","venmo","cash app","zelle","chase mobile","bank of america","wells fargo","citibank","capital one","barclays","hsbc","revolut","monzo","n26","santander","lloyds","natwest","commerzbank","deutsche bank","sparkasse","bbva","paytm","phonepe","bhim","alipay","wechat pay","klarna","coinbase","binance","robinhood","bank","banking","online banking","mobile banking","account balance","routing number","iban","sort code","banco","banque","banca","bankası","банк","البنك","बैंक","ব্যাংক","بینک","银行","銀行"]
+        ]
+      ]
+    },
+    {
+      "id": "app-store-purchase",
+      "reason": "an App Store purchase or subscription sheet",
+      "rules": [
+        [
+          ["app store","itunes store","in-app purchase","in app purchase","confirm purchase","confirm your purchase","confirm subscription","subscription renews","renews automatically"]
+        ]
+      ]
+    }
+  ],
+  "protectedAppNames": ["Settings","ajustes","réglages","einstellungen","configurações","pengaturan","ayarlar","настройки","الإعدادات","सेटिंग्स","সেটিংস","ترتیبات","设置","設定","Wallet","cartera","portefeuille","geldbörse","carteira","dompet","cüzdan","кошелёк","кошелек","المحفظة","वॉलेट","ওয়ালেট","والٹ","钱包","ウォレット","App Store","iTunes Store","Updraft","Passwords","Apple Pay","Face ID","Keychain"],
+  "sensitiveAppNames": ["paypal","venmo","cash app","zelle","chase","bank of america","wells fargo","citi","capital one","barclays","hsbc","revolut","monzo","n26","santander","wise","paytm","phonepe","google pay","alipay","klarna","coinbase","binance","robinhood","1password","bitwarden","lastpass","dashlane","authenticator","authy","health","bank","banco","banque","pay"]
+}

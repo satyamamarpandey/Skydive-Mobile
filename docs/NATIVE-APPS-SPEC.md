@@ -828,7 +828,7 @@ UpdraftBroadcast                         App Group                         Updra
 
 | Intent | Does |
 |---|---|
-| `AskUpdraftIntent(question)` | opens the app and starts a session with that goal |
+| `AskUpdraftIntent(question)` | opens the app with that goal in the field and on a start sheet; the session begins only when the person taps Start (an intent never starts a session or turns the microphone on) |
 | `ExplainScreenshotIntent(image) -> text` | runs one Guide turn on an image and returns the answer. With Shortcuts' own "Take Screenshot" action this gives "screenshot, explain, speak" on the Action Button or Back Tap **without** a broadcast |
 | `StartGuideIntent(goal)`, `StopGuideIntent` | session control |
 | `NextStepIntent`, `RepeatStepIntent`, `StopGuideIntent` as `LiveActivityIntent` | the buttons on the Live Activity |

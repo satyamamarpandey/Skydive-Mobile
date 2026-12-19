@@ -179,16 +179,71 @@ export async function check5() {
   for (const need of ['swift test', 'xcodegen generate', 'xcodebuild test', 'scripts/native/ios-validate.mjs', 'CODE_SIGNING_ALLOWED=NO', 'shasum -a 256 -c']) {
     if (!runs.includes(need)) problems.push(`the workflow never runs: ${need}`);
   }
-  for (const rel of ['scripts/native/ios-validate.mjs', 'scripts/native/ios-sync-resources.mjs', 'scripts/native/export-shared.mjs', 'scripts/native/export-golden.mjs', 'ios/project.yml', 'ios/Packages/GuideCore/Package.swift']) {
+  for (const rel of ['scripts/native/ios-validate.mjs', 'scripts/native/ios-sync-resources.mjs', 'scripts/native/export-shared.mjs', 'scripts/native/export-golden.mjs', 'ios/project.yml', 'ios/Packages/GuideCore/Package.swift', 'ios/Packages/GateKit/Package.swift']) {
     if (runs.includes(rel) || rel === 'ios/project.yml') if (!(await exists(path.join(ROOT, rel)))) problems.push(`the workflow refers to ${rel}, which does not exist`);
   }
   const wd = Object.values(wf.jobs ?? {}).flatMap((j) => (j.steps ?? []).map((s) => s['working-directory']).filter(Boolean));
+  for (const pkg of ['ios/Packages/GuideCore', 'ios/Packages/GateKit']) if (!wd.includes(pkg)) problems.push(`the workflow never runs swift test in ${pkg}`);
   for (const d of wd) if (!(await exists(path.join(ROOT, d)))) problems.push(`working-directory ${d} does not exist`);
   const triggers = JSON.stringify(wf.on ?? wf[true] ?? {});
   for (const p of ['ios/**', 'shared/golden/**', 'shared/data/**', '.github/workflows/ios.yml']) if (!triggers.includes(p)) problems.push(`the workflow does not trigger on ${p}`);
   const env = Object.values(wf.jobs ?? {}).map((j) => j.env ?? {});
   const sha = env.map((e) => e.XCODEGEN_SHA256).find(Boolean);
   if (!/^[0-9a-f]{64}$/.test(String(sha ?? ''))) problems.push('XCODEGEN_SHA256 is not a SHA-256');
+  return problems;
+}
+
+// The controller (phases I10 to I16) is a later, separate submission. Its pieces may exist in the repository and be compiled and tested
+// (the GateKit package, the Controller/ folder in the test bundle), but the guide app, which is what is submitted first, must neither
+// link nor embed them: not in the app, not in an extension, not through a dependency, not through a source folder, not through an import.
+export const SHIPPED_TARGETS = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
+const SHIPPED_DIRS = ['App', 'Shared', 'Broadcast', 'Share', 'Widgets'];
+const CONTROLLER_PACKAGES = new Set(['GateKit']);
+
+export async function swiftImports(dir) {
+  const out = [];
+  const walk = async (d) => {
+    const { readdir } = await import('node:fs/promises');
+    for (const e of await readdir(d, { withFileTypes: true }).catch(() => [])) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) await walk(f);
+      else if (e.name.endsWith('.swift')) out.push({ file: path.relative(IOS, f), text: await read(f) });
+    }
+  };
+  await walk(dir);
+  return out;
+}
+
+export function controllerLeakProblems(project, files, yml) {
+  const problems = [];
+  for (const p of Object.keys(project.packages ?? {})) {
+    if (p !== 'GuideCore' && !CONTROLLER_PACKAGES.has(p)) problems.push(`package ${p} is not part of the guide app (BridgeKit arrives with the controller, after this submission)`);
+  }
+  for (const [name, t] of Object.entries(project.targets ?? {})) {
+    const shipped = SHIPPED_TARGETS.includes(name);
+    for (const d of t.dependencies ?? []) {
+      if (shipped && d.package && CONTROLLER_PACKAGES.has(d.package)) problems.push(`${name} links the controller package ${d.package}: only the test target may until the controller is submitted`);
+      if (d.sdk && /bluetooth/i.test(d.sdk)) problems.push(`${name} links ${d.sdk}`);
+    }
+    for (const src of t.sources ?? []) {
+      const sp = typeof src === 'string' ? src : src.path;
+      if (shipped && /^Controller(\/|$)/.test(sp)) problems.push(`${name} compiles ${sp}: the controller's app-side code is in the test bundle only until phase I14`);
+    }
+  }
+  for (const f of files) {
+    const top = f.file.split(path.sep)[0];
+    if (!SHIPPED_DIRS.includes(top)) continue;
+    if (/^\s*import\s+(GateKit|Vision|CoreBluetooth)\b/m.test(f.text)) problems.push(`${f.file} imports controller code (GateKit, Vision or CoreBluetooth): not in the guide app`);
+  }
+  if (/bluetooth|corebluetooth|BridgeKit|hid-bridge/i.test(yml.replace(/^\s*#.*$/gm, ''))) problems.push('project.yml mentions Bluetooth or a controller package');
+  return problems;
+}
+
+async function controllerLeaks(project) {
+  const files = [];
+  for (const d of SHIPPED_DIRS) files.push(...(await swiftImports(path.join(IOS, d))));
+  const problems = controllerLeakProblems(project, files, await read(path.join(IOS, 'project.yml')));
+  if (await exists(path.join(IOS, 'Packages', 'BridgeKit'))) problems.push('ios/Packages/BridgeKit exists: the controller is a separate, later submission');
   return problems;
 }
 
@@ -218,10 +273,7 @@ export async function check6(project) {
   const targets = Object.keys(project.targets ?? {}).sort();
   const want = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftTests', 'UpdraftWidgets'];
   if (JSON.stringify(targets) !== JSON.stringify(want)) problems.push(`the guide app has exactly these targets ${want.join(', ')}; found ${targets.join(', ')}`);
-  for (const p of Object.keys(project.packages ?? {})) if (p !== 'GuideCore') problems.push(`package ${p} is not part of the guide app (GateKit and BridgeKit arrive with the controller, after this submission)`);
-  const yml = await read(path.join(IOS, 'project.yml'));
-  if (/bluetooth|corebluetooth|BridgeKit|GateKit|hid-bridge/i.test(yml.replace(/^\s*#.*$/gm, ''))) problems.push('project.yml mentions Bluetooth or a controller package');
-  for (const dir of ['BridgeKit', 'GateKit']) if (await exists(path.join(IOS, 'Packages', dir))) problems.push(`ios/Packages/${dir} exists: the controller is a separate, later submission`);
+  problems.push(...(await controllerLeaks(project)));
   const dev = await read(path.join(ROOT, 'docs/DEVICE-TEST-CHECKLIST.md')).catch(() => '');
   if (!/^## iOS guide app/m.test(dev) || (dev.match(/^\| G\d+ \|/gm) ?? []).length < 20) problems.push('docs/DEVICE-TEST-CHECKLIST.md needs the "iOS guide app" section with at least 20 G rows');
   const priv = await read(path.join(IOS, 'Shared/PrivacyInfo.xcprivacy')).catch(() => '');

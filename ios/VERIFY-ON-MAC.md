@@ -111,3 +111,13 @@ The toolchain was `swift-6.1.2-RELEASE-ubuntu24.04.tar.gz` from download.swift.o
 `d749d5fe2d6709ee988e96b16f02bca7b53304d09925e31063fd5ec56019de9f`, whose detached signature verified against the "Swift 6.x Release Signing Key"
 (fingerprint `52BB 7E3D E28A 71BE 22EC 05FF EF80 A866 B47A 981F`). `swift test` in `Packages/GuideCore` ran there (281 tests after phase I9, 308 after the security review). That proves the package compiles and passes
 on Linux's Foundation; it does not prove anything about iOS frameworks, SwiftUI, App Intents, ActivityKit, WidgetKit or ReplayKit.
+
+## GateKit and the controller's app-side code (phases I10 and I11)
+
+Not compiled locally except the package (`swift test` in `ios/Packages/GateKit` passes on Linux). Owner and workflow items:
+
+1. The workflow's first compile of `ios/Controller/VisionOcrReader.swift` and `FrameLuma.swift` (compiled into `UpdraftTests` only; likeliest slips: `request.results` optionality, `supportedRecognitionLanguages()`), and `AppTests/ControllerTests.swift` on the simulator.
+2. Device: which recognition languages Vision offers (Hindi, Bengali, Urdu), the pointer's size in frame pixels, whether `ScreenKindDetector` recognises your Home Screen and App Switcher, the self-test time on the phone. Record them in `docs/IPHONE-GO-NO-GO-REPORT.md`.
+3. The non-English phrases of `shared/data/sensitive-screens-ios.json` need a native reviewer.
+4. The Vision file moves into the `Updraft` target in phase I14, never into an extension.
+5. A Shortcut or Siri goal now fills the goal field and shows a start sheet; check on the device that nothing starts and the microphone stays off until Start is tapped.

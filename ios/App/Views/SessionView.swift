@@ -62,7 +62,7 @@ struct SessionView: View {
         .onChange(of: app.pendingFromIntent) { _, action in applyPending(action) }
         .onAppear { applyPending(app.pendingFromIntent) }
         .sheet(item: Binding(get: { prompt.map(IdentifiedPrompt.init) }, set: { prompt = $0?.prompt })) { item in
-            ConsentSheet(prompt: item.prompt, onAllow: { prompt = nil; allowed(item.prompt) }, onDecline: { prompt = nil; coordinator.stop() })
+            ConsentSheet(prompt: item.prompt, onAllow: { prompt = nil; allowed(item.prompt) }, onDecline: { prompt = nil; declined(item.prompt) })
         }
         .alert(app.t("ios.speech.disclosure.title"), isPresented: $speechDisclosure) {
             Button(app.t("ios.speech.allow")) { app.settings.update { $0.networkSpeechAllowed = true }; Task { _ = await coordinator.startListening() } }
@@ -70,15 +70,18 @@ struct SessionView: View {
         } message: { Text(verbatim: app.t("ios.speech.disclosure.body")) }
     }
 
-    /// What a Shortcut, Siri or Control Center left for the guide: a goal to start, the goal field, or the consent sheet.
-    /// The session itself still asks for the broadcast warning and any missing host consent: an intent decides nothing for the user.
+    /// What a Shortcut, Siri or Control Center left for the guide. The goal is only put in the field and shown on a sheet: a Shortcut
+    /// cannot start a session or turn the microphone on, so nothing in this function calls `start()`. The person's own tap on
+    /// Start (the sheet's Allow, or the Start button) is the only way in, and it still meets the host and broadcast sheets.
     private func applyPending(_ action: PendingIntentAction?) {
         guard let action, app.settings.value.onboardingDone else { return }
+        let step = PendingIntentRouting.application(for: action, sessionIsIdle: isIdleOrEnded(coordinator.snapshot.phase), onboardingDone: true)
         app.pendingFromIntent = nil
-        switch action {
-        case .startGuide(let g):
-            if isIdleOrEnded(coordinator.snapshot.phase) { goal = g; start() }
-        case .openAsk:
+        switch step {
+        case .proposeStart(let g):
+            goal = g
+            prompt = ConsentPrompt.intentStart(goal: g, app.l)
+        case .focusGoalField, .none:
             break
         case .showConsent(let host):
             let s = app.settings.value
@@ -113,8 +116,14 @@ struct SessionView: View {
         switch p.kind {
         case .host: app.consent.grant(host: p.host); coordinator.hostConsentGranted()
         case .broadcast: coordinator.acknowledgeBroadcast()
+        case .intentStart: if !goal.isEmpty { start() } // the person's own tap on Start
         }
         askForWhatIsMissing(coordinator.snapshot)
+    }
+
+    /// "Not now": the host and broadcast sheets end a session that waits for them; the start sheet only leaves the goal in the field.
+    private func declined(_ p: ConsentPrompt) {
+        if p.kind != .intentStart { coordinator.stop() }
     }
 
     private func stateText(_ s: SessionSnapshot) -> String {
