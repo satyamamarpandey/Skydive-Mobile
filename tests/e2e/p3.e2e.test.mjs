@@ -110,6 +110,7 @@ test('P3-1: a hostile guide file: no action runs, text stays text, an oversize f
   const before = await phoneState(page);
   await page.click('#settings-btn');
   await page.click('#s-guides');
+  await page.locator('#guides[open]').waitFor(); // the import handler is wired when the lazily loaded sheet opens
   await page.setInputFiles('#guides-import', { name: 'evil.updraft-guide.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(hostile)) });
   await page.waitForFunction(() => document.querySelectorAll('#guides-list li').length === 1);
   assert.equal(await page.locator('#guides-list li img').count(), 0, 'the title is text');
