@@ -1,6 +1,6 @@
 # Owner checklist
 
-Things only the repository owner can do, in the order to do them. Tick each when done. Items from earlier phases are kept where they still apply; this is the final form for 1.5.0.
+Things only the repository owner can do, in the order to do them. Tick each when done. Items from earlier phases are kept where they still apply; this is the final form for 1.5.1.
 
 ## 1. Domain and host
 
@@ -25,8 +25,8 @@ Things only the repository owner can do, in the order to do them. Tick each when
 
 ## 4. Deploy from tags
 
-- [ ] Create the `release` branch (or point production at tags) as described in `docs/RELEASE.md`, then deploy from the `v1.5.0` tag's build (`.github/workflows/release.yml` attaches `dist.tar.gz` and `release.json`).
-- [ ] Compare the Settings footer of the deployed app (`Updraft 1.5.0 · build <12 hex>`) with `release.json`.
+- [ ] Create the `release` branch (or point production at tags) as described in `docs/RELEASE.md`, then deploy from the `v1.5.1` tag's build (`.github/workflows/release.yml` attaches `dist.tar.gz` and `release.json`).
+- [ ] Compare the Settings footer of the deployed app (`Updraft 1.5.1 · build <12 hex>`) with `release.json`.
 - [ ] Rehearse the kill switch on a staging host (not production): deploy `scripts/killswitch/sw.js`, open an installed copy, confirm it unregisters and clears its caches.
 - [ ] Open an installed copy of the previous version: it must show "A new version of Updraft is ready." and **Update now** must load the new one.
 - [ ] If you ran a custom remote OpenAI-compatible server through Updraft, tell its users: remote server addresses were removed in 1.3.0 (use a local proxy or OpenRouter).

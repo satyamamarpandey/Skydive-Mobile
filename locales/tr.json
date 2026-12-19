@@ -673,5 +673,8 @@
   "settings.diag.copy": "Tanılamayı kopyala",
   "settings.diag.clear": "Temizle",
   "settings.diag.copied": "Kopyalandı.",
-  "settings.diag.cleared": "Temizlendi."
+  "settings.diag.cleared": "Temizlendi.",
+  "ui.photo.dimensions": "Bu görsel güvenle açılamayacak kadar büyük (bir kenarı 8192 pikselden veya 40 megapikselden fazla). Daha küçük birini seçin.",
+  "guides.importDimensions": "Bu dosyadaki görsel güvenle açılamayacak kadar büyük (bir kenarı 8192 pikselden veya 40 megapikselden fazla).",
+  "settings.forget.lock": "Bu, geçiş anahtarı kilidini de kaldırır."
 }

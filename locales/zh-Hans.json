@@ -669,5 +669,8 @@
   "settings.diag.copy": "复制诊断信息",
   "settings.diag.clear": "清除",
   "settings.diag.copied": "已复制。",
-  "settings.diag.cleared": "已清除。"
+  "settings.diag.cleared": "已清除。",
+  "ui.photo.dimensions": "这张图片太大,无法安全打开(单边超过 8192 像素,或超过 4000 万像素)。请选择小一些的。",
+  "guides.importDimensions": "该文件中的图片太大,无法安全打开(单边超过 8192 像素,或超过 4000 万像素)。",
+  "settings.forget.lock": "这也会移除通行密钥锁。"
 }

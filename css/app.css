@@ -188,6 +188,8 @@ a { color: var(--accent); }
   border: 1px solid var(--line); background: var(--bg2); outline: none; font-size: 16px;
 }
 .ask textarea:focus { border-color: rgba(34, 211, 238, 0.6); }
+/* An empty box shows the hint on one line, cut with an ellipsis, rather than a clipped second line. */
+.ask textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mic, .go { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 20px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .go { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: #04101c; border-color: transparent; font-weight: 800; }
 .running .go { background: var(--bad); color: #fff; }
@@ -443,8 +445,8 @@ dialog label.check input:disabled + * , dialog label.check.disabled { opacity: 0
 .confirm-preview { unicode-bidi: isolate; }
 :dir(rtl) .glyph-dir { transform: scaleX(-1); }
 .surface-tabs { flex-wrap: nowrap; justify-content: center; max-width: 100%; }
-.surface-tabs button { flex: 0 1 auto; min-width: 0; padding-inline: 10px; }
-.surface-tabs button, .modes button, .chip { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.surface-tabs button, .surface-tabs button[role='tab'] { flex: 0 1 auto; min-width: min-content; padding-inline: 10px; hyphens: auto; }
+.surface-tabs button, .modes button, .chip { white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
 .chip { white-space: nowrap; }
 .modes button { min-width: 0; padding-inline: 4px; }
 .pill-btn { text-align: center; }

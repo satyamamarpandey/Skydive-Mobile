@@ -669,5 +669,8 @@
   "settings.diag.copy": "Salin diagnostik",
   "settings.diag.clear": "Hapus",
   "settings.diag.copied": "Tersalin.",
-  "settings.diag.cleared": "Terhapus."
+  "settings.diag.cleared": "Terhapus.",
+  "ui.photo.dimensions": "Gambar itu terlalu besar untuk dibuka dengan aman (lebih dari 8192 piksel per sisi atau 40 megapiksel). Pilih yang lebih kecil.",
+  "guides.importDimensions": "Gambar di berkas itu terlalu besar untuk dibuka dengan aman (lebih dari 8192 piksel per sisi atau 40 megapiksel).",
+  "settings.forget.lock": "Ini juga menghapus kunci passkey."
 }

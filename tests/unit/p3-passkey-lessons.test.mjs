@@ -117,6 +117,34 @@ test('registerPasskey creates a user-verified credential with PRF, reads the sec
   await assert.rejects(registerPasskey({ credentials: fakeCredentials({ createFails: true }), rpId: 'localhost' }), /cancelled/);
 });
 
+test('registerPasskey passes excludeCredentials for earlier credential ids, and reuses one the authenticator still holds', async () => {
+  // no earlier id: an empty list (not missing)
+  const c0 = fakeCredentials();
+  await registerPasskey({ credentials: c0, rpId: 'localhost', random: rnd });
+  assert.deepEqual(c0.log.create[0].publicKey.excludeCredentials, []);
+  // earlier ids (duplicates and junk dropped) go through as bytes
+  const c1 = fakeCredentials();
+  await registerPasskey({ credentials: c1, rpId: 'localhost', random: rnd, exclude: ['AQID-vs', 'AQID-vs', '', null, 5] });
+  const ex = c1.log.create[0].publicKey.excludeCredentials;
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].type, 'public-key');
+  assert.deepEqual([...new Uint8Array(ex[0].id)], [1, 2, 3, 250, 251]);
+  // the authenticator already has it: InvalidStateError -> that credential is used again, no second one is made
+  const c2 = fakeCredentials();
+  const create = c2.create;
+  c2.create = async (o) => { await create(o); throw Object.assign(new Error('exists'), { name: 'InvalidStateError' }); };
+  const made = await registerPasskey({ credentials: c2, rpId: 'localhost', random: rnd, exclude: ['AQID-vs'] });
+  assert.equal(made.passkey.credId, 'AQID-vs');
+  assert.equal(Buffer.from(made.passkey.salt, 'base64').length, 32);
+  assert.deepEqual([...made.prf], [...PRF]);
+  assert.equal(c2.log.get.length, 1);
+  assert.deepEqual([...new Uint8Array(c2.log.get[0].publicKey.allowCredentials[0].id)], [1, 2, 3, 250, 251]);
+  // InvalidStateError with nothing excluded is still a cancelled prompt
+  const c3 = fakeCredentials();
+  c3.create = async () => { throw Object.assign(new Error('x'), { name: 'InvalidStateError' }); };
+  await assert.rejects(registerPasskey({ credentials: c3, rpId: 'localhost' }), /cancelled/);
+});
+
 test('assertPrf: one assertion gives the secret; a cancelled or failed one says "cancelled"; a bad stored passkey is refused before any prompt', async () => {
   const c = fakeCredentials();
   const pk = { credId: 'AQID-vs', salt: Buffer.alloc(32, 7).toString('base64') };

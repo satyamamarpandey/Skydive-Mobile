@@ -127,7 +127,7 @@ export function createExtras(ctx) {
       const r = await store.save(guide, { confirmRemove: confirmRemoveOldest });
       status.textContent = r.ok ? L('guides.importDone') : L('guides.saveFailed');
     } catch (err) {
-      status.textContent = L(err?.code === 'size' ? 'guides.importBig' : err?.code === 'image' ? 'guides.importImage' : 'guides.importBad');
+      status.textContent = L(err?.code === 'size' ? 'guides.importBig' : err?.code === 'dimensions' ? 'guides.importDimensions' : err?.code === 'image' ? 'guides.importImage' : 'guides.importBad');
     }
     renderGuides();
   });

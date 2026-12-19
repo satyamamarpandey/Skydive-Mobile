@@ -49,9 +49,15 @@ const rand = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
 /**
  * Creates the credential and reads the PRF secret once. Returns { passkey: { credId, salt }, prf } or throws
  * Error('cancelled') (the person dismissed or failed the prompt) or Error('no-prf').
+ * `exclude`: credential ids (base64url) stored earlier. They go to the authenticator as excludeCredentials, so
+ * enabling the lock again does not pile up credentials: if the authenticator still holds one of them, that
+ * credential is reused (a fresh salt, one assertion) instead of a new one being made.
  */
-export async function registerPasskey({ credentials = globalThis.navigator?.credentials, rpId = globalThis.location?.hostname, random = rand } = {}) {
+export async function registerPasskey({ credentials = globalThis.navigator?.credentials, rpId = globalThis.location?.hostname, random = rand, exclude = [] } = {}) {
   const salt = random(32);
+  const ids = [...new Set((Array.isArray(exclude) ? exclude : [exclude]).filter((x) => typeof x === 'string' && x))];
+  const excludeCredentials = [];
+  for (const id of ids) { try { excludeCredentials.push({ type: 'public-key', id: unUrlB64(id) }); } catch { /* not an id */ } }
   let cred;
   try {
     cred = await credentials.create({
@@ -60,13 +66,21 @@ export async function registerPasskey({ credentials = globalThis.navigator?.cred
         user: { id: random(16), name: 'updraft', displayName: 'Updraft' },
         challenge: random(32),
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        excludeCredentials,
         authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
         hints: ['client-device'],
         extensions: { prf: {} },
         timeout: 60000,
       },
     });
-  } catch { throw new Error('cancelled'); }
+  } catch (e) {
+    // The authenticator already holds an excluded credential: use it again rather than making another.
+    if (e?.name === 'InvalidStateError' && excludeCredentials.length) {
+      const passkey = { credId: ids[0], salt: b64(salt) };
+      return { passkey, prf: await assertPrf({ credentials, passkey, rpId, random }) };
+    }
+    throw new Error('cancelled');
+  }
   if (!cred) throw new Error('cancelled');
   const ext = cred.getClientExtensionResults?.() || {};
   if (!ext.prf || (ext.prf.enabled !== true && !ext.prf.results)) throw new Error('no-prf');

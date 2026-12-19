@@ -669,5 +669,8 @@
   "settings.diag.copy": "診断をコピー",
   "settings.diag.clear": "消去",
   "settings.diag.copied": "コピーしました。",
-  "settings.diag.cleared": "消去しました。"
+  "settings.diag.cleared": "消去しました。",
+  "ui.photo.dimensions": "この画像は大きすぎて安全に開けません(一辺 8192 ピクセル超、または 4000 万画素超)。小さい画像を選んでください。",
+  "guides.importDimensions": "そのファイルの画像は大きすぎて安全に開けません(一辺 8192 ピクセル超、または 4000 万画素超)。",
+  "settings.forget.lock": "パスキーのロックも解除されます。"
 }

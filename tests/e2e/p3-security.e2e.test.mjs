@@ -170,3 +170,47 @@ test('P3-8: a lost passkey is not a permanent lockout: "Forget keys" removes the
   assert.doesNotMatch(JSON.stringify(await readSettings(page)), new RegExp(KEY));
   await context.close();
 });
+
+// ---------- v1.5.1 hardening ----------
+test('v1.5.1: the "Forget keys" note about the passkey lock is shown only while a lock is set, and goes with the lock', async () => {
+  const lock = { credId: 'AQID-vs', salt: Buffer.alloc(32, 7).toString('base64') };
+  const a = await open(browser, srv.url, { settings: settingsBlob({ passkey: null }) });
+  await a.page.click('#settings-btn');
+  assert.equal(await a.page.locator('#s-forget-lock').isHidden(), true, 'no lock, no note');
+  await a.context.close();
+  const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ passkey: lock }) });
+  await page.click('#settings-btn');
+  assert.equal(await page.locator('#s-forget-lock').isVisible(), true);
+  assert.equal(((await page.locator('#s-forget-lock').textContent()) || '').trim(), 'This also removes the passkey lock.');
+  await page.click('#s-forget');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('updraft.settings.v2')).passkey === null);
+  assert.equal(await page.locator('#s-forget-lock').isHidden(), true, 'the lock is gone, so is the note');
+  await context.close();
+});
+
+/** A PNG that is a few dozen bytes and claims 60000 x 60000 pixels. */
+const bombPng = () => { const b = Buffer.alloc(33); Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]).copy(b); b.write('IHDR', 12); b.writeUInt32BE(60000, 16); b.writeUInt32BE(60000, 20); b[24] = 8; b[25] = 2; return b; };
+
+test('v1.5.1: a screenshot whose header claims 60000 x 60000 is refused with a clear message, and nothing is shown', async () => {
+  const { page, context } = await open(browser, srv.url);
+  await page.click('#tab-photo');
+  await page.setInputFiles('#photo-file', { name: 'bomb.png', mimeType: 'image/png', buffer: bombPng() });
+  await page.waitForFunction(() => /too large to open safely/.test(document.getElementById('bubble').textContent));
+  assert.equal(await page.locator('#photo-frame').isHidden(), true);
+  // an ordinary screenshot still loads afterwards
+  await page.setInputFiles('#photo-file', 'icons/icon-512.png');
+  await page.locator('#photo-frame').waitFor({ state: 'visible' });
+  await context.close();
+});
+
+test('v1.5.1: importing a guide whose picture claims 60000 x 60000 is refused with a clear message and saves nothing', async () => {
+  const { page, context } = await open(browser, srv.url, { settings: withApp(), ...DESKTOP });
+  await page.click('#settings-btn');
+  await page.click('#s-guides');
+  await page.locator('#guides[open]').waitFor(); // the import handler is wired when the lazily loaded sheet opens
+  const file = { format: 'updraft-guide', v: 1, title: 'bomb', app: '', image: `data:image/png;base64,${bombPng().toString('base64')}`, commands: ['say "hi"'] };
+  await page.setInputFiles('#guides-import', { name: 'bomb.updraft-guide.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await page.waitForFunction(() => /too large to open safely/.test(document.getElementById('guides-status').textContent));
+  assert.equal(await page.locator('#guides-list li').count(), 0);
+  await context.close();
+});

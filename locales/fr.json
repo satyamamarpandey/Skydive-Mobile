@@ -677,5 +677,8 @@
   "settings.diag.copy": "Copier le diagnostic",
   "settings.diag.clear": "Effacer",
   "settings.diag.copied": "Copié.",
-  "settings.diag.cleared": "Effacé."
+  "settings.diag.cleared": "Effacé.",
+  "ui.photo.dimensions": "Cette image est trop grande pour être ouverte en toute sécurité (plus de 8192 pixels par côté ou 40 mégapixels). Choisis-en une plus petite.",
+  "guides.importDimensions": "L'image de ce fichier est trop grande pour être ouverte en toute sécurité (plus de 8192 pixels par côté ou 40 mégapixels).",
+  "settings.forget.lock": "Cela supprime aussi le verrouillage par clé d'accès."
 }

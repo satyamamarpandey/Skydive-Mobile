@@ -24,7 +24,7 @@ import { t as L, tParts, iso, has, SUPPORTED, REVIEWED, pickLocale, setLocale, o
 import { loadGrammars } from './instant.js';
 import { addRoutine } from './routines.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 if (window.top !== window.self) {
   // Framed by another page: a framing page could overlay Allow or a permission
@@ -72,6 +72,7 @@ async function start() {
   };
   // ---------- optional passkey lock (P3-8) ----------
   // The sealed keys (version 2) stay closed until the person unlocks them once, at the first run that needs a key.
+  let lastCredId = ''; // the credential made earlier in this page load, so switching the lock off and on reuses it
   let passkeySealer = null; // opened for this page load only; never stored
   let unlockP = null;
   const hasTypedKeys = () => Object.values(settings.keys).some(Boolean);
@@ -876,6 +877,10 @@ async function start() {
   async function loadPhoto(file) {
     if (!file || !/^image\//.test(file.type || 'image/')) return false;
     if (file.size > MAX_IMAGE_BYTES) { say(L('ui.photo.tooBig'), { spoken: false }); return false; }
+    try {
+      const { blobTooLarge } = await import('./imgdim.js'); // decompression-bomb guard: the header is read, nothing is decoded
+      if (await blobTooLarge(file)) { say(L('ui.photo.dimensions'), { spoken: false }); return false; }
+    } catch { say(L('ui.photo.notImage'), { spoken: false }); return false; }
     closeReplay(); // a replay's pointers belong to the saved picture only: never drawn over another one (P3-1)
     const url = URL.createObjectURL(file);
     try {
@@ -1139,16 +1144,20 @@ async function start() {
     $('s-magnifier').checked = settings.magnifier;
     if ($('s-notify')) { $('s-notify').checked = settings.notifyDone && Notification.permission === 'granted'; $('s-notify-hint').textContent = L('settings.notify.hint'); }
     if ($('s-passkey')) { $('s-passkey').checked = !!settings.passkey; $('s-passkey-hint').textContent = L('settings.passkey.hint'); }
+    showForgetLock();
     renderDiagnostics();
     $('s-voice-hint').textContent = '';
     fillSettings();
     $('settings').showModal();
   });
   $('settings').addEventListener('close', () => { readSettings(); });
+  // "Forget keys" also removes the passkey lock: say so, but only while a lock is set.
+  const showForgetLock = () => { $('s-forget-lock').hidden = !settings.passkey; };
   $('s-forget').addEventListener('click', async () => {
     forgetKeys(settings); // the passkey lock goes too: a lost passkey must not lock the person out (P3-8)
     passkeySealer = null;
     if ($('s-passkey')) $('s-passkey').checked = false;
+    showForgetLock();
     saveSettings();
     $('s-key').value = '';
     refreshRemember();
@@ -1352,8 +1361,9 @@ async function start() {
       const pk = await import('./passkey.js');
       if (on) {
         readProviderFields(shownProvider);
-        const made = await pk.registerPasskey();
+        const made = await pk.registerPasskey({ exclude: [settings.passkey?.credId, lastCredId] });
         settings.passkey = made.passkey;
+        lastCredId = made.passkey.credId;
         passkeySealer = pk.createSealer(await pk.deriveKey(made.prf));
         await storeKeys(); // existing remembered keys are sealed with the passkey from now on
       } else {
@@ -1364,6 +1374,7 @@ async function start() {
         await storeKeys(); // sealed again with the IndexedDB key
       }
       saveSettings();
+      showForgetLock();
     } catch {
       box.checked = !on;
       $('s-passkey-hint').textContent = L('settings.passkey.failed');

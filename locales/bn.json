@@ -673,5 +673,8 @@
   "settings.diag.copy": "ডায়াগনস্টিকস কপি করুন",
   "settings.diag.clear": "মুছুন",
   "settings.diag.copied": "কপি হয়েছে।",
-  "settings.diag.cleared": "মোছা হয়েছে।"
+  "settings.diag.cleared": "মোছা হয়েছে।",
+  "ui.photo.dimensions": "ছবিটি নিরাপদে খোলার জন্য খুব বড় (এক পাশে ৮১৯২ পিক্সেলের বেশি বা ৪০ মেগাপিক্সেলের বেশি)। ছোট একটি বেছে নিন।",
+  "guides.importDimensions": "ওই ফাইলের ছবিটি নিরাপদে খোলার জন্য খুব বড় (এক পাশে ৮১৯২ পিক্সেলের বেশি বা ৪০ মেগাপিক্সেলের বেশি)।",
+  "settings.forget.lock": "এটি পাসকি লকও সরিয়ে দেয়।"
 }

@@ -4,6 +4,7 @@
 //   fold         match form A: case, accents and Arabic marks removed.
 //   skeleton     match form B: fold, then look-alike letters mapped to ASCII.
 //   collapseSpaced  "s.e.n.d" -> "send".
+//   squeezeCjk   "发 送" -> "发送".
 //   matchForms   every form a label is tested in.
 //   mixedScript  a word that mixes Latin, Cyrillic or Greek letters.
 
@@ -80,11 +81,20 @@ const cyrillicForm = (folded) => folded
   .map((tok) => (/\p{Script=Cyrillic}/u.test(tok) ? [...tok].map((ch) => TO_CYRILLIC.get(ch) ?? ch).join('') : tok))
   .join(' ');
 
+// Han, kana and Hangul are written without spaces: "发 送" is "发送". Only spaces between two such characters go.
+const CJK = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー々〆]`;
+const CJK_GAP = new RegExp(`(?<=${CJK})\\s+(?=${CJK})`, 'gu');
+
+/** Removes spaces between CJK characters. */
+export function squeezeCjk(s) {
+  return String(s ?? '').replace(CJK_GAP, '');
+}
+
 /** Every form a name is tested in (deduplicated). */
 export function matchForms(s) {
   const a = fold(s);
   const b = skeleton(s);
-  return [...new Set([a, b, collapseSpaced(a), collapseSpaced(b), cyrillicForm(a)])];
+  return [...new Set([a, b, collapseSpaced(a), collapseSpaced(b), cyrillicForm(a), squeezeCjk(a)])];
 }
 
 const LATIN = /\p{Script=Latin}/u;

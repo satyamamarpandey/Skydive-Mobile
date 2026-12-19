@@ -6,6 +6,7 @@
 
 import { LineParser, GUIDE_VERBS, quote } from './commands.js';
 import { cleanText } from './routines.js';
+import { blobTooLarge } from './imgdim.js';
 
 export const LIMITS = {
   max: 30,
@@ -172,6 +173,7 @@ export function dataUrlToBlob(url) {
 export async function reencodeImage(source, { side = LIMITS.side, quality = 0.82, doc = globalThis.document } = {}) {
   const blob = source instanceof Blob ? source : dataUrlToBlob(source);
   if (!blob) throw new Error('image');
+  if (await blobTooLarge(blob)) throw Object.assign(new Error('dimensions'), { code: 'dimensions' }); // decompression bomb: refused before any decode
   const bmp = await createImageBitmap(blob);
   try {
     const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
@@ -195,7 +197,7 @@ export async function exportGuide(guide) {
 }
 
 /**
- * A guide from the text of a file. Throws Error with `.code`: 'size' (over 6 MB), 'format', 'image'.
+ * A guide from the text of a file. Throws Error with `.code`: 'size' (over 6 MB), 'format', 'image', 'dimensions' (over 8192 px a side or 40 megapixels).
  * `reencode(blob)` -> { blob, width, height } is the decoder (reencodeImage in the page). Fields not listed here are ignored,
  * so a file cannot carry settings, permissions or routines. The result is marked imported.
  */
@@ -210,8 +212,9 @@ export async function importGuide(text, { size = String(text).length, reencode =
   if (!title) throw fail('format');
   const blob = dataUrlToBlob(j.image);
   if (!blob || blob.size > LIMITS.importBytes) throw fail('image');
+  if (await blobTooLarge(blob)) throw fail('dimensions'); // header says huge: never decoded
   let img;
-  try { img = await reencode(blob); } catch { throw fail('image'); }
+  try { img = await reencode(blob); } catch (e) { throw fail(e?.code === 'dimensions' ? 'dimensions' : 'image'); }
   if (!img || !img.blob || img.blob.size > LIMITS.imageBytes) throw fail('image');
   const commands = cleanLines(j.commands, { width: img.width, height: img.height });
   const guide = validateGuide({

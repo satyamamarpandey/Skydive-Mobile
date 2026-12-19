@@ -498,7 +498,7 @@ test('the Settings footer shows the version and the build digest the page is run
   await page.click('#settings-btn');
   await page.waitForFunction(() => /build [0-9a-f]{12}/.test(document.getElementById('s-version').textContent));
   const t = await text(page, '#s-version');
-  assert.match(t, /^Updraft 1\.5\.0 · build [0-9a-f]{12}$/);
+  assert.match(t, /^Updraft 1\.5\.1 · build [0-9a-f]{12}$/);
   const sw = await (await fetch(`${srv.url}sw.js`)).text();
   assert.ok(sw.includes(`SHELL_DIGEST = "${/build ([0-9a-f]{12})/.exec(t)[1]}"`));
   await context.close();

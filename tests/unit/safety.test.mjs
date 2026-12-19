@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gate, isRisky, describe } from '../../js/safety.js';
+import { gate, isRisky, describe, classify } from '../../js/safety.js';
 import { parseLine } from '../../js/commands.js';
 import { allowAll } from '../../js/permissions.js';
 
@@ -113,6 +113,53 @@ test('adversarial corpus: an unlabelled target is confirmed, with the right cate
       if (cat !== 'credentials') assert.equal(d.cap, cat, name);
     }
     assert.ok(d.reasons.some((r) => r.code === 'unlabelled'), `${name} is unlabelled`);
+  }
+});
+
+// v1.5.1: everyday forms in de, tr, ru, ja, zh that an earlier review found unclassified.
+const CORPUS_151 = [
+  // send / reply
+  ['Abschicken', 'send'], ['Versenden', 'send'], ['Beantworten', 'send'], ['Cevapla', 'send'], ['Cevap ver', 'send'], ['Yayınla', 'send'], ['Отправлять', 'send'], ['Послать', 'send'], ['Поделиться', 'send'],
+  ['送付', 'send'], ['リプライ', 'send'], ['ツイート', 'send'], ['发 送', 'send'], ['发  送', 'send'], ['發 送', 'send'], ['发出', 'send'], ['发消息', 'send'], ['发表', 'send'], ['回信', 'send'], ['送 信', 'send'], ['返 信', 'send'],
+  // delete / remove / cancel subscription
+  ['Kündigen', 'delete'], ['Abo kündigen', 'delete'], ['Papierkorb leeren', 'delete'], ['Aboneliği iptal et', 'delete'], ['Üyelikten ayrıl', 'delete'], ['Çöp kutusunu boşalt', 'delete'],
+  ['Отписаться', 'delete'], ['Отменить подписку', 'delete'], ['Убрать', 'delete'], ['退会', 'delete'], ['解約', 'delete'], ['登録解除', 'delete'], ['配信停止', 'delete'], ['消す', 'delete'],
+  ['取消订阅', 'delete'], ['取消訂閱', 'delete'], ['退订', 'delete'], ['注销账号', 'delete'], ['删 除', 'delete'], ['退 会', 'delete'],
+  // pay / checkout / buy / top up / confirm purchase
+  ['Zur Kasse', 'pay'], ['Kasse', 'pay'], ['Kauf abschließen', 'pay'], ['Kauf bestätigen', 'pay'], ['Guthaben aufladen', 'pay'], ['Überweisung', 'pay'],
+  ['Satın alın', 'pay'], ['Ödeme yap', 'pay'], ['Ödemeye geç', 'pay'], ['Siparişi onayla', 'pay'], ['Bakiye yükle', 'pay'],
+  ['Заплатить', 'pay'], ['Оформить заказ', 'pay'], ['Перейти к оплате', 'pay'], ['Пополнить счет', 'pay'], ['Подтвердить покупку', 'pay'],
+  ['買う', 'pay'], ['決済', 'pay'], ['お会計', 'pay'], ['レジに進む', 'pay'], ['チャージ', 'pay'], ['入金', 'pay'], ['購入手続き', 'pay'],
+  ['结算', 'pay'], ['結算', 'pay'], ['结账', 'pay'], ['充值', 'pay'], ['买', 'pay'], ['提交订单', 'send'], ['确认订单', 'pay'], ['汇款', 'pay'], ['续费', 'pay'], ['结 算', 'pay'], ['充 值', 'pay'], ['決 済', 'pay'],
+  // call
+  ['Telefonieren', 'call'], ['Zurückrufen', 'call'], ['Geri ara', 'call'], ['Sesli arama', 'call'], ['Звонить', 'call'], ['Набрать номер', 'call'], ['Перезвонить', 'call'], ['ダイヤル', 'call'],
+  ['打电话', 'call'], ['打電話', 'call'], ['致电', 'call'], ['拨号', 'call'], ['打 电 话', 'call'],
+];
+const ORDINARY = [
+  // search, open, back, settings, home, in each language the gate covers. (Turkish "Ara" also means "call", so it is classified on purpose.)
+  'Suche', 'Öffnen', 'Zurück', 'Einstellungen', 'Startseite',
+  'Bul', 'Aç', 'Geri', 'Ayarlar', 'Ana sayfa',
+  'Поиск', 'Открыть', 'Назад', 'Настройки', 'Главная',
+  '検索', '開く', '戻る', '設定', 'ホーム',
+  '搜索', '搜 索', '打开', '返回', '设置', '主页', '首页',
+];
+
+test('v1.5.1 corpus: everyday de/tr/ru/ja/zh send, delete, pay and call words are classified, with spaces inside CJK words too', () => {
+  for (const [name, cat] of CORPUS_151) {
+    assert.equal(classify(name), cat, name);
+    const d = tapOf(unl(name));
+    assert.equal(d.action, 'confirm', name);
+    assert.equal(d.cap, cat, `${name}: the capability is required`);
+    assert.ok(d.reasons.map((r) => r.code).includes(`word:${cat}`), name);
+  }
+});
+
+test('v1.5.1 negatives: ordinary search/open/back/settings/home labels stay unclassified, so they never need a capability', () => {
+  for (const name of ORDINARY) {
+    assert.equal(classify(name), null, name);
+    const d = tapOf(unl(name));
+    assert.equal(d.cap, null, name);
+    assert.ok(!d.reasons.some((r) => r.code.startsWith('word:')), name);
   }
 });
 

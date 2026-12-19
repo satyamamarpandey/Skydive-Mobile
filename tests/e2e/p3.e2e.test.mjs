@@ -796,7 +796,7 @@ test('P3-9: after two runs Diagnostics shows both; the copied JSON has neither t
   const copied = await page.evaluate(() => window.__clip[0]);
   const j = JSON.parse(copied);
   assert.deepEqual(Object.keys(j), ['version', 'build', 'locale', 'userAgent', 'displayMode', 'entries']);
-  assert.equal(j.version, '1.5.0');
+  assert.equal(j.version, '1.5.1');
   assert.equal(j.entries.length, 2);
   assert.doesNotMatch(copied, /sk-seeded|SECRET|search for Jev|scroll down|Jev/);
   assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('updraft.perf.v1')), /Jev|scroll down|sk-seeded/);

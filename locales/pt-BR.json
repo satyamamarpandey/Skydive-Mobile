@@ -674,5 +674,8 @@
   "settings.diag.copy": "Copiar diagnóstico",
   "settings.diag.clear": "Limpar",
   "settings.diag.copied": "Copiado.",
-  "settings.diag.cleared": "Limpo."
+  "settings.diag.cleared": "Limpo.",
+  "ui.photo.dimensions": "Essa imagem é grande demais para abrir com segurança (mais de 8192 pixels por lado ou 40 megapixels). Escolha uma menor.",
+  "guides.importDimensions": "A imagem desse arquivo é grande demais para abrir com segurança (mais de 8192 pixels por lado ou 40 megapixels).",
+  "settings.forget.lock": "Isso também remove o bloqueio por chave de acesso."
 }

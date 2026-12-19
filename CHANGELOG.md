@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1
+
+Final hardening pass after the P3 security review. No schema change.
+
+- Gate words: everyday forms that were not classified in German, Turkish, Russian, Japanese and Chinese are now, so on an unlabelled control the send, delete, pay or call capability is required. Examples: Abschicken, Kündigen, Zur Kasse, Cevapla, Заплатить, Оформить заказ, 買う, 決済, 退会, 结算, 充值, 打电话, and their everyday siblings (reply, cancel subscription, checkout, top up, confirm purchase, transfer, call). Spaces inside CJK words ("发 送", "结 算") are ignored when matching, like the existing folding of other scripts. Ordinary labels (search, open, back, settings, home) stay unclassified. Turkish "Ara" and "Arama" stay classified as call (the same word means search; it only adds a confirmation).
+- Decompression-bomb guard: the size of a PNG, JPEG, WebP or GIF is read from its header bytes (`js/imgdim.js`, no dependency) before anything is decoded. A screenshot, or a guide file's picture, over 8192 pixels on a side or 40 megapixels (or a known format whose header cannot be read) is refused with a clear message. New strings in every catalog (machine drafts).
+- Settings: when a passkey lock is set, a short line under the buttons says that "Forget keys" also removes the lock.
+- Passkey: turning the lock on passes `excludeCredentials` for any credential id already known, and if the authenticator still holds it, that credential is used again, so re-enabling does not pile up credentials.
+- Layout: the screen tabs no longer break a word in the middle on narrow phones ("Camer / a" at 320 px), and an empty ask box shows its hint on one line instead of a clipped second line.
+- Device and language screenshots for the release are in `docs/screenshots/` (iPhone SE, iPhone 15 Pro, Pixel 7 in six languages, Galaxy S9+, iPad Mini, desktop).
+
 ## 1.5.0
 
 Later features and owner handoff (P3). Settings schema 6.

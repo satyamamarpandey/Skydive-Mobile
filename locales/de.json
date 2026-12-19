@@ -673,5 +673,8 @@
   "settings.diag.copy": "Diagnose kopieren",
   "settings.diag.clear": "Leeren",
   "settings.diag.copied": "Kopiert.",
-  "settings.diag.cleared": "Geleert."
+  "settings.diag.cleared": "Geleert.",
+  "ui.photo.dimensions": "Dieses Bild ist zu groß, um es sicher zu öffnen (über 8192 Pixel pro Seite oder 40 Megapixel). Wähle ein kleineres.",
+  "guides.importDimensions": "Das Bild in dieser Datei ist zu groß, um es sicher zu öffnen (über 8192 Pixel pro Seite oder 40 Megapixel).",
+  "settings.forget.lock": "Das entfernt auch die Passkey-Sperre."
 }

@@ -689,5 +689,8 @@
   "settings.diag.copy": "نسخ التشخيص",
   "settings.diag.clear": "مسح",
   "settings.diag.copied": "تم النسخ.",
-  "settings.diag.cleared": "تم المسح."
+  "settings.diag.cleared": "تم المسح.",
+  "ui.photo.dimensions": "الصورة كبيرة جدًا لفتحها بأمان (أكثر من 8192 بكسل في أحد الأضلاع أو 40 ميغابكسل). اختر صورة أصغر.",
+  "guides.importDimensions": "الصورة في هذا الملف كبيرة جدًا لفتحها بأمان (أكثر من 8192 بكسل في أحد الأضلاع أو 40 ميغابكسل).",
+  "settings.forget.lock": "هذا يزيل أيضًا قفل مفتاح المرور."
 }

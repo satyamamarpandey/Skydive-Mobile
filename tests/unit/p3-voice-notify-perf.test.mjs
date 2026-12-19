@@ -191,7 +191,7 @@ test('perflog summary: median and worst first reply per provider; diagnostics ho
   const sum = Object.fromEntries(log.summary().map((s) => [s.provider, s]));
   assert.deepEqual(sum.openai, { provider: 'openai', runs: 4, medianMs: 200, worstMs: 900 });
   assert.deepEqual(sum.demo, { provider: 'demo', runs: 1, medianMs: null, worstMs: null });
-  const d = JSON.parse(log.diagnostics({ version: '1.5.0', build: 'abc123def456', locale: 'es', userAgent: 'UA', displayMode: 'standalone' }));
+  const d = JSON.parse(log.diagnostics({ version: '1.5.1', build: 'abc123def456', locale: 'es', userAgent: 'UA', displayMode: 'standalone' }));
   assert.deepEqual(Object.keys(d), ['version', 'build', 'locale', 'userAgent', 'displayMode', 'entries']);
   assert.equal(d.entries.length, 5);
   log.clear();
