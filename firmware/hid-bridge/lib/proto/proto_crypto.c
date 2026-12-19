@@ -1,5 +1,5 @@
 /* HMAC-SHA-256 (RFC 2104) over the vendored public-domain SHA-256, constant-time compare, and
- * the two derived values of the protocol (first counter of a session, pairing check number). */
+ * the derived first counter of a session. */
 #include "proto.h"
 #include "vendor/sha256.h"
 #include <string.h>
@@ -50,12 +50,4 @@ uint32_t proto_ctr0(const uint8_t secret[PROTO_SECRET_LEN], const uint8_t nonce[
     memcpy(msg + 12, nonce, PROTO_NONCE_LEN);
     proto_hmac_sha256(secret, PROTO_SECRET_LEN, msg, sizeof msg, d);
     return (uint32_t)d[0] | ((uint32_t)d[1] << 8) | ((uint32_t)d[2] << 16) | ((uint32_t)d[3] << 24);
-}
-
-uint8_t proto_check_value(const uint8_t secret[PROTO_SECRET_LEN])
-{
-    static const char label[] = "UPDRAFT-CHECK";  /* 13 bytes */
-    uint8_t d[32];
-    proto_hmac_sha256(secret, PROTO_SECRET_LEN, (const uint8_t *)label, 13, d);
-    return (uint8_t)((((uint32_t)d[0]) | ((uint32_t)d[1] << 8)) % 100u);
 }

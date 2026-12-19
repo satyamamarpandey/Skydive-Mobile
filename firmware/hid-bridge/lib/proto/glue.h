@@ -51,9 +51,10 @@ bool glue_btn_feed(glue_btn_t *b, bool level_down, bool latched, uint32_t now_ms
  * ---------------------------------------------------------------------------------------------- */
 typedef struct { uint8_t r, g, b; } glue_rgb_t;
 
+#define GLUE_LED_CODE_DIGITS 4u
 typedef struct {
-    bool     check_active;
-    uint8_t  tens, ones;
+    bool     code_active;
+    uint8_t  digit[GLUE_LED_CODE_DIGITS];   /* most significant first */
     uint32_t start_ms;
     bool     select_active;        /* power-on profile selection (phase F3): shows the profile number */
     uint8_t  select_n;             /* blink count = profile + 1 */
@@ -62,11 +63,12 @@ typedef struct {
 } glue_led_t;
 
 void       glue_led_init(glue_led_t *l);
-/* Show the pairing check value (0..99): white blinks, tens, pause, ones, long pause, repeated.
- * A digit 0 is one long blink (about 0.8 s) so it cannot be mistaken for "nothing". */
-void       glue_led_check(glue_led_t *l, uint8_t value, uint32_t now_ms);
-void       glue_led_check_stop(glue_led_t *l);
-uint32_t   glue_led_check_cycle_ms(uint8_t value);
+/* Show the pairing code (0000..9999): white blinks, one group per digit (thousands first) with a 1.5 s pause
+ * between digits and a 3 s pause before it repeats. A digit 0 is one long blink (about 0.8 s) so it cannot be
+ * mistaken for "nothing". The code is a secret of the pairing window: it goes to the LED and nowhere else. */
+void       glue_led_code(glue_led_t *l, uint16_t value, uint32_t now_ms);
+void       glue_led_code_stop(glue_led_t *l);
+uint32_t   glue_led_code_cycle_ms(uint16_t value);
 /* Profile selection display (only during the power-on window, before any command can arrive): the profile
  * index + 1 as blinks, cyan for a USB profile, violet for a BLE one, a 1.5 s pause, repeated. Overrides every mode. */
 void       glue_led_select(glue_led_t *l, uint8_t profile, uint32_t now_ms);
@@ -169,6 +171,16 @@ void     glue_secret_blob_encode(const uint8_t secret[PROTO_SECRET_LEN], uint8_t
 bool     glue_secret_blob_decode(const uint8_t *blob, size_t len, uint8_t secret[PROTO_SECRET_LEN]);
 
 /* ------------------------------------------------------------------------------------------------
+ * The stop latch across a reset. STOPPED must not be left by anything but the button, and a reset that is not a
+ * power cycle (watchdog, panic, brown-out, software) is not the button: the board keeps a mark in memory that
+ * survives such a reset and starts STOPPED again when it finds it. A power cycle (the user unplugged the board)
+ * starts IDLE. The mark is written by the bridge task on every loop.
+ * ---------------------------------------------------------------------------------------------- */
+#define GLUE_LATCH_MARK 0x53544F50u                    /* "STOP" */
+uint32_t glue_latch_mark(proto_state_t state);         /* the value to keep for this state (0 unless STOPPED) */
+bool     glue_latch_restore(uint32_t mark, bool power_on_reset);
+
+/* ------------------------------------------------------------------------------------------------
  * ATT result of a write to `command`: 0 for success, 0x80 + proto_err_t otherwise. 0x80..0x9F is the range the
  * ATT protocol reserves for application errors, so the code cannot be mistaken for a standard ATT error.
  * ---------------------------------------------------------------------------------------------- */
@@ -204,6 +216,9 @@ void glue_init(glue_t *g, proto_t *p, const glue_ops_t *ops);
 /* Draw a fresh nonce, give it to the core and notify it, if no session is running. Used when a client
  * enables notifications (a nonce notified before that would be lost). Fails closed: no nonce on rng failure. */
 bool glue_issue_nonce(glue_t *g);
+/* Draw the pairing code of the open window from the hardware RNG (uniform in 0..9999, by rejection) and give it
+ * to the core. Fails closed: without a code the core accepts no pair frame. */
+bool glue_issue_pair_code(glue_t *g);
 /* Handle every queued core event. Returns how many were handled. */
 unsigned glue_pump_events(glue_t *g, uint32_t now_ms);
 /* Poll the core and send due reports while the endpoint is ready, at most `max` per call. Returns reports sent. */

@@ -16,12 +16,12 @@ typedef struct { int c; int usage; int shift; } vec_key_t;
 static const uint8_t VEC_SECRET[32] = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
 static const uint8_t VEC_NONCE[16] = {160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175};
 #define VEC_CTR0 943596062u
-#define VEC_CHECK 34
 static const uint8_t VEC_SECRET2[32] = {64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95};
-#define VEC_CHECK2 83
+#define VEC_PAIR_CODE 4207
 static const uint8_t VEC_PAIR_FRAME[46] = {1,48,0,0,0,0,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,230,67,33,224,28,131,94,217};
-static const uint8_t VEC_CONFIRM_MATCH[15] = {1,49,1,0,0,0,1,211,108,176,222,237,189,204,59};
-static const uint8_t VEC_CONFIRM_MISMATCH[15] = {1,49,1,0,0,0,0,222,33,88,46,202,248,42,202};
+static const uint8_t VEC_CONFIRM_MATCH[17] = {1,49,1,0,0,0,1,111,16,155,214,112,175,99,167,184,113};
+static const uint8_t VEC_CONFIRM_WRONG_CODE[17] = {1,49,1,0,0,0,1,112,16,86,43,86,67,154,50,99,52};
+static const uint8_t VEC_CONFIRM_CANCEL[15] = {1,49,1,0,0,0,0,222,33,88,46,202,248,42,202};
 
 static const vec_hmac_t VEC_HMAC[] = {
   {"tc1", "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", 20, "4869205468657265", 8, "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7", 32},

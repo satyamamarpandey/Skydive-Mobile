@@ -75,14 +75,18 @@ phone must see the ESP32-S3's own USB.
 | `ARMED` | green flash every 2 s | press = **stop**, unless the app asked for a confirmation |
 | `HOLD` | amber, steady | press = stop |
 | `STOPPED` | **red, steady** | double press = back to `IDLE` (the app must then arm the board again). Presses in a rapid mash never count as a double |
-| Confirmation pending | white pulse | one press = "yes" for the app, does not stop |
-| `PAIRING` | blue double blink; after the app sent its code: the **check number** as white blinks | 60 s window |
+| Confirmation pending | white pulse (nothing moves meanwhile) | one press = "yes" for the app, does not stop. **Two presses within 2 seconds always stop**, in every state |
+| `PAIRING` | blue double blink; after the app sent its secret: the **pairing code** as white blinks | 60 s window, restarted once when the code starts blinking |
 | Fault (storage or radio could not start) | red fast blink forever | unplug and plug in again |
 
 Holding the button for **5 seconds** (from any state) opens the 60 s pairing window and **erases** the stored secret
-and the Bluetooth bond (one slot). **Pairing check number**: white blinks, tens digit, a pause, ones digit, a longer
-pause, repeated. Digit 1 to 9 is that many blinks; digit 0 is one long blink. 42 = four blinks, pause, two blinks.
-05 = one long blink, pause, five blinks. The number must equal the one the app shows.
+and the Bluetooth bond (one slot). **Pairing code**: four digits as white blinks, one group per digit, a pause of
+1.5 s between digits and 3 s before it repeats. Digit 1 to 9 is that many blinks; digit 0 is one long blink.
+4207 = four blinks, two blinks, one long blink, seven blinks. You type the four digits into the app. The code is
+random, new for every pairing, and exists only as light on the board: it is the proof that the app writing the secret
+belongs to the person holding the board. A wrong code ends the pairing (hold the button again). If the code blinks
+although your app says it could not pair, someone else's app or radio got in first: do not type anything, press the
+button once (red), and start again.
 
 ## 5. Secret storage and the one-way eFuse step (read this before flashing the release build)
 
@@ -99,6 +103,14 @@ cannot recover the pairing secret. What it does **not** protect (flash encryptio
 as both are irreversible choices that are for the owner to make): someone with the board in hand can flash different
 firmware onto it. With physical access to the board, the stop button and the USB port, an attacker already controls the
 device; the secret binds the board to your app, it is not a defence against theft of the board.
+
+Stated plainly, from the security review: without secure boot, a person who has the board for a few minutes can put it
+in download mode (the stop button is the BOOT strap), flash their own program, let *that* program ask the chip's HMAC
+peripheral for the NVS keys (the eFuse key cannot be read, but any code running on the chip may use it), read your
+pairing secret and Bluetooth bond, and flash the original firmware back. In the Bluetooth profiles the USB port is
+also the chip's built-in USB JTAG debugger. If the board can be out of your hands, enable Secure Boot v2 and flash
+encryption in release mode and burn the JTAG-disable eFuses before first use (owner decision, irreversible), or
+re-pair after any time the board was out of your sight.
 
 * If you only want to try the board: build and flash `esp32s3-dev`. No eFuse is written.
 * If KEY5 is already used on your board, the release build refuses to start storage and shows the fault blink. Use another
@@ -143,8 +155,10 @@ Run these in order on a real board and iPhone; record results in `docs/OWNER-CHE
    pointer when the bridge moves it, and a keyboard report types into the Notes app. This needs commands from a client that
    speaks the protocol: the iPhone controller app (phase I12 onward) or the Android test phone. F2 ships no command-line client.
 4. **Pairing window.** Hold the button 5 s: the LED goes blue (double blink). It ends after 60 s untouched (LED off).
-5. **Pairing.** With the app in pairing mode: it connects, writes the secret, both show the same check number (zero digit
-   test: repeat pairings until a number with a 0 digit appears and check the long blink). A mismatch answer leaves the board unpaired.
+5. **Pairing.** With the app in pairing mode: it connects, writes the secret, the LED blinks a four-digit code, you type it
+   into the app and the board is paired (zero digit test: repeat pairings until a code with a 0 digit appears and check
+   the long blink). A wrong code, a cancel, a press or a timeout leaves the board unpaired **and without a Bluetooth bond**
+   (check with a second phone: after a failed pairing it cannot read `info` on reconnect).
 6. **Link security.** A generic BLE scanner app (nRF Connect) can connect and bond only inside the pairing window. Outside the
    window a new phone that tries to pair is disconnected. Reading `info` and writing `command` before encryption fails with
    an "insufficient authentication or encryption" error. Check that legacy pairing from a legacy-only central (an old Android
@@ -153,7 +167,7 @@ Run these in order on a real board and iPhone; record results in `docs/OWNER-CHE
    A replayed frame is refused (`0x85`). `hello` works only with the latest `nonce` event.
 8. **Stop latency.** Run a long `move`; press the button: the pointer stops, the LED goes red, the app receives `stopped`.
    Measure press to last pointer movement with a phone slow-motion video (target 100 ms; below 200 ms is acceptable for a first pass).
-9. **Latch.** In `STOPPED`: reconnecting, re-arming commands and a power cycle must not arm it (power cycle starts `IDLE`).
+9. **Latch.** In `STOPPED`: reconnecting, re-arming commands and a power cycle must not arm it (power cycle starts `IDLE`). A reset that is not a power cycle keeps the latch: in `STOPPED`, make the chip reset without removing power (for example a development build with a deliberate watchdog timeout) and check the LED is red again after the restart; then unplug and replug and check it starts `IDLE`. Which reset reasons the board's own RESET button produces depends on the board: note it.
    A double press returns to `IDLE`. A mash of ten fast presses does not.
 10. **Dead man.** Kill the app mid-move: within 1.5 s everything is released and the LED stops flashing green.
     Switch Bluetooth off on the phone: the same.
@@ -212,9 +226,10 @@ The consequences that are implemented, because they follow from "one link":
 * **The stop button, the heartbeat and the latch are unchanged** and do not depend on the output. On stop the same neutral
   reports (one per device of the profile) go out in the same pass; if the Bluetooth link is gone the phone already released
   everything by itself. The independent stall failsafe (bridge task silent 200 ms) sends neutral reports directly and
-  discards queued ones; the 2 s watchdog then reboots the board, which drops the link and starts `IDLE`.
-* **Reports wait for the phone.** Nothing is sent until the link is encrypted and bonded and iOS has switched on notifications
-  of every input report of the profile; until then the core keeps them queued (nothing is lost, stop still latches at once).
+  discards queued ones; the 2 s watchdog then reboots the board, which drops the link and starts `IDLE` (or `STOPPED`, if it was `STOPPED`).
+* **Reports wait for the phone, for at most 3 s.** Nothing is sent until the link is encrypted and bonded and iOS has switched on
+  notifications of every input report of the profile; until then the core keeps them queued (stop still latches at once). A report
+  that could not leave for 3 s is dropped with everything behind it (`E_TIMEOUT`), so input never plays long after it was commanded.
 * **No USB device in a Bluetooth profile.** The USB port is then only power (and the board is not even a USB device): useful if
   you want a Bluetooth-only bridge with no cable data path.
 * **Connection interval.** The board asks for 15 to 30 ms, no slave latency (`BRIDGE_BLE_ITVL_MIN/MAX`, units of 1.25 ms).

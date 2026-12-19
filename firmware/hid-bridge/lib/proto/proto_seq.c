@@ -146,6 +146,7 @@ void proto_seq_reset(proto_t *p)
     p->job_count = 0;
     p->job_active = false;
     p->busy = false;
+    p->stall_valid = false;
     p->held_buttons = 0;
     p->held_mods = 0;
     p->held_key = 0;
@@ -180,6 +181,7 @@ bool proto_seq_pop(proto_t *p, uint32_t now_ms, proto_report_t *out)
     e = &p->ring[p->ring_head];
     if (!(e->flags & PROTO_RF_URGENT) && (int32_t)(now_ms - p->next_due_ms) < 0) return false;
     *out = e->r;
+    p->stall_valid = false;
     if (e->flags & PROTO_RF_FIRST) { p->job_active = true; p->job_start_ms = now_ms; }
     p->next_due_ms = now_ms + ((e->flags & PROTO_RF_URGENT) ? 0u : e->delay_ms);
     if (e->flags & PROTO_RF_LAST) p->job_active = false;
@@ -196,4 +198,15 @@ bool proto_seq_pop(proto_t *p, uint32_t now_ms, proto_report_t *out)
 bool proto_seq_deadline_passed(const proto_t *p, uint32_t now_ms)
 {
     return p->job_active && (uint32_t)(now_ms - p->job_start_ms) > PROTO_CMD_DEADLINE_MS;
+}
+
+bool proto_seq_stalled(proto_t *p, uint32_t now_ms)
+{
+    const proto_ring_entry_t *e;
+    /* busy is false when only the neutral reports of a release are waiting: those may wait as long as it takes */
+    if (!p->busy || p->ring_count == 0) { p->stall_valid = false; return false; }
+    e = &p->ring[p->ring_head];
+    if (!(e->flags & PROTO_RF_URGENT) && (int32_t)(now_ms - p->next_due_ms) < 0) { p->stall_valid = false; return false; }
+    if (!p->stall_valid) { p->stall_valid = true; p->stall_since_ms = now_ms; return false; }
+    return (uint32_t)(now_ms - p->stall_since_ms) > PROTO_CMD_DEADLINE_MS;
 }

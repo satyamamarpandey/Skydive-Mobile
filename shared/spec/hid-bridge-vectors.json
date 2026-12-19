@@ -10,7 +10,6 @@
  "secret": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
  "nonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
  "ctr0": 943596062,
- "check_value": 34,
  "hmac_rfc4231": [
   {
    "name": "tc1",
@@ -213,10 +212,11 @@
  ],
  "pairing": {
   "secret": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
-  "check_value": 83,
+  "code": 4207,
   "pair_frame": "013000000000404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5fe64321e01c835ed9",
-  "confirm_match": "01310100000001d36cb0deedbdcc3b",
-  "confirm_mismatch": "01310100000000de21582ecaf82aca"
+  "confirm_match": "013101000000016f109bd670af63a7b871",
+  "confirm_wrong_code": "013101000000017010562b56439a326334",
+  "confirm_cancel": "01310100000000de21582ecaf82aca"
  },
  "moves": [
   {

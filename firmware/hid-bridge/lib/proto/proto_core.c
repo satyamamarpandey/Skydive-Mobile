@@ -47,6 +47,13 @@ void proto_set_nonce(proto_t *p, const uint8_t nonce[PROTO_NONCE_LEN])
     p->nonce_valid = true;
 }
 
+void proto_set_pair_code(proto_t *p, uint16_t code)
+{
+    if (p->state != PROTO_ST_PAIRING || code > PROTO_PAIR_CODE_MAX) return;
+    p->pair_code = code;
+    p->pair_code_valid = true;
+}
+
 proto_state_t proto_state(const proto_t *p) { return p->state; }
 const uint8_t *proto_secret(const proto_t *p) { return p->secret_set ? p->secret : NULL; }
 
@@ -86,12 +93,23 @@ static void lose_session(proto_t *p)
     if (active) set_state(p, PROTO_ST_IDLE);
 }
 
-static void do_stop(proto_t *p)
+/* Forget the candidate secret and the window's code. */
+static void pairing_clear(proto_t *p)
 {
-    proto_seq_release_all(p);
-    p->confirm_pending = false;
     p->pair_pending = false;
     memset(p->pair_secret, 0, sizeof p->pair_secret);
+    p->pair_code_valid = false;
+    p->pair_code = 0;
+    p->pair_extended = false;
+}
+
+static void do_stop(proto_t *p)
+{
+    bool was_pairing = (p->state == PROTO_ST_PAIRING);
+    proto_seq_release_all(p);
+    p->confirm_pending = false;
+    pairing_clear(p);
+    if (was_pairing) proto_ev_push(p, PROTO_EV_SECRET_ERASE, 0);   /* the window ends unpaired: a bond made in it goes too */
     set_state(p, PROTO_ST_STOPPED);
     proto_ev_push(p, PROTO_EV_STOPPED, 0);
 }
@@ -121,8 +139,7 @@ void proto_link_down(proto_t *p, uint32_t now_ms)
 
 static void pairing_end(proto_t *p)
 {
-    p->pair_pending = false;
-    memset(p->pair_secret, 0, sizeof p->pair_secret);
+    pairing_clear(p);
     set_state(p, PROTO_ST_IDLE);
     p->nonce_valid = false;
     proto_ev_push(p, PROTO_EV_NONCE_NEEDED, 0);
@@ -144,6 +161,8 @@ void proto_button(proto_t *p, uint32_t now_ms, proto_btn_t ev)
         }
         if (p->confirm_pending && (p->state == PROTO_ST_ARMED || p->state == PROTO_ST_HOLD)) {
             p->confirm_pending = false;              /* answers the app's request; does not stop */
+            p->confirm_cool = true;                  /* and for a while no new request is taken: a second press stops */
+            p->confirm_cool_ms = now_ms;
             proto_ev_push(p, PROTO_EV_CONFIRM, p->confirm_id);
             return;
         }
@@ -157,10 +176,11 @@ void proto_button(proto_t *p, uint32_t now_ms, proto_btn_t ev)
         p->confirm_pending = false;
         p->secret_set = false;                       /* one slot: starting a pairing erases the old secret */
         memset(p->secret, 0, sizeof p->secret);
-        p->pair_pending = false;
+        pairing_clear(p);
         p->pair_start_ms = now_ms;
         proto_ev_push(p, PROTO_EV_SECRET_ERASE, 0);
         set_state(p, PROTO_ST_PAIRING);
+        proto_ev_push(p, PROTO_EV_PAIR_RNG_NEEDED, 0);   /* no pair frame is accepted until the glue has set the code */
         break;
     }
 }
@@ -175,10 +195,12 @@ static void tick(proto_t *p, uint32_t now_ms)
         p->confirm_pending = false;
         proto_ev_push(p, PROTO_EV_CONFIRM_TIMEOUT, 0);
     }
+    if (p->confirm_cool && (uint32_t)(now_ms - p->confirm_cool_ms) >= PROTO_CONFIRM_COOLDOWN_MS) p->confirm_cool = false;
     if (p->state == PROTO_ST_PAIRING && (uint32_t)(now_ms - p->pair_start_ms) >= PROTO_PAIR_WINDOW_MS) {
+        proto_ev_push(p, PROTO_EV_SECRET_ERASE, 0);  /* unpaired: whoever bonded in the window loses the bond */
         pairing_end(p);
     }
-    if (proto_seq_deadline_passed(p, now_ms)) {
+    if (proto_seq_deadline_passed(p, now_ms) || proto_seq_stalled(p, now_ms)) {
         proto_seq_release_all(p);
         proto_ev_push(p, PROTO_EV_ERROR, PROTO_E_TIMEOUT);
     }
@@ -304,33 +326,53 @@ static proto_err_t refuse(proto_t *p, proto_err_t e)
     return e;
 }
 
-static proto_err_t handle_pair(proto_t *p, uint8_t op, uint32_t counter, const uint8_t *buf, size_t len,
+static proto_err_t pairing_fail(proto_t *p, proto_err_t e)
+{
+    p->secret_set = false;
+    memset(p->secret, 0, sizeof p->secret);
+    proto_ev_push(p, PROTO_EV_SECRET_ERASE, 0);
+    pairing_end(p);
+    return e;
+}
+
+static proto_err_t handle_pair(proto_t *p, uint32_t now_ms, uint8_t op, uint32_t counter, const uint8_t *buf, size_t len,
                                const uint8_t *pl, size_t n)
 {
+    uint8_t want[2], acc = 0;
+    size_t i;
     if (p->state != PROTO_ST_PAIRING) return PROTO_E_PAIRING;
     if (op == PROTO_OP_PAIR) {
         if (n != PROTO_SECRET_LEN || counter != 0) return PROTO_E_PAYLOAD;
-        if (p->pair_pending) return PROTO_E_PAIRING;           /* first writer wins; a mismatch clears it */
+        if (p->pair_pending) return PROTO_E_PAIRING;           /* first writer wins; it still needs the code on the LED */
+        if (!p->pair_code_valid) return PROTO_E_PAIRING;       /* no random code (RNG failure): fail closed */
         if (!proto_frame_mac_ok(buf, len, pl)) return PROTO_E_MAC;   /* self-keyed: guards against corruption only */
+        for (i = 0; i < PROTO_SECRET_LEN; i++) acc |= pl[i];
+        if (acc == 0) return PROTO_E_PAYLOAD;                  /* an all-zero secret is never a pairing */
         memcpy(p->pair_secret, pl, PROTO_SECRET_LEN);
         p->pair_pending = true;
-        proto_ev_push(p, PROTO_EV_PAIR_CHECK, proto_check_value(p->pair_secret));
+        if (!p->pair_extended) {                               /* time to read four digits: the window restarts, once */
+            p->pair_extended = true;
+            p->pair_start_ms = now_ms;
+        }
+        proto_ev_push(p, PROTO_EV_PAIR_CODE, p->pair_code);
         return PROTO_OK;
     }
     /* PAIR_CONFIRM, keyed by the candidate secret, counter 1 */
     if (!p->pair_pending) return PROTO_E_PAIRING;
     if (counter != 1) return PROTO_E_COUNTER;
     if (!proto_frame_mac_ok(buf, len, p->pair_secret)) return PROTO_E_MAC;
-    if (n != 1 || pl[0] > 1) return PROTO_E_PAYLOAD;
-    if (pl[0] == 1) {
-        memcpy(p->secret, p->pair_secret, PROTO_SECRET_LEN);
-        p->secret_set = true;
-        proto_ev_push(p, PROTO_EV_SECRET_COMMIT, 0);
-    } else {
-        p->secret_set = false;
-        memset(p->secret, 0, sizeof p->secret);
-        proto_ev_push(p, PROTO_EV_SECRET_ERASE, 0);
+    if (n == 1 && pl[0] == 0) {                                /* the app's user cancelled */
+        (void)pairing_fail(p, PROTO_OK);
+        return PROTO_OK;
     }
+    if (n != 3 || pl[0] != 1) return PROTO_E_PAYLOAD;
+    /* The code is the proof that whoever sent the secret can see this board's LED. One guess per window: a wrong
+     * code ends the window unpaired. Compared in constant time. */
+    want[0] = (uint8_t)p->pair_code; want[1] = (uint8_t)(p->pair_code >> 8);
+    if (!p->pair_code_valid || !proto_ct_equal(pl + 1, want, 2)) return pairing_fail(p, PROTO_E_PAIRING);
+    memcpy(p->secret, p->pair_secret, PROTO_SECRET_LEN);
+    p->secret_set = true;
+    proto_ev_push(p, PROTO_EV_SECRET_COMMIT, 0);
     pairing_end(p);
     return PROTO_OK;
 }
@@ -354,12 +396,12 @@ static proto_err_t rx_inner(proto_t *p, uint32_t now_ms, const uint8_t *buf, siz
     if (e != PROTO_OK) return e;
 
     if (op == PROTO_OP_PAIR || op == PROTO_OP_PAIR_CONFIRM) {
-        e = handle_pair(p, op, counter, buf, len, pl, n);
+        e = handle_pair(p, now_ms, op, counter, buf, len, pl, n);
         return e;
     }
 
     /* 1. authenticate */
-    if (!p->secret_set) return PROTO_E_NOSECRET;
+    if (!p->secret_set || p->state == PROTO_ST_PAIRING) return PROTO_E_NOSECRET;   /* PAIRING has no secret by construction; never arm from it */
     if (!proto_frame_mac_ok(buf, len, p->secret)) return PROTO_E_MAC;
 
     /* 2. STOPPED refuses every authentic frame; no counter or state is touched (10.5) */
@@ -417,7 +459,8 @@ static proto_err_t rx_inner(proto_t *p, uint32_t now_ms, const uint8_t *buf, siz
         if (n != 6) { e = refuse(p, PROTO_E_PAYLOAD); break; }
         t = rd16(pl + 4);
         if (t == 0 || t > PROTO_CONFIRM_MAX_MS) { e = refuse(p, PROTO_E_RANGE); break; }
-        if (p->confirm_pending) { e = refuse(p, PROTO_E_BUSY); break; }
+        if (p->confirm_pending || p->confirm_cool) { e = refuse(p, PROTO_E_BUSY); break; }
+        proto_seq_release_all(p);                    /* nothing moves while the button means "confirm" */
         p->confirm_pending = true;
         p->confirm_id = rd32(pl);
         p->confirm_deadline_ms = now_ms + t;
@@ -426,7 +469,7 @@ static proto_err_t rx_inner(proto_t *p, uint32_t now_ms, const uint8_t *buf, siz
     }
     default:
         if (!is_motion_op(op)) { e = refuse(p, PROTO_E_OPCODE); break; }
-        if (p->state == PROTO_ST_HOLD) { e = refuse(p, PROTO_E_HOLD); break; }
+        if (p->state == PROTO_ST_HOLD || p->confirm_pending) { e = refuse(p, PROTO_E_HOLD); break; }
         e = build_job(p, op, pl, n, &job);
         if (e == PROTO_OK) e = proto_seq_admit(p, now_ms, &job);
         if (e != PROTO_OK) e = refuse(p, e);

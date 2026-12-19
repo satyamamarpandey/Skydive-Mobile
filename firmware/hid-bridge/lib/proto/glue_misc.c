@@ -46,3 +46,13 @@ uint8_t glue_att_code(proto_err_t e)
     if (e == PROTO_OK) return 0;
     return (uint8_t)(GLUE_ATT_APP_BASE + (unsigned)e);
 }
+
+uint32_t glue_latch_mark(proto_state_t state)
+{
+    return state == PROTO_ST_STOPPED ? GLUE_LATCH_MARK : 0u;
+}
+
+bool glue_latch_restore(uint32_t mark, bool power_on_reset)
+{
+    return !power_on_reset && mark == GLUE_LATCH_MARK;
+}

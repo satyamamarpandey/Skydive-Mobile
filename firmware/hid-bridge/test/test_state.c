@@ -3,7 +3,8 @@
 
 static void press(void) { proto_button(&R.p, R.now, PROTO_BTN_PRESS); }
 static void dbl(void) { proto_button(&R.p, R.now, PROTO_BTN_DOUBLE); }
-static void long5(void) { proto_button(&R.p, R.now, PROTO_BTN_LONG5); }
+/* the 5 s hold, and the glue's answer to PROTO_EV_PAIR_RNG_NEEDED (the window's random code) */
+static void long5(void) { proto_button(&R.p, R.now, PROTO_BTN_LONG5); proto_set_pair_code(&R.p, VEC_PAIR_CODE); }
 
 static void to_hold(void) { TEST_ASSERT_EQUAL(PROTO_OK, rig_send(PROTO_OP_HOLD, NULL, 0)); }
 
@@ -402,14 +403,14 @@ static void test_pair_frame_outside_the_window_is_refused(void)
     TEST_ASSERT_NOT_NULL(proto_secret(&R.p));
 }
 
-static void test_pairing_with_a_matching_check_value_stores_the_secret(void)
+static void test_pairing_with_the_code_from_the_led_stores_the_secret(void)
 {
-    uint32_t chk = 999;
+    uint32_t chk = 99999;
     rig_armed();
     long5(); ev_drain();
     TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME));
-    TEST_ASSERT_TRUE(ev_seen(PROTO_EV_PAIR_CHECK, &chk));
-    TEST_ASSERT_EQUAL(VEC_CHECK2, chk);
+    TEST_ASSERT_TRUE(ev_seen(PROTO_EV_PAIR_CODE, &chk));
+    TEST_ASSERT_EQUAL(VEC_PAIR_CODE, chk);
     TEST_ASSERT_NULL(proto_secret(&R.p));                  /* not stored until the user confirms */
     TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_CONFIRM_MATCH, sizeof VEC_CONFIRM_MATCH));
     TEST_ASSERT_TRUE(ev_seen(PROTO_EV_SECRET_COMMIT, NULL));
@@ -434,12 +435,12 @@ static void test_the_new_secret_arms_and_the_old_one_no_longer_does(void)
     TEST_ASSERT_EQUAL(PROTO_ST_ARMED, proto_state(&R.p));
 }
 
-static void test_a_mismatch_erases_the_secret_and_leaves_the_board_unpaired(void)
+static void test_a_cancel_erases_the_secret_and_leaves_the_board_unpaired(void)
 {
     rig_armed();
     long5(); ev_drain();
     proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME);
-    TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_CONFIRM_MISMATCH, sizeof VEC_CONFIRM_MISMATCH));
+    TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_CONFIRM_CANCEL, sizeof VEC_CONFIRM_CANCEL));
     TEST_ASSERT_NULL(proto_secret(&R.p));
     TEST_ASSERT_EQUAL(PROTO_ST_IDLE, proto_state(&R.p));
     TEST_ASSERT_TRUE(ev_seen(PROTO_EV_SECRET_ERASE, NULL));
@@ -461,8 +462,9 @@ static void test_a_confirm_that_is_not_keyed_by_the_candidate_is_refused(void)
     rig_armed();
     long5();
     proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME);
-    n = proto_frame_encode(PROTO_OP_PAIR_CONFIRM, 1, (const uint8_t *)"\x01", 1, VEC_SECRET, f, sizeof f);
+    n = rig_confirm_frame(f, VEC_SECRET, 1, VEC_PAIR_CODE);       /* the right code, the wrong key */
     TEST_ASSERT_EQUAL(PROTO_E_MAC, proto_rx(&R.p, R.now, f, n));
+    TEST_ASSERT_EQUAL(PROTO_ST_PAIRING, proto_state(&R.p));        /* and the window stays open for the real app */
     TEST_ASSERT_NULL(proto_secret(&R.p));
 }
 
@@ -486,12 +488,6 @@ static void test_a_disconnect_discards_an_unconfirmed_secret(void)
     TEST_ASSERT_EQUAL(PROTO_ST_PAIRING, proto_state(&R.p));
     TEST_ASSERT_EQUAL(PROTO_E_PAIRING, proto_rx(&R.p, R.now, VEC_CONFIRM_MATCH, sizeof VEC_CONFIRM_MATCH));
     TEST_ASSERT_NULL(proto_secret(&R.p));
-}
-
-static void test_the_check_value_is_the_two_digit_number_both_sides_show(void)
-{
-    TEST_ASSERT_TRUE(VEC_CHECK2 < 100);
-    TEST_ASSERT_EQUAL(VEC_CHECK2, proto_check_value(VEC_SECRET2));
 }
 
 /* ---- events queue ---- */
@@ -546,13 +542,12 @@ void run_state(void)
     RUN_TEST(test_a_second_long_press_does_not_extend_the_window);
     RUN_TEST(test_normal_commands_are_refused_while_pairing);
     RUN_TEST(test_pair_frame_outside_the_window_is_refused);
-    RUN_TEST(test_pairing_with_a_matching_check_value_stores_the_secret);
+    RUN_TEST(test_pairing_with_the_code_from_the_led_stores_the_secret);
     RUN_TEST(test_the_new_secret_arms_and_the_old_one_no_longer_does);
-    RUN_TEST(test_a_mismatch_erases_the_secret_and_leaves_the_board_unpaired);
+    RUN_TEST(test_a_cancel_erases_the_secret_and_leaves_the_board_unpaired);
     RUN_TEST(test_only_one_pair_frame_is_taken_per_window);
     RUN_TEST(test_a_confirm_that_is_not_keyed_by_the_candidate_is_refused);
     RUN_TEST(test_a_pair_frame_with_a_corrupted_mac_is_refused);
     RUN_TEST(test_a_disconnect_discards_an_unconfirmed_secret);
-    RUN_TEST(test_the_check_value_is_the_two_digit_number_both_sides_show);
     RUN_TEST(test_event_queue_overwrites_the_oldest_and_counts_the_loss);
 }

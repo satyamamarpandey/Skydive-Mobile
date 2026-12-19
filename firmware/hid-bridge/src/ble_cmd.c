@@ -43,6 +43,7 @@ static uint16_t s_event_handle;
 static volatile bool s_subscribed;
 static uint8_t s_own_addr_type;
 static uint8_t s_profile;
+static volatile bool s_reject_peer;   /* this link paired outside the pairing window: its bond is deleted when it drops */
 static bool s_hid;                 /* a BLE HID profile: advertise and serve the HID service as well */
 
 static void advertise(void);
@@ -141,6 +142,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         if (ev->connect.status == 0) {
             s_conn = ev->connect.conn_handle;
             s_subscribed = false;
+            s_reject_peer = false;
             if (s_hid) {
                 /* HID wants a short interval: ask for 15 to 30 ms (what iOS grants an accessory), no slave latency. */
                 struct ble_gap_upd_params up = { .itvl_min = BRIDGE_BLE_ITVL_MIN, .itvl_max = BRIDGE_BLE_ITVL_MAX, .latency = 0,
@@ -155,6 +157,13 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         break;
 
     case BLE_GAP_EVENT_DISCONNECT:
+        if (s_reject_peer) {
+            /* NimBLE writes the keys of a completed pairing to its store after the ENC_CHANGE callback returns, so the
+             * stranger refused there would otherwise keep a bond and be let in as "bonded" on its next connection. By
+             * now the store entry exists (if there was room) and the descriptor carries the peer's identity address. */
+            s_reject_peer = false;
+            (void)ble_store_util_delete_peer(&ev->disconnect.conn.peer_id_addr);
+        }
         s_conn = NO_CONN;
         s_subscribed = false;
         if (s_hid) ble_hid_on_disconnect();
@@ -167,7 +176,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         if (ev->enc_change.status != 0 || d.sec_state.key_size < 16) {
             ble_gap_terminate(ev->enc_change.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         } else if (!bridge_pairing_window() && !peer_has_bond(&d)) {
-            /* a stranger completed link pairing outside the pairing window: not accepted */
+            /* a stranger completed link pairing outside the pairing window: not accepted, and its bond is not kept */
+            s_reject_peer = true;
             ble_gap_terminate(ev->enc_change.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         }
         break;
@@ -240,11 +250,15 @@ static void on_sync(void)
 
 static void on_reset(int reason) { ESP_LOGW(TAG, "host reset, reason %d", reason); }
 
-/* A full store means a second bond; with one slot that is refused, never evicted. */
+/* A full store means a second bond. Outside the pairing window that is refused, never evicted. Inside the window
+ * (opened by the button, which already erased the old bond) the newest pairing replaces whatever bonded earlier in
+ * the same window: otherwise a stranger who bonds first would silently keep the only slot, and the owner's phone,
+ * paired a moment later, would have no bond on the board to reconnect with. */
 static int store_status(struct ble_store_status_event *ev, void *arg)
 {
-    (void)arg;
-    if (ev->event_code == BLE_STORE_EVENT_OVERFLOW) return BLE_HS_EUNKNOWN;
+    if (ev->event_code == BLE_STORE_EVENT_OVERFLOW) {
+        return bridge_pairing_window() ? ble_store_util_status_rr(ev, arg) : BLE_HS_EUNKNOWN;
+    }
     return 0;
 }
 

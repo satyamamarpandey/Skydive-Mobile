@@ -26,6 +26,27 @@ bool glue_issue_nonce(glue_t *g)
     return true;
 }
 
+bool glue_issue_pair_code(glue_t *g)
+{
+    /* 2^32 mod 10000 = 7296: values at or above 2^32 - 7296 are drawn again, so every code is equally likely */
+    const uint32_t limit = 4294960000u;
+    unsigned tries;
+    if (proto_state(g->p) != PROTO_ST_PAIRING) return false;
+    for (tries = 0; tries < 16u; tries++) {
+        uint8_t b[4];
+        uint32_t v;
+        if (!g->ops.rng || !g->ops.rng(g->ops.ctx, b, sizeof b)) break;
+        v = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+        memset(b, 0, sizeof b);
+        if (v < limit) {
+            proto_set_pair_code(g->p, (uint16_t)(v % PROTO_PAIR_CODE_LIMIT));
+            return true;
+        }
+    }
+    g->rng_failures++;
+    return false;
+}
+
 static void handle(glue_t *g, const proto_event_t *ev, uint32_t now_ms)
 {
     uint8_t buf[32];
@@ -46,11 +67,14 @@ static void handle(glue_t *g, const proto_event_t *ev, uint32_t now_ms)
         if (g->ops.secret_erase) g->ops.secret_erase(g->ops.ctx);
         if (g->ops.disconnect) g->ops.disconnect(g->ops.ctx);   /* the next link starts from a clean bond */
         return;
-    case PROTO_EV_PAIR_CHECK:
-        glue_led_check(&g->led, (uint8_t)ev->arg, now_ms);
+    case PROTO_EV_PAIR_RNG_NEEDED:
+        (void)glue_issue_pair_code(g);
+        return;
+    case PROTO_EV_PAIR_CODE:
+        glue_led_code(&g->led, (uint16_t)ev->arg, now_ms);   /* to the LED only: never notified, never logged */
         return;
     case PROTO_EV_STATE:
-        if (ev->arg != PROTO_ST_PAIRING) glue_led_check_stop(&g->led);
+        if (ev->arg != PROTO_ST_PAIRING) glue_led_code_stop(&g->led);
         break;                                         /* and notify it */
     default:
         break;

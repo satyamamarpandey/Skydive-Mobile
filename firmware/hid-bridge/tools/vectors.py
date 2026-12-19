@@ -33,10 +33,6 @@ def frame(op, counter, payload, key, ver=1):
 def ctr0(secret, nonce):
     return struct.unpack("<I", hmac.new(secret, b"UPDRAFT-CTR0" + nonce, hashlib.sha256).digest()[:4])[0]
 
-def check_value(secret):
-    d = hmac.new(secret, b"UPDRAFT-CHECK", hashlib.sha256).digest()
-    return (d[0] | d[1] << 8) % 100
-
 def split(dx, dy, step):
     m = max(abs(dx), abs(dy))
     n = -(-m // step)
@@ -112,12 +108,14 @@ def build():
     ]
 
     pair_pl = secret2
+    code = 4207   # an example of the random code the board shows on its LED (it is never derived from the secret)
     pair = {
         "secret": secret2.hex(),
-        "check_value": check_value(secret2),
+        "code": code,
         "pair_frame": frame(OP["pair"], 0, pair_pl, secret2).hex(),
-        "confirm_match": frame(OP["pair_confirm"], 1, b"\x01", secret2).hex(),
-        "confirm_mismatch": frame(OP["pair_confirm"], 1, b"\x00", secret2).hex(),
+        "confirm_match": frame(OP["pair_confirm"], 1, b"\x01" + struct.pack("<H", code), secret2).hex(),
+        "confirm_wrong_code": frame(OP["pair_confirm"], 1, b"\x01" + struct.pack("<H", code + 1), secret2).hex(),
+        "confirm_cancel": frame(OP["pair_confirm"], 1, b"\x00", secret2).hex(),
     }
 
     moves = []
@@ -143,7 +141,6 @@ def build():
         "secret": secret.hex(),
         "nonce": nonce.hex(),
         "ctr0": c0,
-        "check_value": check_value(secret),
         "hmac_rfc4231": hm,
         "frames": frames,
         "bad_frames": bad,
@@ -172,11 +169,10 @@ def header(d):
     o.append("static const uint8_t VEC_SECRET[32] = %s;" % c_bytes(d["secret"])[0])
     o.append("static const uint8_t VEC_NONCE[16] = %s;" % c_bytes(d["nonce"])[0])
     o.append("#define VEC_CTR0 %du" % d["ctr0"])
-    o.append("#define VEC_CHECK %d" % d["check_value"])
     p = d["pairing"]
     o.append("static const uint8_t VEC_SECRET2[32] = %s;" % c_bytes(p["secret"])[0])
-    o.append("#define VEC_CHECK2 %d" % p["check_value"])
-    for k in ("pair_frame", "confirm_match", "confirm_mismatch"):
+    o.append("#define VEC_PAIR_CODE %d" % p["code"])
+    for k in ("pair_frame", "confirm_match", "confirm_wrong_code", "confirm_cancel"):
         b, n = c_bytes(p[k])
         o.append("static const uint8_t VEC_%s[%d] = %s;" % (k.upper(), n, b))
     o.append("")

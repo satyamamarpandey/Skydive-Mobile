@@ -66,29 +66,6 @@ static void test_ctr0_depends_on_secret_and_nonce(void)
     TEST_ASSERT_NOT_EQUAL(VEC_CTR0, proto_ctr0(VEC_SECRET2, VEC_NONCE));
 }
 
-static void test_check_value_matches_independent_reference(void)
-{
-    TEST_ASSERT_EQUAL(VEC_CHECK, proto_check_value(VEC_SECRET));
-    TEST_ASSERT_EQUAL(VEC_CHECK2, proto_check_value(VEC_SECRET2));
-}
-
-static void test_check_value_always_two_digits(void)
-{
-    uint8_t s[32];
-    int i, seen[100] = {0}, distinct = 0;
-    srand(7);
-    for (i = 0; i < 2000; i++) {
-        int j;
-        uint8_t v;
-        for (j = 0; j < 32; j++) s[j] = (uint8_t)rand();
-        v = proto_check_value(s);
-        TEST_ASSERT_TRUE(v < 100);
-        seen[v] = 1;
-    }
-    for (i = 0; i < 100; i++) distinct += seen[i];
-    TEST_ASSERT_TRUE(distinct > 90);   /* roughly uniform */
-}
-
 void run_crypto(void)
 {
     Unity.TestFile = __FILE__;
@@ -104,6 +81,4 @@ void run_crypto(void)
     RUN_TEST(test_ct_equal_semantics);
     RUN_TEST(test_ctr0_matches_independent_reference);
     RUN_TEST(test_ctr0_depends_on_secret_and_nonce);
-    RUN_TEST(test_check_value_matches_independent_reference);
-    RUN_TEST(test_check_value_always_two_digits);
 }

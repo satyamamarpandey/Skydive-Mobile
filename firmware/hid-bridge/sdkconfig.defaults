@@ -33,7 +33,7 @@ CONFIG_TINYUSB_MIDI_COUNT=0
 CONFIG_TINYUSB_VENDOR_COUNT=0
 CONFIG_TINYUSB_NET_MODE_NONE=y
 
-# Task watchdog: 2 s, panic and reboot (a reboot starts IDLE and releases the USB device).
+# Task watchdog: 2 s, panic and reboot (a reboot starts IDLE, or STOPPED if it was STOPPED, and releases the USB device).
 CONFIG_ESP_TASK_WDT_EN=y
 CONFIG_ESP_TASK_WDT_INIT=y
 CONFIG_ESP_TASK_WDT_PANIC=y

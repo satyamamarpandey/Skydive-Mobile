@@ -138,7 +138,7 @@ static void test_local_events_never_encode_to_the_wire(void)
     TEST_ASSERT_EQUAL(0, ev(PROTO_EV_DROP_LINK, 0, o));
     TEST_ASSERT_EQUAL(0, ev(PROTO_EV_SECRET_COMMIT, 0, o));
     TEST_ASSERT_EQUAL(0, ev(PROTO_EV_SECRET_ERASE, 0, o));
-    TEST_ASSERT_EQUAL(0, ev(PROTO_EV_PAIR_CHECK, 42, o));
+    TEST_ASSERT_EQUAL(0, ev(PROTO_EV_PAIR_CODE, 4207, o));
     TEST_ASSERT_EQUAL(0, ev(0, 0, o));
 }
 

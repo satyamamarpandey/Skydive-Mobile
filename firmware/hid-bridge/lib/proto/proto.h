@@ -28,6 +28,10 @@
 #define PROTO_CMD_DEADLINE_MS  3000u
 #define PROTO_PAIR_WINDOW_MS   60000u
 #define PROTO_CONFIRM_MAX_MS   24000u
+#define PROTO_CONFIRM_COOLDOWN_MS 2000u  /* after a press answered a confirmation, no new one for this long: a second press stops */
+#define PROTO_PAIR_CODE_DIGITS 4u
+#define PROTO_PAIR_CODE_MAX    9999u     /* the pairing code the board shows on its LED: 0000 to 9999 */
+#define PROTO_PAIR_CODE_LIMIT  10000u
 #define PROTO_MAX_MOVE_COUNTS  4000    /* |dx| + |dy| */
 #define PROTO_MAX_STEP         127u
 #define PROTO_MAX_INTERVAL_MS  50u
@@ -82,7 +86,7 @@ typedef enum {
     PROTO_E_CHAR,       /* 15 text contains a character that has no key */
     PROTO_E_PROFILE,    /* 16 the command needs a device the profile does not have */
     PROTO_E_SESSION,    /* 17 hello inside a running session */
-    PROTO_E_PAIRING,    /* 18 pairing frame outside the pairing window, or one already pending */
+    PROTO_E_PAIRING,    /* 18 pairing frame outside the pairing window, one already pending, or a wrong pairing code */
     PROTO_E_TIMEOUT     /* 19 (event only) a command ran past 3 s and was dropped */
 } proto_err_t;
 
@@ -130,7 +134,8 @@ typedef enum {
     PROTO_EV_DROP_LINK = 0x80,       /* glue: disconnect the central now */
     PROTO_EV_SECRET_COMMIT = 0x81,   /* glue: write proto_secret() to encrypted NVS */
     PROTO_EV_SECRET_ERASE = 0x82,    /* glue: erase the stored secret */
-    PROTO_EV_PAIR_CHECK = 0x83       /* glue: blink arg (0..99) as tens, pause, ones */
+    PROTO_EV_PAIR_CODE = 0x83,       /* glue: blink arg (0..9999) as four digits; only someone who sees the LED can confirm */
+    PROTO_EV_PAIR_RNG_NEEDED = 0x84  /* glue: draw a uniform random code 0..9999 and call proto_set_pair_code() */
 } proto_ev_code_t;
 
 typedef struct { uint8_t code; uint32_t arg; } proto_event_t;
@@ -179,6 +184,9 @@ typedef struct {
     bool     pair_pending;
     uint8_t  pair_secret[PROTO_SECRET_LEN];
     uint32_t pair_start_ms;
+    bool     pair_code_valid;      /* the glue supplied this window's random code */
+    bool     pair_extended;        /* the window was restarted once by an accepted pair frame */
+    uint16_t pair_code;
     /* link and session */
     bool     nonce_valid;
     uint8_t  nonce[PROTO_NONCE_LEN];
@@ -190,6 +198,8 @@ typedef struct {
     bool     confirm_pending;
     uint32_t confirm_id;
     uint32_t confirm_deadline_ms;
+    bool     confirm_cool;         /* a press answered a confirmation less than PROTO_CONFIRM_COOLDOWN_MS ago */
+    uint32_t confirm_cool_ms;
     /* sequencer */
     proto_job_t jobs[PROTO_JOB_QUEUE];       /* [0] is the one being expanded */
     uint8_t  job_count;
@@ -198,6 +208,8 @@ typedef struct {
     uint32_t next_due_ms;
     bool     job_active;
     uint32_t job_start_ms;
+    bool     stall_valid;          /* a report is due and has not been taken since stall_since_ms */
+    uint32_t stall_since_ms;
     bool     busy;                 /* something was queued since the last queue-empty event */
     uint8_t  held_buttons, held_mods, held_key;
     uint16_t held_usage;
@@ -211,7 +223,6 @@ typedef struct {
 void     proto_hmac_sha256(const uint8_t *key, size_t klen, const uint8_t *msg, size_t mlen, uint8_t out[32]);
 bool     proto_ct_equal(const uint8_t *a, const uint8_t *b, size_t n);   /* constant time over n */
 uint32_t proto_ctr0(const uint8_t secret[PROTO_SECRET_LEN], const uint8_t nonce[PROTO_NONCE_LEN]);
-uint8_t  proto_check_value(const uint8_t secret[PROTO_SECRET_LEN]);      /* 0..99 */
 
 /* ---- codec (proto_codec.c) ---- */
 /* Build a frame; returns its length, or 0 if payload too long / cap too small. */
@@ -245,6 +256,9 @@ int32_t  proto_move_delta(int32_t d, uint32_t n, uint32_t i);   /* component of 
 void     proto_init(proto_t *p, proto_profile_t profile, bool allow_shift);
 void     proto_load_secret(proto_t *p, const uint8_t secret[PROTO_SECRET_LEN]);   /* from NVS at boot */
 void     proto_set_nonce(proto_t *p, const uint8_t nonce[PROTO_NONCE_LEN]);
+/* The pairing code of the open window (answer to PROTO_EV_PAIR_RNG_NEEDED). Must be uniform in 0..9999 and come
+ * from the hardware RNG. Ignored outside PAIRING or when out of range. Without it no pair frame is accepted. */
+void     proto_set_pair_code(proto_t *p, uint16_t code);
 void     proto_link_up(proto_t *p, uint32_t now_ms);
 void     proto_link_down(proto_t *p, uint32_t now_ms);
 proto_err_t proto_rx(proto_t *p, uint32_t now_ms, const uint8_t *frame, size_t len);

@@ -1,7 +1,7 @@
 /* Updraft HID bridge: board entry point and the bridge task.
  *
  * Wi-Fi is never initialised or linked. There is no over-the-air update path, no mass storage and no USB host.
- * Start-up order matters for safety: nothing is armed (proto starts IDLE), storage first (fail closed), then USB,
+ * Start-up order matters for safety: nothing is armed (proto starts IDLE, or STOPPED when the stop latch was set before a reset), storage first (fail closed), then USB,
  * then the radio. */
 #include "board_config.h"
 #include "bridge.h"
@@ -13,6 +13,7 @@
 #include "usb_hid.h"
 
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_system.h"
@@ -36,6 +37,9 @@ static TaskHandle_t s_task;
 static struct { uint8_t d[NOTE_LEN]; uint8_t n; } s_notes[NOTE_MAX];
 static uint8_t s_note_count;
 static bool s_want_disconnect, s_want_bond_erase;
+/* The stop latch across a reset that is not a power cycle (glue.h). RTC memory keeps its content through a watchdog,
+ * panic, brown-out or software reset and loses it when the power goes. */
+static RTC_NOINIT_ATTR uint32_t s_latch_mark;
 static bool s_ble_out;                    /* the reports go out as Bluetooth HID (profiles 3 to 5) instead of over USB */
 
 uint32_t bridge_now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
@@ -148,6 +152,7 @@ static void bridge_task(void *arg)
         (void)glue_pump_reports(&s_glue, now, 4);        /* stop's neutral reports go out in this same pass */
         (void)glue_pump_events(&s_glue, now);
         safety_led_set(glue_led_render(&s_glue.led, proto_led(&s_proto), now));
+        s_latch_mark = glue_latch_mark(proto_state(&s_proto));
         unlock();
         flush_deferred();
         if (s_glue.store_failures) { ESP_LOGE(TAG, "could not store the pairing secret"); s_glue.store_failures = 0; }
@@ -223,7 +228,15 @@ void app_main(void)
          * by the bridge task once the radio stack is up (s_want_bond_erase); the owner pairs again (HARDWARE.md section 8). */
         secret_nvs_erase();
         s_want_bond_erase = true;
-    } else if (secret_nvs_load(secret)) { proto_load_secret(&s_proto, secret); memset(secret, 0, sizeof secret); }
+    } else if (secret_nvs_load(secret)) {
+        proto_load_secret(&s_proto, secret); memset(secret, 0, sizeof secret);
+    } else {
+        s_want_bond_erase = true;        /* no pairing secret, so no Bluetooth bond either: a bond alone must open nothing */
+    }
+    if (glue_latch_restore(s_latch_mark, esp_reset_reason() == ESP_RST_POWERON)) {
+        proto_button(&s_proto, bridge_now_ms(), PROTO_BTN_PRESS);   /* it was STOPPED when it reset: it still is (H2) */
+    }
+    s_latch_mark = glue_latch_mark(proto_state(&s_proto));
     glue_btn_init(&s_btn, safety_button_down());
 
     if (!s_ble_out && usb_hid_init(profile) != ESP_OK) { ESP_LOGE(TAG, "USB init failed"); safety_fault_blink(); }   /* BLE HID: no USB device at all */

@@ -16,5 +16,7 @@ python3 firmware/hid-bridge/tools/vectors.py   # regenerate the vectors after ch
 * `src/`: ESP-IDF code (see `src/README.md`). `sdkconfig*.defaults`: shared, release and dev configuration.
 * `platformio.ini`: `native` (host build check), `esp32s3` (release: encrypted NVS, burns an eFuse key on first boot) and `esp32s3-dev`. Versions are pinned and were built (see `HARDWARE.md` section 6).
 
+`test/test_security.c` holds the regressions of the security review (pairing code, stop button against `expect_confirm`, stale reports, bonds without a secret).
+
 Test vectors come from an independent Python implementation (`hashlib`/`hmac`), so a bug that is common
 to the C code and its own tests cannot hide.

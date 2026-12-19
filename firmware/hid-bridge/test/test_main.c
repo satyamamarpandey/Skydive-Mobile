@@ -16,6 +16,7 @@ void run_glue_led(void);
 void run_glue_hid(void);
 void run_glue_core(void);
 void run_glue_profile(void);
+void run_security(void);
 
 int main(void)
 {
@@ -33,5 +34,6 @@ int main(void)
     run_glue_hid();
     run_glue_core();
     run_glue_profile();
+    run_security();
     return UNITY_END();
 }

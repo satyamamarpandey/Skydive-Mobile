@@ -11,7 +11,8 @@ Words MUST, MUST NOT, SHOULD are used as in RFC 2119. All multi-byte integers ar
 
 One GATT service. All characteristics require an encrypted, authenticated-by-LE-Secure-Connections link; the
 board refuses legacy pairing and requires bonding. (The link itself is "just works"; section 9 explains why the
-per-frame MAC is what authenticates the app.)
+per-frame MAC is what authenticates the app, what the pairing code on the LED is for, and what "just works" leaves
+open.)
 
 | Name | UUID | Properties |
 |---|---|---|
@@ -93,10 +94,11 @@ session (state `IDLE`, everything released) and the glue disconnects. Any accept
 | `0x22` | `release_all` | none | `ARMED`, `HOLD` |
 | `0x23` | `expect_confirm` | request_id u32, timeout_ms u16 | `ARMED`, `HOLD` |
 | `0x30` | `pair` | secret[32] | `PAIRING` only (section 9) |
-| `0x31` | `pair_confirm` | match u8 (1 or 0) | `PAIRING` only (section 9) |
+| `0x31` | `pair_confirm` | match u8 = 1, code u16; or match u8 = 0 alone | `PAIRING` only (section 9) |
 
 Any other opcode in an authentic frame: `E_OPCODE`. In state `STOPPED` every authentic frame is `E_STOPPED`
-(section 5). In `HOLD`, `move`, `button`, `wheel`, `key`, `text`, `consumer` and `home` are `E_HOLD`.
+(section 5). In `HOLD`, and in `ARMED` while a confirmation is pending (4.10), `move`, `button`, `wheel`, `key`, `text`,
+`consumer` and `home` are `E_HOLD`.
 
 A payload of the wrong length, or an enumeration value that is not defined below, is `E_PAYLOAD`; a number
 outside a stated limit is `E_RANGE`. A command is validated completely before anything is queued: a refused command
@@ -153,19 +155,31 @@ is pending so the pointer cannot press the confirm control). `release`: `HOLD` t
 ### 4.10 `expect_confirm`
 `timeout_ms` 1 to 24,000 (`E_RANGE`). While a request is pending a second one is `E_BUSY`. See section 5.
 
+Because a pending request changes what the stop button does, the board limits it whatever the app sends:
+* Accepting the request releases everything and flushes the queue (as `hold` does), and until the request is answered
+  or times out every motion command is `E_HOLD`, in `ARMED` as well as in `HOLD`. So while the LED shows the white
+  pulse nothing is moving and no key or button is down: the one press that does not stop cannot leave input running.
+* For 2,000 ms after a press answered a request, a new `expect_confirm` is `E_BUSY`. A second press inside that
+  time therefore always stops. **Two presses within 2 s stop the board in every state, whatever the app does.**
+
 ### 4.11 Limits enforced whatever the app sends
 * Report queue: 64 reports ahead of the USB/BLE HID endpoint. Commands expand lazily into it.
 * Command queue: 8 commands waiting or running; the 9th is `E_BUSY`.
 * A command finishes or is dropped within 3,000 ms of its first report being sent. If the board is not polled in
   time (a stall), the command is dropped, everything is released and the `error` event carries `E_TIMEOUT`.
+* The same happens when a queued report has been due for more than 3,000 ms and the output could not take it (USB
+  not mounted or suspended, Bluetooth HID host not ready): everything queued is dropped and released, `E_TIMEOUT`.
+  Input never plays long after it was commanded. The neutral reports of a release or a stop are exempt: they wait
+  for the output as long as it takes.
 * Every command ends with all buttons and keys released, except an explicit `down` (button or key), which the
   heartbeat window still covers.
 * Profiles (section 11) refuse commands for devices they do not have: `E_PROFILE`.
 
 ## 5. State machine
 
-States: `IDLE`(0), `ARMED`(1), `HOLD`(2), `STOPPED`(3), `PAIRING`(4). Initial state after any reset or power cycle:
-`IDLE`. Physical inputs: `press` (reported on the press-down edge), `double` (two presses), `long5` (held 5 s).
+States: `IDLE`(0), `ARMED`(1), `HOLD`(2), `STOPPED`(3), `PAIRING`(4). Initial state after a power cycle: `IDLE`.
+After a reset that is not a power cycle (watchdog, panic, brown-out, software reset): `STOPPED` if the board was
+`STOPPED` when it reset, otherwise `IDLE`. Never `ARMED`. Physical inputs: `press` (reported on the press-down edge), `double` (two presses), `long5` (held 5 s).
 
 | From | Input | To | Effect |
 |---|---|---|---|
@@ -174,21 +188,25 @@ States: `IDLE`(0), `ARMED`(1), `HOLD`(2), `STOPPED`(3), `PAIRING`(4). Initial st
 | `HOLD` | `release` | `ARMED` | |
 | `ARMED`, `HOLD` | heartbeat timeout (1,500 ms) | `IDLE` | release all, session ends |
 | `ARMED`, `HOLD` | link loss, or third bad frame | `IDLE` | release all, session ends |
-| `IDLE`, `ARMED`, `HOLD`, `PAIRING` | `press` | `STOPPED` | release all and flush queue within the call; `stopped` and `state` events; pending confirmation and pairing candidate dropped |
-| `ARMED`, `HOLD` with a confirmation pending | `press` | unchanged | `confirm(request id)` event, pending cleared, **no stop** |
+| `IDLE`, `ARMED`, `HOLD`, `PAIRING` | `press` | `STOPPED` | release all and flush queue within the call; `stopped` and `state` events; pending confirmation, pairing candidate and pairing code dropped; from `PAIRING` also `secret_erase` (the board stays unpaired and a bond made in the window is erased) |
+| `ARMED`, `HOLD` with a confirmation pending | `press` | unchanged | `confirm(request id)` event, pending cleared, **no stop**; no new request is accepted for 2,000 ms, so a second press stops |
 | `STOPPED` | `press` | `STOPPED` | nothing |
 | `STOPPED` | `double` | `IDLE` | the latch is released; the app still needs a new authenticated `hello` to arm |
 | `IDLE`, `ARMED`, `HOLD` | `double` | `STOPPED` | a double press is two presses; the first stops |
-| any except `PAIRING` | `long5` | `PAIRING` | release all; the stored secret is erased (one slot); 60 s window starts |
+| any except `PAIRING` | `long5` | `PAIRING` | release all; the stored secret and the bond are erased (one slot); 60 s window starts; a fresh random pairing code is drawn |
 | `PAIRING` | `long5` | `PAIRING` | ignored |
-| `PAIRING` | 60 s elapsed | `IDLE` | candidate discarded; the board is unpaired |
-| `PAIRING` | accepted `pair_confirm` (1 or 0) | `IDLE` | secret committed (1) or erased (0) |
+| `PAIRING` | accepted `pair` | `PAIRING` | candidate kept, the code is shown on the LED; the 60 s start again, once per window |
+| `PAIRING` | window elapsed | `IDLE` | candidate and code discarded; the board is unpaired; `secret_erase` (a bond made in the window is erased) |
+| `PAIRING` | `pair_confirm` with the right code | `IDLE` | secret committed |
+| `PAIRING` | `pair_confirm` with a wrong code, or match 0 | `IDLE` | candidate discarded, `secret_erase`: unpaired, bond erased, link dropped |
 | any | link up/down in `STOPPED` | `STOPPED` | `STOPPED` is not left by any link event |
 
 **The stop latch.** `STOPPED` is left only by the two physical gestures above (`double` to `IDLE`, `long5` to
-`PAIRING`). No frame of any opcode, no reconnect, no timer and no command-triggered reboot leaves it; an authentic
-frame in `STOPPED` is refused with `E_STOPPED` before its counter or payload is looked at. A power cycle starts in
-`IDLE`, never `ARMED`. This is tested exhaustively over all 256 opcodes.
+`PAIRING`). No frame of any opcode, no reconnect, no timer and no reset leaves it; an authentic
+frame in `STOPPED` is refused with `E_STOPPED` before its counter or payload is looked at. The board keeps a mark in
+memory that survives every reset except loss of power and starts `STOPPED` again when it finds it, so nothing that
+makes the board restart (a fault, the watchdog, a brown-out) releases the latch. Unplugging the board is a physical
+act by the user: a power cycle starts in `IDLE`, never `ARMED`. This is tested exhaustively over all 256 opcodes.
 
 **LED** (always shows the state): `IDLE` off; `ARMED` slow green; `HOLD` amber; `STOPPED` solid red; `PAIRING`
 blue pattern; a pending confirmation in `ARMED` or `HOLD` shows the white pulse instead.
@@ -198,9 +216,11 @@ keyboard, consumer) are queued as *urgent* (sent without waiting for pacing) and
 sends them first. The 100 ms budget of H3 is then the glue's scheduling latency; the stop-button ISR MUST only set a
 flag that the main task handles at once.
 
-**Confirmation.** `expect_confirm(id, t)` lights the white pulse. A single `press` before `t` ms sends
-`confirm(id)` and does not stop. After the timeout the board emits `confirm_timeout`, and a press stops again.
-Without a pending request a press always stops.
+**Confirmation.** `expect_confirm(id, t)` lights the white pulse, releases everything and freezes motion commands
+(4.10). A single `press` before `t` ms sends `confirm(id)` and does not stop. After the timeout the board emits
+`confirm_timeout`, and a press stops again. Without a pending request a press always stops, and no request can be
+pending in the 2,000 ms after a press answered one. The app can therefore never turn the stop button off: at any
+moment either a press stops, or nothing is moving and the next press within 2 s stops (H2).
 
 ## 6. Results
 
@@ -237,27 +257,49 @@ holding the matching `confirm` request id it issued.
 | `0x06` | `nonce` | nonce[16] (challenge for the next `hello`) |
 | `0x07` | `confirm_timeout` | none |
 
-Board-local events (never sent): `drop_link`, `secret_commit`, `secret_erase`, `pair_check(0..99)`. The core keeps
+Board-local events (never sent): `drop_link`, `secret_commit`, `secret_erase`, `pair_rng_needed`,
+`pair_code(0..9999)`. The pairing code goes to the LED and nowhere else: it is never notified and never logged. The core keeps
 the 16 newest events; on overflow the oldest is dropped (the state is always readable from `info`).
 
 ## 9. Pairing and bonding
 
 1. A new pairing is accepted only in the `PAIRING` state, entered by holding the board's button 5 s and lasting 60 s.
-   Entering it erases the stored secret and the bond: one slot.
+   Entering it erases the stored secret and the bond: one slot. The board draws a **pairing code**, a uniformly random
+   number from 0000 to 9999 from its hardware random generator (never derived from anything a client sent). Without a
+   code (random generator failure) no `pair` frame is accepted.
 2. In the window the app writes `pair`: counter 0, payload the 32 random secret bytes, MAC keyed **by that secret**
-   (this guards against corruption only; the link is the confidentiality). The first `pair` frame wins; a second is
-   `E_PAIRING` until the window ends or a mismatch clears it.
-3. The board computes the check value `V = LE16( HMAC-SHA-256(secret, "UPDRAFT-CHECK")[0..1] ) mod 100` and blinks it
-   as tens, a pause, ones. The app computes the same number and shows it; the user compares. The LED blinks white (200 ms on,
-   250 ms off): a digit 1 to 9 is that many blinks, a digit 0 is one long blink (800 ms). Tens, a 1.5 s pause, ones, a 3 s
-   pause, and again until the window ends or the state changes. 42 is four blinks, pause, two blinks; 05 is one long
-   blink, pause, five blinks.
-4. The app writes `pair_confirm`: counter 1, payload 1 (numbers match) or 0 (they do not), MAC keyed by the candidate.
-   1 commits the secret to encrypted NVS (local event `secret_commit`) and returns to `IDLE`; 0 erases everything
-   (local event `secret_erase`) and returns to `IDLE`, unpaired.
-5. A disconnect in the window discards an unconfirmed candidate. A timeout discards it and leaves the board unpaired.
+   (this guards against corruption only; the link is the confidentiality). An all-zero secret is `E_PAYLOAD`. The first
+   `pair` frame wins; a second is `E_PAIRING` until the window ends. A disconnect discards the candidate. The first
+   accepted `pair` of a window starts the 60 s again (once), so there is time to read the code.
+3. The board blinks the pairing code on its LED: white blinks (200 ms on, 250 ms off), one group per digit, thousands
+   first; a digit 1 to 9 is that many blinks, a digit 0 is one long blink (800 ms); 1.5 s pause between digits, 3 s
+   pause before the code repeats, until the window ends or the state changes. 4207 is four blinks, two blinks, one
+   long blink, seven blinks. The user reads the four digits and types them into the app.
+4. The app writes `pair_confirm`: counter 1, MAC keyed by the candidate, payload `01` followed by the code as u16
+   (three bytes). The board compares the code in constant time. The right code commits the secret to encrypted NVS
+   (local event `secret_commit`) and returns to `IDLE`. A wrong code is `E_PAIRING`, erases everything (local event
+   `secret_erase`: secret, bond, link) and returns to `IDLE`, unpaired: **one guess per button hold**. The one-byte
+   payload `00` is the app's cancel and does the same without an error. Any other payload is `E_PAYLOAD` and changes
+   nothing.
+5. A timeout, or a press of the button in the window, discards candidate and code, leaves the board unpaired and
+   erases the bond of whoever paired the link in that window (`secret_erase`). The board never keeps a bond without
+   a secret: it also erases all bonds when it starts unpaired.
 6. Why a secret on top of a bond: an iOS bond belongs to the phone, not to the app; any app with Bluetooth permission
    can write an encrypted characteristic. The MAC is what binds the board to Updraft.
+7. Why the code. Whoever writes `pair` first chooses the secret, and that can be someone other than the owner's
+   Updraft: another app on the same iPhone (it shares the bond), or a radio nearby that bonded in the open window
+   (the link pairing is "just works", so anyone in range can). Such a writer can key `pair_confirm` too, because the
+   candidate is its own. The code is the one thing it cannot know: it exists only as light on the board. With a
+   uniformly random four-digit code and one guess per window, a writer that cannot see the LED commits its secret with
+   probability 1 in 10,000 per button hold, however the user behaves. An app MUST ask for the code only after its own
+   `pair` was accepted; if `pair` is refused with `E_PAIRING` someone else was first, and the app says so and tells the
+   user to hold the button again.
+8. What this does not cover (accepted for version 1, owner decision pending). "Just works" link pairing has no
+   protection against an **active** man in the middle who relays the link pairing during the window: it would read the
+   secret in `pair` and relay the code. A passive listener learns nothing (LE Secure Connections key agreement). Closing
+   the active case needs an authenticated link pairing (LE Secure Connections passkey entry with the board as display,
+   six digits on the LED, or a board with a real display) and then the *authenticated* permission flags of decision
+   14. Until then: pair in a place where nobody can be running a radio relay next to you.
 
 ## 10. `info` characteristic (read)
 
@@ -292,7 +334,7 @@ exposes **no USB HID device**. The HID service is the same report map as the USB
 0, 4 = 1, 5 = 2: byte for byte), with one Report characteristic per input report (Report Reference id and type
 `input`), plus the keyboard LED output report; every characteristic requires an encrypted link with a 16-byte key.
 Reports are sent as notifications only while the link is encrypted and bonded and the host has enabled notifications of
-every input report of the profile; until then they stay queued in the core and nothing is lost, and when the link drops
+every input report of the profile; until then they stay queued in the core, for at most 3,000 ms (4.11), and when the link drops
 the host releases all keys and buttons by itself.
 
 Safety semantics are the USB ones, unchanged: the stop button, the heartbeat timeout and link loss produce the same
@@ -325,7 +367,7 @@ key usage. Consumer: one 16-bit usage. The descriptors themselves are firmware (
 
 These are decisions the summary left open, made in phase F1; the summary should be updated to match.
 1. `hello` payload is the nonce itself; the frame MAC is the "HMAC over it". `C0` derivation and the label are fixed.
-2. `pair` and `pair_confirm` opcodes, check value formula and the exact pairing flow (the summary described it in prose).
+2. `pair` and `pair_confirm` opcodes and the exact pairing flow (the summary described it in prose; changed again by decision 22).
 3. The report queue (64) is a look-ahead ring; commands expand lazily, so a 64-character `text` (128 reports) is accepted.
    Commands queued behind the running one: 8.
 4. `|dx| + |dy| <= 4000` is the meaning of "4,000 counts", and a move must also fit 3,000 ms.
@@ -346,9 +388,11 @@ Decisions made in phase F2 (board glue), also reflected in the summary:
     authenticated and the flag would refuse every client. The per-frame MAC authenticates the app. The board also
     refuses a link that is not encrypted with a full-size key and bonded, whatever the flags say.
 15. Legacy pairing is not compiled in; LE Secure Connections only. A new link pairing is accepted only in the `PAIRING`
-    window; a stranger who completes pairing outside it is disconnected. One bond slot: starting a pairing erases the
-    bond with the secret, a refused or mismatched pairing erases it again.
-16. The check-value blink code for the digit 0 is a long blink (section 9).
+    window; a stranger who completes pairing outside it is disconnected and its bond is deleted when the link drops
+    (the Bluetooth stack stores the keys only after the board's refusal, so the refusal alone would leave a bond).
+    One bond slot: starting a pairing erases the bond with the secret; a refused, cancelled or timed-out pairing
+    erases it again; inside the window a newer link pairing replaces an older one.
+16. The blink code for the digit 0 is a long blink (section 9).
 17. The `info` build hash is the first 8 bytes of the firmware image's SHA-256 (the ESP-IDF application descriptor).
 
 Decisions made in phase F3 (BLE HID and profiles):
@@ -361,6 +405,23 @@ Decisions made in phase F3 (BLE HID and profiles):
 20. The profile is chosen at power-on by a button gesture and stored; a change that touches Bluetooth erases secret and
     bond (section 11). The build flag `BRIDGE_PROFILE` is the default of a board that never had a choice stored.
 21. The `info` build hash falls back to a derived value when the image is not stamped, so it is never blank (section 10).
+
+Decisions made in the security review of F1 to F3 (they change version 1 before any client shipped; the vectors
+file carries the new frames):
+22. The two-digit check value derived from the secret is gone (label `UPDRAFT-CHECK` is no longer used). It did not
+    authenticate anything: the party that wrote `pair` could compute it and could send `pair_confirm` itself. It is
+    replaced by the board-random four-digit pairing code that the user types into the app (section 9, items 1 to 4
+    and 7). `pair_confirm` carries the code; a wrong code ends the window.
+23. An accepted `pair` restarts the 60 s window once; an all-zero secret is refused.
+24. A pairing window that ends without a commit (timeout, stop press, wrong code, cancel) erases the bond made in it.
+25. `expect_confirm` releases everything and freezes motion commands while it is pending, and cannot be issued again
+    for 2,000 ms after a press answered one (4.10, section 5): the app cannot neutralise the stop button.
+26. Reports that could not be handed to the output for 3,000 ms are dropped (4.11).
+27. The stop latch survives a reset that is not a power cycle (section 5).
+28. Known and left open: an active man in the middle during the pairing window (section 9, item 8); frames are not
+    bound to a session by their MAC, only by the counter, whose start is derived from the nonce (a replay needs the
+    link key and a counter collision; binding the MAC to a per-session key is the fix if the link key is ever
+    considered exposed).
 
 ## 15. Conformance map
 
@@ -379,6 +440,7 @@ Every row of 10.3 and every transition of 10.5 is covered by a named host test (
 | `expect_confirm`, `confirm` | `test_commands.c`: `test_expect_confirm_*`; `test_state.c`: confirmation tests |
 | queue, deadline, ends released | `test_commands.c`: limits group |
 | every state transition, LED | `test_state.c` |
-| pairing | `test_state.c`: pairing group |
+| pairing | `test_state.c`: pairing group; `test_security.c`: pairing code (one guess, all 10,000 codes, random draw, window) |
+| stop button cannot be neutralised by `expect_confirm`; stale reports dropped; no bond without a secret; latch across a reset; random traffic under the sanitizers | `test_security.c` |
 | stop latch (exhaustive over opcodes) | `test_latch.c` |
 | BLE HID profiles: devices, report map, GATT layout, readiness, neutral reports on stop and heartbeat, selection window, stored profile, build hash | `test_glue_profile.c` |

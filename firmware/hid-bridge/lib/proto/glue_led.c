@@ -1,4 +1,4 @@
-/* LED pattern generator. Pure function of (mode, time, check value). */
+/* LED pattern generator. Pure function of (mode, time, pairing code). */
 #include "glue.h"
 #include <string.h>
 
@@ -10,16 +10,25 @@
 
 void glue_led_init(glue_led_t *l) { memset(l, 0, sizeof *l); }
 
-void glue_led_check(glue_led_t *l, uint8_t value, uint32_t now_ms)
+static void split_digits(uint16_t value, uint8_t d[GLUE_LED_CODE_DIGITS])
 {
-    if (value > 99) value = 99;
-    l->check_active = true;
-    l->tens = (uint8_t)(value / 10);
-    l->ones = (uint8_t)(value % 10);
+    size_t i;
+    if (value > PROTO_PAIR_CODE_MAX) value = PROTO_PAIR_CODE_MAX;
+    for (i = GLUE_LED_CODE_DIGITS; i > 0; i--) { d[i - 1] = (uint8_t)(value % 10u); value = (uint16_t)(value / 10u); }
+}
+
+void glue_led_code(glue_led_t *l, uint16_t value, uint32_t now_ms)
+{
+    l->code_active = true;
+    split_digits(value, l->digit);
     l->start_ms = now_ms;
 }
 
-void glue_led_check_stop(glue_led_t *l) { l->check_active = false; }
+void glue_led_code_stop(glue_led_t *l)
+{
+    l->code_active = false;
+    memset(l->digit, 0, sizeof l->digit);
+}
 
 void glue_led_select(glue_led_t *l, uint8_t profile, uint32_t now_ms)
 {
@@ -36,10 +45,19 @@ static uint32_t digit_ms(uint8_t d)
     return d == 0 ? ZERO_ON_MS + BLINK_OFF_MS : (uint32_t)d * (BLINK_ON_MS + BLINK_OFF_MS);
 }
 
-uint32_t glue_led_check_cycle_ms(uint8_t value)
+static uint32_t cycle_ms(const uint8_t d[GLUE_LED_CODE_DIGITS])
 {
-    if (value > 99) value = 99;
-    return digit_ms((uint8_t)(value / 10)) + DIGIT_GAP_MS + digit_ms((uint8_t)(value % 10)) + TAIL_MS;
+    uint32_t t = TAIL_MS + (GLUE_LED_CODE_DIGITS - 1u) * DIGIT_GAP_MS;
+    size_t i;
+    for (i = 0; i < GLUE_LED_CODE_DIGITS; i++) t += digit_ms(d[i]);
+    return t;
+}
+
+uint32_t glue_led_code_cycle_ms(uint16_t value)
+{
+    uint8_t d[GLUE_LED_CODE_DIGITS];
+    split_digits(value, d);
+    return cycle_ms(d);
 }
 
 /* true when a digit shows light at offset t (ms from the start of that digit) */
@@ -49,16 +67,17 @@ static bool digit_on(uint8_t d, uint32_t t)
     return (t % (BLINK_ON_MS + BLINK_OFF_MS)) < BLINK_ON_MS;
 }
 
-static bool check_on(const glue_led_t *l, uint32_t now_ms)
+static bool code_on(const glue_led_t *l, uint32_t now_ms)
 {
-    uint8_t value = (uint8_t)(l->tens * 10u + l->ones);
-    uint32_t t = (uint32_t)(now_ms - l->start_ms) % glue_led_check_cycle_ms(value);
-    uint32_t a = digit_ms(l->tens);
-    if (t < a) return digit_on(l->tens, t);
-    t -= a;
-    if (t < DIGIT_GAP_MS) return false;
-    t -= DIGIT_GAP_MS;
-    if (t < digit_ms(l->ones)) return digit_on(l->ones, t);
+    uint32_t t = (uint32_t)(now_ms - l->start_ms) % cycle_ms(l->digit);
+    size_t i;
+    for (i = 0; i < GLUE_LED_CODE_DIGITS; i++) {
+        uint32_t a = digit_ms(l->digit[i]);
+        if (t < a) return digit_on(l->digit[i], t);
+        t -= a;
+        if (t < DIGIT_GAP_MS) return false;       /* after the last digit this is the start of the long pause */
+        t -= DIGIT_GAP_MS;
+    }
     return false;
 }
 
@@ -80,9 +99,9 @@ glue_rgb_t glue_led_render(const glue_led_t *l, proto_led_t mode, uint32_t now_m
     case PROTO_LED_AMBER: { glue_rgb_t c = {255, 110, 0}; return c; }
     case PROTO_LED_RED:   { glue_rgb_t c = {255, 0, 0};   return c; }
     case PROTO_LED_BLUE_PAIR:
-        if (l->check_active) {
+        if (l->code_active) {
             glue_rgb_t w = {255, 255, 255};
-            return check_on(l, now_ms) ? w : off;
+            return code_on(l, now_ms) ? w : off;
         } else {
             uint32_t m = now_ms % 1600u;
             glue_rgb_t c = {0, 0, 255};

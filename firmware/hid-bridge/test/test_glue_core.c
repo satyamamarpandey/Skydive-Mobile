@@ -35,6 +35,14 @@ static void rig_glue(proto_profile_t profile)
     glue_init(&G, &R.p, &ops);
 }
 
+/* what the app does after its user typed the digits the LED blinked */
+static proto_err_t confirm_with_led_code(void)
+{
+    uint8_t f[200];
+    size_t n = rig_confirm_frame(f, VEC_SECRET2, 1, R.p.pair_code);
+    return proto_rx(&R.p, R.now, f, n);
+}
+
 static void hello_from_last_nonce(proto_err_t expect)
 {
     uint8_t f[64]; size_t n; uint32_t c0;
@@ -119,7 +127,7 @@ static void test_glue_pairing_commit_stores_the_candidate_and_erase_clears_and_d
     TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME));
     (void)glue_pump_events(&G, R.now);
     TEST_ASSERT_EQUAL(0, F.stores);                           /* nothing stored before the user confirms */
-    TEST_ASSERT_EQUAL(PROTO_OK, proto_rx(&R.p, R.now, VEC_CONFIRM_MATCH, sizeof VEC_CONFIRM_MATCH));
+    TEST_ASSERT_EQUAL(PROTO_OK, confirm_with_led_code());
     (void)glue_pump_events(&G, R.now);
     TEST_ASSERT_EQUAL(1, F.stores);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(VEC_SECRET2, F.stored, 32);
@@ -132,7 +140,7 @@ static void test_glue_a_pairing_mismatch_erases_again(void)
     proto_button(&R.p, R.now, PROTO_BTN_LONG5);
     (void)glue_pump_events(&G, R.now);
     (void)proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME);
-    (void)proto_rx(&R.p, R.now, VEC_CONFIRM_MISMATCH, sizeof VEC_CONFIRM_MISMATCH);
+    (void)proto_rx(&R.p, R.now, VEC_CONFIRM_CANCEL, sizeof VEC_CONFIRM_CANCEL);
     (void)glue_pump_events(&G, R.now);
     TEST_ASSERT_EQUAL(2, F.erases);
     TEST_ASSERT_EQUAL(0, F.stores);
@@ -144,27 +152,35 @@ static void test_glue_a_failed_secret_write_is_counted(void)
     rig_glue(PROTO_PROFILE_COMPOSITE);
     F.store_ok = false;
     proto_button(&R.p, R.now, PROTO_BTN_LONG5);
+    (void)glue_pump_events(&G, R.now);
     (void)proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME);
-    (void)proto_rx(&R.p, R.now, VEC_CONFIRM_MATCH, sizeof VEC_CONFIRM_MATCH);
+    (void)confirm_with_led_code();
     (void)glue_pump_events(&G, R.now);
     TEST_ASSERT_EQUAL(1, G.store_failures);
 }
 
-static void test_glue_check_value_goes_to_the_led_and_leaves_with_the_pairing_state(void)
+static void test_glue_pairing_code_goes_to_the_led_only_and_leaves_with_the_pairing_state(void)
 {
-    glue_rgb_t c; uint32_t t; bool white = false;
+    glue_rgb_t c; uint32_t t; bool white = false; int i; uint16_t code;
     rig_glue(PROTO_PROFILE_COMPOSITE);
     proto_button(&R.p, R.now, PROTO_BTN_LONG5);
+    (void)glue_pump_events(&G, R.now);
+    TEST_ASSERT_TRUE(R.p.pair_code_valid);
+    TEST_ASSERT_FALSE(G.led.code_active);                     /* nothing is shown before a pair frame arrived */
     (void)proto_rx(&R.p, R.now, VEC_PAIR_FRAME, sizeof VEC_PAIR_FRAME);
     (void)glue_pump_events(&G, R.now);
-    TEST_ASSERT_TRUE(G.led.check_active);
-    TEST_ASSERT_EQUAL(8, G.led.tens);                         /* check value 83 */
-    TEST_ASSERT_EQUAL(3, G.led.ones);
+    code = R.p.pair_code;
+    TEST_ASSERT_TRUE(G.led.code_active);
+    TEST_ASSERT_EQUAL(code, G.led.digit[0] * 1000 + G.led.digit[1] * 100 + G.led.digit[2] * 10 + G.led.digit[3]);
+    for (i = 0; i < F.notes_n; i++) {                         /* the code never leaves over the radio */
+        TEST_ASSERT_TRUE(F.notes[i][1] == PROTO_EV_STATE || F.notes[i][1] == PROTO_EV_NONCE_NEEDED);
+    }
     for (t = 0; t < 400; t++) { c = glue_led_render(&G.led, proto_led(&R.p), R.now + t); if (c.r == 255 && c.b == 255) white = true; }
     TEST_ASSERT_TRUE(white);
-    (void)proto_rx(&R.p, R.now, VEC_CONFIRM_MATCH, sizeof VEC_CONFIRM_MATCH);
+    (void)confirm_with_led_code();
     (void)glue_pump_events(&G, R.now);
-    TEST_ASSERT_FALSE(G.led.check_active);
+    TEST_ASSERT_FALSE(G.led.code_active);
+    TEST_ASSERT_EQUAL(0, G.led.digit[0] + G.led.digit[1] + G.led.digit[2] + G.led.digit[3]);
 }
 
 static void test_glue_reports_are_sent_only_while_the_endpoint_is_ready(void)
@@ -295,7 +311,7 @@ void run_glue_core(void)
     RUN_TEST(test_glue_pairing_commit_stores_the_candidate_and_erase_clears_and_disconnects);
     RUN_TEST(test_glue_a_pairing_mismatch_erases_again);
     RUN_TEST(test_glue_a_failed_secret_write_is_counted);
-    RUN_TEST(test_glue_check_value_goes_to_the_led_and_leaves_with_the_pairing_state);
+    RUN_TEST(test_glue_pairing_code_goes_to_the_led_only_and_leaves_with_the_pairing_state);
     RUN_TEST(test_glue_reports_are_sent_only_while_the_endpoint_is_ready);
     RUN_TEST(test_glue_heartbeat_timeout_still_runs_while_the_endpoint_is_busy);
     RUN_TEST(test_glue_stop_press_sends_three_neutral_reports_in_the_first_pump);

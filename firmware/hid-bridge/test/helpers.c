@@ -114,6 +114,13 @@ int ev_count_code(uint8_t code)
     return n;
 }
 
+size_t rig_confirm_frame(uint8_t *out, const uint8_t secret[PROTO_SECRET_LEN], int match, uint16_t code)
+{
+    uint8_t pl[3];
+    pl[0] = (uint8_t)match; pl[1] = (uint8_t)code; pl[2] = (uint8_t)(code >> 8);
+    return proto_frame_encode(PROTO_OP_PAIR_CONFIRM, 1, pl, match ? 3 : 1, secret, out, 200);
+}
+
 bool is_neutral(const proto_report_t *r)
 {
     return r->buttons == 0 && r->dx == 0 && r->dy == 0 && r->wheel == 0 && r->pan == 0 &&

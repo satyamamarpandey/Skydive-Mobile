@@ -23,6 +23,8 @@ int ev_drain(void);                                           /* discard all eve
 bool ev_seen(uint8_t code, uint32_t *arg);                    /* consume events; true if one with code was present */
 int ev_count_code(uint8_t code);                              /* consume events; how many carried code */
 bool is_neutral(const proto_report_t *r);
+/* pair_confirm keyed by `secret`: match 1 carries the code read from the LED, match 0 is the one-byte cancel */
+size_t rig_confirm_frame(uint8_t *out, const uint8_t secret[PROTO_SECRET_LEN], int match, uint16_t code);
 
 #define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 #endif
