@@ -29,17 +29,24 @@ public final class BroadcastSampler: @unchecked Sendable {
         notifier.post(DarwinNotice.started(group: group))
     }
 
-    /// One video buffer. `hash` and `encode` are called only when needed, so a buffer that is dropped costs almost nothing:
-    /// the rate check runs first, then the hash, then (only if the screen changed) the scale and JPEG.
+    /// One video buffer that needs no turning (tests and callers that have no orientation).
     public func handle(width: Int, height: Int, hash: () -> LumaHash?, encode: (_ width: Int, _ height: Int) -> [UInt8]?) -> Outcome {
+        handle(width: width, height: height, orientation: .up, hash: hash, encode: { encode($0.width, $0.height) })
+    }
+
+    /// One video buffer. `hash` and `encode` are called only when needed, so a buffer that is dropped costs almost nothing:
+    /// the rate check runs first, then the hash, then (only if the screen changed) the turn, scale and JPEG. The hash is taken
+    /// from the buffer as it is (a turned screen changes the same cells), but the size written to `state.json` and the picture
+    /// are the upright ones, so a landscape app reaches the model the right way up.
+    public func handle(width: Int, height: Int, orientation: FrameOrientation, hash: () -> LumaHash?, encode: (_ plan: OrientationPlan.Plan) -> [UInt8]?) -> Outcome {
         lock.lock(); defer { lock.unlock() }
         guard sampler.shouldLook(at: clock.nowMs) else { counts.tooSoon += 1; return .tooSoon }
         guard let h = hash() else { counts.failed += 1; return .noHash }
         guard sampler.consider(h) == .send else { counts.unchanged += 1; return .unchanged }
-        let target = ScalePlan.fit(width: width, height: height)
-        guard let jpeg = encode(target.width, target.height) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
+        guard let plan = OrientationPlan.make(sourceWidth: width, sourceHeight: height, orientation: orientation) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
+        guard let jpeg = encode(plan) else { counts.failed += 1; sampler.reset(); return .encodeFailed }
         do {
-            let state = try store.append(jpeg: jpeg, width: target.width, height: target.height)
+            let state = try store.append(jpeg: jpeg, width: plan.width, height: plan.height)
             notifier.post(DarwinNotice.frame(group: group))
             counts.wrote += 1
             return .wrote(state)

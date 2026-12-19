@@ -173,6 +173,9 @@ public enum DarwinNotice {
     public static func started(group: String) -> String { "\(group).started" }
     /// Posted by the app to ask the extension to end the broadcast (there is no other way to stop it from the app).
     public static func stop(group: String) -> String { "\(group).stop" }
+    /// Posted by a Live Activity button, the Control Center control or an intent that ran outside the app: "the user pressed Stop".
+    /// The app, if it is alive, ends its session on this. It is not `stop`, which only the extension listens to.
+    public static func stopRequested(group: String) -> String { "\(group).stopRequested" }
 }
 
 public protocol Notifier: Sendable {

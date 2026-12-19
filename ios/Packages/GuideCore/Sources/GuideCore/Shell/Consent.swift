@@ -8,7 +8,14 @@ public struct ConsentRecord: Codable, Equatable, Sendable {
     public var grantedAtMs: Double
 }
 
-public final class ConsentLedger: @unchecked Sendable {
+/// The read side of the ledger. Intents, the Live Activity buttons and the Control Center control get only this: they can ask
+/// whether a host is allowed and can never allow one (docs/NATIVE-APPS-SPEC.md 8.4: no intent changes consent).
+public protocol ConsentReading: AnyObject, Sendable {
+    func isGranted(host: String) -> Bool
+    func mayContact(provider: String, baseUrl: String) -> Bool
+}
+
+public final class ConsentLedger: @unchecked Sendable, ConsentReading {
     /// Raise this when the consent text changes in a way that needs the user to agree again; older records stop counting.
     public static let currentVersion = 1
     public static let storageKey = "updraft.consent.v1"

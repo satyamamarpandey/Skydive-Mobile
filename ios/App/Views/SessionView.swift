@@ -17,6 +17,7 @@ struct BroadcastPicker: UIViewRepresentable {
 struct SessionView: View {
     @EnvironmentObject var app: AppEnvironment
     @EnvironmentObject var coordinator: SessionCoordinator
+    @EnvironmentObject var pip: PipPointerController
     @State private var goal = ""
     @State private var prompt: ConsentPrompt?
     @State private var speechDisclosure = false
@@ -45,6 +46,12 @@ struct SessionView: View {
                     if !s.message.isEmpty { Text(verbatim: s.message).font(.body) }
                     if s.openToContinue { Text(verbatim: app.t("ios.session.openToContinue")).foregroundStyle(.orange) }
                     if let r = coordinator.replay { AnnotatedImage(frame: r.frame, steps: r.steps).frame(maxHeight: 420) }
+                    if app.settings.value.pipPointer, PipPointerController.supported {
+                        PipPreview(controller: pip).frame(width: 160, height: 90).clipShape(RoundedRectangle(cornerRadius: 8))
+                        if pip.verdict == .show {
+                            Button { pip.start() } label: { Text(verbatim: app.t("ios.settings.pip")) }.buttonStyle(.bordered)
+                        }
+                    }
                     if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(.red).font(.footnote) }
                 }
                 .padding()
@@ -52,6 +59,8 @@ struct SessionView: View {
             .navigationTitle(app.t("ios.session.title"))
         }
         .onChange(of: coordinator.snapshot) { _, s in askForWhatIsMissing(s) }
+        .onChange(of: app.pendingFromIntent) { _, action in applyPending(action) }
+        .onAppear { applyPending(app.pendingFromIntent) }
         .sheet(item: Binding(get: { prompt.map(IdentifiedPrompt.init) }, set: { prompt = $0?.prompt })) { item in
             ConsentSheet(prompt: item.prompt, onAllow: { prompt = nil; allowed(item.prompt) }, onDecline: { prompt = nil; coordinator.stop() })
         }
@@ -59,6 +68,22 @@ struct SessionView: View {
             Button(app.t("ios.speech.allow")) { app.settings.update { $0.networkSpeechAllowed = true }; Task { _ = await coordinator.startListening() } }
             Button(app.t("ios.speech.decline"), role: .cancel) {}
         } message: { Text(verbatim: app.t("ios.speech.disclosure.body")) }
+    }
+
+    /// What a Shortcut, Siri or Control Center left for the guide: a goal to start, the goal field, or the consent sheet.
+    /// The session itself still asks for the broadcast warning and any missing host consent: an intent decides nothing for the user.
+    private func applyPending(_ action: PendingIntentAction?) {
+        guard let action, app.settings.value.onboardingDone else { return }
+        app.pendingFromIntent = nil
+        switch action {
+        case .startGuide(let g):
+            if isIdleOrEnded(coordinator.snapshot.phase) { goal = g; start() }
+        case .openAsk:
+            break
+        case .showConsent(let host):
+            let s = app.settings.value
+            if let p = ConsentPrompt.make(provider: s.provider, baseUrl: s.baseUrl, ledger: app.consent, app.l), p.host == host { prompt = p }
+        }
     }
 
     private func isIdleOrEnded(_ p: SessionPhase) -> Bool { if case .idle = p { return true }; if case .ended = p { return true }; return false }

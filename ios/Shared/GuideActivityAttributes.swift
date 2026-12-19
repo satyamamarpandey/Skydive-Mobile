@@ -1,15 +1,14 @@
 import ActivityKit
 import Foundation
+import GuideCore
 
-/// The Live Activity of a guide session. Static attributes never change; the content state is what updates.
-/// Phase I5 fills in the layouts and the Next / Repeat / Stop intents.
+/// The Live Activity of a guide session. The static attributes never change; the content state is `GuideActivityState` from
+/// GuideCore (already in the user's language, encoded under the 4 KB limit, tested on Linux). Shared by the app (which starts
+/// and updates the activity) and the widget extension (which draws it).
+/// Not compiled locally; verified only by the macOS workflow.
 struct GuideActivityAttributes: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
-        /// The step the guide is on, in words ("Open Settings, then tap Personal Hotspot").
-        var stepText: String
-        var stepNumber: Int
-        var isListening: Bool
-    }
+    typealias ContentState = GuideActivityState
 
+    /// The goal the user gave, cut to `GuideActivityLimits.goalMax`.
     var goal: String
 }

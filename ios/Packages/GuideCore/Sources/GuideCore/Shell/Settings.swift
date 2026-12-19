@@ -22,8 +22,27 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var onboardingDone: Bool = false
     /// The user accepted that iOS may send audio to Apple's speech service when on-device recognition is missing.
     public var networkSpeechAllowed: Bool = false
+    /// Phase I8: show the marked picture in a small Picture-in-Picture window during a session. Off until the user turns it on.
+    public var pipPointer: Bool = false
 
     public init() {}
+
+    /// Every key is optional on load, so a value stored by an older version (without `pipPointer`, say) keeps the rest of the
+    /// settings instead of being thrown away.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AppSettings()
+        provider = try c.decodeIfPresent(String.self, forKey: .provider) ?? d.provider
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? d.model
+        baseUrl = try c.decodeIfPresent(String.self, forKey: .baseUrl) ?? d.baseUrl
+        language = try c.decodeIfPresent(String.self, forKey: .language) ?? d.language
+        speechLang = try c.decodeIfPresent(String.self, forKey: .speechLang) ?? d.speechLang
+        pacing = try c.decodeIfPresent(Pacing.self, forKey: .pacing) ?? d.pacing
+        voiceOn = try c.decodeIfPresent(Bool.self, forKey: .voiceOn) ?? d.voiceOn
+        onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
+        networkSpeechAllowed = try c.decodeIfPresent(Bool.self, forKey: .networkSpeechAllowed) ?? d.networkSpeechAllowed
+        pipPointer = try c.decodeIfPresent(Bool.self, forKey: .pipPointer) ?? d.pipPointer
+    }
 
     /// The same value with anything invalid replaced by its default. Applied on every load, so a hand-edited or corrupt
     /// store can never produce a provider or address the request rules would refuse.

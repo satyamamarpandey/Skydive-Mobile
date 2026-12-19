@@ -54,6 +54,13 @@ struct SettingsView: View {
                     Toggle(isOn: Binding(get: { app.settings.value.voiceOn }, set: { v in app.settings.update { $0.voiceOn = v }; app.bump() })) {
                         Text(verbatim: app.t("ios.settings.voice"))
                     }
+                    // phase I8: off by default; the footer says what it does
+                    if PipPointerController.supported {
+                        Toggle(isOn: Binding(get: { app.settings.value.pipPointer }, set: { v in app.settings.update { $0.pipPointer = v }; app.bump() })) {
+                            Text(verbatim: app.t("ios.settings.pip"))
+                        }
+                        Text(verbatim: app.t("ios.settings.pip.note")).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section {
                     let hosts = app.consent.grantedHosts

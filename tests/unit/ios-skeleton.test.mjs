@@ -1,18 +1,18 @@
 // The iOS skeleton (docs/NATIVE-APPS-SPEC.md phase I0): ios/project.yml, the plists, the privacy manifest and
-// .github/workflows/ios.yml are checked without a Mac (scripts/native/ios-validate.mjs, five checks). Offline and fast.
+// .github/workflows/ios.yml are checked without a Mac (scripts/native/ios-validate.mjs, six checks). Offline and fast.
 // The negative cases mutate the parsed project in memory, so each check is shown to fail when it should.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, loadProject, check1, check2, check3, check4, referencedPaths } from '../../scripts/native/ios-validate.mjs';
+import { validate, loadProject, check1, check2, check3, check4, check6, referencedPaths } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml } from '../../scripts/native/lib/mini-yaml.mjs';
 
 const fresh = async () => structuredClone(await loadProject());
 
-test('ios validate: the five checks pass on the committed skeleton', async () => {
+test('ios validate: the six checks pass on the committed project', async () => {
   const results = await validate();
-  assert.equal(results.length, 5);
+  assert.equal(results.length, 6);
   for (const r of results) assert.deepEqual(r.problems, [], r.name);
 });
 
@@ -53,6 +53,16 @@ test('ios validate check 4: a bundle without the privacy manifest is reported', 
   p.targets.UpdraftShare.sources = [{ path: 'Share' }];
   const problems = await check4(p);
   assert.deepEqual(problems, ['UpdraftShare: PrivacyInfo.xcprivacy is not part of the bundle']);
+});
+
+test('ios validate check 6: a missing page, a controller piece, a stray permission or a loosened ATS is reported', async () => {
+  assert.deepEqual(await check6(await fresh()), []);
+  const p = await fresh();
+  p.targets.UpdraftBridge = { type: 'framework' };
+  p.packages.BridgeKit = { path: 'Packages/BridgeKit' };
+  const problems = await check6(p);
+  assert.ok(problems.some((m) => m.includes('exactly these targets')), problems.join('\n'));
+  assert.ok(problems.some((m) => m.includes('package BridgeKit')), problems.join('\n'));
 });
 
 test('ios resources: the files GuideCore reads are exact copies of shared/data', async () => {

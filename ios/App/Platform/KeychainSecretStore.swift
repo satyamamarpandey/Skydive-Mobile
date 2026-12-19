@@ -6,9 +6,11 @@ import Security
 /// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (never in a backup, never on another device), never synchronised.
 /// Not compiled locally; verified only by the macOS workflow. On an unsigned simulator build the Keychain answers
 /// errSecMissingEntitlement (-34018); `AppTests/PlatformTests.swift` skips the Keychain test in that case.
-final class KeychainSecretStore: SecretStore, @unchecked Sendable {
+final class KeychainSecretStore: GroupedSecretStore, @unchecked Sendable {
     private let service = "dev.updraft.keys"
-    private let accessGroup: String?
+    /// The shared access group this store reads and writes (nil: the app's default group). The share extension refuses a store
+    /// whose group is not the expected one (`SharedGroupKeyReader`).
+    let accessGroup: String?
 
     init(accessGroup: String? = SharedIdentity.keychainGroup.isEmpty ? nil : SharedIdentity.keychainGroup) {
         self.accessGroup = accessGroup

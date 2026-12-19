@@ -79,7 +79,13 @@ targets:
     sources:
       - path: Share
       - path: Shared/AppGroup.swift
+      - path: Shared/JPEGEncoder.swift
       - path: Shared/PrivacyInfo.xcprivacy
+      - path: App/Platform/KeychainSecretStore.swift
+      - path: App/Platform/UserDefaultsStore.swift
+      - path: App/Platform/URLSessionTransport.swift
+      - path: App/Platform/ImageLoading.swift
+      - path: App/Views/AnnotatedImage.swift
     dependencies:
       - package: GuideCore
     settings:
@@ -96,9 +102,13 @@ targets:
     sources:
       - path: Widgets
       - path: Shared/AppGroup.swift
+      - path: Shared/DarwinNotifier.swift
       - path: Shared/GuideActivityAttributes.swift
+      - path: Shared/GuideIntents.swift
       - path: Shared/PrivacyInfo.xcprivacy
+      - path: App/Platform/UserDefaultsStore.swift
     dependencies:
+      - package: GuideCore
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
     settings:

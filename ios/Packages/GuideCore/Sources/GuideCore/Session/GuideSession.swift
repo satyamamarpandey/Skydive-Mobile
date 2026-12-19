@@ -140,6 +140,9 @@ public final class GuideSession {
     private var needsHostConsent: String? { host.flatMap { consent.isGranted(host: $0) ? nil : $0 } }
     private var readyToSend: Bool { needsHostConsent == nil && acknowledged }
 
+    /// A session has been started and has not ended.
+    public var isActive: Bool { started && ended == nil }
+
     public var phase: SessionPhase {
         if let e = ended { return .ended(e) }
         if !started { return .idle }

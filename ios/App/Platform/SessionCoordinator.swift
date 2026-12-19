@@ -15,8 +15,13 @@ final class SessionCoordinator: ObservableObject, SessionSink {
     @Published private(set) var voiceDecision: SpeechInputPolicy.Decision?
     @Published private(set) var micDenied = false
     var onChange: (() -> Void)?
+    /// Called after every session change, for things that follow the session (the pointer window).
+    var onSessionUpdate: (() -> Void)?
 
     private let session: GuideSession
+    private let flag: SessionFlagStore
+    private let liveActivity: LiveActivityController
+    private let dispatcher: ControlDispatcher
     private let clock: SessionClock
     private let frames: FrameStore
     private let settings: SettingsStore
@@ -29,9 +34,13 @@ final class SessionCoordinator: ObservableObject, SessionSink {
     private var audioActive = false
     private var tornDown = true
 
-    init(clock: SessionClock, frames: FrameStore, model: ModelClient, consent: ConsentLedger, settings: SettingsStore, vault: KeyVault, localizer: @escaping () -> Localizer) {
-        self.clock = clock; self.frames = frames; self.settings = settings; self.localizer = localizer
-        session = GuideSession(clock: clock, frames: frames, model: model, speech: speech, consent: consent, settings: settings, vault: vault, localizer: localizer)
+    init(clock: SessionClock, frames: FrameStore, model: ModelClient, consent: ConsentLedger, settings: SettingsStore, vault: KeyVault, flag: SessionFlagStore, localizer: @escaping () -> Localizer) {
+        self.clock = clock; self.frames = frames; self.settings = settings; self.localizer = localizer; self.flag = flag
+        flag.set(active: false) // a flag left by an earlier run means nothing now
+        liveActivity = LiveActivityController(clock: clock)
+        let session = GuideSession(clock: clock, frames: frames, model: model, speech: speech, consent: consent, settings: settings, vault: vault, localizer: localizer)
+        self.session = session
+        dispatcher = ControlDispatcher(session: session, settings: { settings.value }, consent: consent, notifier: DarwinNotifier(), group: SharedIdentity.appGroup)
         session.sink = self
         audio.onInterruption = { [weak self] began in self?.session.audioInterrupted(began: began) }
         recognizer.onPartial = { [weak self] text in self?.session.heardWhileSpeaking(text) }
@@ -51,11 +60,15 @@ final class SessionCoordinator: ObservableObject, SessionSink {
             DarwinObserver(name: DarwinNotice.frame(group: group)) { [weak self] in self?.session.frameArrived() },
             DarwinObserver(name: DarwinNotice.started(group: group)) { [weak self] in self?.session.broadcastStarted() },
             DarwinObserver(name: DarwinNotice.ended(group: group)) { [weak self] in self?.session.broadcastEnded() },
+            DarwinObserver(name: DarwinNotice.stopRequested(group: group)) { [weak self] in self?.session.stop() },
         ]
         // a broadcast that is already running (started from Control Center before the goal was given) has written a frame
         if frames.latestState() != nil { session.broadcastStarted() }
         return result
     }
+
+    /// A button on the Live Activity or in Control Center. The dispatcher decides (Next needs an allowed host; Stop always works).
+    func control(_ command: ControlCommand) { dispatcher.handle(command) }
 
     func acknowledgeBroadcast() { session.acknowledgeBroadcast() }
     func hostConsentGranted() { session.hostConsentGranted() }
@@ -84,6 +97,8 @@ final class SessionCoordinator: ObservableObject, SessionSink {
         snapshot = s
         replay = session.replay
         scheduleTick(s.nextTickMs)
+        flag.set(active: s.phase != .idle && !isEnded(s.phase))
+        liveActivity.apply(s, localizer: localizer())
         if case .ended(let reason) = s.phase, !tornDown {
             tornDown = true
             recognizer.stop()
@@ -93,7 +108,10 @@ final class SessionCoordinator: ObservableObject, SessionSink {
         }
         if !s.audioNeeded, audioActive, case .ended = s.phase { audio.deactivate(); audioActive = false }
         onChange?()
+        onSessionUpdate?()
     }
+
+    private func isEnded(_ p: SessionPhase) -> Bool { if case .ended = p { return true }; return false }
 
     private func scheduleTick(_ at: Double?) {
         tick?.cancel(); tick = nil

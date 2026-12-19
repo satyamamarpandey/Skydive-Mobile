@@ -72,4 +72,56 @@ final class PlatformTests: XCTestCase {
         wait(for: [got], timeout: 3)
         _ = observer
     }
+
+    // MARK: phases I5 to I9
+
+    /// Reads one pixel of an image, counting rows from the top.
+    private func pixel(_ image: CGImage, x: Int, y: Int) -> (r: Int, g: Int, b: Int)? {
+        let w = image.width, h = image.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = ctx.data else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let p = data.assumingMemoryBound(to: UInt8.self).advanced(by: y * w * 4 + x * 4)
+        return (Int(p[0]), Int(p[1]), Int(p[2]))
+    }
+
+    /// The I3 gap: a landscape app arrives as a portrait buffer with orientation 6 (turn right). The plan from GuideCore turns it.
+    func testJPEGEncoderTurnsAPortraitBufferUprightWhenReplayKitSaysSo() throws {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 400), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }())
+        let source = renderer.image { c in
+            UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: 200, height: 400))
+            UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: 60, height: 60))          // top-left of the buffer
+        }
+        let cg = try XCTUnwrap(source.cgImage)
+        let plan = try XCTUnwrap(OrientationPlan.make(sourceWidth: 200, sourceHeight: 400, orientation: FrameOrientation(exifValue: 6)))
+        XCTAssertEqual(plan.width, 400); XCTAssertEqual(plan.height, 200)
+        let bytes = try XCTUnwrap(JPEGEncoder.encode(cg, plan: plan, quality: 0.9))
+        let out = try XCTUnwrap(UIImage(data: Data(bytes))?.cgImage)
+        XCTAssertEqual(out.width, 400); XCTAssertEqual(out.height, 200)
+        let topRight = try XCTUnwrap(pixel(out, x: 380, y: 20)), topLeft = try XCTUnwrap(pixel(out, x: 20, y: 20))
+        XCTAssertGreaterThan(topRight.r, 200); XCTAssertLessThan(topRight.g, 90, "orientation 6 puts the buffer's top-left corner at the top-right")
+        XCTAssertGreaterThan(topLeft.g, 200, "the rest is white")
+        // a plan made for another size is refused instead of drawing garbage
+        XCTAssertNil(JPEGEncoder.encode(cg, plan: try XCTUnwrap(OrientationPlan.make(sourceWidth: 10, sourceHeight: 10, orientation: .up)), quality: 0.9))
+    }
+
+    func testUserDefaultsStoreOnTheAppGroupSuiteOrNilWithoutIt() {
+        // the simulator test host is unsigned, so the group may be missing: either answer is acceptable, a crash is not
+        let shared = UserDefaultsStore.shared()
+        if let shared { shared.set(Data([9]), forKey: "tests.shared"); XCTAssertEqual(shared.data(forKey: "tests.shared"), Data([9])); shared.set(nil, forKey: "tests.shared") }
+    }
+
+    @MainActor func testTheControlHubStopWorksWithNoSessionAndNextDoesNothing() {
+        let hub = ControlHub.shared
+        let saved = hub.handler
+        hub.handler = nil
+        let name = DarwinNotice.stop(group: SharedIdentity.appGroup)
+        let got = expectation(description: "stop notice")
+        let observer = DarwinObserver(name: name) { got.fulfill() }
+        hub.send(.next)      // nothing happens
+        hub.send(.stop)
+        wait(for: [got], timeout: 3)
+        hub.handler = saved
+        _ = observer
+    }
 }

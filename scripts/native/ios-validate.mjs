@@ -2,7 +2,7 @@
 //
 //   node scripts/native/ios-validate.mjs            print each check, exit 1 if one fails
 //
-// The five checks:
+// The six checks:
 //   1 paths      every path ios/project.yml refers to exists (sources, Info.plist, entitlements, local packages)
 //   2 graph      every dependency and scheme entry names a target or package that project.yml defines; no cycles
 //   3 identity   one App Group in every entitlements file; the Keychain group in the app and the share extension; every
@@ -10,6 +10,9 @@
 //   4 privacy    PrivacyInfo.xcprivacy is built into every shipped bundle, declares no tracking and no collected data
 //   5 workflow   .github/workflows/ios.yml is self-consistent: macOS runner, read-only token, every action pinned by a full
 //                commit SHA, runs xcodegen and xcodebuild test and swift test, and names scripts and folders that exist
+//   6 submission the guide app is submittable on its own (phase I9): the submission pages exist and quote the purpose strings,
+//                no Bluetooth or controller pieces in the build, App Transport Security relaxed only for local networking,
+//                the iOS section of the device checklist exists
 
 import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
@@ -189,6 +192,43 @@ export async function check5() {
   return problems;
 }
 
+export async function check6(project) {
+  const problems = [];
+  const sub = path.join(IOS, 'submission');
+  const pages = { 'README.md': 300, 'REVIEW-NOTES.md': 3000, 'PRIVACY-LABELS.md': 2000, 'CONSENT-COPY.md': 3000, 'TESTFLIGHT-CHECKLIST.md': 2000, 'LISTING.md': 800, 'ACTION-BUTTON-RECIPE.md': 1000 };
+  const text = {};
+  for (const [name, min] of Object.entries(pages)) {
+    text[name] = await read(path.join(sub, name)).catch(() => null);
+    if (text[name] === null) problems.push(`ios/submission/${name} is missing`);
+    else if (text[name].length < min) problems.push(`ios/submission/${name} is too short to be complete (${text[name].length} < ${min} characters)`);
+  }
+  const info = await read(path.join(IOS, 'Config/App.Info.plist')).catch(() => '');
+  for (const k of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription']) {
+    const v = plistString(info, k);
+    if (v && text['CONSENT-COPY.md'] && !text['CONSENT-COPY.md'].includes(v)) problems.push(`CONSENT-COPY.md does not quote ${k} exactly`);
+  }
+  if (!/<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsLocalNetworking<\/key>\s*<true\/>\s*<\/dict>/.test(info)) problems.push('Updraft: App Transport Security must be exactly NSAllowsLocalNetworking = true (the local-server providers use http://localhost)');
+  for (const k of ['NSAllowsArbitraryLoads', 'NSExceptionDomains', 'NSAllowsArbitraryLoadsInWebContent']) if (hasKey(info, k)) problems.push(`Updraft: ${k} must not be set`);
+  if (!/<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(info)) problems.push('Updraft: ITSAppUsesNonExemptEncryption must be false (system HTTPS only)');
+  for (const k of ['NSBluetoothAlwaysUsageDescription', 'NSBluetoothPeripheralUsageDescription', 'NSLocalNetworkUsageDescription', 'NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSContactsUsageDescription', 'NSPhotoLibraryUsageDescription']) {
+    if (hasKey(info, k)) problems.push(`Updraft: ${k} is not part of the guide app (a permission it does not use invites a rejection)`);
+  }
+  const modes = plistStrings(info, 'UIBackgroundModes') ?? [];
+  if (modes.length !== 1 || modes[0] !== 'audio') problems.push(`Updraft: UIBackgroundModes must be exactly [audio], found ${JSON.stringify(modes)}`);
+  const targets = Object.keys(project.targets ?? {}).sort();
+  const want = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftTests', 'UpdraftWidgets'];
+  if (JSON.stringify(targets) !== JSON.stringify(want)) problems.push(`the guide app has exactly these targets ${want.join(', ')}; found ${targets.join(', ')}`);
+  for (const p of Object.keys(project.packages ?? {})) if (p !== 'GuideCore') problems.push(`package ${p} is not part of the guide app (GateKit and BridgeKit arrive with the controller, after this submission)`);
+  const yml = await read(path.join(IOS, 'project.yml'));
+  if (/bluetooth|corebluetooth|BridgeKit|GateKit|hid-bridge/i.test(yml.replace(/^\s*#.*$/gm, ''))) problems.push('project.yml mentions Bluetooth or a controller package');
+  for (const dir of ['BridgeKit', 'GateKit']) if (await exists(path.join(IOS, 'Packages', dir))) problems.push(`ios/Packages/${dir} exists: the controller is a separate, later submission`);
+  const dev = await read(path.join(ROOT, 'docs/DEVICE-TEST-CHECKLIST.md')).catch(() => '');
+  if (!/^## iOS guide app/m.test(dev) || (dev.match(/^\| G\d+ \|/gm) ?? []).length < 20) problems.push('docs/DEVICE-TEST-CHECKLIST.md needs the "iOS guide app" section with at least 20 G rows');
+  const priv = await read(path.join(IOS, 'Shared/PrivacyInfo.xcprivacy')).catch(() => '');
+  if (/NSPrivacyAccessedAPICategoryFileTimestamp/.test(priv) && text['PRIVACY-LABELS.md'] && !/file timestamp/i.test(text['PRIVACY-LABELS.md'])) problems.push('the manifest declares file timestamps but PRIVACY-LABELS.md does not explain why');
+  return problems;
+}
+
 export async function validate() {
   const project = await loadProject();
   return [
@@ -197,6 +237,7 @@ export async function validate() {
     { name: '3 identity: App Group, Keychain group, bundle ids, purpose strings, extension points', problems: await check3(project) },
     { name: '4 privacy: manifest in every bundle, no tracking, no collected data', problems: await check4(project) },
     { name: '5 workflow: ios.yml is pinned, read-only, and consistent with the repository', problems: await check5() },
+    { name: '6 submission: the guide app is submittable on its own (pages, permissions, no controller pieces)', problems: await check6(project) },
   ];
 }
 

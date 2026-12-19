@@ -24,10 +24,12 @@ final class AppSourceRulesTests: XCTestCase {
         return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
     }
 
-    var uiFiles: [(path: String, text: String)] { Self.swiftFiles("ios/App").filter { !$0.path.contains("/Intents/") } }
+    /// The files that draw something: the app (not the intents, which have no views), the share extension and the widgets.
+    var uiFiles: [(path: String, text: String)] { Self.swiftFiles("ios/App").filter { !$0.path.contains("/Intents/") } + Self.swiftFiles("ios/Share") + Self.swiftFiles("ios/Widgets") }
 
     func testTheSourcesAreFoundAtAll() {
-        XCTAssertGreaterThan(uiFiles.count, 12)
+        XCTAssertGreaterThan(uiFiles.count, 14)
+        XCTAssertFalse(Self.swiftFiles("ios/Share").isEmpty); XCTAssertFalse(Self.swiftFiles("ios/Widgets").isEmpty); XCTAssertFalse(Self.swiftFiles("ios/App/Intents").isEmpty)
         XCTAssertFalse(Self.swiftFiles("ios/Broadcast").isEmpty)
     }
 
@@ -48,7 +50,7 @@ final class AppSourceRulesTests: XCTestCase {
     func testEveryCatalogKeyUsedInTheSourcesExists() {
         let en = NativeStrings.english
         var seen = Set<String>()
-        for f in uiFiles + Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/Shell") + Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/Session") {
+        for f in uiFiles + Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/Shell") + Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/Session") + Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/Surfaces") + Self.swiftFiles("ios/App/Intents") + Self.swiftFiles("ios/Shared") {
             for m in matches(#"\bl?\.?t\("([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)""#, in: Self.code(f.text)) {
                 let key = String(m.split(separator: "\"")[1]); seen.insert(key)
                 XCTAssertNotNil(en[key], "\(f.path): unknown catalog key \(key)")
@@ -78,7 +80,7 @@ final class AppSourceRulesTests: XCTestCase {
     }
 
     func testTheSessionNeverImportsAnAppleFrameworkOrReachesForHands() {
-        for dir in ["Session", "Shell", "Broadcast"] {
+        for dir in ["Session", "Shell", "Broadcast", "Surfaces"] {
             for f in Self.swiftFiles("ios/Packages/GuideCore/Sources/GuideCore/\(dir)") {
                 let c = Self.code(f.text)
                 for line in c.split(separator: "\n") where line.hasPrefix("import ") { XCTAssertEqual(String(line), "import Foundation", f.path) }
@@ -86,5 +88,57 @@ final class AppSourceRulesTests: XCTestCase {
                 XCTAssertFalse(c.contains("hands.perform"), f.path)
             }
         }
+    }
+
+    // MARK: phase I9 hardening: what the bundles declare must match what the code does
+
+    func testThePrivacyManifestDeclaresOnlyTheRequiredReasonAPIsTheCodeUses() throws {
+        let manifest = try String(contentsOf: Repo.root.appendingPathComponent("ios/Shared/PrivacyInfo.xcprivacy"), encoding: .utf8)
+        let allSources = Self.swiftFiles("ios/App") + Self.swiftFiles("ios/Shared") + Self.swiftFiles("ios/Broadcast") + Self.swiftFiles("ios/Share") + Self.swiftFiles("ios/Widgets")
+        let all = allSources.map { Self.code($0.text) }.joined(separator: "\n")
+        let timestampAPIs = ["modificationDate", "creationDate", "attributesOfItem", "getattrlist", "NSFileModificationDate", "NSFileCreationDate", ".fileModificationDateKey",
+                             ".creationDateKey", ".contentModificationDateKey", ".contentAccessDateKey", "fstat(", "lstat(", " stat("]
+        let usesTimestamps = timestampAPIs.contains { all.contains($0) }
+        XCTAssertFalse(usesTimestamps, "if a source reads file times, declare NSPrivacyAccessedAPICategoryFileTimestamp and say so in the review notes")
+        XCTAssertEqual(manifest.contains("NSPrivacyAccessedAPICategoryFileTimestamp"), usesTimestamps)
+        // boot time, disk space and active keyboards are not used either
+        for api in ["systemUptime", "mach_absolute_time", "volumeAvailableCapacity", "systemFreeSize", "activeInputModes"] { XCTAssertFalse(all.contains(api), api) }
+        // UserDefaults only through the App Group suite, so only reason 1C8F.1 applies
+        XCTAssertTrue(manifest.contains("NSPrivacyAccessedAPICategoryUserDefaults") && manifest.contains("1C8F.1") && !manifest.contains("CA92.1"))
+        XCTAssertFalse(all.contains("UserDefaults.standard"))
+        XCTAssertFalse(all.replacingOccurrences(of: "UserDefaults(suiteName: group)", with: "").contains("UserDefaults(suiteName"), "only the App Group suite is opened")
+        XCTAssertTrue(manifest.contains("<key>NSPrivacyTracking</key>\n\t<false/>") && manifest.contains("<key>NSPrivacyCollectedDataTypes</key>\n\t<array/>"))
+    }
+
+    func testPlainHTTPIsAllowedOnlyForLocalNetworkingBecauseTheLocalProvidersNeedIt() throws {
+        let info = try String(contentsOf: Repo.root.appendingPathComponent("ios/Config/App.Info.plist"), encoding: .utf8)
+        XCTAssertTrue(info.contains("<key>NSAllowsLocalNetworking</key>\n\t\t<true/>"))
+        for bad in ["NSAllowsArbitraryLoads", "NSExceptionDomains", "NSAllowsArbitraryLoadsInWebContent", "NSAllowsArbitraryLoadsForMedia"] { XCTAssertFalse(info.contains(bad), bad) }
+        for id in Providers.offered { // every offered provider that is plain http is a server on this device
+            guard let p = Providers.table[id], let base = p.base else { continue }
+            if base.hasPrefix("http://") { XCTAssertTrue(p.local && Providers.isLocalUrl(base), id) } else { XCTAssertTrue(base.hasPrefix("https://"), id) }
+        }
+        XCTAssertTrue(Providers.offered.contains("ollama") && Providers.offered.contains("custom"))
+    }
+
+    func testEveryAppIntentIsListedAsAShortcutOrIsDeliberatelyHidden() {
+        let intents = Self.swiftFiles("ios/App/Intents") + Self.swiftFiles("ios/Shared").filter { $0.path.hasSuffix("GuideIntents.swift") }
+        let all = intents.map { Self.code($0.text) }.joined(separator: "\n")
+        let declared = Set(matches(#"struct (\w+Intent): (?:AppIntent|LiveActivityIntent|SetValueIntent)"#, in: all).map { $0.replacingOccurrences(of: "struct ", with: "").components(separatedBy: ":")[0] })
+        XCTAssertEqual(declared, ["AskUpdraftIntent", "StartGuideIntent", "ExplainScreenshotIntent", "NextStepIntent", "RepeatStepIntent", "StopGuideIntent", "ToggleGuideControlIntent"])
+        for name in ["AskUpdraftIntent", "StartGuideIntent", "StopGuideIntent", "ExplainScreenshotIntent"] { XCTAssertTrue(all.contains("AppShortcut(intent: \(name)()"), name) }
+        for hidden in ["NextStepIntent", "RepeatStepIntent", "ToggleGuideControlIntent"] { XCTAssertTrue(all.contains("struct \(hidden)"), hidden) }
+        // an intent that opens the app is the only kind that may start a session; none writes settings or a key (checked by IntentTests)
+        XCTAssertEqual(matches(#"openAppWhenRun = true"#, in: all).count, 3, "Ask, Start guide and the Control Center toggle open the app; nothing else does")
+    }
+
+    func testTheTargetsAreWiredTheWayTheSpecSays() throws {
+        let project = try String(contentsOf: Repo.root.appendingPathComponent("ios/project.yml"), encoding: .utf8)
+        // the widget extension needs GuideCore (the control's words and the intents), the share extension needs the Keychain class
+        let widgets = project.components(separatedBy: "  UpdraftWidgets:")[1].components(separatedBy: "  UpdraftTests:")[0]
+        XCTAssertTrue(widgets.contains("package: GuideCore") && widgets.contains("Shared/GuideIntents.swift"))
+        let share = project.components(separatedBy: "  UpdraftShare:")[1].components(separatedBy: "  UpdraftWidgets:")[0]
+        XCTAssertTrue(share.contains("KeychainSecretStore.swift") && share.contains("UserDefaultsStore.swift") && share.contains("URLSessionTransport.swift"))
+        XCTAssertFalse(project.contains("Bluetooth") || project.contains("bluetooth"), "the guide app has no Bluetooth (spec 8.2: from I12)")
     }
 }

@@ -48,9 +48,12 @@ class SampleHandler: RPBroadcastSampleHandler {
         guard sampleBufferType == .video, let sampler, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
         autoreleasepool {
-            _ = sampler.handle(width: width, height: height,
+            // ReplayKit always delivers the device's portrait shape and says how to turn it (landscape apps: 6 or 8).
+            // The turning is decided in GuideCore (`OrientationPlan`); the buffer is turned while it is scaled, never copied.
+            let orientation = FrameOrientation(exifValue: Self.orientationValue(of: sampleBuffer))
+            _ = sampler.handle(width: width, height: height, orientation: orientation,
                                hash: { Self.hash(of: pixels) },
-                               encode: { w, h in Self.jpeg(of: pixels, width: w, height: h) })
+                               encode: { plan in Self.jpeg(of: pixels, plan: plan) })
         }
     }
 
@@ -73,10 +76,15 @@ class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private static func jpeg(of pixels: CVPixelBuffer, width: Int, height: Int) -> [UInt8]? {
+    /// The CGImagePropertyOrientation number ReplayKit attaches to each video sample (`RPVideoSampleOrientationKey`), or nil.
+    private static func orientationValue(of sampleBuffer: CMSampleBuffer) -> Int? {
+        (CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber)?.intValue
+    }
+
+    private static func jpeg(of pixels: CVPixelBuffer, plan: OrientationPlan.Plan) -> [UInt8]? {
         var image: CGImage?
         guard VTCreateCGImageFromCVPixelBuffer(pixels, options: nil, imageOut: &image) == noErr, let image else { return nil }
-        return JPEGEncoder.encode(image, width: width, height: height, quality: ExtensionBudget.jpegQuality)
+        return JPEGEncoder.encode(image, plan: plan, quality: ExtensionBudget.jpegQuality)
     }
 
     private static func error(_ text: String) -> NSError {

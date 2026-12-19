@@ -1,9 +1,9 @@
 # Verify the iOS guide on a Mac
 
-Status after phases I0 to I4: **not compiled locally; verified only by the macOS workflow** (`.github/workflows/ios.yml`) for everything
+Status after phases I0 to I9: **not compiled locally; verified only by the macOS workflow** (`.github/workflows/ios.yml`) for everything
 except `GuideCore`. `GuideCore` (the Swift package in `Packages/GuideCore`) was also compiled and its tests run on Linux with
 Swift 6.1.2 (see "What was checked on Linux"). Nothing in `App/`, `Broadcast/`, `Share/`, `Widgets/` or `Shared/` has been compiled by anyone yet;
-the I2 to I4 Swift files in them were only syntax-checked with `swiftc -parse` on Linux. The logic they call is in `GuideCore` and is tested.
+the I2 to I9 Swift files in them were only syntax-checked with `swiftc -parse` on Linux. The logic they call is in `GuideCore` and is tested.
 
 This page is the owner's list for the first time the project meets a Mac, an iPhone and an Apple Developer account. Work top to bottom and stop at the first
 failure; the first failure is almost always a typo in a file this build environment could not compile.
@@ -18,7 +18,7 @@ failure; the first failure is almost always a typo in a file this build environm
 ## 1. Check the files before Xcode (no Mac needed, runs anywhere with Node 20+)
 
 ```sh
-node scripts/native/ios-validate.mjs            # five checks: paths, target graph, identity, privacy manifest, workflow
+node scripts/native/ios-validate.mjs            # six checks: paths, target graph, identity, privacy manifest, workflow, submission pack
 node scripts/native/ios-sync-resources.mjs --check
 ```
 
@@ -29,7 +29,7 @@ cd ios/Packages/GuideCore
 swift test
 ```
 
-Expected: all tests pass (216 on Linux: 105 from I0/I1, 111 from I2 to I4). The golden replay reads `shared/golden/*.jsonl` from the checkout, so run it inside the repository.
+Expected: all tests pass (281 on Linux: 105 from I0/I1, 111 from I2 to I4, 65 from I5 to I9: 8 orientation, 18 Live Activity and buttons, 11 intents, 8 share, 7 pointer window, 13 source and submission-pack rules). The golden replay reads `shared/golden/*.jsonl` from the checkout, so run it inside the repository.
 If a golden test fails on the Mac but passed on Linux, the cause is a platform difference in Foundation or in the Unicode version of
 `precomposedStringWithCompatibilityMapping` (NFKC). Do not edit `shared/golden/DIVERGENCES.md` for `commands` or `textnorm`; fix the port.
 Known platform-dependent spot: `languageRule` for a language that is not one of the 14 app languages takes its English name from
@@ -50,7 +50,7 @@ xcodebuild test -project Updraft.xcodeproj -scheme Updraft \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
 ```
 
-Expected: the app, `UpdraftBroadcast`, `UpdraftShare` and `UpdraftWidgets` build; `UpdraftTests` (2 smoke tests and 6 platform tests in `PlatformTests.swift`) pass. The Keychain test skips itself on an unsigned build (errSecMissingEntitlement).
+Expected: the app, `UpdraftBroadcast`, `UpdraftShare` and `UpdraftWidgets` build; `UpdraftTests` (2 smoke tests and 9 platform tests in `PlatformTests.swift`, among them the landscape rotation check on a real `CGContext`) pass. The Keychain test skips itself on an unsigned build (errSecMissingEntitlement).
 Things most likely to need a fix on the first compile (nobody has compiled them): `App/Intents/AskUpdraftIntent.swift` (App Intents API shapes),
 `Widgets/UpdraftWidgetsBundle.swift` (ActivityKit and WidgetKit initialisers), `Broadcast/SampleHandler.swift` (ReplayKit signatures), the
 `SWIFT_VERSION: "5.0"` choice in `project.yml`, and `ASSETCATALOG_COMPILER_APPICON_NAME` (the icon set has no image yet).
@@ -61,6 +61,16 @@ First-compile suspects added by I2 to I4, most likely first:
 3. `Broadcast/SampleHandler.swift` (`VTCreateCGImageFromCVPixelBuffer`, the `switch` over `OSType` constants) and `Shared/JPEGEncoder.swift`.
 4. `App/Views/*.swift` (SwiftUI: a `switch` inside `ForEach` in `AnnotatedImage`, `PhotosPicker(matching: .screenshots)`, `RPSystemBroadcastPickerView`).
 5. `App/Platform/KeychainSecretStore.swift`, `URLSessionTransport.swift`, `ImageLoading.swift`, `Shared/FileManagerFileSystem.swift`, `Shared/DarwinNotifier.swift`.
+
+First-compile suspects added by I5 to I9, most likely first:
+
+1. `Widgets/UpdraftWidgetsBundle.swift` and `Shared/GuideIntents.swift` (ActivityKit and WidgetKit initialisers, `ControlWidgetToggle` and `SetValueIntent`, `LiveActivityIntent` compiled into two targets, `ControlHub` being `@MainActor` and called with `await`).
+2. `App/Intents/AskUpdraftIntent.swift` (the file keeps its old name: it now holds Ask, Start guide, Explain screenshot and the shortcuts provider; `IntentFile`, `@Parameter(supportedContentTypes:)`, `ReturnsValue<String>`, `CustomLocalizedStringResourceConvertible` for the error).
+3. `Share/ShareViewController.swift` (the extension compiles `KeychainSecretStore`, `UserDefaultsStore`, `URLSessionTransport`, `ImageLoading`, `AnnotatedImage` and `JPEGEncoder` from other folders, listed in `project.yml`; `let _ = model.revision` inside `body`).
+4. `App/Platform/PipPointerController.swift` (AVKit sample-buffer Picture in Picture: `AVSampleBufferDisplayLayer.sampleBufferRenderer` needs the iOS 17 SDK, the delegate methods are `nonisolated` on a `@MainActor` class).
+5. `App/Platform/LiveActivityController.swift` (`Activity.request(attributes:content:pushType:)`, `ActivityContent`).
+6. `Broadcast/SampleHandler.swift` (`CMGetAttachment` with `RPVideoSampleOrientationKey as CFString`) and `Shared/JPEGEncoder.swift` (the new `encode(_:plan:quality:)`).
+7. `App/AppEnvironment.swift` (`static let shared` on a `@MainActor` `ObservableObject`, used as `@StateObject` in `UpdraftApp`).
 
 Every SwiftUI `Text` is `Text(verbatim:)` and every control title is a `String` value, never a literal: `AppSourceRulesTests` (in GuideCore, runs on Linux too) fails if a literal title, `AttributedString` or `Link` appears in `App/`.
 
@@ -74,20 +84,27 @@ Every SwiftUI `Text` is `Text(verbatim:)` and every control title is a `String` 
 | 4 | Run on a device. Check: microphone and speech prompts show the purpose strings from `Config/App.Info.plist`; the broadcast picker lists "Updraft Broadcast"; the share sheet shows "Explain with Updraft" for an image; the Live Activity appears (I5) | iPhone |
 | 5 | **(device)** Measure the broadcast extension's memory ceiling (reported to be about 50 MB) with Xcode's memory gauge once I3 lands; the design assumes it | iPhone, Instruments |
 | 6 | **(device)** Confirm background audio keeps the app alive during a broadcast with the screen on another app (I4) | iPhone |
-| 7 | Review `Shared/PrivacyInfo.xcprivacy` against the code that exists when you submit. It declares UserDefaults (CA92.1) and file timestamps (C617.1) because settings and the three-frame store will use them; remove a reason that is not used. `NSPrivacyCollectedDataTypes` is empty because nothing is sent to the developer; confirm that this matches the answers you give in App Store Connect | `Shared/PrivacyInfo.xcprivacy` |
-| 8 | Decide the App Store answers in `docs/NATIVE-APPS-SPEC.md` 8.6 before I9 | spec |
-| 10 | **(device)** I3: with a broadcast running over another app, check `frames/` in the App Group never holds more than 3 files and is empty after the broadcast ends or the app asks it to stop; check the extension's memory in Xcode's gauge (the design assumes about 50 MB; one frame costs under 3 MB). Check the red status-bar indicator is shown and that landscape apps give a usable picture (the extension does **not** rotate frames yet: ReplayKit's orientation attachment is not read, so a landscape app may reach the model on its side) | iPhone, Instruments |
+| 7 | Review `Shared/PrivacyInfo.xcprivacy` against the code when you submit. Since I9 it declares only UserDefaults with reason 1C8F.1 (everything goes through the App Group's suite); file timestamps were removed because nothing uses them (a test searches the sources for each API). `NSPrivacyCollectedDataTypes` is empty because nothing is sent to the developer; decision U1 in `submission/PRIVACY-LABELS.md` says what to answer in App Store Connect | `Shared/PrivacyInfo.xcprivacy` |
+| 8 | Decide the App Store answers in `docs/NATIVE-APPS-SPEC.md` 8.6: the drafts are in `submission/` (review notes, privacy labels, consent copy, TestFlight checklist, listing) | `ios/submission` |
+| 10 | **(device)** I3: with a broadcast running over another app, check `frames/` in the App Group never holds more than 3 files and is empty after the broadcast ends or the app asks it to stop; check the extension's memory in Xcode's gauge (the design assumes about 50 MB; one frame costs under 3 MB). Check the red status-bar indicator is shown and that landscape apps give an upright picture (I9 closed this gap: the extension reads `RPVideoSampleOrientationKey` and turns the frame while scaling it; the rotation maths is `OrientationPlan` in GuideCore and is tested; device row G6) | iPhone, Instruments |
 | 11 | **(device)** I4: start a session, switch to Settings, say "what now". Check the app stays alive (audio background mode), the first sentence is spoken within a second or two of the picture, a phone call or Siri pauses and then resumes the session, and "next" while the guide is talking cuts it off. Check the broadcast picker lists "Updraft Broadcast" and that Stop in the app really ends the broadcast (the app posts a Darwin notice, the extension calls `finishBroadcastWithError`) | iPhone |
 | 12 | **(device)** On-device speech: for each of the 14 languages, `SFSpeechRecognizer.supportsOnDeviceRecognition` decides between on-device, the disclosure, and typing. Check one language of each kind. Check a recognised phrase while the guide speaks is not taken as an order unless it is real speech (`BargeInPolicy`) | iPhone |
 | 13 | **(device)** A frame file written while the phone is locked is protected `completeUnlessOpen`; reading it after the screen turns off may fail. The session then sees no new picture, which is acceptable (nothing is visible on a locked phone); confirm it does not crash | iPhone |
 | 14 | **(review)** The 13 non-English translations of the 18 "browser" strings (`Shell/NativeStringsOverrides.swift`) were written without a native reviewer; the `ios.*` keys are English in every language until reviewed (the app falls back to English for them). The 3 x 3 "where" phrases (`ios.where.*`) are spoken in English in every language for the same reason | native speakers |
-| 15 | `ollama` and `custom` providers point at `http://localhost`. Check that App Transport Security lets a plain-http loopback address through on a device; if not, the Info.plist needs `NSAppTransportSecurity > NSAllowsLocalNetworking` (not added: App Review may ask why) | iPhone |
-| 16 | `Shared/PrivacyInfo.xcprivacy` still declares file timestamps (C617.1); the frame store does not read timestamps (it counts frames by sequence number), so that reason can probably be removed. System boot time APIs (`systemUptime`) are deliberately not used: `SystemSessionClock` uses wall-clock time | `Shared/PrivacyInfo.xcprivacy` |
+| 15 | `ollama` and `custom` providers point at `http://localhost`. I9 added `NSAppTransportSecurity > NSAllowsLocalNetworking` to `Config/App.Info.plist` (and nothing broader; check 6 and a test enforce that) because the spec offers these providers. Check on a device with a server on the same iPhone that a request reaches it (row G19). If App Review objects, the review notes say how to drop the key and the two providers | iPhone |
+| 16 | Done in I9: the file-timestamp reason is removed (no code reads file times); system boot time APIs (`systemUptime`) are deliberately not used: `SystemSessionClock` uses wall-clock time | `Shared/PrivacyInfo.xcprivacy` |
 | 17 | Optional, once: pin the XcodeGen download by re-computing `XCODEGEN_SHA256` from a release you trust (`shasum -a 256 xcodegen.zip`). The value in `ios.yml` was computed over an HTTPS download from github.com when the file was written | `.github/workflows/ios.yml` |
+| 18 | **(device)** I5: Live Activity on the Lock Screen and in the Dynamic Island (compact, expanded, minimal); Next, Repeat, Stop work from both; the activity goes stale about 150 s after the app is killed and shows "Open Updraft to continue"; opening the app ends a leftover activity. `LiveActivityIntent`s run in the app's process: confirm the app is started in the background for a button press and that Stop then ends the broadcast (rows G9, G10, G12) | iPhone |
+| 19 | **(device)** I5: the Control Center control "Updraft Guide": on opens the app on the guide tab, off stops. The toggle intent has `openAppWhenRun`, so turning it off also brings the app forward: decide if you accept that, or split it into two controls (rows G12, G13) | iPhone |
+| 20 | **(device)** I6: the four Shortcuts actions appear; the Action Button recipe (`submission/ACTION-BUTTON-RECIPE.md`) works end to end. "Explain screenshot" with a missing consent throws a message and queues the consent sheet; it does **not** open the app by itself (the spec says "opens the app at the consent sheet"; a dynamic open from an intent that returns a value needs `requestToContinueInForeground`, which I could not check without Xcode). Try it, and switch if it works (rows G11, G14, G15) | iPhone |
+| 21 | **(device)** I7: the share sheet shows "Explain with Updraft" for an image; the extension reads the key through the shared Keychain group, finds the app's settings in the App Group's defaults, and stays under the extension memory limit with a large photo (rows G16, G17). The extension can allow a host itself (same consent sheet as the app); if you prefer it never to, remove `allowAndAsk` from `ShareView` | iPhone |
+| 22 | **(device)** I8: Picture in Picture from a sample-buffer layer: the window starts only from the button, stays over another app, closes at the end. Off by default; App Review may refuse it (spec 8.6) (row G18) | iPhone |
+| 23 | **(review)** The `ios.activity.*`, `ios.intent.*`, `ios.control.*`, `ios.share.*`, `ios.settings.pip*` strings and the Shortcuts phrases are English only; `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` are English only (no `InfoPlist.strings`) | native speakers |
+| 24 | **(owner)** The submission pack in `submission/`: the Apple account steps, icon, screenshots, review video, privacy policy and support URLs, the U1 privacy-label decision, age rating and export answer are yours; `submission/TESTFLIGHT-CHECKLIST.md` ends with the gathered list | owner |
 
 ## 5. What was checked on Linux (Swift 6.1.2, x86_64, Ubuntu 24.04)
 
 The toolchain was `swift-6.1.2-RELEASE-ubuntu24.04.tar.gz` from download.swift.org, SHA-256
 `d749d5fe2d6709ee988e96b16f02bca7b53304d09925e31063fd5ec56019de9f`, whose detached signature verified against the "Swift 6.x Release Signing Key"
-(fingerprint `52BB 7E3D E28A 71BE 22EC 05FF EF80 A866 B47A 981F`). `swift test` in `Packages/GuideCore` ran there. That proves the package compiles and passes
+(fingerprint `52BB 7E3D E28A 71BE 22EC 05FF EF80 A866 B47A 981F`). `swift test` in `Packages/GuideCore` ran there (281 tests after phase I9). That proves the package compiles and passes
 on Linux's Foundation; it does not prove anything about iOS frameworks, SwiftUI, App Intents, ActivityKit, WidgetKit or ReplayKit.

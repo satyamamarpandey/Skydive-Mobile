@@ -124,6 +124,30 @@ public enum NativeStrings {
         "ios.speech.disclosure.body": "Your language cannot be recognised on this iPhone alone. If you allow it, iOS sends the audio of what you say to Apple to turn it into text. Updraft does not receive the audio. You can type instead.",
         "ios.speech.allow": "Allow for voice input",
         "ios.speech.decline": "Type instead",
+        // the Live Activity and the Dynamic Island
+        "ios.activity.needsHost": "Open Updraft to allow {host}",
+        "ios.activity.needsStart": "Open Updraft to start",
+        "ios.activity.listening": "Listening",
+        // Shortcuts, Siri and the Action Button
+        "ios.intent.needsOnboarding": "Open Updraft once to set it up, then try again.",
+        "ios.intent.needsConsent": "Open Updraft and allow {host} first. Nothing was sent.",
+        "ios.intent.noSession": "No guide session is running.",
+        "ios.intent.emptyGoal": "Say what you want to do first.",
+        "ios.intent.explainFailed": "Updraft could not explain that picture.",
+        // Control Center
+        "ios.control.title": "Updraft Guide",
+        "ios.control.on": "Guide is on",
+        "ios.control.off": "Start a guide",
+        // the share sheet
+        "ios.share.title": "Explain with Updraft",
+        "ios.share.needsOnboarding": "Open Updraft once to set it up, then share the picture again.",
+        "ios.share.close": "Close",
+        "ios.share.loading": "Reading the picture…",
+        "ios.share.notAnImage": "That is not a picture Updraft can read.",
+        "ios.share.noteConsent": "Nothing is sent until you allow this host.",
+        // the floating pointer window
+        "ios.settings.pip": "Pointer window (Picture in Picture)",
+        "ios.settings.pip.note": "Shows the marked picture in a small floating window while a session runs, so you can see where to look without leaving the other app. Off by default.",
     ]
 
     /// English as the native app has it: the PWA catalog, then the `ios.*` keys, then the English overrides.

@@ -195,6 +195,32 @@ public struct RoutingModelClient: ModelClient {
     }
 }
 
+/// One request to the model about one picture, and the reading of its reply. Shared by the explain screen, the share
+/// extension and the screenshot intent. The caller has already checked key and consent: this never does, and never writes anything.
+public enum ExplainEngine {
+    /// `(nil, answer)` with a non-empty answer, or a failure.
+    public static func perform(frame image: Frame, question: String, settings s: AppSettings, key: String, client: ModelClient, localizer l: Localizer) async -> (ExplainModel.Failure?, GuideAnswer) {
+        let q = jsTrim(question).isEmpty ? l.t("ios.explain.defaultQuestion") : UTF16Text.prefix(jsTrim(question), 500)
+        let turn = TurnInput(task: q, screen: ScreenInfo(kind: .photo, width: Double(image.width), height: Double(image.height)), turn: 0, language: l.tag)
+        let req = ModelRequest(system: Prompts.system(.guide), messages: [ChatMessage(role: "user", content: Prompts.turnMessage(turn))],
+                               image: ImageAttachment(mime: "image/jpeg", base64: Data(image.jpeg).base64EncodedString()), maxTokens: 900)
+        let cfg = ProviderConfig(provider: s.provider, model: s.model, key: key, baseUrl: s.baseUrl)
+        let reader = GuideReplyReader(width: Double(image.width), height: Double(image.height), strings: LocationPhrase.Strings(l))
+        var result = GuideAnswer()
+        do {
+            for try await piece in client.stream(cfg, req) {
+                try Task.checkCancellation()
+                for e in reader.feed(piece) { result.apply(e) }
+            }
+            for e in reader.finish() { result.apply(e) }
+        } catch is CancellationError { return (.model("cancelled"), result) }
+        catch { return (.model(Providers.redact("\(error)", key)), result) }
+        if result.isEmpty, !reader.prose.isEmpty { result.written = ModelText.clean(reader.prose.joined(separator: "\n"), max: ModelText.answerMax) }
+        if result.isEmpty { return (.noAnswer, result) }
+        return (nil, result)
+    }
+}
+
 public final class ExplainModel {
     public enum State: Equatable, Sendable {
         case idle
@@ -254,32 +280,13 @@ public final class ExplainModel {
 
         state = .asking; answer = nil; saved = nil; changed()
         let l = localizer()
-        let q = jsTrim(question).isEmpty ? l.t("ios.explain.defaultQuestion") : UTF16Text.prefix(jsTrim(question), 500)
-        let turn = TurnInput(task: q, screen: ScreenInfo(kind: .photo, width: Double(image.width), height: Double(image.height)), turn: 0, language: l.tag)
-        let req = ModelRequest(system: Prompts.system(.guide), messages: [ChatMessage(role: "user", content: Prompts.turnMessage(turn))],
-                               image: ImageAttachment(mime: "image/jpeg", base64: Data(image.jpeg).base64EncodedString()), maxTokens: 900)
-        let cfg = ProviderConfig(provider: s.provider, model: s.model, key: key, baseUrl: s.baseUrl)
-        let reader = GuideReplyReader(width: Double(image.width), height: Double(image.height), strings: LocationPhrase.Strings(l))
-        let run = Task { [client] () -> (Failure?, GuideAnswer) in
-            var result = GuideAnswer()
-            do {
-                for try await piece in client.stream(cfg, req) {
-                    try Task.checkCancellation()
-                    for e in reader.feed(piece) { result.apply(e) }
-                }
-                for e in reader.finish() { result.apply(e) }
-                return (nil, result)
-            } catch is CancellationError { return (.model("cancelled"), result) }
-            catch { return (.model(Providers.redact("\(error)", key)), result) }
-        }
+        let q = question, client = self.client
+        let run = Task { await ExplainEngine.perform(frame: image, question: q, settings: s, key: key, client: client, localizer: l) }
         cancelRun = { run.cancel() }
-        let (failure, result0) = await run.value
-        var result = result0
+        let (failure, result) = await run.value
         cancelRun = nil
         if state != .asking { return } // cancelled meanwhile
         if let failure { state = .failed(failure); changed(); return }
-        if result.isEmpty, !reader.prose.isEmpty { result.written = ModelText.clean(reader.prose.joined(separator: "\n"), max: ModelText.answerMax) }
-        if result.isEmpty { state = .failed(.noAnswer); changed(); return }
         answer = result; state = .answered; changed()
     }
 
