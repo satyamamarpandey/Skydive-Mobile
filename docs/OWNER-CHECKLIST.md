@@ -76,3 +76,9 @@ Things only the repository owner can do, in the order to do them. Tick each when
 
 - [ ] Only after step 11, publish: "Updraft has no known security vulnerabilities as of <date>. It was reviewed against OWASP ASVS and the OWASP LLM and Agentic Top 10 lists, and tested by <firm> in <month year>. Your API key never leaves your device except to the provider you choose. No software is unhackable; if something goes wrong, the most that can be lost is what your provider key allows, so set a spend limit."
 - [ ] Never write "unhackable", "bank-grade" or "military-grade".
+
+## 13. Build and CI decisions
+
+- [ ] **esbuild supply chain.** The optional bundle build runs `npx --yes esbuild@0.28.2`, pinned by version only. Because the import map and `release.json` hashes are computed after bundling, a compromised esbuild package would be blessed by them. Either add esbuild to `devDependencies` so `package-lock.json` carries its integrity hash, or publish the copy-mode build (`node scripts/build.mjs`, no esbuild) and accept the slower cold start.
+- [ ] **Speed budget on CI.** `tests/perf/budgets.json` sets cold ready at 4000 ms, about 1.3 times the slowest run measured in development. Run `npm run test:perf` on the CI runner a few times; if it is slower, re-measure there and set the budget from those numbers rather than loosening it blindly.
+- [ ] **Share target on a real Android phone.** The `/share` endpoint accepts only same-origin or OS share-sheet posts. Confirm on a device that sharing a picture into the installed app works; if it is refused, capture the request headers the service worker saw and adjust the check, keeping cross-site posts refused.
