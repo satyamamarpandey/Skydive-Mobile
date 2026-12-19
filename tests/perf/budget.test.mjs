@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices, startServer, settingsBlob } from '../e2e/helpers.mjs';
+import { listFiles } from '../helpers/files.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const BUDGETS = JSON.parse(await readFile(new URL('./budgets.json', import.meta.url), 'utf8'));
@@ -92,7 +93,8 @@ test('longest main-thread task during a demo run at 4x CPU', async () => {
 
 test('raw bytes of js/ and css/ stay under the ceiling', async () => {
   let total = 0;
-  for (const dir of ['js', 'css']) for (const f of await readdir(`${ROOT}${dir}`)) total += (await stat(`${ROOT}${dir}/${f}`)).size;
+  // locales/ is not counted: English is compiled in, a catalog is fetched only for another language (P2 exit)
+  for (const dir of ['js', 'css']) for (const f of await listFiles(`${ROOT}${dir}`)) total += (await stat(`${ROOT}${dir}/${f}`)).size;
   console.log(`# js + css: ${total} bytes (budget ${BUDGETS.rawBytes})`);
   assert.ok(total <= BUDGETS.rawBytes, `${total} bytes > ${BUDGETS.rawBytes}`);
 });

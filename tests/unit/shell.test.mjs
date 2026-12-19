@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { listFiles, staticGraph } from '../helpers/files.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
@@ -25,7 +26,7 @@ test('index.html carries the exact CSP as the second head element, and no inline
 });
 
 test('no inline style in any template string in js/', async () => {
-  for (const f of await readdir(root('js'))) {
+  for (const f of await listFiles(root('js'))) {
     const src = await read(`js/${f}`);
     assert.doesNotMatch(src, /style\s*=\s*\\?["']/, `${f} writes a style attribute`);
     assert.doesNotMatch(src, /setAttribute\(\s*['"]style['"]/, `${f} sets a style attribute`);
@@ -34,7 +35,7 @@ test('no inline style in any template string in js/', async () => {
 });
 
 test('innerHTML appears only in js/dom-safe.js (Trusted Types)', async () => {
-  for (const f of await readdir(root('js'))) {
+  for (const f of await listFiles(root('js'))) {
     const src = await read(`js/${f}`);
     if (f === 'dom-safe.js') continue;
     assert.doesNotMatch(src, /\.innerHTML\b|insertAdjacentHTML|outerHTML/, `${f} uses innerHTML`);
@@ -53,17 +54,17 @@ test('one version everywhere, and the service worker caches every file', async (
   assert.equal(swv, pkg.version);
   assert.equal(appv, pkg.version);
   const shell = Object.keys(JSON.parse(/const SHELL = (\{.*\});/.exec(sw)[1]));
-  for (const f of await readdir(root('js'))) assert.ok(shell.includes(`js/${f}`), `sw.js SHELL misses js/${f}`);
+  for (const f of await listFiles(root('js'))) assert.ok(shell.includes(`js/${f}`), `sw.js SHELL misses js/${f}`);
   assert.ok(shell.includes('css/app.css'));
   assert.ok(shell.includes('index.html'));
   assert.ok(!shell.includes('sw.js'));
   for (const f of shell) await read(f); // every listed file exists
 });
 
-test('index.html preloads every module except app.js, alphabetically, before the module script', async () => {
+test('index.html preloads every statically imported module except app.js, alphabetically, before the module script', async () => {
   const html = await read('index.html');
   const hrefs = [...html.matchAll(/<link rel="modulepreload" href="js\/([^"]+)">/g)].map((m) => m[1]);
-  const expected = (await readdir(root('js'))).filter((f) => f !== 'app.js').sort();
+  const expected = staticGraph(root('js'));
   assert.deepEqual(hrefs, expected);
   assert.ok(html.lastIndexOf('rel="modulepreload"') < html.indexOf('<script type="module"'));
 });
@@ -81,4 +82,26 @@ test('manifest: valid fields, icons and screenshots exist with the declared size
     }
   }
   assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
+});
+
+test('P1 residual (c): the share target accepts only what plausibly comes from the OS share sheet', async () => {
+  const sw = await read('sw.js');
+  const src = /function fromShareSheet\(req\) \{[\s\S]*?\n\}\n/.exec(sw)[0];
+  const make = (headers) => new Function('location', `${src}; return fromShareSheet;`)({ origin: 'https://updraft.example' })({ headers: new Headers(headers) });
+  const own = 'https://updraft.example';
+  const cases = [
+    [{ 'sec-fetch-site': 'none' }, true],
+    [{ 'sec-fetch-site': 'same-origin' }, true],
+    [{ 'sec-fetch-site': 'same-origin', origin: 'null' }, true],
+    [{ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }, false],
+    [{ 'sec-fetch-site': 'same-site', origin: 'https://other.updraft.example' }, false],
+    [{ 'sec-fetch-site': 'cross-site' }, false],
+    [{ 'sec-fetch-site': 'none', origin: 'https://evil.example' }, true],
+    [{}, true],
+    [{ origin: own }, true],
+    [{ origin: 'https://evil.example' }, false],
+    [{ origin: 'null' }, false],
+  ];
+  for (const [h, want] of cases) assert.equal(make(h), want, JSON.stringify(h));
+  assert.match(sw, /if \(!fromShareSheet\(req\)\) return Response\.redirect\('\.\/', 303\);\n\s+const form = await req\.formData\(\)/, 'the check runs before the body is read');
 });

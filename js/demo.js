@@ -2,18 +2,25 @@
 // Freefall's `fake:demo` provider. It reads the same element table a real
 // model gets and writes the same command lines, one turn at a time, so the
 // whole loop (streaming parser, safety gate, modes, companion) runs offline.
+//
+// P2-3: it finds elements by their stable `key`, never by their (localised) name. Free text is
+// parsed as simple English; a chip passes an `intent` and its parameters instead.
 
 import { quote } from './commands.js';
+import { t as L } from './i18n.js';
+
+/** A catalog value whose line breaks are written as the two characters \\n, with real line breaks. */
+const ml = (key, params) => L(key, params).replace(/\\n/g, '\n');
 
 const find = (els, pred) => els.find(pred);
-const byName = (els, role, name) =>
-  find(els, (e) => (!role || e.role === role) && String(e.name).toLowerCase() === String(name).toLowerCase());
-const byPrefix = (els, role, name) =>
-  find(els, (e) => (!role || e.role === role) && String(e.name).toLowerCase().startsWith(String(name).toLowerCase()));
+const byKey = (els, key) => find(els, (e) => e.key === key);
+const lower = (s) => String(s ?? '').toLowerCase();
 
-const TOGGLES = { 'wi-?fi|wifi|wireless': 'Wi-Fi', bluetooth: 'Bluetooth', 'airplane|flight': 'Airplane mode', 'dark': 'Dark mode', 'notification': 'Notifications', 'location|gps': 'Location services' };
+// Words that name a switch in English free text, and its key suffix.
+const TOGGLES = { 'wi-?fi|wifi|wireless': 'wifi', bluetooth: 'bluetooth', 'airplane|flight': 'airplane', dark: 'dark', notification: 'notifications', 'location|gps': 'location' };
 
-function intent(task) {
+/** Free text in simple English to an intent. */
+function parseIntent(task) {
   const t = task.trim();
   let m;
   if (/^(how|where|what|which|show me|teach|explain|help)\b/i.test(t)) return { kind: 'how', t };
@@ -23,34 +30,33 @@ function intent(task) {
     return { kind: 'search', q: m[1] };
   if ((m = /\b(?:call|phone|ring)\s+([a-zé]+(?:\s+[a-zé]+)?)$/i.exec(t))) return { kind: 'call', who: m[1] };
   if ((m = /\b(?:note|write down|remember|jot)\s*(?:that|down|:)?\s*["“]?(.+?)["”]?$/i.exec(t))) return { kind: 'note', text: m[1] };
-  for (const [rx, name] of Object.entries(TOGGLES)) {
+  for (const [rx, id] of Object.entries(TOGGLES)) {
     if (new RegExp(`\\b(${rx})`, 'i').test(t) && /\b(turn|switch|toggle|enable|disable|on|off)\b/i.test(t)) {
       const want = /\b(off|disable)\b/i.test(t) ? false : /\b(on|enable)\b/i.test(t) ? true : null;
-      return { kind: 'toggle', name, want };
+      return { kind: 'toggle', id, want };
     }
   }
   if ((m = /\bweather\b(?:\s+(?:in|for)\s+(.+))?/i.exec(t))) return { kind: 'weather', city: m[1] };
-  if ((m = /\b(?:buy|order|purchase|add)\s+(?:a\s+|an\s+|the\s+|some\s+)?(.+?)(?:\s+to\s+(?:my\s+)?cart)?$/i.exec(t))) return { kind: 'buy', item: m[1] };
+  if ((m = /\b(?:buy|order|purchase|add)\s+(?:a\s+|an\s+|the\s+|some\s+)?(.+?)(?:\s+to\s+(?:my\s+)?cart)?$/i.exec(t)))
+    return { kind: 'buy', item: m[1], pay: /\b(pay|buy|purchase|order|checkout)\b/i.test(t) };
   if (/\bscroll\b/i.test(t)) return { kind: 'scroll', up: /\bup\b/i.test(t) };
   return { kind: 'unknown', t };
 }
 
-function inApp(screen, name) {
-  return String(screen.app || '').toLowerCase().startsWith(name.toLowerCase());
-}
+const inApp = (screen, id) => screen.appId === id;
 
 /** One turn of the demo planner. Returns the reply text (command lines). */
-export function demoPlan({ task, screen, turn = 0, mode = 'drive', results = [] }) {
+export function demoPlan({ task, intent, screen, turn = 0, mode = 'drive', results = [] }) {
   if (screen.kind === 'photo') return photoGuide(task, screen);
   const els = screen.elements || [];
-  const it = intent(task);
+  const it = intent && typeof intent === 'object' ? intent : parseIntent(String(task || ''));
   const out = [];
-  const L = (s) => out.push(s);
-  const openApp = (name) => {
-    if (!inApp(screen, name)) {
-      const icon = byName(els, 'app', name);
-      if (icon && mode !== 'guide') L(`tap #${icon.id}`);
-      else if (mode !== 'guide') L(`open ${quote(name)}`);
+  const Ln = (s) => out.push(s);
+  const openApp = (id) => {
+    if (!inApp(screen, id)) {
+      const icon = byKey(els, `home.app.${id}`);
+      if (icon && mode !== 'guide') Ln(`tap #${icon.id}`);
+      else if (mode !== 'guide') Ln(`open ${quote(id)}`);
       return false;
     }
     return true;
@@ -59,171 +65,183 @@ export function demoPlan({ task, screen, turn = 0, mode = 'drive', results = [] 
   if (mode === 'guide') return guide(it, screen, els, task);
 
   if (screen.blocked) return 'press home\n';
-  if (turn > 6) return 'say "I could not finish this in the demo."\ndone "stopped after 6 turns"\n';
+  if (turn > 6) return `say ${quote(L('demo.stopped'))}\ndone ${quote(L('demo.stoppedDone'))}\n`;
 
   switch (it.kind) {
     case 'search': {
-      if (!openApp('Directory')) break;
-      if (/^directory \(person/i.test(screen.app)) { L('press back'); break; }
-      const res = find(els, (e) => e.role === 'text' && /^(results for|no results for)/i.test(e.name));
-      if (res && res.name.toLowerCase().includes(it.q.toLowerCase())) {
-        L(`box #${res.id} "found"`);
-        L(`done ${quote(res.name)}`);
+      if (!openApp('directory')) break;
+      if (screen.view === 'person' || byKey(els, 'person.heading')) { Ln('press back'); break; }
+      const res = byKey(els, 'directory.result');
+      if (res && lower(res.name).includes(lower(it.q)) && lower(res.name) !== lower(L('phone.dir.everyone'))) {
+        Ln(`box #${res.id} ${quote(L('demo.found'))}`);
+        Ln(`done ${quote(res.name)}`);
         break;
       }
-      const field = byName(els, 'textfield', 'Search people');
-      const btn = byName(els, 'button', 'Search');
-      if (turn === 0) L('say "Searching the directory."');
-      L(`type #${field.id} ${quote(it.q)}`);
-      L(`tap #${btn.id}`);
+      const field = byKey(els, 'directory.search.field');
+      const btn = byKey(els, 'directory.search.button');
+      if (!field || !btn) break;
+      if (turn === 0) Ln(`say ${quote(L('demo.searching'))}`);
+      Ln(`type #${field.id} ${quote(it.q)}`);
+      Ln(`tap #${btn.id}`);
       break;
     }
     case 'call': {
-      if (!openApp('Directory')) break;
-      const call = byName(els, 'button', 'Call');
-      if (call) { L(`tap #${call.id}`); L(`done ${quote(`calling ${it.who} (simulated)`)}`); break; }
-      const row = byPrefix(els, 'row', it.who);
-      if (row) { L(`tap #${row.id}`); break; }
-      const field = byName(els, 'textfield', 'Search people');
-      L(`type #${field.id} ${quote(it.who)}`);
-      L(`tap #${byName(els, 'button', 'Search').id}`);
+      if (!openApp('directory')) break;
+      const call = byKey(els, 'person.call');
+      if (call) { Ln(`tap #${call.id}`); Ln(`done ${quote(L('demo.calling', { who: it.who }))}`); break; }
+      const row = find(els, (e) => e.key === 'directory.row' && lower(e.name).startsWith(lower(it.who)));
+      if (row) { Ln(`tap #${row.id}`); break; }
+      const field = byKey(els, 'directory.search.field');
+      if (!field) break;
+      Ln(`type #${field.id} ${quote(it.who)}`);
+      Ln(`tap #${byKey(els, 'directory.search.button').id}`);
       break;
     }
     case 'message': {
-      if (!openApp('Messages')) break;
+      if (!openApp('messages')) break;
       // With "read" off the composer is listed as a hidden textfield.
-      const composer = byName(els, 'textfield', 'Message') || find(els, (e) => e.role === 'textfield' && e.hidden);
-      const header = find(els, (e) => e.role === 'heading');
-      if (composer && header && header.name.toLowerCase().startsWith(it.who.toLowerCase())) {
+      const composer = byKey(els, 'messages.composer') || find(els, (e) => e.role === 'textfield' && e.hidden);
+      const header = byKey(els, 'thread.heading');
+      const send = byKey(els, 'messages.send');
+      if (composer && header && lower(header.name).startsWith(lower(it.who))) {
         // The thread may be unreadable, so trust what the last turn reported too.
-        const mine = find(els, (e) => e.role === 'text' && e.name === `You: ${it.text}`) || results.some((r) => /: ok\b.*"Send"/.test(r));
-        if (mine) { L(`done ${quote(`sent "${it.text}" to ${header.name}`)}`); break; }
-        L(`type #${composer.id} ${quote(it.text)}`);
-        L(`box #${byName(els, 'button', 'Send').id} "send"`);
-        L(`tap #${byName(els, 'button', 'Send').id}`);
+        const mine = find(els, (e) => e.key === 'thread.msg.me' && e.name.endsWith(it.text)) || (results.some((r) => /^tap #\d+: ok\b/.test(r)) && results.some((r) => /^type #\d+: ok\b/.test(r)));
+        if (mine) { Ln(`done ${quote(L('demo.sent', { text: it.text, who: header.name }))}`); break; }
+        Ln(`type #${composer.id} ${quote(it.text)}`);
+        Ln(`box #${send.id} ${quote(L('demo.send'))}`);
+        Ln(`tap #${send.id}`);
         break;
       }
-      if (composer) { L('press back'); break; }
-      const row = byPrefix(els, 'row', it.who);
-      if (row) { L(`tap #${row.id}`); break; }
-      L(`say ${quote(`There is no conversation with ${it.who}. Open them in Directory and tap Message.`)}`);
-      L('done "no conversation found"');
+      if (composer) { Ln('press back'); break; }
+      const row = find(els, (e) => e.key === 'messages.thread' && lower(e.name).startsWith(lower(it.who)));
+      if (row) { Ln(`tap #${row.id}`); break; }
+      Ln(`say ${quote(L('demo.noConversation', { who: it.who }))}`);
+      Ln(`done ${quote(L('demo.noConversationDone'))}`);
       break;
     }
     case 'note': {
-      if (!openApp('Notes')) break;
-      const editor = byName(els, 'textfield', 'Note') || find(els, (e) => e.role === 'textfield' && e.hidden);
+      if (!openApp('notes')) break;
+      const editor = byKey(els, 'notes.editor') || find(els, (e) => e.role === 'textfield' && e.hidden);
       if (editor) {
-        L(`type #${editor.id} ${quote(it.text)}`);
-        L(`tap #${byName(els, 'button', 'Save').id}`);
-        L(`done ${quote(`saved the note "${it.text}"`)}`);
+        Ln(`type #${editor.id} ${quote(it.text)}`);
+        Ln(`tap #${byKey(els, 'notes.save').id}`);
+        Ln(`done ${quote(L('demo.noteSaved', { text: it.text }))}`);
         break;
       }
-      const row = find(els, (e) => e.role === 'row' && e.name.toLowerCase() === it.text.toLowerCase());
-      if (row) { L(`done ${quote('the note is saved')}`); break; }
-      L(`tap #${byName(els, 'button', 'New note').id}`);
+      const row = find(els, (e) => e.key === 'notes.row' && lower(e.name) === lower(it.text));
+      if (row) { Ln(`done ${quote(L('demo.noteExists'))}`); break; }
+      Ln(`tap #${byKey(els, 'notes.new').id}`);
       break;
     }
     case 'toggle': {
-      if (!openApp('Settings')) break;
-      const sw = byName(els, 'switch', it.name);
-      if (!sw) { L('scroll 180 400 0 -600'); break; }
+      if (!openApp('settings')) break;
+      const sw = byKey(els, `settings.toggle.${it.id}`);
+      if (!sw) { Ln('scroll 180 400 0 -600'); break; }
       const want = it.want == null ? !sw.checked : it.want;
-      if (sw.checked === want) { L(`done ${quote(`${it.name} is ${want ? 'on' : 'off'}`)}`); break; }
-      L(`tap #${sw.id}`);
-      L(`done ${quote(`turned ${it.name} ${want ? 'on' : 'off'}`)}`);
+      const name = L(`phone.toggle.${it.id}`);
+      const state = L(want ? 'apps.state.on' : 'apps.state.off');
+      if (sw.checked === want) { Ln(`done ${quote(L('demo.toggleIs', { name, state }))}`); break; }
+      Ln(`tap #${sw.id}`);
+      Ln(`done ${quote(L('demo.toggleTurned', { name, state }))}`);
       break;
     }
     case 'weather': {
-      if (!openApp('Weather')) break;
-      const card = find(els, (e) => e.role === 'text' && /°C/.test(e.name));
-      if (it.city && card && !card.name.toLowerCase().startsWith(it.city.toLowerCase())) {
-        L(`type #${byName(els, 'textfield', 'City').id} ${quote(it.city)}`);
-        L(`tap #${byName(els, 'button', 'Show').id}`);
+      if (!openApp('weather')) break;
+      const card = byKey(els, 'weather.card');
+      if (it.city && card && !lower(card.arg).startsWith(lower(it.city))) {
+        Ln(`type #${byKey(els, 'weather.city').id} ${quote(it.city)}`);
+        Ln(`tap #${byKey(els, 'weather.show').id}`);
         break;
       }
-      if (card) { L(`box #${card.id} "forecast"`); L(`say ${quote(card.name)}`); L(`done ${quote(card.name)}`); }
+      if (card) { Ln(`box #${card.id} ${quote(L('demo.forecast'))}`); Ln(`say ${quote(card.name)}`); Ln(`done ${quote(card.name)}`); }
       break;
     }
     case 'buy': {
-      if (!openApp('Shop')) break;
-      const pay = find(els, (e) => e.role === 'button' && /^pay \$/i.test(e.name));
+      if (!openApp('shop')) break;
+      const pay = byKey(els, 'cart.pay');
       if (pay) {
-        if (pay.name === 'Pay $0') { L('done "the cart is empty"'); break; }
-        L(`box #${pay.id} "pay"`);
-        L(`tap #${pay.id}`);
-        L('done "order placed (simulated)"');
+        if (pay.n === 0) { Ln(`done ${quote(L('demo.cartEmpty'))}`); break; }
+        Ln(`box #${pay.id} ${quote(L('demo.pay'))}`);
+        Ln(`tap #${pay.id}`);
+        Ln(`done ${quote(L('demo.orderPlaced'))}`);
+        break;
+      }
+      const cartBtn = byKey(els, 'shop.cart');
+      const inCart = cartBtn ? cartBtn.n || 0 : 0;
+      const wantsPay = it.pay === true || (it.pay === undefined && /\b(pay|buy|purchase|order|checkout)\b/i.test(String(task)));
+      if (inCart > 0) {
+        if (!wantsPay) { Ln(`done ${quote(L('demo.addedCart', { n: inCart }))}`); break; }
+        Ln(`tap #${cartBtn.id}`);
         break;
       }
       const STOP = new Set(['cart', 'and', 'pay', 'the', 'my', 'some', 'for', 'then', 'checkout', 'add', 'buy', 'order']);
-      const words = it.item.toLowerCase().split(/\W+/).filter((w) => w.length > 2 && !STOP.has(w));
-      const cartBtn = byPrefix(els, 'button', 'Cart');
-      const inCart = cartBtn ? Number(/\((\d+)\)/.exec(cartBtn.name)?.[1] || 0) : 0;
-      const wantsPay = /\b(pay|buy|purchase|order|checkout)\b/i.test(task);
-      if (inCart > 0) {
-        if (!wantsPay) { L(`done ${quote(`added to the cart (${inCart})`)}`); break; }
-        L(`tap #${cartBtn.id}`);
-        break;
-      }
-      const add = find(els, (e) => e.role === 'button' && /^add /i.test(e.name) && words.some((w) => e.name.toLowerCase().includes(w)));
-      if (!add) { L(`say ${quote(`The shop has no ${it.item}.`)}`); L('done "item not found"'); break; }
-      L(`tap #${add.id}`);
+      const words = lower(it.item).split(/\W+/).filter((w) => w.length > 2 && !STOP.has(w));
+      const add = find(els, (e) => e.key === 'shop.add' && (e.arg === it.item || words.some((w) => lower(e.name).includes(w))));
+      if (!add) { Ln(`say ${quote(L('demo.noItem', { item: it.item }))}`); Ln(`done ${quote(L('demo.itemMissing'))}`); break; }
+      Ln(`tap #${add.id}`);
       break;
     }
     case 'scroll': {
-      L(`scroll 180 400 0 ${it.up ? -400 : 400}`);
-      L('done "scrolled"');
+      Ln(`scroll 180 400 0 ${it.up ? -400 : 400}`);
+      Ln(`done ${quote(L('demo.scrolled'))}`);
       break;
     }
     default:
-      L('say "I am the offline demo, so I only know a few tasks. Try: search for Jev, text Ava saying see you at 9, turn on dark mode, note buy chalk, or add goggles to my cart. Add a model key in Settings for anything else."');
-      L('done "demo: task not in the script"');
+      Ln(`say ${quote(L('demo.noMatch'))}`);
+      Ln('done "demo: task not in the script"');
   }
   return out.map((l) => `${l}\n`).join('');
 }
 
 function guide(it, screen, els, task) {
   const out = [];
-  const L = (s) => out.push(s);
-  const t = task.toLowerCase();
-  const app = (name) => byName(els, 'app', name);
-  if (/dark|wi-?fi|bluetooth|airplane|notification|setting/.test(t)) {
-    const sw = Object.entries(TOGGLES).find(([rx]) => new RegExp(rx, 'i').test(t));
-    if (inApp(screen, 'Settings')) {
-      const target = sw ? byName(els, 'switch', sw[1]) : els.find((e) => e.role === 'switch');
-      L(`say ${quote(`Tap the ${target ? target.name : 'switch'} switch.`)}`);
-      if (target) L(`point #${target.id} "tap here"`);
-      L(`answer ${quote(`## ${target ? target.name : 'Settings'}\n1. You are in Settings.\n2. Tap the ${target ? target.name : ''} switch to turn it on or off.`)}`);
+  const Ln = (s) => out.push(s);
+  const t = String(task || '').toLowerCase();
+  let id = it.id || '';
+  let topic = it.topic || '';
+  if (!topic) {
+    const tg = Object.entries(TOGGLES).find(([rx]) => new RegExp(rx, 'i').test(t));
+    if (tg) id = tg[1];
+    topic = tg || /dark|wi-?fi|bluetooth|airplane|notification|setting/.test(t) ? 'settings' : /message|text|send/.test(t) ? 'message' : /search|find|contact|directory|people/.test(t) ? 'search' : 'other';
+  }
+  const icon = (key) => byKey(els, `home.app.${key}`);
+  if (topic === 'settings') {
+    const swName = id ? L(`phone.toggle.${id}`) : '';
+    if (inApp(screen, 'settings')) {
+      const target = (id && byKey(els, `settings.toggle.${id}`)) || els.find((e) => e.role === 'switch');
+      Ln(`say ${quote(target ? L('demo.guide.tapSwitch', { name: target.name }) : L('demo.guide.tapAnySwitch'))}`);
+      if (target) Ln(`point #${target.id} ${quote(L('demo.guide.tapHere'))}`);
+      Ln(`answer ${quote(ml('demo.guide.settingsAnswer', { name: target ? target.name : L('apps.settings') }))}`);
     } else {
-      const s = app('Settings');
-      L('say "Open Settings first."');
-      if (s) L(`point #${s.id} "Settings"`);
-      L(`answer ${quote(`## How to change ${sw ? sw[1] : 'a setting'}\n1. Open **Settings** from the home screen.\n2. Find **${sw ? sw[1] : 'the setting'}** in the list.\n3. Tap its switch.`)}`);
+      const s = icon('settings');
+      Ln(`say ${quote(L('demo.guide.openSettings'))}`);
+      if (s) Ln(`point #${s.id} ${quote(L('apps.settings'))}`);
+      Ln(`answer ${quote(ml('demo.guide.howChange', { name: swName || L('demo.guide.aSetting') }))}`);
     }
-  } else if (/message|text|send/.test(t)) {
-    const m = app('Messages');
-    L('say "Messages has your conversations."');
-    if (m) L(`step 1 #${m.id} "open"`);
-    L(`answer ${quote('## Send a message\n1. Open **Messages**.\n2. Tap the person.\n3. Type in the **Message** field.\n4. Tap **Send**.')}`);
-  } else if (/search|find|contact|directory|people/.test(t)) {
-    const field = byName(els, 'textfield', 'Search people');
+  } else if (topic === 'message') {
+    const m = icon('messages');
+    Ln(`say ${quote(L('demo.guide.msgSay'))}`);
+    if (m) Ln(`step 1 #${m.id} ${quote(L('demo.guide.open'))}`);
+    Ln(`answer ${quote(ml('demo.guide.msgAnswer'))}`);
+  } else if (topic === 'search') {
+    const field = byKey(els, 'directory.search.field');
     if (field) {
-      L('say "Type a name in the search field, then tap Search."');
-      L(`step 1 #${field.id} "type a name"`);
-      L(`step 2 #${byName(els, 'button', 'Search').id} "search"`);
+      Ln(`say ${quote(L('demo.guide.typeName'))}`);
+      Ln(`step 1 #${field.id} ${quote(L('demo.guide.typeNameStep'))}`);
+      Ln(`step 2 #${byKey(els, 'directory.search.button').id} ${quote(L('demo.guide.searchStep'))}`);
     } else {
-      const d = app('Directory');
-      L('say "People are in the Directory app."');
-      if (d) L(`point #${d.id} "Directory"`);
+      const d = icon('directory');
+      Ln(`say ${quote(L('demo.guide.peopleSay'))}`);
+      if (d) Ln(`point #${d.id} ${quote(L('apps.directory'))}`);
     }
-    L(`answer ${quote('## Find a person\n1. Open **Directory**.\n2. Type a name in **Search people**.\n3. Tap **Search**.')}`);
+    Ln(`answer ${quote(ml('demo.guide.findAnswer'))}`);
   } else {
     const first = els.find((e) => e.role === 'app' || e.role === 'button');
-    L('say "Here is what is on this screen."');
-    if (first) L(`point #${first.id} ${quote(first.name)}`);
-    L(`answer ${quote(`## ${screen.app}\nThe demo can explain settings, messages and the directory. Add a model key in Settings for any question.`)}`);
+    Ln(`say ${quote(L('demo.guide.hereSay'))}`);
+    if (first) Ln(`point #${first.id} ${quote(first.name)}`);
+    Ln(`answer ${quote(ml('demo.guide.anyAnswer', { name: screen.app }))}`);
   }
-  L('done "guide finished"');
+  Ln(`done ${quote(L('demo.guideFinished'))}`);
   return out.map((l) => `${l}\n`).join('');
 }
 
@@ -235,13 +253,13 @@ function photoGuide(task, screen) {
   const x = Math.round((w - bw) / 2);
   const y = Math.round((h - bh) / 2);
   return [
-    'say "This is the offline demo: it cannot read your screenshot, but here is how a real model marks it up."',
-    `point ${Math.round(w / 2)} ${Math.round(h / 2)} "example"`,
-    `box ${x} ${y} ${bw} ${bh} "a target"`,
-    `step 1 ${Math.round(w * 0.2)} ${Math.round(h * 0.15)} "first"`,
-    `arrow ${Math.round(w * 0.2)} ${Math.round(h * 0.8)} ${x} ${y + bh} "then here"`,
-    `answer ${quote(`## Demo guide\nYou asked: "${task}"\n\nAdd a model key in Settings (OpenAI, Anthropic, Gemini, OpenRouter or a local Ollama), and the model will read the screenshot, point at the right spot and write the steps.`)}`,
-    'done "demo guide"',
+    `say ${quote(L('demo.photo.say'))}`,
+    `point ${Math.round(w / 2)} ${Math.round(h / 2)} ${quote(L('demo.photo.example'))}`,
+    `box ${x} ${y} ${bw} ${bh} ${quote(L('demo.photo.target'))}`,
+    `step 1 ${Math.round(w * 0.2)} ${Math.round(h * 0.15)} ${quote(L('demo.photo.first'))}`,
+    `arrow ${Math.round(w * 0.2)} ${Math.round(h * 0.8)} ${x} ${y + bh} ${quote(L('demo.photo.then'))}`,
+    `answer ${quote(ml('demo.photo.answer', { task }))}`,
+    `done ${quote(L('demo.photo.done'))}`,
   ].map((l) => `${l}\n`).join('');
 }
 

@@ -1,0 +1,3 @@
+# ZAP baseline rules (P2-16). Format: <rule id><TAB>IGNORE|WARN|FAIL<TAB>reason
+# The baseline fails the job on any High or Medium alert that is not listed here.
+# Add a line ONLY with a written reason (what it is, why it does not apply, who decided and when). Start: empty.

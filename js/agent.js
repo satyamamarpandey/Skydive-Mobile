@@ -7,7 +7,7 @@
 // (which ends the run), or the turn limit.
 
 import { LineParser, MUTATING, SHOW_VERBS, targetPoint } from './commands.js';
-import { gate, describeParts } from './safety.js';
+import { gate, describeParts, describeI18n } from './safety.js';
 import { systemPrompt, turnMessage, omitElementTable } from './prompt.js';
 import { InstantMatcher } from './instant.js';
 import { demoPlan, demoStream } from './demo.js';
@@ -139,13 +139,14 @@ export class Agent {
   }
 
   /** Runs one request. Resolves to a summary {ok, summary, turns, commands, instant, blocked?}. */
-  async run(task, { mode = 'drive' } = {}) {
+  async run(task, { mode = 'drive', intent = null } = {}) {
     if (this.running) throw new Error('A task is already running');
     this.running = true;
     this.stopped = false;
     this.abort = new AbortController();
     this.mode = mode;
     this.task = task;
+    this.intent = intent;
     this.notes = [];
     this.blocked = null;
     this.paused = false;
@@ -162,14 +163,17 @@ export class Agent {
       if (raw0.kind === 'photo') {
         const key = this.surface.currentApp?.() ?? '';
         if (!canGuide(this._policy(), key)) {
-          this.blocked = { app: key || '', cap: 'screenshot', code: 'perm:photo', reason: key ? 'Screenshots from that app are not permitted. Turn it on in Apps & permissions.' : 'First tell me which app this screenshot is from.' };
-          this._record({ kind: 'run', app: key || '', outcome: 'refused', code: 'perm:photo', desc: 'Screenshot task refused' });
+          const cam = key === '@camera';
+          this.blocked = cam
+            ? { app: key, cap: 'camera', code: 'perm:camera', reason: 'The live camera is off. Turn it on in Apps & permissions.' }
+            : { app: key || '', cap: 'screenshot', code: 'perm:photo', reason: key ? 'Screenshots from that app are not permitted. Turn it on in Apps & permissions.' : 'First tell me which app this screenshot is from.' };
+          this._record({ kind: 'run', app: key || '', outcome: 'refused', code: this.blocked.code, desc: cam ? 'Live camera task refused' : 'Screenshot task refused' });
           return this._blockedResult(result);
         }
       }
 
       const screen0 = viewScreen(raw0, this._policy());
-      const instant = raw0.kind === 'phone' && mode !== 'guide' ? this.instant.match(task, raw0) : null;
+      const instant = raw0.kind === 'phone' && mode !== 'guide' ? this.instant.match(task, raw0, { langs: this._cfgLangs() }) : null;
       if (instant) {
         result.instant = true;
         this._state('working', '');
@@ -217,7 +221,7 @@ export class Agent {
         const t0 = performance.now();
         let first = true;
         const chunks = cfg.provider === 'demo'
-          ? demoStream(demoPlan({ task, screen, turn, mode, results }), { signal: turnSignal, delayMs: this.pace ? 12 : 0 })
+          ? demoStream(demoPlan({ task, intent: this.intent, screen, turn, mode, results }), { signal: turnSignal, delayMs: this.pace ? 12 : 0 })
           : this.streamImpl(
             { provider: cfg.provider, model: cfg.model, key: cfg.key, baseUrl: cfg.baseUrl },
             {
@@ -307,6 +311,10 @@ export class Agent {
     }
   }
 
+  _cfgLangs() {
+    try { return this.config()?.langs; } catch { return undefined; }
+  }
+
   _photoAppName(key, policy) {
     if (key === 'other') return 'an app that is not in the user\'s list';
     return policy?.real?.[key]?.name || '';
@@ -365,7 +373,8 @@ export class Agent {
     const frontApp = isPhone ? (this.surface.currentApp?.() ?? '') : (this.surface.currentApp?.() ?? '');
     const parts = cmd.error ? [{ name: displayText(cmd.raw).slice(0, 120) }] : describeParts(cmd, target);
     const desc = parts.map((p) => p.text ?? p.name).join('');
-    const step = (o) => this.ui.step?.({ desc, parts, ...o });
+    const loc = cmd.error ? null : describeI18n(cmd, target);
+    const step = (o) => this.ui.step?.({ desc, parts, loc, ...o });
     if (cmd.error) {
       step({ status: 'error', detail: cmd.error });
       this.turn.results.push(`${cmd.raw}: not run (${cmd.error})`);
@@ -384,7 +393,7 @@ export class Agent {
     const entry = (outcome, extra = {}) => this._record({ app: decision.app || frontApp, verb: cmd.verb, risk: decision.risk || '', outcome, confirmed: false, code: decision.code || '', desc: auditDescribe(cmd, target), ...extra });
 
     if (decision.action === 'refuse') {
-      step({ status: 'refused', detail: decision.reason });
+      step({ status: 'refused', detail: decision.reason, decision });
       this.turn.results.push(`${cmd.raw}: refused (${decision.reason})`);
       this.turn.refused++;
       this.turn.lastRefusal = decision.reason;
@@ -395,7 +404,7 @@ export class Agent {
     if (decision.action === 'simulate') {
       this._state('working', 'Dry run');
       if (point) { await this.overlay?.moveTo(point.x, point.y, 'would tap', this.fly); this.overlay?.pulse?.(); }
-      step({ status: 'planned', detail: decision.reason });
+      step({ status: 'planned', detail: decision.reason, decision });
       this.turn.results.push(`${cmd.raw}: planned only (dry run)`);
       this.turn.ran++;
       entry('planned');
@@ -431,15 +440,15 @@ export class Agent {
       this._check();
       if (ok === PAUSED) {
         const why = 'the user touched the screen';
-        step({ status: 'refused', detail: why });
+        step({ status: 'refused', detail: why, detailKey: 'ui.step.touched' });
         this.turn.results.push(`${cmd.raw}: not run (${why})`);
         entry('refused', { code: 'paused' });
         return;
       }
       if (!ok) {
-        step({ status: 'cancelled', detail: 'you said no' });
+        step({ status: 'cancelled', detail: 'you said no', detailKey: 'ui.step.declined' });
         this.turn.results.push(`${cmd.raw}: the user declined`);
-        this.ui.say?.('Okay, I did not do that.');
+        this.ui.say?.('Okay, I did not do that.', { key: 'ui.okay' });
         this.turn.done = 'cancelled: you declined a step';
         this.turn.declined = true;
         entry('declined');

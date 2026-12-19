@@ -6,12 +6,19 @@
 // two places. Schema 3 (P0) adds `rememberKeys`: API keys reach disk only while
 // that switch is on and the origin is not risky (I13). Schema 4 (P1) removes remote
 // custom server addresses: `baseUrls` can only hold a server on this device (I14).
+// Schema 5 (P2) adds the app language, the speech language (was `language`), theme, microphone
+// mode, speech rate and magnifier, and moves remembered keys into an encrypted vault: on disk
+// `keys` is always {} and `keysEnc` holds the sealed blob while "remember" is on (I13).
 
 import { PROVIDERS, isLocalUrl } from './providers.js';
 import { defaultPermissions, normalizePermissions } from './permissions.js';
+import { SUPPORTED } from './i18n.js';
+import { validSpeechLang } from './voice.js';
 
-export const SCHEMA = 4;
-export const KNOWN_NOTICES = ['keys-remembered', 'remote-server-removed'];
+export const SCHEMA = 5;
+export const KNOWN_NOTICES = ['keys-remembered', 'remote-server-removed', 'vault-unavailable'];
+export const THEMES = ['auto', 'dark', 'light', 'contrast'];
+export const MIC_MODES = ['toggle', 'hold'];
 const KEY = 'updraft.settings.v2';
 const OLD_KEYS = ['updraft.settings.v1'];
 
@@ -23,7 +30,13 @@ export const DEFAULTS = {
   baseUrls: {},
   mode: 'drive',
   speakReplies: false,
-  language: '',
+  uiLocale: '', // '' = automatic
+  speechLang: '',
+  theme: 'auto',
+  micMode: 'toggle',
+  speechRate: 1,
+  magnifier: false,
+  keysEnc: null,
   consented: {}, // { [provider]: '<host the user agreed to>' }
   voiceNoticeSeen: false,
   onboarded: false,
@@ -70,10 +83,29 @@ export function migrate3to4(blob) {
   return { ...blob, schema: 4, provider, baseUrls, consented, keys, notices };
 }
 
+/** Schema 4 to 5: `language` becomes `speechLang`; the new fields get their defaults. Plaintext keys stay in memory only (see unlockKeys). */
+export function migrate4to5(blob) {
+  if (!isObj(blob)) return blob;
+  if (Number(blob.schema) >= 5) return blob;
+  const { language, ...rest } = blob;
+  let speechLang = '';
+  if (typeof language === 'string' && language) {
+    try { speechLang = new Intl.Locale(language).toString(); } catch { speechLang = ''; }
+  }
+  return { ...rest, schema: 5, uiLocale: '', speechLang, theme: 'auto', micMode: 'toggle', speechRate: 1, magnifier: false, keysEnc: null };
+}
+
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+function cleanSealed(x) {
+  if (!isObj(x) || x.v !== 1 || typeof x.iv !== 'string' || typeof x.ct !== 'string') return null;
+  if (x.iv.length > 24 || x.ct.length > 16384 || !B64.test(x.iv) || !B64.test(x.ct)) return null;
+  return { v: 1, iv: x.iv, ct: x.ct };
+}
+
 function sanitize(input) {
   const base = fresh();
   if (!isObj(input)) return base;
-  const v = migrate3to4(migrate2to3(input));
+  const v = migrate4to5(migrate3to4(migrate2to3(input)));
   const out = { ...base, ...v };
   out.rememberKeys = v.rememberKeys === true;
   out.notices = Array.isArray(v.notices) ? [...new Set(v.notices.filter((n) => typeof n === 'string' && KNOWN_NOTICES.includes(n)))] : [];
@@ -90,6 +122,14 @@ function sanitize(input) {
   if (isObj(v.consented)) for (const [p, h] of Object.entries(v.consented)) if (typeof h === 'string' && h) out.consented[p] = h;
   out.schema = SCHEMA;
   out.permissions = normalizePermissions(v.permissions);
+  out.uiLocale = typeof v.uiLocale === 'string' && SUPPORTED.includes(v.uiLocale) ? v.uiLocale : '';
+  out.speechLang = validSpeechLang(v.speechLang);
+  out.theme = THEMES.includes(v.theme) ? v.theme : 'auto';
+  out.micMode = MIC_MODES.includes(v.micMode) ? v.micMode : 'toggle';
+  out.speechRate = Number.isFinite(v.speechRate) ? Math.min(2, Math.max(0.5, Math.round(v.speechRate * 10) / 10)) : 1;
+  out.magnifier = v.magnifier === true;
+  out.keysEnc = cleanSealed(v.keysEnc);
+  delete out.language;
   return out;
 }
 
@@ -138,8 +178,9 @@ export function save(settings, storage = globalThis.localStorage, { risky = fals
         if (Number(JSON.parse(existing).schema) > SCHEMA) return;
       } catch { /* corrupt: overwrite */ }
     }
+    // I13: plaintext keys never reach disk. The sealed blob stays only while "remember" is on and the origin is not risky.
     const keep = settings.rememberKeys === true && !risky;
-    storage?.setItem(KEY, JSON.stringify(keep ? settings : { ...settings, keys: {} }));
+    storage?.setItem(KEY, JSON.stringify({ ...settings, keys: {}, keysEnc: keep ? settings.keysEnc || null : null }));
   } catch {
     /* private mode or full storage: settings last for this visit only */
   }
@@ -163,7 +204,62 @@ export const STORAGE_KEY = KEY;
 
 export function forgetKeys(settings) {
   settings.keys = {};
+  settings.keysEnc = null;
   settings.consented = {};
   settings.rememberKeys = false;
   return settings;
+}
+
+const hasKeys = (keys) => isObj(keys) && Object.values(keys).some((x) => typeof x === 'string' && !!x);
+
+/**
+ * Writes the keys to disk, sealed (P2-12). Called after a key or the switch changes. Without the
+ * switch, or on a risky origin, nothing sealed is kept. If the vault cannot be used, "remember" goes off
+ * and the key lives for this visit only. Returns { ok, reason? }.
+ */
+export async function persistKeys(settings, vault, { storage = globalThis.localStorage, risky = false } = {}) {
+  const write = () => save(settings, storage, { risky });
+  if (!settings.rememberKeys || risky || !hasKeys(settings.keys)) {
+    settings.keysEnc = null;
+    if (!settings.rememberKeys) await vault?.destroy?.();
+    write();
+    return { ok: true };
+  }
+  try {
+    if (!vault) throw new Error('no vault');
+    settings.keysEnc = await vault.seal(settings.keys);
+    write();
+    return { ok: true };
+  } catch {
+    settings.rememberKeys = false;
+    settings.keysEnc = null;
+    write();
+    return { ok: false, reason: 'vault-unavailable' };
+  }
+}
+
+/**
+ * Start-up: opens the sealed keys into memory. Plaintext keys found on disk by a migration (schema 4)
+ * are kept in memory and sealed now, and the plaintext is removed in the same write.
+ * A missing or unreadable vault key (storage cleared) just means no remembered key: not an error.
+ */
+export async function unlockKeys(settings, getVault, { storage = globalThis.localStorage, risky = false } = {}) {
+  if (!settings.rememberKeys || risky) return { ok: true };
+  if (settings.keysEnc) {
+    let keys = null;
+    try { keys = await (await getVault()).open(settings.keysEnc); } catch { keys = null; }
+    if (keys) {
+      for (const [p, k] of Object.entries(keys)) if (Object.hasOwn(PROVIDERS, p) && typeof k === 'string' && k && !settings.keys[p]) settings.keys[p] = k;
+    } else {
+      settings.keysEnc = null;
+      save(settings, storage, { risky });
+    }
+    return { ok: true };
+  }
+  if (hasKeys(settings.keys)) {
+    let vault = null;
+    try { vault = await getVault(); } catch { vault = null; }
+    return persistKeys(settings, vault, { storage, risky });
+  }
+  return { ok: true };
 }

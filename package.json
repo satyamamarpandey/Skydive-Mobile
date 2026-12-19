@@ -1,6 +1,6 @@
 {
   "name": "updraft",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Updraft: a voice and screen agent for your phone, as an installable web app (PWA).",
   "type": "module",
@@ -11,9 +11,11 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "test:all": "npm test && npm run test:e2e",
     "icons": "node scripts/icons.mjs",
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs --bundle=auto",
     "integrity": "node scripts/integrity.mjs",
-    "test:perf": "node --test --test-concurrency=1 tests/perf/*.test.mjs"
+    "test:perf": "node --test --test-concurrency=1 tests/perf/*.test.mjs",
+    "test:dist": "node --test --test-concurrency=1 tests/e2e/dist.e2e.test.mjs",
+    "check-headers": "node scripts/check-headers.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -2,6 +2,7 @@
 // free port, and a seeded profile. State is seeded through localStorage before
 // load: no URL parameter can grant anything (D7).
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { createServer } from '../../scripts/serve.mjs';
 import { defaultPermissions, reconcile, applyRecommended, setApp, setCap, addRealApp } from '../../js/permissions.js';
 import { PRACTICE_IDS } from '../../js/apps.js';
@@ -12,7 +13,8 @@ try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_m
 export const { chromium, devices } = pw;
 
 export async function startServer(opts = {}) {
-  const server = createServer(opts);
+  const root = opts.root || process.env.UPDRAFT_ROOT;
+  const server = createServer(root ? { ...opts, root: resolve(root) } : opts);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
   return { server, port, url: `http://127.0.0.1:${port}/`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
@@ -36,7 +38,7 @@ export { addRealApp, setCap, setApp, defaultPermissions };
 /** A settings blob: onboarded and permission-onboarded, fast pace, demo model. */
 export function settingsBlob(over = {}) {
   return {
-    schema: 4, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, language: '', consented: {}, rememberKeys: false, notices: [],
+    schema: 5, provider: 'demo', models: {}, keys: {}, baseUrls: {}, mode: 'drive', speakReplies: false, uiLocale: '', speechLang: '', theme: 'auto', micMode: 'toggle', speechRate: 1, magnifier: false, keysEnc: null, consented: {}, rememberKeys: false, notices: [],
     voiceNoticeSeen: true, onboarded: true, permsOnboarded: true, pace: 'fast', permissions: recommended(), ...over,
   };
 }

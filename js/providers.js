@@ -3,6 +3,8 @@
 // of text chunks. Keys stay on this device and go only to the provider
 // chosen in Settings.
 
+import { t } from './i18n.js';
+
 export const PROVIDERS = {
   demo: { label: 'Demo (offline, no key)', needsKey: false, defaultModel: 'scripted', images: true },
   openai: { label: 'OpenAI', needsKey: true, defaultModel: 'gpt-4o-mini', base: 'https://api.openai.com/v1', images: true, keyUrl: 'https://platform.openai.com/api-keys' },
@@ -13,12 +15,19 @@ export const PROVIDERS = {
   custom: { label: 'Local OpenAI-compatible server (this device)', local: true, needsKey: false, defaultModel: '', base: 'http://localhost:1234/v1', images: true },
 };
 
+/** The provider's name for people: hosted providers are proper nouns, the three descriptive ones are translated. */
+export function providerLabel(id) {
+  const p = PROVIDERS[id];
+  if (!p) return String(id);
+  return id === 'demo' || id === 'ollama' || id === 'custom' ? t(`providers.${id}`) : p.label;
+}
+
 /** Where each provider sends what, for the disclosure before the first request. */
-export function egress(provider, baseUrl) {
+export function egress(provider, baseUrl, { camera = false } = {}) {
   const p = PROVIDERS[provider];
-  if (!p || provider === 'demo') return 'Nothing leaves this device: the demo model runs here.';
+  if (!p || provider === 'demo') return t('egress.demo');
   const host = safeHost(baseUrl || p.base);
-  return `Your request, the element table of the practice-phone apps you permitted and any screenshot you share go to ${host}. Your key is kept in this browser only and sent only to ${host}.`;
+  return t(camera ? 'egress.camera' : 'egress.remote', { host });
 }
 
 export function safeHost(url) {
@@ -164,7 +173,7 @@ export async function* stream(cfg, req, fetchImpl = globalThis.fetch) {
 async function* streamInner(cfg, req, fetchImpl) {
   const p = PROVIDERS[cfg.provider];
   if (!p) throw new Error(`Unknown provider ${cfg.provider}`);
-  if (p.needsKey && !cfg.key) throw new Error(`${p.label} needs an API key. Add one in Settings, or pick Demo.`);
+  if (p.needsKey && !cfg.key) throw new Error(t('errors.needKey', { provider: providerLabel(cfg.provider) }));
   const model = cfg.model || p.defaultModel;
   const base = (cfg.baseUrl || p.base).replace(/\/+$/, '');
   assertBaseUrl(cfg.provider, base);

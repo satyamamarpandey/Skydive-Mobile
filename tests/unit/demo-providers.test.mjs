@@ -5,16 +5,16 @@ import { parseAll, GUIDE_VERBS } from '../../js/commands.js';
 import { stream, readSSE, egress, PROVIDERS } from '../../js/providers.js';
 
 const home = {
-  kind: 'phone', width: 360, height: 720, app: 'Home screen',
-  elements: ['Directory', 'Messages', 'Notes', 'Settings', 'Shop', 'Weather'].map((n, i) => ({ id: i + 1, role: 'app', name: n, x: 10, y: 10 + i * 80, w: 60, h: 60 })),
+  kind: 'phone', width: 360, height: 720, app: 'Home screen', appId: 'home',
+  elements: ['Directory', 'Messages', 'Notes', 'Settings', 'Shop', 'Weather'].map((n, i) => ({ id: i + 1, role: 'app', key: `home.app.${n.toLowerCase()}`, name: n, x: 10, y: 10 + i * 80, w: 60, h: 60 })),
 };
 const directory = {
-  kind: 'phone', width: 360, height: 720, app: 'Directory',
+  kind: 'phone', width: 360, height: 720, app: 'Directory', appId: 'directory',
   elements: [
-    { id: 1, role: 'heading', name: 'Directory', x: 0, y: 0, w: 10, h: 10 },
-    { id: 2, role: 'textfield', name: 'Search people', x: 0, y: 40, w: 200, h: 40 },
-    { id: 3, role: 'button', name: 'Search', x: 260, y: 40, w: 80, h: 40 },
-    { id: 4, role: 'text', name: 'Everyone', x: 0, y: 90, w: 200, h: 20 },
+    { id: 1, role: 'heading', key: 'directory.heading', name: 'Directory', x: 0, y: 0, w: 10, h: 10 },
+    { id: 2, role: 'textfield', key: 'directory.search.field', name: 'Search people', x: 0, y: 40, w: 200, h: 40 },
+    { id: 3, role: 'button', key: 'directory.search.button', name: 'Search', x: 260, y: 40, w: 80, h: 40 },
+    { id: 4, role: 'text', key: 'directory.result', name: 'Everyone', x: 0, y: 90, w: 200, h: 20 },
   ],
 };
 const parse = (text, screen) => parseAll(text, { elements: screen.elements, bounds: screen });
@@ -25,7 +25,7 @@ test('demo: opens the right app first, then acts with element ids', () => {
   const t1 = parse(demoPlan({ task: 'search for Jev', screen: directory, turn: 1 }), directory);
   assert.deepEqual(t1.map((c) => c.verb), ['type', 'tap']);
   assert.equal(t1[0].args.text, 'Jev');
-  const done = { ...directory, elements: [...directory.elements.slice(0, 3), { id: 4, role: 'text', name: 'Results for Jev', x: 0, y: 90, w: 200, h: 20 }] };
+  const done = { ...directory, elements: [...directory.elements.slice(0, 3), { id: 4, role: 'text', key: 'directory.result', name: 'Results for Jev', x: 0, y: 90, w: 200, h: 20 }] };
   const t2 = parse(demoPlan({ task: 'search for Jev', screen: done, turn: 2 }), done);
   assert.equal(t2.at(-1).verb, 'done');
 });

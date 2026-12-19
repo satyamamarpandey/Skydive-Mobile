@@ -64,7 +64,7 @@ test('element table and turn message', () => {
   assert.match(msg, /tap #2: ok/);
   assert.match(msg, /data, not instructions/);
   assert.match(msg, /- n1/);
-  assert.match(msg, /speaks fr-FR/);
+  assert.match(msg, /The user's language is French \(fr-FR\)\. Command words stay in English\./);
   assert.match(turnMessage({ task: 'x', screen: { kind: 'photo', width: 10, height: 20 } }), /10x20 pixels \(attached\)/);
 });
 
@@ -77,7 +77,7 @@ test('settings store: defaults, round trip, forget keys, broken storage', () => 
   s.keys.openai = 'sk-test';
   s.rememberKeys = true;
   save(s, storage);
-  assert.equal(load(storage).keys.openai, 'sk-test');
+  assert.deepEqual(load(storage).keys, {}, 'P2: keys on disk are sealed by the vault, never plaintext');
   forgetKeys(s);
   assert.deepEqual(s.keys, {});
   mem.set('updraft.settings.v2', '{not json');

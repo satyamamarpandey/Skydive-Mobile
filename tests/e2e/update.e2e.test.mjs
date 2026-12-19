@@ -1,5 +1,8 @@
 // Shell from cache and the update notice (P0-9).
-import { test, before, after } from 'node:test';
+import { test as baseTest, before, after } from 'node:test';
+
+// These build and serve alternative releases from the source tree. In a dist run (UPDRAFT_ROOT) the same ground is covered by dist.e2e.
+const test = process.env.UPDRAFT_ROOT ? baseTest.skip : baseTest;
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

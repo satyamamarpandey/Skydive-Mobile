@@ -19,6 +19,7 @@ import { CAPS, appName, appOffers, resolveApp } from './apps.js';
 
 import { displayText, fold, matchForms, mixedScript } from './textnorm.js';
 import { RISK_WORDS, BACK_WORDS, NO_SPACE } from './risk-words.js';
+import { iso, t as L } from './i18n.js';
 
 const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, String.raw`\s+`);
 const BOUND = (alts) => new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}])(?:${alts})(?![\p{L}\p{M}\p{N}])`, 'iu');
@@ -119,7 +120,7 @@ function riskOf(cmd, T, focused, surface) {
     const er = enterRiskOf(focused);
     if (er) {
       cap = er;
-      reasons.push(R(`enter:${er}`, `Enter in ${displayText(focused.name) || 'this field'} ${PHRASE[er] ? PHRASE[er] : 'sends it'}`));
+      reasons.push(R(`enter:${er}`, `Enter in ${displayText(focused.name) || 'this field'} ${PHRASE[er] ? PHRASE[er] : 'sends it'}`, { name: displayText(focused.name) }));
     }
   }
   if (clicks && T) {
@@ -130,16 +131,16 @@ function riskOf(cmd, T, focused, surface) {
       cap = 'settings';
     } else if (STRUCTURAL.has(T.risk)) {
       cap = T.risk;
-      reasons.push(R(`label:${T.risk}`, `"${name}" ${PHRASE[T.risk]}`));
+      reasons.push(R(`label:${T.risk}`, `"${name}" ${PHRASE[T.risk]}`, { name }));
     } else {
       // No (known) label: judge the words, in every shipped language.
       let c = classify(name);
       let via = name;
       if (!c && T.dialog) { c = classify(T.dialog); via = `dialog: ${displayText(T.dialog)}`; }
       if (backsOut(name)) c = null; // removes the capability need, not the confirmation
-      if (c === 'credentials') reasons.push(R('credentials', `"${name}" involves a password or sign-in`));
-      else if (c) { cap = c; reasons.push(R(`word:${c}`, `"${name}" can ${c === 'pay' ? 'pay' : c} (${via})`, { category: c })); }
-      if (mixedScript(name)) reasons.push(R('mixed-script', `"${name}" mixes alphabets, which can hide what it does`));
+      if (c === 'credentials') reasons.push(R('credentials', `"${name}" involves a password or sign-in`, { name }));
+      else if (c) { cap = c; reasons.push(R(`word:${c}`, `"${name}" can ${c === 'pay' ? 'pay' : c} (${via})`, { category: c, name })); }
+      if (mixedScript(name)) reasons.push(R('mixed-script', `"${name}" mixes alphabets, which can hide what it does`, { name }));
       if (surface === 'phone') reasons.push(R('unlabelled', 'this control has no safety label'));
     }
   }
@@ -241,6 +242,37 @@ export function describeParts(cmd, target = null) {
     case 'answer': return [T_('Answer')];
     case 'clear': return [T_('Clear drawings')];
     default: return [T_(`${cmd.verb[0].toUpperCase()}${cmd.verb.slice(1)}${a.element ? ' ' : ''}`), ...(a.element ? what : []), ...(a.label ? [T_(' "'), N_(a.label), T_('"')] : [])];
+  }
+}
+
+/**
+ * The same description as a localisation key and parameters: t(key, params) in the interface.
+ * Text from the screen or the model is wrapped with iso() so the page can put it in <bdi>.
+ */
+export function describeI18n(cmd, target = null) {
+  const a = cmd.args || {};
+  const el = a.element || (['tap', 'double', 'long'].includes(cmd.verb) ? target : null);
+  const role = (r) => L(`role.${['button', 'textfield', 'switch', 'row', 'text', 'heading', 'app'].includes(r) ? r : 'element'}`);
+  const nm = (x, max = NAME_MAX) => iso(cut(displayText(String(x ?? '').replace(/\n/g, '⏎')), max));
+  const withEl = (key, extra = {}) => ({ key, params: { role: role(el.role), name: nm(el.name), ...extra } });
+  const tgt = a.element || target;
+  switch (cmd.verb) {
+    case 'tap': case 'double': case 'long':
+      return el ? withEl(`desc.${cmd.verb}.el`) : { key: `desc.${cmd.verb}.xy`, params: { x: a.x, y: a.y } };
+    case 'press': return a.element ? withEl('desc.press.el') : { key: 'desc.press.key', params: { key: a.key } };
+    case 'type': return tgt ? { key: 'desc.type.into', params: { text: nm(a.text, 40), role: role(tgt.role), name: nm(tgt.name) } } : { key: 'desc.type.plain', params: { text: nm(a.text, 40) } };
+    case 'focus': return el ? withEl('desc.focus') : { key: 'desc.other', params: { verb: 'Focus' } };
+    case 'scroll': return { key: `desc.scroll.${a.dy > 0 ? 'down' : a.dy < 0 ? 'up' : a.dx > 0 ? 'right' : 'left'}`, params: {} };
+    case 'drag': return { key: 'desc.drag', params: { x: a.x, y: a.y, x2: a.x2, y2: a.y2 } };
+    case 'open': return { key: 'desc.open', params: { name: nm(a.name) } };
+    case 'wait': return { key: 'desc.wait', params: { ms: a.ms } };
+    case 'say': return { key: 'desc.say', params: { text: nm(a.text) } };
+    case 'note': return { key: 'desc.note', params: { text: nm(a.text) } };
+    case 'done': return a.text ? { key: 'desc.done.with', params: { text: nm(a.text) } } : { key: 'desc.done', params: {} };
+    case 'point': return el || a.element ? { key: 'desc.point.el', params: { role: role((a.element || el).role), name: nm((a.element || el).name) } } : { key: 'desc.point.xy', params: { x: a.x, y: a.y } };
+    case 'answer': return { key: 'desc.answer', params: {} };
+    case 'clear': return { key: 'desc.clear', params: {} };
+    default: return { key: 'desc.other', params: { verb: describe(cmd, target) } };
   }
 }
 

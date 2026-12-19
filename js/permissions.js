@@ -3,7 +3,7 @@
 //
 //   perms = { rev, scannedAt, practice: {id: {enabled, caps, isNew}},
 //             real: {slug: {name, catalogId, enabled, caps: {speak}, addedAt}},
-//             device: {microphone, camera}, allowUnlisted }
+//             device: {microphone, camera, liveCamera}, allowUnlisted }
 
 import { PRACTICE_IDS, APP_CAPS, DEFAULT_ON, CAPS, appName, appOffers, REAL_CATALOG, slug } from './apps.js';
 
@@ -17,7 +17,7 @@ export function defaultPermissions() {
     scannedAt: null,
     practice: {},
     real: {},
-    device: { microphone: true, camera: true },
+    device: { microphone: true, camera: true, liveCamera: false },
     allowUnlisted: false,
   };
 }
@@ -71,6 +71,7 @@ export function normalizePermissions(raw) {
     const dev = raw.device && typeof raw.device === 'object' ? raw.device : {};
     out.device.microphone = dev.microphone !== false;
     out.device.camera = dev.camera !== false;
+    out.device.liveCamera = dev.liveCamera === true; // I16: off until the user turns it on
     out.allowUnlisted = raw.allowUnlisted === true;
   } catch {
     return defaultPermissions();
@@ -93,6 +94,7 @@ export function can(p, id, cap) {
 /** May Guide explain a screenshot the user says is from `key` ('other' = not in the list)? */
 export function canGuide(p, key) {
   if (!p || typeof p !== 'object') return false;
+  if (key === '@camera') return !!p.device && p.device.liveCamera === true; // the live camera has its own switch (I16)
   if (key === 'other') return p.allowUnlisted === true;
   return !!key && !!p.real && own(p.real, key) && p.real[key].enabled === true;
 }
@@ -200,7 +202,7 @@ export function setRealCap(p, key, cap, on) {
 }
 
 export function setDevice(p, which, on) {
-  if (which !== 'microphone' && which !== 'camera') return p;
+  if (which !== 'microphone' && which !== 'camera' && which !== 'liveCamera') return p;
   const q = clone(p);
   q.device[which] = on === true;
   q.rev = p.rev + 1;
@@ -227,6 +229,7 @@ export function revokeAll(p) {
   }
   q.device.microphone = false;
   q.device.camera = false;
+  q.device.liveCamera = false;
   q.allowUnlisted = false;
   q.rev = p.rev + 1;
   return q;

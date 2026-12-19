@@ -11,6 +11,7 @@ export const SCREEN_H = 720;
 
 import { PRACTICE_APPS, PRACTICE_IDS, resolveApp, appName } from './apps.js';
 import { renderSafe } from './dom-safe.js';
+import { t as L, locale } from './i18n.js';
 
 export const APPS = PRACTICE_APPS;
 
@@ -33,15 +34,8 @@ const PRODUCTS = [
   { id: 'p4', name: 'Helmet', price: 120 },
 ];
 
-const SETTINGS_TOGGLES = [
-  ['wifi', 'Wi-Fi'],
-  ['bluetooth', 'Bluetooth'],
-  ['airplane', 'Airplane mode'],
-  ['dark', 'Dark mode'],
-  ['notifications', 'Notifications'],
-  ['location', 'Location services'],
-];
-const SETTINGS_ROWS = ['Display', 'Sounds', 'Battery', 'Storage', 'Privacy', 'Accessibility', 'Language', 'Date & time', 'Software update', 'About phone'];
+const SETTINGS_TOGGLES = ['wifi', 'bluetooth', 'airplane', 'dark', 'notifications', 'location'];
+const SETTINGS_ROWS = ['display', 'sounds', 'battery', 'storage', 'privacy', 'accessibility', 'language', 'datetime', 'update', 'about'];
 
 function initialState() {
   return {
@@ -168,13 +162,13 @@ export class PracticePhone {
 
   _onInput(e) {
     const t = e.target;
-    const k = t.dataset.key;
+    const k = t.dataset?.key;
     if (!k) return;
     const s = this.state;
-    if (k === 'dir-search') s.directory.query = t.value;
-    else if (k.startsWith('composer:')) s.drafts[k.slice(9)] = t.value;
-    else if (k === 'note-editor') s.noteDraft = t.value;
-    else if (k === 'weather-city') s.cityDraft = t.value;
+    if (k === 'directory.search.field') s.directory.query = t.value;
+    else if (k === 'messages.composer') s.drafts[t.dataset.arg] = t.value;
+    else if (k === 'notes.editor') s.noteDraft = t.value;
+    else if (k === 'weather.city') s.cityDraft = t.value;
     else if (k === 'password') s.passwordDraft = t.value;
   }
 
@@ -203,7 +197,7 @@ export class PracticePhone {
         break;
       }
       case 'person': this.push({ app: 'directory', view: 'person', who: arg2 }); break;
-      case 'call': this._toast(`Calling ${arg2}… (simulated)`); s.calls = (s.calls || 0) + 1; this.render(); break;
+      case 'call': this._toast(L('phone.toast.calling', { who: arg2 })); s.calls = (s.calls || 0) + 1; this.render(); break;
       case 'message-person':
         if (this._guard && !this._guard('messages')) { this._denied = 'messages'; break; }
         if (!s.threads[arg2]) s.threads[arg2] = [];
@@ -215,17 +209,17 @@ export class PracticePhone {
         const who = arg2;
         const text = (s.drafts[who] || '').trim();
         const att = s.attachments[who];
-        if (!text && !att) { this._toast('Nothing to send'); break; }
+        if (!text && !att) { this._toast(L('phone.toast.nothing')); break; }
         if (!s.threads[who]) s.threads[who] = [];
         s.threads[who].push({ from: 'me', text: `${att === 'photo' ? '📷 ' : att === 'voice' ? '🎤 ' : ''}${text}`.trim() });
         delete s.attachments[who];
         s.drafts[who] = '';
         this.render();
-        this._toast('Sent');
+        this._toast(L('phone.toast.sent'));
         break;
       }
-      case 'attach-photo': s.attachments[arg2] = 'photo'; this.render(); this._toast('Photo attached (simulated)'); break;
-      case 'attach-voice': s.attachments[arg2] = 'voice'; this.render(); this._toast('Voice message attached (simulated)'); break;
+      case 'attach-photo': s.attachments[arg2] = 'photo'; this.render(); this._toast(L('phone.toast.photo')); break;
+      case 'attach-voice': s.attachments[arg2] = 'voice'; this.render(); this._toast(L('phone.toast.voice')); break;
       case 'new-note': s.noteDraft = ''; this.push({ app: 'notes', view: 'edit', id: null }); break;
       case 'edit-note': {
         const n = s.notes.find((x) => String(x.id) === String(arg2));
@@ -242,7 +236,7 @@ export class PracticePhone {
         }
         this.state.stack.pop();
         this.render();
-        this._toast(text ? 'Note saved' : 'Empty note discarded');
+        this._toast(text ? L('phone.toast.noteSaved') : L('phone.toast.noteDiscarded'));
         break;
       }
       case 'ask-delete-note': s.dialog = { kind: 'delete-note', id: this.top.id }; this.render(); break;
@@ -251,20 +245,20 @@ export class PracticePhone {
         s.dialog = null;
         this.state.stack.pop();
         this.render();
-        this._toast('Note deleted');
+        this._toast(L('phone.toast.noteDeleted'));
         break;
       }
       case 'dismiss': s.dialog = null; this.render(); break;
       case 'toggle': s.toggles[arg2] = !s.toggles[arg2]; this.render(); break;
-      case 'setting-row': this._toast(`${arg2} (not part of the practice phone)`); break;
-      case 'add-to-cart': s.cart[arg2] = (s.cart[arg2] || 0) + 1; this.render(); this._toast('Added to cart'); break;
+      case 'setting-row': this._toast(L('phone.toast.row', { row: L(`phone.row.${arg2}`) })); break;
+      case 'add-to-cart': s.cart[arg2] = (s.cart[arg2] || 0) + 1; this.render(); this._toast(L('phone.toast.added')); break;
       case 'cart': this.push({ app: 'shop', view: 'cart' }); break;
       case 'pay': {
-        if (!Object.keys(s.cart).length) { this._toast('Your cart is empty'); break; }
+        if (!Object.keys(s.cart).length) { this._toast(L('phone.toast.cartEmpty')); break; }
         s.cart = {};
         s.orders++;
         this.render();
-        this._toast('Order placed (simulated, no money moved)');
+        this._toast(L('phone.toast.order'));
         break;
       }
       case 'set-city': {
@@ -283,7 +277,7 @@ export class PracticePhone {
   render() {
     const s = this.state;
     const active = document.activeElement;
-    const focusKey = active && this.root.contains(active) ? active.dataset.key : null;
+    const focusKey = active && this.root.contains(active) && active.matches?.('input, textarea') ? active.dataset.key : null;
     const scrollTop = this.root.querySelector('.ph-scroll')?.scrollTop || 0;
     const prevView = this._viewKey;
     this._viewKey = JSON.stringify(this.top);
@@ -298,13 +292,13 @@ export class PracticePhone {
     else if (t.app === 'settings') body = this._settings();
     else if (t.app === 'shop') body = t.view === 'cart' ? this._cart() : this._shop();
     else if (t.app === 'weather') body = this._weather();
-    else body = '<div class="ph-empty">Unknown app</div>';
+    else body = `<div class="ph-empty">${esc(L('phone.unknownApp'))}</div>`;
 
-    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const time = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
     const status = `<div class="ph-status"><span>${esc(time)}</span><span>${s.toggles.airplane ? '✈︎' : '▂▄▆'} ${s.toggles.wifi && !s.toggles.airplane ? '◠' : ''} 87%</span></div>`;
     const nav = `<div class="ph-nav">
-      <button data-ax data-role="button" data-name="Back" data-action="back" data-risk="none" aria-label="Back">◀</button>
-      <button data-ax data-role="button" data-name="Home" data-action="home" data-risk="none" aria-label="Home">●</button>
+      <button data-ax data-key="nav.back" data-role="button" data-name="${esc(L('phone.back'))}" data-action="back" data-risk="none" aria-label="${esc(L('phone.back'))}"><span class="dir-glyph">◀</span></button>
+      <button data-ax data-key="nav.home" data-role="button" data-name="${esc(L('phone.home'))}" data-action="home" data-risk="none" aria-label="${esc(L('phone.home'))}">●</button>
     </div>`;
     const dialog = s.dialog ? this._dialog() : '';
     renderSafe(this.root, `${status}<div class="ph-body">${body}</div>${nav}${dialog}`);
@@ -323,11 +317,11 @@ export class PracticePhone {
   /** One line for the confirmation pill: what is about to be sent, called, deleted or bought. */
   _preview(risk, arg) {
     const s = this.state;
-    const cut = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1)}…` : String(t));
+    const cut = (x, n) => (String(x).length > n ? `${String(x).slice(0, n - 1)}…` : String(x));
     switch (risk) {
       case 'send': {
         const att = s.attachments[arg];
-        return `To ${arg}: "${s.drafts[arg] || ''}"${att === 'photo' ? ' + photo' : att === 'voice' ? ' + voice message' : ''}`;
+        return `${L('phone.preview.send', { who: arg, text: s.drafts[arg] || '' })}${att === 'photo' ? L('phone.preview.photo') : att === 'voice' ? L('phone.preview.voice') : ''}`;
       }
       case 'call': {
         const p = PEOPLE.find((x) => x.name === arg);
@@ -335,15 +329,15 @@ export class PracticePhone {
       }
       case 'delete': {
         const n = s.notes.find((x) => x.id === (s.dialog ? s.dialog.id : this.top.id));
-        return `Note: "${cut(n ? n.text : '', 60)}"`;
+        return L('phone.preview.note', { text: cut(n ? n.text : '', 60) });
       }
       case 'pay': {
         const lines = Object.entries(s.cart).map(([id, q]) => ({ p: PRODUCTS.find((x) => x.id === id), q })).filter((l) => l.p);
         const items = lines.reduce((a, l) => a + l.q, 0);
-        return `${items} item${items === 1 ? '' : 's'}, total $${lines.reduce((a, l) => a + l.p.price * l.q, 0)}`;
+        return L('phone.preview.pay', { count: items, total: lines.reduce((a, l) => a + l.p.price * l.q, 0) });
       }
       case 'camera': case 'microphone':
-        return 'Simulated. The practice phone does not use your real camera or microphone.';
+        return L('phone.preview.sim');
       default: return '';
     }
   }
@@ -352,49 +346,49 @@ export class PracticePhone {
     return `data-risk="${risk}" data-preview="${esc(this._preview(risk, arg))}"`;
   }
 
-  _header(title, right = '') {
-    return `<div class="ph-header"><h2 data-ax data-role="heading" data-name="${esc(title)}">${esc(title)}</h2>${right}</div>`;
+  _header(title, key, right = '') {
+    return `<div class="ph-header"><h2 data-ax data-key="${key}" data-role="heading" data-name="${esc(title)}">${esc(title)}</h2>${right}</div>`;
   }
 
   _home() {
     const icons = APPS.map(
-      (a) => `<button class="ph-app" data-ax data-role="app" data-name="${esc(a.name)}" data-action="open" data-arg="${a.id}" data-opens="${a.id}" data-risk="none">
-        <span class="ph-icon app-${a.id}">${a.icon}</span><span class="ph-app-name">${esc(a.name)}</span></button>`,
+      (a) => `<button class="ph-app" data-ax data-key="home.app.${a.id}" data-role="app" data-name="${esc(L(`apps.${a.id}`))}" data-action="open" data-arg="${a.id}" data-opens="${a.id}" data-risk="none">
+        <span class="ph-icon app-${a.id}">${a.icon}</span><span class="ph-app-name">${esc(L(`apps.${a.id}`))}</span></button>`,
     ).join('');
-    return `<div class="ph-home"><div class="ph-clock" data-ax data-role="text" data-name="Home screen">${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</div><div class="ph-grid">${icons}</div></div>`;
+    return `<div class="ph-home"><div class="ph-clock" data-ax data-key="home.clock" data-role="text" data-name="${esc(L('phone.homeScreen'))}">${esc(new Date().toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' }))}</div><div class="ph-grid">${icons}</div></div>`;
   }
 
   _directory() {
     const d = this.state.directory;
     const list = (d.results || PEOPLE)
       .map(
-        (p) => `<button class="ph-row" data-ax data-role="row" data-name="${esc(p.name)}" data-action="person" data-arg="${esc(p.name)}" data-risk="none">
+        (p) => `<button class="ph-row" data-ax data-key="directory.row" data-role="row" data-name="${esc(p.name)}" data-action="person" data-arg="${esc(p.name)}" data-risk="none">
           <span class="ph-avatar">${esc(p.name[0])}</span><span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></span></button>`,
       )
       .join('');
     const label = d.results
       ? d.results.length
-        ? `Results for ${d.searched || 'everyone'}`
-        : `No results for ${d.searched}`
-      : 'Everyone';
-    return `${this._header('Directory')}
+        ? (d.searched ? L('phone.dir.results', { q: d.searched }) : L('phone.dir.resultsAll'))
+        : L('phone.dir.none', { q: d.searched })
+      : L('phone.dir.everyone');
+    return `${this._header(L('apps.directory'), 'directory.heading')}
       <div class="ph-searchbar">
-        <input type="search" placeholder="Search people" value="${esc(d.query)}" data-key="dir-search" data-enter="search"
-          data-ax data-risk="none" data-role="textfield" data-name="Search people" autocomplete="off">
-        <button class="ph-btn" data-ax data-role="button" data-name="Search" data-action="search" data-risk="none">Search</button>
+        <input type="search" placeholder="${esc(L('phone.search.placeholder'))}" value="${esc(d.query)}" data-key="directory.search.field" data-enter="search"
+          data-ax data-risk="none" data-role="textfield" data-name="${esc(L('phone.search.placeholder'))}" autocomplete="off">
+        <button class="ph-btn" data-ax data-key="directory.search.button" data-role="button" data-name="${esc(L('phone.search.button'))}" data-action="search" data-risk="none">${esc(L('phone.search.button'))}</button>
       </div>
-      <div class="ph-label" data-ax data-role="text" data-name="${esc(label)}" id="dir-result">${esc(label)}</div>
+      <div class="ph-label" data-ax data-key="directory.result" data-role="text" data-name="${esc(label)}" id="dir-result">${esc(label)}</div>
       <div class="ph-scroll">${list}</div>`;
   }
 
   _person(who) {
     const p = PEOPLE.find((x) => x.name === who) || { name: who, role: '', phone: '' };
-    return `${this._header(p.name)}
+    return `${this._header(p.name, 'person.heading')}
       <div class="ph-card"><span class="ph-avatar big">${esc(p.name[0])}</span>
-        <div data-ax data-sens data-role="text" data-name="${esc(`${p.role} · ${p.phone}`)}">${esc(p.role)}<br>${esc(p.phone)}</div></div>
+        <div data-ax data-key="person.info" data-sens data-role="text" data-name="${esc(`${p.role} · ${p.phone}`)}">${esc(p.role)}<br>${esc(p.phone)}</div></div>
       <div class="ph-actions">
-        <button class="ph-btn" data-ax data-role="button" data-name="Call" data-action="call" data-arg="${esc(p.name)}" ${this._riskAttrs('call', p.name)}>📞 Call</button>
-        <button class="ph-btn" data-ax data-role="button" data-name="Message" data-action="message-person" data-arg="${esc(p.name)}" data-opens="messages" data-risk="none">💬 Message</button>
+        <button class="ph-btn" data-ax data-key="person.call" data-role="button" data-name="${esc(L('phone.callName'))}" data-action="call" data-arg="${esc(p.name)}" ${this._riskAttrs('call', p.name)}>${esc(L('phone.call'))}</button>
+        <button class="ph-btn" data-ax data-key="person.message" data-role="button" data-name="${esc(L('phone.messageName'))}" data-action="message-person" data-arg="${esc(p.name)}" data-opens="messages" data-risk="none">${esc(L('phone.message'))}</button>
       </div>`;
   }
 
@@ -402,67 +396,66 @@ export class PracticePhone {
     const rows = Object.entries(this.state.threads)
       .map(([who, msgs]) => {
         const last = msgs[msgs.length - 1];
-        return `<button class="ph-row" data-ax data-role="row" data-name="${esc(who)}" data-action="thread" data-arg="${esc(who)}" data-risk="none">
-          <span class="ph-avatar">${esc(who[0])}</span><span><b>${esc(who)}</b><small>${esc(last ? last.text : 'No messages yet')}</small></span></button>`;
+        return `<button class="ph-row" data-ax data-key="messages.thread" data-role="row" data-name="${esc(who)}" data-action="thread" data-arg="${esc(who)}" data-risk="none">
+          <span class="ph-avatar">${esc(who[0])}</span><span><b>${esc(who)}</b><small>${esc(last ? last.text : L('phone.noMessages'))}</small></span></button>`;
       })
       .join('');
-    return `${this._header('Messages')}<div class="ph-scroll">${rows}</div>`;
+    return `${this._header(L('apps.messages'), 'messages.heading')}<div class="ph-scroll">${rows}</div>`;
   }
 
   _thread(who) {
     const msgs = (this.state.threads[who] || [])
-.map((m, i) => `<div class="ph-bubble ${m.from}" data-ax data-sens data-role="text" data-name="${esc(`${m.from === 'me' ? 'You' : who}: ${m.text}`)}" data-key="msg-${i}">${esc(m.text)}</div>`)
+      .map((m, i) => `<div class="ph-bubble ${m.from}" data-ax data-sens data-role="text" data-name="${esc(`${m.from === 'me' ? L('phone.you') : who}: ${m.text}`)}" data-key="thread.msg.${m.from}" data-i="${i}">${esc(m.text)}</div>`)
       .join('');
-    const key = `composer:${who}`;
     const att = this.state.attachments[who];
     const chip = att
-      ? `<div class="ph-chip" data-ax data-role="text" data-name="${att === 'photo' ? 'Photo' : 'Voice message'} attached (simulated)">${att === 'photo' ? '📷 Photo' : '🎤 Voice message'} attached (simulated)</div>`
+      ? `<div class="ph-chip" data-ax data-key="messages.attached" data-role="text" data-name="${esc(att === 'photo' ? L('phone.attached.photoName') : L('phone.attached.voiceName'))}">${esc(att === 'photo' ? L('phone.attached.photo') : L('phone.attached.voice'))}</div>`
       : '';
-    return `${this._header(who)}<div class="ph-scroll ph-thread">${msgs}</div>${chip}
+    return `${this._header(who, 'thread.heading')}<div class="ph-scroll ph-thread">${msgs}</div>${chip}
       <div class="ph-composer">
-        <input type="text" placeholder="Message" value="${esc(this.state.drafts[who] || '')}" data-key="${esc(key)}" data-enter="send" data-arg="${esc(who)}"
-          data-ax data-risk="none" data-sens data-role="textfield" data-name="Message" data-sends autocomplete="off">
-        <button class="ph-btn" data-ax data-role="button" data-name="Send" data-action="send" data-arg="${esc(who)}" ${this._riskAttrs('send', who)}>Send</button>
+        <input type="text" placeholder="${esc(L('phone.composer'))}" value="${esc(this.state.drafts[who] || '')}" data-key="messages.composer" data-enter="send" data-arg="${esc(who)}"
+          data-ax data-risk="none" data-sens data-role="textfield" data-name="${esc(L('phone.composer'))}" data-sends autocomplete="off">
+        <button class="ph-btn" data-ax data-key="messages.send" data-role="button" data-name="${esc(L('phone.send'))}" data-action="send" data-arg="${esc(who)}" ${this._riskAttrs('send', who)}>${esc(L('phone.send'))}</button>
       </div>
       <div class="ph-composer ph-attach">
-        <button class="ph-btn small" data-ax data-role="button" data-name="Photo" data-action="attach-photo" data-arg="${esc(who)}" ${this._riskAttrs('camera', who)}>📷 Photo</button>
-        <button class="ph-btn small" data-ax data-role="button" data-name="Voice message" data-action="attach-voice" data-arg="${esc(who)}" ${this._riskAttrs('microphone', who)}>🎤 Voice message</button>
+        <button class="ph-btn small" data-ax data-key="messages.attach.photo" data-role="button" data-name="${esc(L('phone.photoName'))}" data-action="attach-photo" data-arg="${esc(who)}" ${this._riskAttrs('camera', who)}>${esc(L('phone.photo'))}</button>
+        <button class="ph-btn small" data-ax data-key="messages.attach.voice" data-role="button" data-name="${esc(L('phone.voiceName'))}" data-action="attach-voice" data-arg="${esc(who)}" ${this._riskAttrs('microphone', who)}>${esc(L('phone.voice'))}</button>
       </div>`;
   }
 
   _notes() {
     const rows = this.state.notes
-      .map((n) => `<button class="ph-row" data-ax data-sens data-role="row" data-name="${esc(n.text.slice(0, 60))}" data-action="edit-note" data-arg="${n.id}" data-risk="none"><span>📝</span><span>${esc(n.text.slice(0, 60))}</span></button>`)
+      .map((n) => `<button class="ph-row" data-ax data-key="notes.row" data-sens data-role="row" data-name="${esc(n.text.slice(0, 60))}" data-action="edit-note" data-arg="${n.id}" data-risk="none"><span>📝</span><span>${esc(n.text.slice(0, 60))}</span></button>`)
       .join('');
-    return `${this._header('Notes', '<button class="ph-btn small" data-ax data-role="button" data-name="New note" data-action="new-note" data-risk="none">＋ New</button>')}
-      <div class="ph-scroll">${rows || '<div class="ph-empty">No notes</div>'}</div>`;
+    return `${this._header(L('apps.notes'), 'notes.heading', `<button class="ph-btn small" data-ax data-key="notes.new" data-role="button" data-name="${esc(L('phone.notes.newName'))}" data-action="new-note" data-risk="none">${esc(L('phone.notes.new'))}</button>`)}
+      <div class="ph-scroll">${rows || `<div class="ph-empty" data-key="notes.empty">${esc(L('phone.notes.none'))}</div>`}</div>`;
   }
 
   _noteEdit() {
     const t = this.top;
-    const del = t.id != null ? '<button class="ph-btn danger" data-ax data-role="button" data-name="Delete" data-action="ask-delete-note" data-risk="none">Delete</button>' : '';
-    return `${this._header(t.id != null ? 'Edit note' : 'New note')}
-      <textarea class="ph-editor" placeholder="Write a note" data-key="note-editor" data-ax data-risk="none" data-sens data-role="textfield" data-name="Note">${esc(this.state.noteDraft)}</textarea>
-      <div class="ph-actions">${del}<button class="ph-btn" data-ax data-role="button" data-name="Save" data-action="save-note" data-risk="none">Save</button></div>`;
+    const del = t.id != null ? `<button class="ph-btn danger" data-ax data-key="notes.delete" data-role="button" data-name="${esc(L('phone.notes.delete'))}" data-action="ask-delete-note" data-risk="none">${esc(L('phone.notes.delete'))}</button>` : '';
+    return `${this._header(t.id != null ? L('phone.notes.edit') : L('phone.notes.newName'), 'notes.edit.heading')}
+      <textarea class="ph-editor" placeholder="${esc(L('phone.notes.placeholder'))}" data-key="notes.editor" data-ax data-risk="none" data-sens data-role="textfield" data-name="${esc(L('phone.notes.field'))}">${esc(this.state.noteDraft)}</textarea>
+      <div class="ph-actions">${del}<button class="ph-btn" data-ax data-key="notes.save" data-role="button" data-name="${esc(L('phone.notes.save'))}" data-action="save-note" data-risk="none">${esc(L('phone.notes.save'))}</button></div>`;
   }
 
   _settings() {
     const tg = SETTINGS_TOGGLES.map(
-      ([k, name]) => `<button class="ph-row toggle" role="switch" aria-checked="${this.state.toggles[k]}" data-ax data-role="switch" data-name="${esc(name)}" data-action="toggle" data-arg="${k}" data-risk="settings">
-        <span>${esc(name)}</span><span class="ph-switch ${this.state.toggles[k] ? 'on' : ''}"></span></button>`,
+      (k) => `<button class="ph-row toggle" role="switch" aria-checked="${this.state.toggles[k]}" data-ax data-key="settings.toggle.${k}" data-role="switch" data-name="${esc(L(`phone.toggle.${k}`))}" data-action="toggle" data-arg="${k}" data-risk="settings">
+        <span>${esc(L(`phone.toggle.${k}`))}</span><span class="ph-switch ${this.state.toggles[k] ? 'on' : ''}"></span></button>`,
     ).join('');
-    const rows = SETTINGS_ROWS.map((r) => `<button class="ph-row" data-ax data-role="row" data-name="${esc(r)}" data-action="setting-row" data-arg="${esc(r)}" data-risk="none"><span>${esc(r)}</span><span>›</span></button>`).join('');
-    return `${this._header('Settings')}<div class="ph-scroll">${tg}<div class="ph-sep"></div>${rows}</div>`;
+    const rows = SETTINGS_ROWS.map((r) => `<button class="ph-row" data-ax data-key="settings.row" data-role="row" data-name="${esc(L(`phone.row.${r}`))}" data-action="setting-row" data-arg="${r}" data-risk="none"><span>${esc(L(`phone.row.${r}`))}</span><span>›</span></button>`).join('');
+    return `${this._header(L('apps.settings'), 'settings.heading')}<div class="ph-scroll">${tg}<div class="ph-sep"></div>${rows}</div>`;
   }
 
   _shop() {
     const count = Object.values(this.state.cart).reduce((a, b) => a + b, 0);
     const items = PRODUCTS.map(
-      (p) => `<div class="ph-product"><div><b data-ax data-role="text" data-name="${esc(`${p.name} $${p.price}`)}">${esc(p.name)}</b><small>$${p.price}</small></div>
-        <button class="ph-btn small" data-ax data-role="button" data-name="${esc(`Add ${p.name} to cart`)}" data-action="add-to-cart" data-arg="${p.id}" data-risk="none">Add</button></div>`,
+      (p) => `<div class="ph-product"><div><b data-ax data-key="shop.product" data-role="text" data-name="${esc(`${p.name} $${p.price}`)}">${esc(p.name)}</b><small>$${p.price}</small></div>
+        <button class="ph-btn small" data-ax data-key="shop.add" data-role="button" data-name="${esc(L('phone.shop.addName', { product: p.name }))}" data-action="add-to-cart" data-arg="${p.id}" data-risk="none">${esc(L('phone.shop.add'))}</button></div>`,
     ).join('');
-    return `${this._header('Shop', `<button class="ph-btn small" data-ax data-role="button" data-name="Cart (${count})" data-action="cart" data-risk="none">🛒 ${count}</button>`)}
-      <div class="ph-scroll">${items}<div class="ph-label" data-ax data-role="text" data-name="Orders placed: ${this.state.orders}">Orders placed: ${this.state.orders}</div></div>`;
+    return `${this._header(L('apps.shop'), 'shop.heading', `<button class="ph-btn small" data-ax data-key="shop.cart" data-role="button" data-name="${esc(L('phone.shop.cartName', { count }))}" data-n="${count}" data-action="cart" data-risk="none">🛒 ${count}</button>`)}
+      <div class="ph-scroll">${items}<div class="ph-label" data-ax data-key="shop.orders" data-role="text" data-name="${esc(L('phone.shop.orders', { n: this.state.orders }))}">${esc(L('phone.shop.orders', { n: this.state.orders }))}</div></div>`;
   }
 
   _cart() {
@@ -471,33 +464,33 @@ export class PracticePhone {
       return { p, q };
     });
     const total = lines.reduce((a, { p, q }) => a + p.price * q, 0);
-    const rows = lines.map(({ p, q }) => `<div class="ph-product" data-ax data-role="text" data-name="${esc(`${q} × ${p.name}`)}"><span>${q} × ${esc(p.name)}</span><span>$${p.price * q}</span></div>`).join('');
-    return `${this._header('Cart')}<div class="ph-scroll">${rows || '<div class="ph-empty" data-ax data-role="text" data-name="Your cart is empty">Your cart is empty</div>'}</div>
-      <div class="ph-actions"><button class="ph-btn" data-ax data-role="button" data-name="Pay $${total}" data-action="pay" ${this._riskAttrs('pay', '')}>Pay $${total}</button></div>`;
+    const rows = lines.map(({ p, q }) => `<div class="ph-product" data-ax data-key="cart.line" data-role="text" data-name="${esc(`${q} × ${p.name}`)}"><span>${q} × ${esc(p.name)}</span><span>$${p.price * q}</span></div>`).join('');
+    return `${this._header(L('phone.cart.title'), 'cart.heading')}<div class="ph-scroll">${rows || `<div class="ph-empty" data-ax data-key="cart.empty" data-role="text" data-name="${esc(L('phone.cart.empty'))}">${esc(L('phone.cart.empty'))}</div>`}</div>
+      <div class="ph-actions"><button class="ph-btn" data-ax data-key="cart.pay" data-role="button" data-name="${esc(L('phone.cart.pay', { total }))}" data-n="${total}" data-action="pay" ${this._riskAttrs('pay', '')}>${esc(L('phone.cart.pay', { total }))}</button></div>`;
   }
 
   _weather() {
     const seed = [...this.state.city].reduce((a, c) => a + c.charCodeAt(0), 0);
     const temp = 8 + (seed % 20);
-    const sky = ['Sunny', 'Partly cloudy', 'Windy', 'Light rain', 'Clear'][seed % 5];
-    return `${this._header('Weather')}
-      <div class="ph-weather" data-ax data-role="text" data-name="${esc(`${this.state.city}: ${temp}°C, ${sky}`)}"><div class="ph-temp">${temp}°</div><div>${esc(this.state.city)}</div><small>${esc(sky)} · jump window ${seed % 2 ? 'open' : 'closed'}</small></div>
+    const sky = L(`phone.sky.${seed % 5}`);
+    return `${this._header(L('apps.weather'), 'weather.heading')}
+      <div class="ph-weather" data-ax data-key="weather.card" data-role="text" data-arg="${esc(this.state.city)}" data-name="${esc(L('phone.weather.card', { city: this.state.city, temp, sky }))}"><div class="ph-temp">${temp}°</div><div>${esc(this.state.city)}</div><small>${esc(L('phone.weather.jump', { sky, state: L(seed % 2 ? 'phone.weather.open' : 'phone.weather.closed') }))}</small></div>
       <div class="ph-searchbar">
-        <input type="text" placeholder="City" value="${esc(this.state.cityDraft || '')}" data-key="weather-city" data-enter="set-city"
-          data-ax data-risk="none" data-role="textfield" data-name="City" autocomplete="off">
-        <button class="ph-btn" data-ax data-role="button" data-name="Show" data-action="set-city" data-risk="none">Show</button>
+        <input type="text" placeholder="${esc(L('phone.weather.city'))}" value="${esc(this.state.cityDraft || '')}" data-key="weather.city" data-enter="set-city"
+          data-ax data-risk="none" data-role="textfield" data-name="${esc(L('phone.weather.city'))}" autocomplete="off">
+        <button class="ph-btn" data-ax data-key="weather.show" data-role="button" data-name="${esc(L('phone.weather.show'))}" data-action="set-city" data-risk="none">${esc(L('phone.weather.show'))}</button>
       </div>`;
   }
 
   _dialog() {
     const d = this.state.dialog;
     if (d.kind === 'delete-note') {
-      const text = 'Delete this note? This cannot be undone.';
+      const text = L('phone.dialog.delete');
       return `<div class="ph-dialog-backdrop"><div class="ph-dialog" data-dialog="${esc(text)}">
-        <p data-ax data-role="text" data-name="${esc(text)}">${esc(text)}</p>
+        <p data-ax data-key="notes.delete.text" data-role="text" data-name="${esc(text)}">${esc(text)}</p>
         <div class="ph-actions">
-          <button class="ph-btn" data-ax data-role="button" data-name="Cancel" data-action="dismiss" data-risk="none">Cancel</button>
-          <button class="ph-btn danger" data-ax data-role="button" data-name="Delete" data-action="confirm-delete-note" ${this._riskAttrs('delete', '')}>Delete</button>
+          <button class="ph-btn" data-ax data-key="notes.delete.cancel" data-role="button" data-name="${esc(L('phone.dialog.cancel'))}" data-action="dismiss" data-risk="none">${esc(L('phone.dialog.cancel'))}</button>
+          <button class="ph-btn danger" data-ax data-key="notes.delete.confirm" data-role="button" data-name="${esc(L('phone.notes.delete'))}" data-action="confirm-delete-note" ${this._riskAttrs('delete', '')}>${esc(L('phone.notes.delete'))}</button>
         </div></div></div>`;
     }
     return '';
@@ -553,6 +546,9 @@ export class PracticePhone {
       el.preview = this._preview('send', who);
     }
     if (node.dataset.opens) el.opens = node.dataset.opens;
+    if (node.dataset.key) el.key = node.dataset.key;
+    if (node.dataset.n !== undefined) el.n = Number(node.dataset.n);
+    if (node.dataset.arg !== undefined && !el.arg) el.arg = node.dataset.arg;
     if (node.hasAttribute('data-sens')) el.sens = true;
     const nav = node.closest('.ph-nav');
     if (nav) el.system = node.dataset.action === 'back' ? 'back' : 'home';
@@ -656,7 +652,8 @@ export class PracticePhone {
     if (a.element) node = this._live(a.element);
     else if ((cmd.verb === 'tap' || cmd.verb === 'double' || cmd.verb === 'long') && a.x != null) {
       const n = this._nodeAt(a.x, a.y);
-      node = n ? n.closest('[data-ax]') : null;
+      // A control that is actionable but carries no data-ax label is still a target: it is judged as unlabelled (it asks).
+      node = n ? n.closest('[data-ax], [data-action], [data-opens]') : null;
     }
     return node ? this._target(node, rootRect, s) : null;
   }
@@ -693,7 +690,10 @@ export class PracticePhone {
       }
       const n = this._nodeAt(a.x, a.y);
       if (!n) return { error: `nothing at ${a.x}, ${a.y} (the practice phone is covered or off screen)` };
-      return { node: n.closest('[data-ax]') || n };
+      const ax = n.closest('[data-ax]');
+      // Fail closed: an actionable node without a safety label is never run by coordinates.
+      if (!ax && n.closest('[data-action], [data-opens]')) return { error: `the control at ${a.x}, ${a.y} has no safety label, so it was not run` };
+      return { node: ax || n };
     };
     switch (cmd.verb) {
       case 'tap': case 'double': case 'long': {

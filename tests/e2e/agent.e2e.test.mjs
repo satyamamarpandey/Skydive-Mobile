@@ -173,13 +173,17 @@ test('settings: a key typed for one provider survives switching providers (B3)',
   assert.equal(await page.inputValue('#s-key'), 'sk-aaa');
   await page.click('#s-save');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('updraft.settings.v2')).provider === 'openai');
+  await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('updraft.settings.v2')).keysEnc);
   const s = await readSettings(page);
-  assert.equal(s.keys.openai, 'sk-aaa');
-  assert.equal(s.keys.anthropic, 'sk-bbb');
+  assert.deepEqual(s.keys, {}, 'P2: keys are sealed in the vault, never plaintext on disk');
   assert.equal(s.provider, 'openai');
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   assert.equal((await readSettings(page)).provider, 'openai');
+  await page.click('#settings-btn');
+  assert.equal(await page.inputValue('#s-key'), 'sk-aaa');
+  await page.selectOption('#s-provider', 'anthropic');
+  assert.equal(await page.inputValue('#s-key'), 'sk-bbb');
   await context.close();
 });
 
@@ -213,7 +217,7 @@ test('a "how do I" chip runs in Guide without saving the mode (B8)', async () =>
 test('voice: the first use shows where the audio may go (S10)', async () => {
   const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ voiceNoticeSeen: false }) });
   const supported = await page.evaluate(() => !!(window.SpeechRecognition || window.webkitSpeechRecognition));
-  await page.locator('#mic').dispatchEvent('pointerdown');
+  await page.locator('#mic').click();
   if (supported) {
     await page.locator('#voice-notice[open]').waitFor();
     assert.match(await page.locator('#voice-notice').textContent(), /may send the audio to its speech service/);

@@ -1,0 +1,44 @@
+name: Release
+
+# On a tag vX.Y.Z: test the tag, build dist (bundle when esbuild can be fetched), attach dist.tar.gz and release.json
+# to a GitHub Release. Deploying is a host setting (production branch `release`, moved only by tagging): docs/RELEASE.md.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run test:perf
+      - run: node scripts/build.mjs --bundle=auto
+      - run: npm run test:dist
+        env:
+          CI: 'true'
+      - name: Package the build
+        run: |
+          tar -czf dist.tar.gz -C dist .
+          cp dist/release.json release.json
+      - name: Attach to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist.tar.gz release.json --title "$TAG" --notes-file CHANGELOG.md --verify-tag

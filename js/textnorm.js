@@ -102,3 +102,14 @@ export function mixedScript(s) {
   }
   return false;
 }
+
+const BIDI_NAMES = {
+  '\u202A': 'LRE', '\u202B': 'RLE', '\u202C': 'PDF', '\u202D': 'LRO', '\u202E': 'RLO',
+  '\u2066': 'LRI', '\u2067': 'RLI', '\u2068': 'FSI', '\u2069': 'PDI', '\u200E': 'LRM', '\u200F': 'RLM', '\u061C': 'ALM',
+};
+const BIDI_RX = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+
+/** Bidi override, embedding, isolate and mark characters written as visible ⟦RLO⟧-style markers (a preview must show them, not obey them). */
+export function showBidi(s) {
+  return String(s ?? '').replace(BIDI_RX, (c) => `⟦${BIDI_NAMES[c]}⟧`);
+}

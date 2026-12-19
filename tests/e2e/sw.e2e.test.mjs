@@ -1,7 +1,12 @@
 // P1-5: service-worker integrity, update flow, kill switch (I11).
-import { test, before, after } from 'node:test';
+import { test as baseTest, before, after } from 'node:test';
+
+// These build and serve alternative releases from the source tree. In a dist run (UPDRAFT_ROOT) the same ground is covered by dist.e2e.
+const test = process.env.UPDRAFT_ROOT ? baseTest.skip : baseTest;
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, mkdir, copyFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { shipFiles } from '../../scripts/shiplist.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +15,8 @@ import { build } from '../../scripts/build.mjs';
 import { writeSwManifest, buildManifest } from '../../scripts/integrity.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+// A verbatim copy of the source tree: the release the dev server serves, so an alternative release differs only where a test changes it.
+const copySource = async (out) => { for (const f of shipFiles(ROOT)) { await mkdir(dirname(join(out, f)), { recursive: true }); await copyFile(join(ROOT, f), join(out, f)); } };
 const overrides = {};
 let srv;
 let browser;
@@ -64,7 +71,7 @@ test('update: a new release installs in the background, the notice appears, noth
   await page.evaluate(() => { window.__marker = 'still here'; });
   // a second release: one changed file and a matching manifest
   const rel = join(tmp, 'release2');
-  await build({ root: ROOT, out: rel });
+  await copySource(rel);
   await writeFile(join(rel, 'js/markdown.js'), `${await readFile(join(rel, 'js/markdown.js'), 'utf8')}\n// release 2\n`);
   writeSwManifest(rel);
   overrides['/sw.js'] = join(rel, 'sw.js');

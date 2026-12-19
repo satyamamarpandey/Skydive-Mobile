@@ -30,3 +30,14 @@ Things only the repository owner can do. Tick each when done. Sections are added
 - [ ] If you use Netlify or Cloudflare Pages, check that the host does not change file bytes (minify, rewrite): the service worker refuses to install if any file differs from its SHA-256 list.
 - [ ] If you ran a custom remote OpenAI-compatible server through Updraft, tell its users: remote server addresses are removed in 1.3.0 (use a local proxy or OpenRouter).
 - [ ] Add `npm run test:perf` as a required check next to the CI check in branch protection.
+
+## P2 (v1.4.0)
+
+- [ ] **Native review of every language** (es, hi, pt-BR, id, ar, fr): the catalog `locales/<tag>.json`, that language's risk words in `js/risk-words.js` and its instant-command grammar in `js/instant-grammar/<lang>.js`. The catalogs say `"_meta": {"reviewed": false, "source": "machine"}`; the app shows them as "(beta)". After a review set `reviewed` to `true` in the JSON **and** add the tag to `REVIEWED` in `js/i18n.js` (a test checks the two agree), then `npm test` and `npm run integrity`.
+- [ ] Fill `docs/EVAL-LANGUAGES.md` with a real key in Dry-run (10 tasks x 6 languages). Pass rule: the same plan as English, text in the user's language.
+- [ ] Try voice on real devices: Chrome on Android (recognition language list), Safari on iPhone (standalone: the mic may be hidden and the keyboard dictation hint shown), and one desktop. Voices vary: a language with no installed voice is read as text only.
+- [ ] Try the Live camera on a real phone, once with the switch off (Start disabled) and once on. Check the red pill and that the camera light goes out when you leave the tab.
+- [ ] Set the repository variable `DEPLOY_URL` (the live address) so `scan.yml` runs the header check. Confirm brotli: `curl -H 'Accept-Encoding: br' -sI https://<domain>/` shows `content-encoding: br`. Target an A+ at the MDN Observatory.
+- [ ] `scan.yml` runs the ZAP baseline from its official container image and `scorecard.yml` the OpenSSF Scorecard container, so neither adds an action to pin. Pin both images by digest (`docker pull` then use `@sha256:...`), and review `.zap/rules.tsv` (empty: add a line only with a written reason).
+- [ ] Add the `scan` and `Release` workflows to branch protection if you want them required, and create the `release` branch (or point production at tags) as described in `docs/RELEASE.md`.
+- [ ] Check that the host serves `/locales/*.json` as `application/json` and does not minify or rewrite them (the service worker checks their hashes like any other file).

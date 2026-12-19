@@ -38,7 +38,7 @@ test('P1-4: a seeded schema-3 blob with a remote custom server starts on Demo, s
   assert.match(await page.locator('#notice-text').textContent(), /reach it through a local proxy on this device, or use OpenRouter\.$/);
   await page.click('#notice-ok');
   const s = await readSettings(page);
-  assert.equal(s.schema, 4);
+  assert.equal(s.schema, 5);
   assert.equal(s.provider, 'demo');
   assert.deepEqual(s.baseUrls, {});
   assert.equal(s.keys.custom, undefined);
@@ -84,7 +84,7 @@ test('API key field text is accurate for remember off and on (P0 leftover)', asy
   assert.match(off, /until you close or reload/i);
   await page.check('#s-remember');
   const on = await page.getAttribute('#s-key', 'placeholder');
-  assert.match(on, /Saved in this browser/);
+  assert.match(on, /Saved encrypted in this browser/);
   await page.uncheck('#s-remember');
   assert.equal(await page.getAttribute('#s-key', 'placeholder'), off);
   await context.close();

@@ -22,14 +22,15 @@ export function platform(ua = navigator.userAgent, maxTouch = navigator.maxTouch
   return 'desktop';
 }
 
+// Keys into the catalogs: t('install.<platform>.<n>').
 export const STEPS = {
-  ios: ['Open this page in Safari.', 'Tap the Share button (the square with an arrow).', 'Tap "Add to Home Screen", then "Add".'],
-  android: ['Tap the ⋮ menu in Chrome.', 'Tap "Install app" (or "Add to Home screen").', 'Tap "Install".'],
-  samsung: ['Tap the ≡ menu.', 'Tap "Add page to" → "Home screen".'],
-  'android-firefox': ['Tap the ⋮ menu.', 'Tap "Install" (or "Add to Home screen").'],
-  'mac-safari': ['In Safari, choose File → "Add to Dock…".', 'Click "Add".'],
-  'desktop-firefox': ['Firefox on desktop cannot install web apps yet.', 'Open this page in Chrome, Edge or Safari, then install from the address bar.'],
-  desktop: ['Click the install icon at the right of the address bar (or ⋮ menu → "Install Updraft").', 'Click "Install".'],
+  ios: ['install.ios.1', 'install.ios.2', 'install.ios.3'],
+  android: ['install.android.1', 'install.android.2', 'install.android.3'],
+  samsung: ['install.samsung.1', 'install.samsung.2'],
+  'android-firefox': ['install.android-firefox.1', 'install.android-firefox.2'],
+  'mac-safari': ['install.mac-safari.1', 'install.mac-safari.2'],
+  'desktop-firefox': ['install.desktop-firefox.1', 'install.desktop-firefox.2'],
+  desktop: ['install.desktop.1', 'install.desktop.2'],
 };
 
 export function initInstall() {

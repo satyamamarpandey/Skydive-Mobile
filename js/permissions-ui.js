@@ -2,15 +2,29 @@
 // built with createElement and textContent only (no innerHTML), applies every
 // change immediately, and has no Save button.
 
-import { PRACTICE_APPS, APP_CAPS, CAPS, REAL_CATALOG, DEVICE_SWITCHES, SENSITIVE_NOTE, appName } from './apps.js';
+import { PRACTICE_APPS, APP_CAPS, REAL_CATALOG, CATEGORY_KEYS } from './apps.js';
+import { t as L, has as hasKey, fmtList } from './i18n.js';
 import { reconcile, setApp, setCap, applyRecommended, addRealApp, removeRealApp, setRealApp, setRealCap, setDevice, setAllowUnlisted } from './permissions.js';
 
-const INTRO =
-  'Updraft is a web app. Browsers do not let a web app see or control the other apps on your phone, so there is nothing there for it to scan. ' +
-  'It can act only on the practice phone below. For your real apps, you choose which ones you want help with, and Updraft explains screenshots you share from them. It never taps them.';
+const appLabel = (id) => L(`apps.${id}`);
+const capLabel = (c) => L(`caps.${c}.label`);
+const stateWord = (on) => L(on ? 'apps.state.on' : 'apps.state.off');
+// A stored log entry may carry { key, params } so it can be shown in the current language. Unknown keys are ignored.
+function logText(e) {
+  const loc = e.loc;
+  if (loc && typeof loc.key === 'string' && hasKey(loc.key) && loc.params && typeof loc.params === 'object') {
+    const p = { ...loc.params };
+    if (p.appId) p.name = typeof p.appId === 'string' && /^[a-z]+$/.test(p.appId) && hasKey(`apps.${p.appId}`) ? appLabel(p.appId) : p.name;
+    if (p.cap && hasKey(`caps.${p.cap}.label`)) p.cap = capLabel(p.cap);
+    if (p.state === 'on' || p.state === 'off') p.state = stateWord(p.state === 'on');
+    return L(loc.key, p);
+  }
+  return e.desc || e.verb || '';
+}
 
-const OUTCOME = { ran: 'Ran', failed: 'Failed', planned: 'Planned', refused: 'Refused', declined: 'You declined', contained: 'Contained', granted: 'Turned on', revoked: 'Turned off' };
-const ASK_WORD = { send: 'send', call: 'call', delete: 'delete', pay: 'payment', camera: 'photo', microphone: 'voice recording' };
+const ENGLISH_NAME = Object.fromEntries(PRACTICE_APPS.map((a) => [a.id, a.name]));
+const CAP_EN = { read: 'Read content', act: 'Tap, type and scroll', settings: 'Change settings', send: 'Send messages and replies', call: 'Place calls', delete: 'Delete things', pay: 'Buy and pay', camera: 'Use the camera', microphone: 'Record voice' };
+const DEVICE_EN = { microphone: 'Voice input (microphone)', camera: 'Take a photo of a screen (camera)', liveCamera: 'Live camera' };
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -28,10 +42,10 @@ function h(tag, props = {}, ...kids) {
 
 export function ago(t, now = Date.now()) {
   const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 45) return 'just now';
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
+  if (s < 45) return L('apps.ago.now');
+  if (s < 3600) return L('apps.ago.min', { n: Math.max(1, Math.round(s / 60)) });
+  if (s < 86400) return L('apps.ago.hour', { n: Math.round(s / 3600) });
+  return L('apps.ago.day', { n: Math.round(s / 86400) });
 }
 
 /**
@@ -72,42 +86,43 @@ export function createAppsPanel(ctx) {
         onclick: () => { if (!disabled) onToggle(!on); },
       },
       h('span', { class: 'sw-track', 'aria-hidden': 'true' }, h('span', { class: 'sw-knob' })),
-      h('span', { class: 'sw-text', 'aria-hidden': 'true', text: on ? 'On' : 'Off' }),
+      h('span', { class: 'sw-text', 'aria-hidden': 'true', text: L(on ? 'apps.on' : 'apps.off') }),
     );
   }
 
   function activityList(app, limit, key) {
     const items = ctx.audit.list({ app, limit });
-    if (!items.length) return h('p', { class: 'hint small', text: 'Nothing yet.' });
+    if (!items.length) return h('p', { class: 'hint small', text: L('apps.activity.empty') });
     return h(
       'ul',
       { class: 'activity' },
-      items.map((e) => h('li', {}, h('span', { class: 'act-when', text: ago(e.t) }), ' ', h('span', { class: `act-out ${e.outcome}`, text: `${OUTCOME[e.outcome] || e.outcome}:` }), ' ', e.desc || e.verb || '')),
+      items.map((e) => h('li', {}, h('span', { class: 'act-when', text: ago(e.t) }), ' ', h('span', { class: `act-out ${e.outcome}`, text: `${hasKey(`apps.out.${e.outcome}`) ? L(`apps.out.${e.outcome}`) : e.outcome}:` }), ' ', h('bdi', { text: logText(e) }))),
       key ? null : null,
     );
   }
 
   function capRow(id, c, st) {
-    const name = appName(id);
-    const cap = CAPS[c];
+    const name = appLabel(id);
+    const label = capLabel(c);
+    const confirms = ['send', 'call', 'delete', 'pay', 'camera', 'microphone'].includes(c);
     return h(
       'div',
       { class: 'cap-row' },
       h(
         'div',
         { class: 'cap-text' },
-        h('span', { class: 'cap-label', text: cap.label }),
-        cap.confirms ? h('span', { class: 'ask-tag', text: 'asks every time' }) : null,
-        h('small', { text: cap.desc }),
-        st.enabled ? null : h('small', { class: 'cap-hint', text: `Turn ${name} on first.` }),
+        h('span', { class: 'cap-label', text: label }),
+        confirms ? h('span', { class: 'ask-tag', text: L('apps.asks') }) : null,
+        h('small', { text: L(`caps.${c}.desc`) }),
+        st.enabled ? null : h('small', { class: 'cap-hint', text: L('apps.turnOnFirst', { name }) }),
       ),
       sw({
-        label: `${name}: ${cap.label}`, on: st.caps[c], disabled: !st.enabled, fid: `cap-${id}-${c}`,
+        label: `${name}: ${label}`, on: st.caps[c], disabled: !st.enabled, fid: `cap-${id}-${c}`,
         onToggle: (on) => {
-          const word = ASK_WORD[c];
+          const word = confirms ? L(`apps.ask.${c}`) : '';
           commit(setCap(perms(), id, c, on), {
-            announce: `${name}: ${cap.label} turned ${on ? 'on' : 'off'}.${on && word ? ` Updraft will still ask before every ${word}.` : ''}`,
-            audit: { app: id, on, desc: `${name}: ${cap.label} turned ${on ? 'on' : 'off'}` },
+            announce: `${L('apps.announce.cap', { name, cap: label, state: stateWord(on) })}${on && word ? ` ${L('apps.announce.askAfter', { word })}` : ''}`,
+            audit: { app: id, on, desc: `${ENGLISH_NAME[id]}: ${CAP_EN[c]} turned ${on ? 'on' : 'off'}`, loc: { key: 'apps.log.capState', params: { appId: id, name: ENGLISH_NAME[id], cap: c, state: on ? 'on' : 'off' } } },
           });
         },
       }),
@@ -118,10 +133,10 @@ export function createAppsPanel(ctx) {
     const p = perms();
     const st = p.practice[id];
     const def = PRACTICE_APPS.find((a) => a.id === id);
-    const name = def.name;
+    const name = appLabel(id);
     const open = expanded.has(id);
-    const on = APP_CAPS[id].filter((c) => st.caps[c]).map((c) => CAPS[c].label);
-    const summary = st.enabled ? on.join(', ') || 'No actions' : 'Off';
+    const on = APP_CAPS[id].filter((c) => st.caps[c]).map(capLabel);
+    const summary = st.enabled ? fmtList(on, 'unit', 'short') || L('apps.noActions') : L('apps.off');
     return h(
       'div',
       { class: `app-block${st.enabled ? ' enabled' : ''}`, id: `app-row-${id}` },
@@ -129,26 +144,26 @@ export function createAppsPanel(ctx) {
         'div',
         { class: 'app-row' },
         h('span', { class: `app-ico app-${id}`, 'aria-hidden': 'true', text: def.icon }),
-        h('div', { class: 'app-main' }, h('b', { text: name }), st.isNew ? h('span', { class: 'new-badge', text: 'New' }) : null, h('small', { text: summary })),
+        h('div', { class: 'app-main' }, h('b', { text: name }), st.isNew ? h('span', { class: 'new-badge', text: L('apps.new') }) : null, h('small', { text: st.enabled && !APP_CAPS[id].some((c) => st.caps[c]) ? L('apps.noActions') : summary })),
         sw({
           label: name, on: st.enabled, fid: `app-${id}`,
           onToggle: (next) => commit(setApp(perms(), id, next), {
-            announce: `${name} turned ${next ? 'on' : 'off'}.${next ? ' Only its everyday permissions are on.' : ' Its permissions were cleared.'}`,
-            audit: { app: id, on: next, desc: `${name} turned ${next ? 'on' : 'off'}` },
+            announce: L(next ? 'apps.announce.appOn' : 'apps.announce.appOff', { name }),
+            audit: { app: id, on: next, desc: `${ENGLISH_NAME[id]} turned ${next ? 'on' : 'off'}`, loc: { key: 'apps.log.appState', params: { appId: id, name: ENGLISH_NAME[id], state: next ? 'on' : 'off' } } },
           }),
         }),
         h('button', {
-          type: 'button', class: 'expander', 'aria-expanded': String(open), 'aria-controls': `caps-${id}`, 'aria-label': `${name} permissions`, 'data-fid': `exp-${id}`,
+          type: 'button', class: 'expander', 'aria-expanded': String(open), 'aria-controls': `caps-${id}`, 'aria-label': L('apps.permissions', { name }), 'data-fid': `exp-${id}`,
           onclick: () => { if (expanded.has(id)) expanded.delete(id); else expanded.add(id); render(); },
         }, open ? '▴' : '▾'),
       ),
       h(
         'div',
-        { class: 'caps', id: `caps-${id}`, role: 'group', 'aria-label': `${name} permissions`, hidden: !open },
+        { class: 'caps', id: `caps-${id}`, role: 'group', 'aria-label': L('apps.permissions', { name }), hidden: !open },
         APP_CAPS[id].map((c) => capRow(id, c, st)),
-        h('h4', { text: 'Recent activity' }),
+        h('h4', { text: L('apps.activity.recent') }),
         activityList(id, showAll.has(id) ? 50 : 5),
-        h('button', { type: 'button', class: 'link-btn', 'data-fid': `all-${id}`, onclick: () => { if (showAll.has(id)) showAll.delete(id); else showAll.add(id); render(); } }, showAll.has(id) ? 'Show fewer' : 'Show all'),
+        h('button', { type: 'button', class: 'link-btn', 'data-fid': `all-${id}`, onclick: () => { if (showAll.has(id)) showAll.delete(id); else showAll.add(id); render(); } }, L(showAll.has(id) ? 'apps.activity.fewer' : 'apps.activity.all')),
       ),
     );
   }
@@ -165,37 +180,37 @@ export function createAppsPanel(ctx) {
         'div',
         { class: 'app-row' },
         h('span', { class: 'app-ico real', 'aria-hidden': 'true', text: '📱' }),
-        h('div', { class: 'app-main' }, h('b', { text: r.name }), h('small', { text: r.enabled ? 'Explain screenshots' : 'Off' })),
+        h('div', { class: 'app-main' }, h('b', { text: r.name }), h('small', { text: r.enabled ? L('apps.real.explain') : L('apps.off') })),
         sw({
           label: r.name, on: r.enabled, fid: `real-${key}`,
           onToggle: (on) => commit(setRealApp(perms(), key, on), {
-            announce: `${r.name} turned ${on ? 'on' : 'off'}. Screenshots from it ${on ? 'can' : 'cannot'} be explained.`,
-            audit: { app: key, on, desc: `${r.name} turned ${on ? 'on' : 'off'}` },
+            announce: L('apps.announce.real', { name: r.name, state: stateWord(on), can: L(on ? 'apps.announce.realCan' : 'apps.announce.realCannot') }),
+            audit: { app: key, on, desc: `${r.name} turned ${on ? 'on' : 'off'}`, loc: { key: 'apps.log.appState', params: { name: r.name, state: on ? 'on' : 'off' } } },
           }),
         }),
         h('button', {
-          type: 'button', class: 'expander', 'aria-expanded': String(open), 'aria-controls': `caps-real-${key}`, 'aria-label': `${r.name} permissions`, 'data-fid': `exp-real-${key}`,
+          type: 'button', class: 'expander', 'aria-expanded': String(open), 'aria-controls': `caps-real-${key}`, 'aria-label': L('apps.permissions', { name: r.name }), 'data-fid': `exp-real-${key}`,
           onclick: () => { const k = `real-${key}`; if (expanded.has(k)) expanded.delete(k); else expanded.add(k); render(); },
         }, open ? '▴' : '▾'),
       ),
-      cat && cat.sensitive && r.enabled ? h('p', { class: 'sens-note', role: 'note', text: SENSITIVE_NOTE }) : null,
+      cat && cat.sensitive && r.enabled ? h('p', { class: 'sens-note', role: 'note', text: L('apps.real.sensitive') }) : null,
       h(
         'div',
-        { class: 'caps', id: `caps-real-${key}`, role: 'group', 'aria-label': `${r.name} permissions`, hidden: !open },
+        { class: 'caps', id: `caps-real-${key}`, role: 'group', 'aria-label': L('apps.permissions', { name: r.name }), hidden: !open },
         h(
           'div',
           { class: 'cap-row' },
-          h('div', { class: 'cap-text' }, h('span', { class: 'cap-label', text: 'Speak answers aloud' }), r.enabled ? null : h('small', { class: 'cap-hint', text: `Turn ${r.name} on first.` })),
+          h('div', { class: 'cap-text' }, h('span', { class: 'cap-label', text: L('apps.real.speak') }), r.enabled ? null : h('small', { class: 'cap-hint', text: L('apps.turnOnFirst', { name: r.name }) })),
           sw({
-            label: `${r.name}: Speak answers aloud`, on: r.caps.speak, disabled: !r.enabled, fid: `speak-${key}`,
-            onToggle: (on) => commit(setRealCap(perms(), key, 'speak', on), { announce: `${r.name}: speak answers aloud turned ${on ? 'on' : 'off'}.`, audit: { app: key, on, desc: `${r.name}: Speak answers aloud turned ${on ? 'on' : 'off'}` } }),
+            label: `${r.name}: ${L('apps.real.speak')}`, on: r.caps.speak, disabled: !r.enabled, fid: `speak-${key}`,
+            onToggle: (on) => commit(setRealCap(perms(), key, 'speak', on), { announce: L('apps.announce.speak', { name: r.name, state: stateWord(on) }), audit: { app: key, on, desc: `${r.name}: Speak answers aloud turned ${on ? 'on' : 'off'}`, loc: { key: 'apps.log.capState', params: { name: r.name, cap: 'speak', state: on ? 'on' : 'off' } } } }),
           }),
         ),
-        h('p', { class: 'hint small', text: 'Not available: tap, type, send, pay. A web app cannot control other apps.' }),
+        h('p', { class: 'hint small', text: L('apps.real.notAvailable') }),
         h('button', {
           type: 'button', class: 'pill-btn', 'data-fid': `remove-${key}`,
-          onclick: () => commit(removeRealApp(perms(), key), { announce: `${r.name} removed from your list.`, audit: { app: key, on: false, desc: `${r.name} removed` } }),
-        }, 'Remove from list'),
+          onclick: () => commit(removeRealApp(perms(), key), { announce: L('apps.announce.removedList', { name: r.name }), audit: { app: key, on: false, desc: `${r.name} removed`, loc: { key: 'apps.log.removed', params: { name: r.name } } } }),
+        }, L('apps.real.remove')),
       ),
     );
   }
@@ -207,7 +222,7 @@ export function createAppsPanel(ctx) {
     const list = h('div', { class: 'add-list' });
     for (const g of groups) {
       const items = REAL_CATALOG.filter((c) => c.category === g);
-      const sec = h('div', { class: 'add-group', 'data-group': g }, h('h4', { text: g }));
+      const sec = h('div', { class: 'add-group', 'data-group': g }, h('h4', { text: L(CATEGORY_KEYS[g] || 'cat.system') }));
       for (const c of items) {
         const checked = !!p.real[c.id];
         sec.append(h(
@@ -216,8 +231,8 @@ export function createAppsPanel(ctx) {
           h('input', {
             type: 'checkbox', checked: checked ? '' : null, 'data-fid': `add-${c.id}`,
             onchange: (e) => {
-              if (e.target.checked) commit(addRealApp(perms(), c.name, c.id), { announce: `${c.name} added.`, audit: { app: c.id, on: true, desc: `${c.name} added` } });
-              else commit(removeRealApp(perms(), c.id), { announce: `${c.name} removed.`, audit: { app: c.id, on: false, desc: `${c.name} removed` } });
+              if (e.target.checked) commit(addRealApp(perms(), c.name, c.id), { announce: L('apps.announce.added', { name: c.name }), audit: { app: c.id, on: true, desc: `${c.name} added`, loc: { key: 'apps.log.added', params: { name: c.name } } } });
+              else commit(removeRealApp(perms(), c.id), { announce: L('apps.announce.removed', { name: c.name }), audit: { app: c.id, on: false, desc: `${c.name} removed`, loc: { key: 'apps.log.removed', params: { name: c.name } } } });
             },
           }),
           h('span', { text: c.name }),
@@ -228,7 +243,7 @@ export function createAppsPanel(ctx) {
     // a property, not an attribute, keeps the checkbox state exact
     for (const cb of list.querySelectorAll('input[type=checkbox]')) cb.checked = !!p.real[cb.dataset.fid.slice(4)];
     const search = h('input', {
-      type: 'search', class: 'add-search', placeholder: 'Search apps', 'aria-label': 'Search apps', 'data-fid': 'add-search', maxlength: '40',
+      type: 'search', class: 'add-search', placeholder: L('apps.real.search'), 'aria-label': L('apps.real.search'), 'data-fid': 'add-search', maxlength: '40',
       oninput: (e) => {
         addQuery = e.target.value;
         const qq = addQuery.trim().toLowerCase();
@@ -236,7 +251,7 @@ export function createAppsPanel(ctx) {
       },
     });
     search.value = addQuery;
-    const custom = h('input', { type: 'text', maxlength: '40', placeholder: 'Another app, by name', 'aria-label': 'Another app name', 'data-fid': 'add-custom', oninput: (e) => { customName = e.target.value; } });
+    const custom = h('input', { type: 'text', maxlength: '40', placeholder: L('apps.real.custom'), 'aria-label': L('apps.real.customAria'), 'data-fid': 'add-custom', oninput: (e) => { customName = e.target.value; } });
     custom.value = customName;
     return h(
       'div',
@@ -253,9 +268,9 @@ export function createAppsPanel(ctx) {
             const name = customName.trim();
             if (!name) return;
             customName = '';
-            commit(addRealApp(perms(), name), { announce: `${name} added.`, audit: { app: '', on: true, desc: `${name} added` } });
+            commit(addRealApp(perms(), name), { announce: L('apps.announce.added', { name }), audit: { app: '', on: true, desc: `${name} added`, loc: { key: 'apps.log.added', params: { name } } } });
           },
-        }, 'Add'),
+        }, L('apps.real.addBtn')),
       ),
     );
   }
@@ -269,11 +284,11 @@ export function createAppsPanel(ctx) {
       common.map((c) => h('button', {
         type: 'button', class: 'chip', 'aria-pressed': String(!!p.real[c.id]), 'data-fid': `chip-${c.id}`,
         onclick: () => {
-          if (perms().real[c.id]) commit(removeRealApp(perms(), c.id), { announce: `${c.name} removed.`, audit: { app: c.id, on: false, desc: `${c.name} removed` } });
-          else commit(addRealApp(perms(), c.name, c.id), { announce: `${c.name} added.`, audit: { app: c.id, on: true, desc: `${c.name} added` } });
+          if (perms().real[c.id]) commit(removeRealApp(perms(), c.id), { announce: L('apps.announce.removed', { name: c.name }), audit: { app: c.id, on: false, desc: `${c.name} removed`, loc: { key: 'apps.log.removed', params: { name: c.name } } } });
+          else commit(addRealApp(perms(), c.name, c.id), { announce: L('apps.announce.added', { name: c.name }), audit: { app: c.id, on: true, desc: `${c.name} added`, loc: { key: 'apps.log.added', params: { name: c.name } } } });
         },
       }, c.name)),
-      h('button', { type: 'button', class: 'link-btn', 'data-fid': 'skip-chips', onclick: () => { skipChips = true; render(); } }, 'Skip for now'),
+      h('button', { type: 'button', class: 'link-btn', 'data-fid': 'skip-chips', onclick: () => { skipChips = true; render(); } }, L('apps.real.skip')),
     );
   }
 
@@ -285,25 +300,25 @@ export function createAppsPanel(ctx) {
 
     const device = h(
       'section',
-      { class: 'apps-sec', 'aria-label': 'Updraft itself' },
-      h('h3', { text: 'Updraft itself' }),
-      ['microphone', 'camera'].map((k) => h(
+      { class: 'apps-sec', 'aria-label': L('apps.device.title') },
+      h('h3', { text: L('apps.device.title') }),
+      ['microphone', 'camera', 'liveCamera'].map((k) => h(
         'div',
         { class: 'cap-row' },
-        h('div', { class: 'cap-text' }, h('span', { class: 'cap-label', text: DEVICE_SWITCHES[k].label }), h('small', { text: DEVICE_SWITCHES[k].desc })),
+        h('div', { class: 'cap-text' }, h('span', { class: 'cap-label', text: L(`device.${k}.label`) }), h('small', { text: L(`device.${k}.desc`) })),
         sw({
-          label: DEVICE_SWITCHES[k].label, on: p.device[k], fid: `device-${k}`,
-          onToggle: (on) => commit(setDevice(perms(), k, on), { announce: `${DEVICE_SWITCHES[k].label} turned ${on ? 'on' : 'off'}.`, audit: { app: '', on, desc: `${DEVICE_SWITCHES[k].label} turned ${on ? 'on' : 'off'}` } }),
+          label: L(`device.${k}.label`), on: p.device[k], fid: `device-${k}`,
+          onToggle: (on) => commit(setDevice(perms(), k, on), { announce: L('apps.announce.app', { name: L(`device.${k}.label`), state: stateWord(on) }), audit: { app: '', on, desc: `${DEVICE_EN[k]} turned ${on ? 'on' : 'off'}`, loc: { key: 'apps.log.appState', params: { name: DEVICE_EN[k], state: on ? 'on' : 'off' } } } }),
         }),
       )),
     );
 
     const ids = PRACTICE_APPS.filter((a) => p.practice[a.id]).map((a) => a.id);
-    const status = scanning ? 'Scanning the practice phone…' : scanText || (p.scannedAt ? `Scanned ${ago(Date.parse(p.scannedAt) || Date.now())} · ${ids.length} apps` : '');
+    const status = scanning ? L('apps.scanning') : scanText || (p.scannedAt ? L('apps.scanned', { when: ago(Date.parse(p.scannedAt) || Date.now()), count: ids.length }) : '');
     const practice = h(
       'section',
-      { class: 'apps-sec', 'aria-label': 'Practice phone' },
-      h('div', { class: 'sec-head' }, h('h3', { text: 'Practice phone' }), h('button', { type: 'button', class: 'pill-btn', id: 'apps-scan', 'data-fid': 'scan', disabled: scanning, onclick: () => doScan(false) }, 'Scan again')),
+      { class: 'apps-sec', 'aria-label': L('apps.practice.title') },
+      h('div', { class: 'sec-head' }, h('h3', { text: L('apps.practice.title') }), h('button', { type: 'button', class: 'pill-btn', id: 'apps-scan', 'data-fid': 'scan', disabled: scanning, onclick: () => doScan(false) }, L('apps.scan'))),
       h('p', { class: 'hint small', id: 'apps-scan-status', role: 'status', text: status }),
       firstRun
         ? h(
@@ -314,11 +329,11 @@ export function createAppsPanel(ctx) {
             { class: 'row' },
             h('button', {
               type: 'button', class: 'pill-btn primary', id: 'apps-recommended', 'data-fid': 'recommended', disabled: scanning || !ids.length,
-              onclick: () => commit(applyRecommended(perms()), { announce: 'Recommended permissions turned on. Sending, calling, deleting, paying, camera and voice are still off.', audit: { app: '', on: true, desc: 'Allow recommended' } }),
-            }, 'Allow recommended'),
-            h('button', { type: 'button', class: 'pill-btn', id: 'apps-choose', 'data-fid': 'choose', onclick: () => { firstRun = false; render(); } }, "I'll choose myself"),
+              onclick: () => commit(applyRecommended(perms()), { announce: L('apps.recommendedDone'), audit: { app: '', on: true, desc: 'Allow recommended', loc: { key: 'apps.log.recommended', params: {} } } }),
+            }, L('apps.recommended')),
+            h('button', { type: 'button', class: 'pill-btn', id: 'apps-choose', 'data-fid': 'choose', onclick: () => { firstRun = false; render(); } }, L('apps.choose')),
           ),
-          h('p', { class: 'hint small', text: 'Recommended turns on all six practice apps for reading, tapping and typing. Sending, calling, deleting, paying, camera and voice stay off until you turn them on.' }),
+          h('p', { class: 'hint small', text: L('apps.recommendedHint') }),
         )
         : null,
       ids.map(practiceRow),
@@ -327,9 +342,9 @@ export function createAppsPanel(ctx) {
     const realKeys = Object.keys(p.real);
     const real = h(
       'section',
-      { class: 'apps-sec', 'aria-label': "My phone's apps" },
-      h('div', { class: 'sec-head' }, h('h3', { text: "My phone's apps" }), firstRun && !skipChips ? null : h('button', { type: 'button', class: 'pill-btn', id: 'apps-add', 'aria-expanded': String(adding), 'data-fid': 'add', onclick: () => { adding = !adding; render(); } }, 'Add app')),
-      h('p', { class: 'hint small', text: 'You tell Updraft which app a screenshot is from. It cannot check this.' }),
+      { class: 'apps-sec', 'aria-label': L('apps.real.title') },
+      h('div', { class: 'sec-head' }, h('h3', { text: L('apps.real.title') }), firstRun && !skipChips ? null : h('button', { type: 'button', class: 'pill-btn', id: 'apps-add', 'aria-expanded': String(adding), 'data-fid': 'add', onclick: () => { adding = !adding; render(); } }, L('apps.real.add'))),
+      h('p', { class: 'hint small', text: L('apps.real.hint') }),
       firstRun && !skipChips ? chips() : null,
       adding ? addPanel() : null,
       realKeys.map(realRow),
@@ -338,17 +353,17 @@ export function createAppsPanel(ctx) {
         { class: 'check unlisted' },
         h('input', {
           type: 'checkbox', id: 'apps-unlisted', 'data-fid': 'unlisted',
-          onchange: (e) => commit(setAllowUnlisted(perms(), e.target.checked), { announce: `Screenshots from apps not in your list turned ${e.target.checked ? 'on' : 'off'}.`, audit: { app: '', on: e.target.checked, desc: `Unlisted apps ${e.target.checked ? 'allowed' : 'not allowed'}` } }),
+          onchange: (e) => commit(setAllowUnlisted(perms(), e.target.checked), { announce: L('apps.announce.unlisted', { state: stateWord(e.target.checked) }), audit: { app: '', on: e.target.checked, desc: `Unlisted apps ${e.target.checked ? 'allowed' : 'not allowed'}`, loc: { key: e.target.checked ? 'apps.log.unlistedOn' : 'apps.log.unlistedOff', params: {} } } }),
         }),
-        ' Also allow screenshots from apps not in this list',
+        h('span', { text: ` ${L('apps.real.unlisted')}` }),
       ),
     );
     real.querySelector('#apps-unlisted').checked = !!p.allowUnlisted;
 
     const activity = h(
       'section',
-      { class: 'apps-sec', 'aria-label': 'Activity' },
-      h('div', { class: 'sec-head' }, h('h3', { text: 'Activity' }), h('button', { type: 'button', class: 'pill-btn', id: 'apps-clear-activity', 'data-fid': 'clear', onclick: () => { ctx.audit.clear(); render(); } }, 'Clear activity')),
+      { class: 'apps-sec', 'aria-label': L('apps.activity.title') },
+      h('div', { class: 'sec-head' }, h('h3', { text: L('apps.activity.title') }), h('button', { type: 'button', class: 'pill-btn', id: 'apps-clear-activity', 'data-fid': 'clear', onclick: () => { ctx.audit.clear(); render(); } }, L('apps.activity.clear'))),
       activityList('', 50),
     );
 
@@ -365,14 +380,14 @@ export function createAppsPanel(ctx) {
         clearTimeout(revokeTimer);
         revokeArmed = false;
         ctx.revokeAll();
-        announce('All permissions revoked.');
+        announce(L('apps.revoked'));
         render();
       },
-    }, revokeArmed ? 'Tap again to revoke everything' : 'Revoke all');
+    }, L(revokeArmed ? 'apps.revoke.confirm' : 'apps.revoke'));
 
     ctx.body.replaceChildren(...[
-      h('p', { class: 'hint', text: INTRO }),
-      migrated ? h('p', { class: 'hint note', text: 'New in this version: Updraft now needs your permission per app.' }) : null,
+      h('p', { class: 'hint', text: L('apps.intro') }),
+      migrated ? h('p', { class: 'hint note', text: L('apps.migrated') }) : null,
       device,
       practice,
       real,
@@ -394,10 +409,10 @@ export function createAppsPanel(ctx) {
     const next = reconcile(perms(), ids);
     const added = ids.filter((id) => !before.includes(id));
     scanText = initial || !before.length
-      ? `Found ${ids.length} apps.`
+      ? L('apps.found.all', { count: ids.length })
       : added.length
-        ? `Found ${added.length} new app${added.length === 1 ? '' : 's'}: ${added.map(appName).join(', ')}. ${added.length === 1 ? 'It is' : 'They are'} off until you turn ${added.length === 1 ? 'it' : 'them'} on.`
-        : `Found ${ids.length} apps. Nothing new.`;
+        ? L('apps.found.new', { count: added.length, names: fmtList(added.map(appLabel), 'unit', 'short') })
+        : L('apps.found.none', { count: ids.length });
     scanning = false;
     commit(next, { silent: true });
     render();

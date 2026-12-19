@@ -4,6 +4,7 @@
 // same security headers a real host should (see _headers).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,8 +17,22 @@ const TYPES = {
 import { shipFiles } from './shiplist.mjs';
 import { SECURITY_HEADERS } from './headers.mjs';
 
-const HEADERS = Object.fromEntries(Object.entries(SECURITY_HEADERS).map(([k, v]) => [k.toLowerCase(), v]));
+const DEFAULT_HEADERS = Object.fromEntries(Object.entries(SECURITY_HEADERS).map(([k, v]) => [k.toLowerCase(), v]));
 export const CSP = SECURITY_HEADERS['Content-Security-Policy'];
+
+/** A built tree (dist/) carries its own generated _headers, with the import-map hash in its CSP: serve exactly that. */
+export function headersFor(root) {
+  try {
+    const text = readFileSync(join(root, '_headers'), 'utf8');
+    const out = {};
+    for (const line of text.split('\n')) {
+      const m = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
+      if (m) out[m[1].toLowerCase()] = m[2].trim();
+    }
+    if (out['content-security-policy']) return out;
+  } catch { /* the source tree has no _headers in its root served set */ }
+  return DEFAULT_HEADERS;
+}
 
 /** Maps a request path to a file under ROOT, or null if it must not be served. */
 export function resolvePath(rawPath, root = ROOT, overrides = {}) {
@@ -34,6 +49,7 @@ export function resolvePath(rawPath, root = ROOT, overrides = {}) {
 }
 
 export function createServer({ root = ROOT, overrides = {} } = {}) {
+  const HEADERS = headersFor(root);
   return http.createServer(async (req, res) => {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, HEADERS).end(); return; }

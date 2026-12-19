@@ -1,0 +1,57 @@
+name: Scan
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Build dist (copy mode; the same bytes a host would serve)
+        run: node scripts/build.mjs
+      - name: Serve dist with the generated security headers
+        run: |
+          UPDRAFT_ROOT=dist node scripts/serve.mjs 8080 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+      - name: ZAP baseline (official image; fails on any High or Medium alert not listed in .zap/rules.tsv)
+        # No third-party action: the scanner runs from its own image. The owner pins the image by digest (docs/OWNER-CHECKLIST.md).
+        run: |
+          mkdir -p zap-out && chmod 777 zap-out
+          docker run --rm --network host -v "$PWD/.zap:/zap/wrk/rules:ro" -v "$PWD/zap-out:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8080 -c rules/rules.tsv -J report.json -I
+      - name: Fail on High or Medium
+        run: |
+          node -e "
+            const r = JSON.parse(require('fs').readFileSync('zap-out/report.json','utf8'));
+            const bad = (r.site||[]).flatMap(s=>s.alerts||[]).filter(a=>Number(a.riskcode)>=2);
+            for (const a of bad) console.log(a.riskdesc, a.name);
+            process.exit(bad.length ? 1 : 0);"
+
+  observatory:
+    # Runs only when the repository variable DEPLOY_URL is set (the live address).
+    if: ${{ vars.DEPLOY_URL != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Check every security header of the deployed site
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: node scripts/check-headers.mjs "$DEPLOY_URL"

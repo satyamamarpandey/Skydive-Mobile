@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { listFiles } from '../helpers/files.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ test('the manifest covers every js file, the css, index.html, the web manifest a
   const m = buildManifest(ROOT);
   const keys = Object.keys(m);
   assert.deepEqual(keys, [...keys].sort());
-  for (const f of await readdir(join(ROOT, 'js'))) assert.ok(`js/${f}` in m, f);
+  for (const f of await listFiles(join(ROOT, 'js'))) assert.ok(`js/${f}` in m, f);
   for (const f of ['css/app.css', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png']) assert.ok(f in m, f);
   assert.ok(!('sw.js' in m));
   assert.ok(!keys.some((k) => k.startsWith('.well-known')));
@@ -31,7 +32,12 @@ test('SHELL_DIGEST changes when one byte of one file changes, and the cache name
     await build({ root: ROOT, out: tmp });
     const before = digestOf(buildManifest(tmp));
     assert.match(before, /^[0-9a-f]{12}$/);
-    assert.equal(before, digestOf(buildManifest(ROOT)), 'a verbatim copy has the same digest');
+    const built = buildManifest(tmp);
+    const source = buildManifest(ROOT);
+    for (const f of Object.keys(source)) {
+      if (f === 'index.html') assert.notEqual(built[f], source[f], 'dist/index.html carries the import map (P2-13)');
+      else assert.equal(built[f], source[f], `${f} is copied verbatim`);
+    }
     const f = join(tmp, 'js/markdown.js');
     await writeFile(f, `${await readFile(f, 'utf8')} `);
     const after = digestOf(buildManifest(tmp));

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types updraft-phone">
@@ -25,8 +25,11 @@
   <link rel="modulepreload" href="js/confusables.js">
   <link rel="modulepreload" href="js/demo.js">
   <link rel="modulepreload" href="js/dom-safe.js">
+  <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/install.js">
+  <link rel="modulepreload" href="js/instant-grammar/en.js">
   <link rel="modulepreload" href="js/instant.js">
+  <link rel="modulepreload" href="js/locale-en.js">
   <link rel="modulepreload" href="js/markdown.js">
   <link rel="modulepreload" href="js/origin.js">
   <link rel="modulepreload" href="js/overlay.js">
@@ -44,85 +47,104 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#ask" id="skip-link" data-i18n="ui.skip">Skip to the ask box</a>
   <div class="app" id="app">
     <header class="topbar">
       <div class="origin-warning" id="origin-warning" role="alert" hidden>
         <span id="origin-text"></span>
-        <button type="button" class="pill-btn" id="origin-hide">Hide for now</button>
+        <button type="button" class="pill-btn" id="origin-hide" data-i18n="origin.hide">Hide for now</button>
       </div>
       <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Updraft</span></div>
       <div class="top-actions">
-        <button class="pill-btn" id="install-btn" type="button" aria-label="Install the app">⤓ Install</button>
-        <button class="pill-btn" id="apps-btn" type="button" aria-label="Apps and permissions">🛡 Apps <span class="badge" id="apps-badge">0</span></button>
-        <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">⚙︎</button>
+        <button class="pill-btn" id="install-btn" type="button" data-i18n="ui.install" data-i18n-attr="aria-label:ui.installAria" aria-label="Install the app">⤓ Install</button>
+        <button class="pill-btn" id="apps-btn" type="button" data-i18n-attr="aria-label:ui.appsAria" aria-label="Apps and permissions"><span aria-hidden="true">🛡</span> <span data-i18n="ui.apps">Apps</span> <span class="badge" id="apps-badge">0</span></button>
+        <button class="icon-btn" id="settings-btn" type="button" data-i18n-attr="aria-label:ui.settingsAria" aria-label="Settings">⚙︎</button>
       </div>
     </header>
 
-    <main class="stage">
-      <div class="surface-tabs" role="tablist" aria-label="Screen">
-        <button role="tab" id="tab-phone" aria-selected="true" data-surface="phone" type="button">Practice phone</button>
-        <button role="tab" id="tab-photo" aria-selected="false" data-surface="photo" type="button">Your screenshot</button>
+    <main class="stage" id="main">
+      <div class="surface-tabs" role="tablist" aria-label="Screen" data-i18n-attr="aria-label:ui.screen">
+        <button role="tab" id="tab-phone" aria-selected="true" aria-controls="surface-phone" tabindex="0" data-surface="phone" type="button" data-i18n="ui.tab.phone">Practice phone</button>
+        <button role="tab" id="tab-photo" aria-selected="false" aria-controls="surface-photo" tabindex="-1" data-surface="photo" type="button" data-i18n="ui.tab.photo">Your screenshot</button>
+        <button role="tab" id="tab-camera" aria-selected="false" aria-controls="surface-camera" tabindex="-1" data-surface="camera" type="button" data-i18n="ui.tab.camera">Camera</button>
       </div>
 
-      <div class="surface" id="surface-phone">
+      <div class="surface" id="surface-phone" role="tabpanel" aria-labelledby="tab-phone">
         <div class="device" id="device">
-          <div class="phone-stack" id="phone-stack">
+          <div class="phone-stack" id="phone-stack" dir="ltr">
             <div id="phone"></div>
             <div id="overlay-phone"></div>
           </div>
         </div>
       </div>
 
-      <div class="surface" id="surface-photo" hidden>
+      <div class="surface" id="surface-photo" role="tabpanel" aria-labelledby="tab-photo" hidden>
         <div class="photo-bar" id="photo-bar">
-          <label for="photo-app">Which app is this from?</label>
+          <label for="photo-app" data-i18n="ui.photo.app">Which app is this from?</label>
           <select id="photo-app"></select>
-          <button class="link-btn" id="photo-add-app" type="button">Add an app</button>
+          <button class="link-btn" id="photo-add-app" type="button" data-i18n="ui.photo.addApp">Add an app</button>
         </div>
         <div class="photo-empty" id="photo-empty">
-          <p><b>Ask about any screen.</b> Share a screenshot of any app, or take a photo of a screen, and ask how to do something. Updraft explains it, points and draws on it. It never taps your real apps.</p>
+          <p><b data-i18n="ui.photo.introTitle">Ask about any screen.</b> <span data-i18n="ui.photo.introBody">Share a screenshot of any app, or take a photo of a screen, and ask how to do something. Updraft explains it, points and draws on it. It never taps your real apps.</span></p>
           <div class="photo-pick" id="photo-pick">
-            <label class="pill-btn big" id="photo-camera-label">📷 Take photo<input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
-            <label class="pill-btn big" id="photo-file-label"><span id="photo-file-text">🖼 Choose screenshot</span><input type="file" accept="image/*" id="photo-file" hidden></label>
-            <button type="button" class="pill-btn big" id="photo-paste" hidden>📋 Paste screenshot</button>
+            <label class="pill-btn big" id="photo-camera-label"><span data-i18n="ui.photo.take">📷 Take photo</span><input type="file" accept="image/*" capture="environment" id="photo-camera" hidden></label>
+            <label class="pill-btn big" id="photo-file-label"><span id="photo-file-text" data-i18n="ui.photo.choose">🖼 Choose screenshot</span><input type="file" accept="image/*" id="photo-file" hidden></label>
+            <button type="button" class="pill-btn big" id="photo-paste" data-i18n="ui.photo.paste" hidden>📋 Paste screenshot</button>
           </div>
           <p class="hint" id="photo-hint" hidden></p>
-          <p class="hint" id="photo-share-hint">On Android you can also share a screenshot to Updraft from the share sheet.</p>
+          <p class="hint" id="photo-share-hint" data-i18n="ui.photo.shareHint">On Android you can also share a screenshot to Updraft from the share sheet.</p>
         </div>
-        <div class="photo-frame" id="photo-frame" hidden>
-          <img id="photo" alt="Your screenshot">
+        <div class="photo-frame" id="photo-frame" dir="ltr" hidden>
+          <img id="photo" alt="Your screenshot" data-i18n-attr="alt:ui.photo.alt">
           <div id="overlay-photo"></div>
-          <button class="icon-btn photo-close" id="photo-close" type="button" aria-label="Remove screenshot">✕</button>
+          <button class="icon-btn photo-close" id="photo-close" type="button" aria-label="Remove screenshot" data-i18n-attr="aria-label:ui.photo.remove">✕</button>
+        </div>
+      </div>
+
+      <div class="surface" id="surface-camera" role="tabpanel" aria-labelledby="tab-camera" hidden>
+        <p class="hint camera-intro" id="camera-intro" data-i18n="camera.intro">Point your camera at another screen or an object, then ask. Only the picture you ask about is sent. Nothing is recorded.</p>
+        <div class="camera-bar">
+          <button type="button" class="pill-btn big" id="cam-start" data-i18n="camera.start">Start camera</button>
+          <button type="button" class="pill-btn" id="cam-stop" data-i18n="camera.stop" hidden>Stop camera</button>
+          <button type="button" class="pill-btn" id="cam-live" data-i18n="camera.live" hidden>Live again</button>
+          <span class="cam-on" id="cam-on" role="status" hidden><span class="rec-dot" aria-hidden="true"></span><span data-i18n="ui.live.cam">Camera on</span></span>
+        </div>
+        <p class="hint" id="camera-hint" role="status" hidden></p>
+        <div class="camera-frame" id="camera-frame" dir="ltr" hidden>
+          <video id="cam" playsinline muted aria-label="Camera view" data-i18n-attr="aria-label:camera.video"></video>
+          <img id="cam-still" alt="Frozen camera picture" data-i18n-attr="alt:camera.frameAlt" hidden>
+          <div id="overlay-camera"></div>
         </div>
       </div>
     </main>
 
     <section class="dock" aria-label="Ask Updraft">
       <div class="update-notice" id="update-notice" role="status" hidden>
-        <span>A new version of Updraft is ready.</span>
-        <button type="button" class="pill-btn primary" id="update-now">Update now</button>
+        <span data-i18n="ui.update.ready">A new version of Updraft is ready.</span>
+        <button type="button" class="pill-btn primary" id="update-now" data-i18n="ui.update.now">Update now</button>
       </div>
       <div class="paused" id="paused" role="status" hidden>
-        <span>Paused because you touched the screen.</span>
-        <button type="button" class="pill-btn primary" id="paused-resume">Resume</button>
-        <button type="button" class="pill-btn danger" id="paused-stop">Stop</button>
+        <span data-i18n="ui.paused.text">Paused because you touched the screen.</span>
+        <button type="button" class="pill-btn primary" id="paused-resume" data-i18n="ui.paused.resume">Resume</button>
+        <button type="button" class="pill-btn danger" id="paused-stop" data-i18n="ui.paused.stop">Stop</button>
       </div>
-      <div class="bubble" id="bubble" hidden role="status" aria-live="polite"></div>
+      <div class="bubble" id="bubble" dir="auto" hidden role="status" aria-live="polite"></div>
       <article class="answer" id="answer" hidden>
-        <button class="icon-btn answer-close" id="answer-close" type="button" aria-label="Close answer">✕</button>
+        <button class="icon-btn answer-close" id="answer-close" type="button" aria-label="Close answer" data-i18n-attr="aria-label:ui.answer.close">✕</button>
         <div id="answer-body"></div>
+        <button type="button" class="pill-btn" id="answer-translate" hidden>Translate</button>
       </article>
 
       <div class="blocked" id="blocked" hidden role="alert">
-        <div><b>Blocked.</b> <span id="blocked-text"></span></div>
-        <button type="button" class="pill-btn" id="blocked-open">Open Apps &amp; permissions</button>
+        <div><b data-i18n="ui.blocked.title">Blocked.</b> <span id="blocked-text" dir="auto"></span></div>
+        <button type="button" class="pill-btn" id="blocked-open" data-i18n="ui.blocked.open">Open Apps &amp; permissions</button>
       </div>
 
       <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirm-text" aria-describedby="confirm-preview confirm-reason">
-        <div class="confirm-text"><b id="confirm-text"></b><span class="confirm-preview" id="confirm-preview"></span><small id="confirm-more" hidden>Scroll to the end of this text to allow.</small><small class="confirm-origin" id="confirm-origin" hidden>This text was written by the model, not by you. Read it before allowing.</small><small id="confirm-reason"></small></div>
+        <div class="confirm-text"><b id="confirm-text"></b><span class="confirm-preview" id="confirm-preview" dir="auto"></span><small id="confirm-more" data-i18n="ui.confirm.more" hidden>Scroll to the end of this text to allow.</small><small class="confirm-origin" id="confirm-origin" data-i18n="ui.confirm.origin" hidden>This text was written by the model, not by you. Read it before allowing.</small><small id="confirm-reason" dir="auto"></small></div>
         <div class="confirm-actions">
-          <button type="button" class="pill-btn" id="confirm-no">Cancel</button>
-          <button type="button" class="pill-btn primary" id="confirm-yes">Allow once <span id="confirm-count"></span></button>
+          <button type="button" class="pill-btn" id="confirm-no" data-i18n="ui.confirm.cancel">Cancel</button>
+          <button type="button" class="pill-btn primary" id="confirm-yes"><span data-i18n="ui.confirm.allow">Allow once</span> <span id="confirm-count"></span></button>
         </div>
       </div>
 
@@ -131,95 +153,112 @@
         <ol id="steps" start="0"></ol>
       </details>
 
-      <div class="modes" role="radiogroup" aria-label="Mode">
-        <button type="button" role="radio" data-mode="dry-run" aria-checked="false" title="Plans every tap and changes nothing">Dry-run</button>
-        <button type="button" role="radio" data-mode="drive" aria-checked="true" title="Taps and types on the practice phone">Drive</button>
-        <button type="button" role="radio" data-mode="guide" aria-checked="false" title="Explains, points and draws; never taps">Guide</button>
+      <div class="modes" role="radiogroup" aria-label="Mode" data-i18n-attr="aria-label:ui.mode.label">
+        <button type="button" role="radio" data-mode="dry-run" aria-checked="false" tabindex="-1" title="Plans every tap and changes nothing" data-i18n="ui.mode.dry-run" data-i18n-attr="title:ui.mode.dry-run.title">Dry-run</button>
+        <button type="button" role="radio" data-mode="drive" aria-checked="true" tabindex="0" title="Taps and types on the practice phone" data-i18n="ui.mode.drive" data-i18n-attr="title:ui.mode.drive.title">Drive</button>
+        <button type="button" role="radio" data-mode="guide" aria-checked="false" tabindex="-1" title="Explains, points and draws; never taps" data-i18n="ui.mode.guide" data-i18n-attr="title:ui.mode.guide.title">Guide</button>
       </div>
 
       <form class="ask" id="ask-form" autocomplete="off">
-        <button type="button" class="mic" id="mic" aria-label="Hold to talk">🎙</button>
-        <textarea id="ask" rows="1" placeholder="Say or type what you want…" aria-label="Ask Updraft" enterkeyhint="send"></textarea>
-        <button type="submit" class="go" id="go" aria-label="Run">➤</button>
+        <button type="button" class="mic" id="mic" aria-label="Start listening" aria-pressed="false" data-i18n-attr="aria-label:ui.mic.start"><span aria-hidden="true">🎙</span></button>
+        <textarea id="ask" rows="1" dir="auto" placeholder="Say or type what you want…" aria-label="Ask Updraft" enterkeyhint="send" data-i18n-attr="placeholder:ui.ask.placeholder;aria-label:ui.ask.label"></textarea>
+        <button type="submit" class="go" id="go" aria-label="Run" data-i18n-attr="aria-label:ui.run"><span aria-hidden="true" class="glyph-dir" id="go-glyph">➤</span></button>
       </form>
       <div class="chips" id="chips"></div>
     </section>
   </div>
 
-  <dialog id="settings" class="sheet">
+  <dialog id="settings" class="sheet" aria-labelledby="settings-title">
     <form method="dialog" id="settings-form">
-      <h2>Settings</h2>
-      <label>Model provider
+      <h2 id="settings-title" data-i18n="settings.title">Settings</h2>
+      <label><span data-i18n="settings.provider">Model provider</span>
         <select id="s-provider"></select>
       </label>
-      <label>Model <input id="s-model" type="text" spellcheck="false" autocapitalize="off"></label>
-      <label id="s-key-row">API key <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="Kept until you close Updraft"></label>
-      <label class="check" id="s-remember-row"><input id="s-remember" type="checkbox"> Remember this key on this device</label>
+      <label><span data-i18n="settings.model">Model</span> <input id="s-model" type="text" dir="ltr" spellcheck="false" autocapitalize="off"></label>
+      <label id="s-key-row"><span data-i18n="settings.key">API key</span> <input id="s-key" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="Kept until you close Updraft"></label>
+      <label class="check" id="s-remember-row"><input id="s-remember" type="checkbox"> <span data-i18n="settings.remember">Remember this key on this device</span></label>
       <p class="hint" id="s-remember-hint"></p>
       <details id="s-key-tips" class="key-tips">
-        <summary>Keep your key safe (5 tips)</summary>
+        <summary data-i18n="settings.tips.title">Keep your key safe (5 tips)</summary>
         <ol>
-          <li>Create a key only for Updraft. Do not reuse one from another app.</li>
-          <li>Put it in its own project or workspace at your provider.</li>
-          <li>Set a hard monthly spend limit there. Alerts alone do not stop spending.</li>
-          <li>Give the key an expiry date if your provider offers one.</li>
-          <li>If you lose this device, delete the key at your provider. "Forget keys" here only clears this browser.</li>
+          <li data-i18n="settings.tips.1">Create a key only for Updraft. Do not reuse one from another app.</li>
+          <li data-i18n="settings.tips.2">Put it in its own project or workspace at your provider.</li>
+          <li data-i18n="settings.tips.3">Set a hard monthly spend limit there. Alerts alone do not stop spending.</li>
+          <li data-i18n="settings.tips.4">Give the key an expiry date if your provider offers one.</li>
+          <li data-i18n="settings.tips.5">If you lose this device, delete the key at your provider. "Forget keys" here only clears this browser.</li>
         </ol>
       </details>
       <p class="hint" id="s-key-hint"></p>
-      <label id="s-base-row">Server URL (this device only) <input id="s-base" type="url" spellcheck="false" autocapitalize="off" placeholder="http://localhost:1234/v1"></label>
+      <label id="s-base-row"><span data-i18n="settings.base">Server URL (this device only)</span> <input id="s-base" type="url" dir="ltr" spellcheck="false" autocapitalize="off" placeholder="http://localhost:1234/v1"></label>
       <p class="hint" id="s-provider-hint"></p>
-      <label>Language you speak <input id="s-lang" type="text" placeholder="auto (e.g. en-US, fr-FR, hi-IN)" autocapitalize="off"></label>
-      <label class="check"><input id="s-speak" type="checkbox"> Speak replies aloud (on this device)</label>
-      <label>Speed
-        <select id="s-pace"><option value="slow">Slow, easy to follow</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant, no animation</option></select>
+      <label><span data-i18n="settings.uiLang">App language</span>
+        <select id="s-ui-lang"></select>
       </label>
+      <label><span data-i18n="settings.speechLang">Language you speak</span>
+        <select id="s-speech-lang"></select>
+      </label>
+      <label class="check"><input id="s-speak" type="checkbox"> <span data-i18n="settings.speak">Speak replies aloud (on this device)</span></label>
+      <label><span data-i18n="settings.speechRate">Speech rate</span>
+        <input id="s-rate" type="range" min="0.5" max="2" step="0.1" value="1">
+      </label>
+      <div class="row"><button type="button" class="pill-btn" id="s-test-voice" data-i18n="settings.testVoice">Test voice</button></div>
+      <p class="hint" id="s-voice-hint" role="status"></p>
+      <label><span data-i18n="settings.pace">Speed</span>
+        <select id="s-pace"><option value="slow" data-i18n="settings.pace.slow">Slow, easy to follow</option><option value="normal" data-i18n="settings.pace.normal">Normal</option><option value="fast" data-i18n="settings.pace.fast">Fast</option><option value="instant" data-i18n="settings.pace.instant">Instant, no animation</option></select>
+      </label>
+      <label><span data-i18n="settings.theme">Theme</span>
+        <select id="s-theme"><option value="auto" data-i18n="settings.theme.auto">Automatic</option><option value="dark" data-i18n="settings.theme.dark">Dark</option><option value="light" data-i18n="settings.theme.light">Light</option><option value="contrast" data-i18n="settings.theme.contrast">High contrast</option></select>
+      </label>
+      <label><span data-i18n="settings.micMode">Microphone button</span>
+        <select id="s-mic-mode"><option value="toggle" data-i18n="settings.micMode.toggle">Tap to start and stop</option><option value="hold" data-i18n="settings.micMode.hold">Hold to talk</option></select>
+      </label>
+      <label class="check"><input id="s-magnifier" type="checkbox"> <span data-i18n="settings.magnifier">Magnifier on screenshots and camera</span></label>
       <p class="hint" id="s-egress"></p>
       <div class="row">
-        <button type="button" class="pill-btn" id="s-apps">Apps &amp; permissions…</button>
-        <button type="button" class="pill-btn" id="s-forget">Forget keys</button>
-        <button type="button" class="pill-btn" id="s-reset">Reset practice phone</button>
+        <button type="button" class="pill-btn" id="s-apps" data-i18n="settings.appsBtn">Apps &amp; permissions…</button>
+        <button type="button" class="pill-btn" id="s-forget" data-i18n="settings.forget">Forget keys</button>
+        <button type="button" class="pill-btn" id="s-reset" data-i18n="settings.reset">Reset practice phone</button>
       </div>
-      <div class="row end"><button class="pill-btn primary" value="save" id="s-save">Done</button></div>
-      <p class="hint small">Updraft <span id="s-version"></span> · Open source (MIT). Inspired by and ported from <a href="https://github.com/walidboulanouar/freefall" target="_blank" rel="noopener">Freefall</a>.</p>
+      <div class="row end"><button class="pill-btn primary" value="save" id="s-save" data-i18n="settings.done">Done</button></div>
+      <p class="hint small"><span id="s-version"></span> · <span data-i18n="settings.about">Open source (MIT). Inspired by and ported from</span> <a href="https://github.com/walidboulanouar/freefall" target="_blank" rel="noopener" dir="ltr">Freefall</a>.</p>
     </form>
   </dialog>
 
-  <dialog id="install" class="sheet">
+  <dialog id="install" class="sheet" aria-labelledby="install-title">
     <form method="dialog">
-      <h2>Install Updraft</h2>
-      <p>Updraft is a web app with a manifest: it installs straight from your browser on Android, iPhone, iPad, Windows, Mac, Linux and Chromebook. No APK, no app store, works offline once installed.</p>
-      <button type="button" class="pill-btn primary big" id="install-now" hidden>Install now</button>
+      <h2 id="install-title" data-i18n="install.title">Install Updraft</h2>
+      <p data-i18n="install.body">Updraft is a web app with a manifest: it installs straight from your browser on Android, iPhone, iPad, Windows, Mac, Linux and Chromebook. No APK, no app store, works offline once installed.</p>
+      <button type="button" class="pill-btn primary big" id="install-now" data-i18n="install.now" hidden>Install now</button>
       <ol id="install-steps"></ol>
-      <p class="hint" id="install-done" hidden>✓ Updraft is installed on this device.</p>
-      <p class="hint small"><a href="manifest.webmanifest" download="updraft.webmanifest" id="manifest-link">Download the web app manifest</a> · Share this page's address to install on another device.</p>
-      <div class="row end"><button class="pill-btn" value="close">Close</button></div>
+      <p class="hint" id="install-done" data-i18n="install.done" hidden>✓ Updraft is installed on this device.</p>
+      <p class="hint small"><a href="manifest.webmanifest" download="updraft.webmanifest" id="manifest-link" data-i18n="install.manifest">Download the web app manifest</a> · <span data-i18n="install.share">Share this page's address to install on another device.</span></p>
+      <div class="row end"><button class="pill-btn" value="close" data-i18n="install.close">Close</button></div>
     </form>
   </dialog>
 
-  <dialog id="welcome" class="sheet">
+  <dialog id="welcome" class="sheet" aria-labelledby="welcome-title">
     <form method="dialog">
-      <h2>Talk, it taps.</h2>
-      <p>Updraft is a voice and screen agent. Say what you want and the companion flies to the right spot and does it, on a practice phone you can watch, or explains any screenshot you share.</p>
+      <h2 id="welcome-title" data-i18n="welcome.title">Talk, it taps.</h2>
+      <p data-i18n="welcome.body">Updraft is a voice and screen agent. Say what you want and the companion flies to the right spot and does it, on a practice phone you can watch, or explains any screenshot you share.</p>
       <ul class="modes-help">
-        <li><b>Dry-run</b> plans every tap, changes nothing.</li>
-        <li><b>Drive</b> taps and types on the practice phone.</li>
-        <li><b>Guide</b> explains, points and draws. Never taps.</li>
+        <li><b data-i18n="welcome.mode.dry-run">Dry-run</b> <span data-i18n="welcome.dryrun">plans every tap, changes nothing.</span></li>
+        <li><b data-i18n="welcome.mode.drive">Drive</b> <span data-i18n="welcome.drive">taps and types on the practice phone.</span></li>
+        <li><b data-i18n="welcome.mode.guide">Guide</b> <span data-i18n="welcome.guide">explains, points and draws. Never taps.</span></li>
       </ul>
-      <p class="hint">Updraft starts with no permissions. You choose next. Before sending, deleting, paying or calling, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
+      <p class="hint" data-i18n="welcome.hint">Updraft starts with no permissions. You choose next. Before sending, deleting, paying or calling, it always asks you first. Press Stop (or Esc twice) to stop everything.</p>
       <div class="row end">
-        <button class="pill-btn" value="later">Later</button>
-        <button class="pill-btn primary" value="demo" id="welcome-demo">See it work first</button>
+        <button class="pill-btn" value="later" data-i18n="welcome.later">Later</button>
+        <button class="pill-btn primary" value="demo" id="welcome-demo" data-i18n="welcome.demo">See it work first</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="apps" class="sheet apps-sheet" aria-labelledby="apps-title">
     <div class="apps-head">
-      <h2 id="apps-title" tabindex="-1">Apps &amp; permissions</h2>
+      <h2 id="apps-title" tabindex="-1" data-i18n="apps.title">Apps &amp; permissions</h2>
       <div class="apps-head-actions">
-        <button type="button" class="pill-btn danger" id="apps-stop" hidden>Stop</button>
-        <button type="button" class="pill-btn primary" id="apps-done">Done</button>
+        <button type="button" class="pill-btn danger" id="apps-stop" data-i18n="apps.stop" hidden>Stop</button>
+        <button type="button" class="pill-btn primary" id="apps-done" data-i18n="apps.done">Done</button>
       </div>
     </div>
     <div class="sr-only" id="apps-live" aria-live="polite"></div>
@@ -228,30 +267,30 @@
 
   <dialog id="notice" class="sheet" aria-labelledby="notice-title">
     <form method="dialog">
-      <h2 id="notice-title">Notice</h2>
+      <h2 id="notice-title" data-i18n="notice.title">Notice</h2>
       <p id="notice-text"></p>
-      <div class="row end"><button class="pill-btn primary" value="ok" id="notice-ok">OK</button></div>
+      <div class="row end"><button class="pill-btn primary" value="ok" id="notice-ok" data-i18n="notice.ok">OK</button></div>
     </form>
   </dialog>
 
-  <dialog id="voice-notice" class="sheet">
+  <dialog id="voice-notice" class="sheet" aria-labelledby="voice-notice-title">
     <form method="dialog">
-      <h2>About voice input</h2>
-      <p>Your browser turns speech into text and may send the audio to its speech service (for example Google or Apple). Updraft does not receive the audio.</p>
+      <h2 id="voice-notice-title" data-i18n="voicenotice.title">About voice input</h2>
+      <p data-i18n="voicenotice.body">Your browser turns speech into text and may send the audio to its speech service (for example Google or Apple). Updraft does not receive the audio.</p>
       <div class="row end">
-        <button class="pill-btn" value="no">Not now</button>
-        <button class="pill-btn primary" value="yes">Got it, listen</button>
+        <button class="pill-btn" value="no" data-i18n="voicenotice.no">Not now</button>
+        <button class="pill-btn primary" value="yes" data-i18n="voicenotice.yes">Got it, listen</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="consent" class="sheet">
+  <dialog id="consent" class="sheet" aria-labelledby="consent-title">
     <form method="dialog">
-      <h2>What leaves this device</h2>
+      <h2 id="consent-title" data-i18n="consent.title">What leaves this device</h2>
       <p id="consent-text"></p>
       <div class="row end">
-        <button class="pill-btn" value="no">Not now</button>
-        <button class="pill-btn primary" value="yes">I understand, continue</button>
+        <button class="pill-btn" value="no" data-i18n="consent.no">Not now</button>
+        <button class="pill-btn primary" value="yes" data-i18n="consent.yes">I understand, continue</button>
       </div>
     </form>
   </dialog>

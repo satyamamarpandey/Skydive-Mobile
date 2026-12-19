@@ -29,6 +29,8 @@ The permissions feature (section 5) is built on those facts. Every control it of
 
 ## 2. Modules
 
+> **v1.4.0 (P2): new modules.** `js/i18n.js` (locale picking, catalog validation and loading, `t()`, plurals, `applyI18n`, `setLocale`; `js/locale-en.js` is the compiled-in English source of truth, `locales/*.json` the six machine-drafted catalogs), `js/instant-grammar/*.js` (one grammar per language; English is built in, the others load on demand with `loadGrammars`), `js/camera.js` (the live-camera surface), `js/ondevice.js` (the browser's Translator and LanguageDetector, when present), `js/vault.js` + `js/idb.js` (AES-GCM vault for remembered keys over IndexedDB). `js/voice.js` gains language handling, voice selection by tag, sentence-by-sentence speech and stable-text detection; `js/instant.js` becomes grammar-driven with a `matchEarly` set. The pure modules take their dependencies as arguments (`createVault({kv, subtle})`, `createCameraSurface({video, still, mediaDevices, policy, ...})`) so they are tested in Node. `vault.js`, `idb.js`, `camera.js`, `ondevice.js` and the non-English grammars are loaded with dynamic `import()` only when needed, which keeps a cold start at 30 same-origin requests.
+
 ```mermaid
 flowchart TD
   subgraph Shell
@@ -95,6 +97,8 @@ Rules for module boundaries (the coder MUST keep them):
 - Only `store.js` reads and writes `localStorage` for settings; only `audit.js` for the activity log.
 
 ### 2.1 The Surface interface
+
+> **v1.4.0:** the live camera (`js/camera.js`) is a third surface with the photo contract: `snapshot()` is `{kind: 'photo', width, height}` of the frozen still, `image()` returns it, `resolve()` is `null`, `execute()` is `{ok: false}`, `currentApp()` is `'@camera'`. `canGuide(policy, '@camera')` is `policy.device.liveCamera === true`, so the camera has its own switch (default off, turned off by `revokeAll`). A frame is captured only by `freeze()`, called by `run()` when the user submits a task on that surface (I16); `stop()` ends every track on a tab change, `visibilitychange` to hidden, Stop camera, `revokeAll`, `pagehide` and after 2 minutes without a task. Mode is forced to Guide, so acting verbs are refused by `mode:guide`. A task with the switch off ends `Blocked` with code `perm:camera` and never reaches the provider.
 
 `agent.js` talks to a surface through this contract. The practice phone and the photo surface both implement it. New in v1.1: `currentApp`, `resolve`, and the options on `execute`.
 
@@ -222,6 +226,8 @@ Permissions sit under modes: a mode can only narrow what permissions allow. Perm
 **D11. The activity log is in scope**, local only, and never stores typed text or private content (5.8).
 
 ### 5.3 Capabilities
+
+> **v1.4.0:** `permissions.device` has a third switch, `liveCamera` (default **off**, only an explicit `true` is accepted by `normalizePermissions`, `revokeAll` turns it off). It is not a per-app capability: it governs the Camera tab only. Panel row under "Updraft itself": *Live camera*.
 
 Defined once in `js/apps.js`:
 
@@ -452,6 +458,8 @@ For the photo surface the message adds `The user says this screenshot is from: "
 
 ### 5.7 Storage schema and migration
 
+> **v1.4.0 (schema 5):** `SCHEMA = 5`. `language` is renamed `speechLang` (`migrate4to5`: kept if it parses with `new Intl.Locale()`, else `''`; `sanitize` then keeps only the 14 tags of `SPEECH_LANGS`). New fields: `uiLocale` (`''` = automatic, else a supported locale), `theme` (`auto|dark|light|contrast`), `micMode` (`toggle|hold`), `speechRate` (0.5 to 2), `magnifier`, `keysEnc` (a `{v:1, iv, ct}` base64 blob, validated by shape and length), and `permissions.device.liveCamera`. **On disk `keys` is always `{}`**: `save()` never writes plaintext. While `rememberKeys` is on and the origin is not risky, `persistKeys(settings, vault)` seals the keys into `keysEnc` after a key or the switch changes; `unlockKeys` opens them before `data-ready`. Plaintext keys found by the migration stay in memory and are sealed on first start in the same write that removes them. If the vault cannot be created, `rememberKeys` turns off, the key lives for the visit and the notice `vault-unavailable` is shown. Deleting the IndexedDB database loses only the remembered key. Each migration is a pure function with tests for a typical blob, an empty blob, hostile values and idempotence.
+
 > **v1.2.0 (schema 3):** `SCHEMA = 3`. `DEFAULTS` gains `rememberKeys: false` and `notices: []` (known ids only, others dropped); `pace` accepts `instant`. `migrate2to3` sets `rememberKeys` to whether any key was stored and queues the notice `keys-remembered` for those users. `save(settings, storage, {risky})` writes `keys: {}` unless `rememberKeys === true && !risky`; `load(storage, {risky})` forces `rememberKeys` off. `forgetKeys` also clears `rememberKeys`. The code below shows schema 2; the rest is unchanged.
 
 `js/store.js`. Storage key becomes `updraft.settings.v2`. The object carries its own `schema` number.
@@ -662,6 +670,8 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 
 ### 7.1 Assets
 
+> **v1.4.0:** remembered API keys are stored **encrypted** (AES-GCM, 256-bit, non-extractable `CryptoKey` kept as an object in IndexedDB `updraft`/`vault`, additional data `updraft.keys.v1`, a fresh 12-byte IV per seal). This protects the key if the storage files are copied. It does **not** protect against a harmful script or browser extension running in this page, and the interface says so. It is never called "secure storage".
+
 1. The user's API keys: in memory for the visit by default, in `localStorage` only while "Remember this key on this device" is on and the origin is not risky (I13, `js/origin.js`).
 2. What the user shares: tasks, screenshots, practice-phone content they typed.
 3. The user's intent: the agent does what they asked and no more.
@@ -685,7 +695,7 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 - **I2.** The agent cannot enter or act in an app that is not enabled. Enforced twice: gate, and sandbox guard.
 - **I3.** High-risk actions need the capability **and** a confirmation, every time. There is no "always allow".
 - **I4.** A confirmation never resolves to "allow" by timeout, Esc, Stop, blur or a closed dialog.
-- **I5.** Model output reaches the DOM only through `textContent` or the markdown renderer, which can produce only `h3, p, ol, ul, li, b, code` and never a link, image or attribute.
+- **I5.** Model output reaches the DOM only through `textContent` or the markdown renderer, which can produce only `h3, p, ol, ul, li, b, code` and never a link, image, or any attribute other than `dir="auto"` (P2-2).
 - **I6.** Permissions, keys, provider, base URL and mode change only by user action in Updraft's own UI. Never from a URL, a share, storage written by a model, or model output.
 - **I7.** A key is sent only to the host the user agreed to for that provider. Changing the host asks again.
 - **I8.** Nothing is sent to a provider for a screen the policy withholds.
@@ -694,6 +704,8 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 - **I11 (P1).** The shell cache holds only bytes whose SHA-256 matched the manifest embedded in the service worker that installed them. Nothing is written to the shell cache at runtime.
 - **I12 (P1).** On the phone surface an actionable target without a structural risk label is never run without a confirmation (fail closed). Risk word lists for every shipped language are active at once, whatever the UI language.
 - **I14 (P1).** `connect-src` names exact hosts. A provider request can only go to the fixed base URL of a hosted provider, or to `http://localhost:*` / `http://127.0.0.1:*`.
+- **I15 (P2).** Translation catalogs, saved guides, imported files and routines are untrusted data: validated on load (`validateCatalog`: only keys that exist in English, the same shape and `{placeholder}` set, at most 600 characters, no control characters or bidi overrides and isolates, null-prototype result), rendered with `textContent`, replayed only through the parser and the gate. None can change permissions, keys, provider or mode (extends I6).
+- **I16 (P2).** Camera and screen frames leave the device only as part of a task the user submitted, after consent for that host, and only with the matching device permission on. No frame is captured without a user action in that same step.
 - **I13 (P0).** API keys are written to disk only while the user's "Remember on this device" switch is on and never on a risky origin (plain http, shared host, sub-path); keys on disk are removed on load there. Keys never appear in an error message (`providers.js` `redact`), the audit log, or diagnostics.
 
 ### 7.4 Threats
@@ -713,6 +725,10 @@ Above the image: `<label>Which app is this from? <select id="photo-app">`. Optio
 | T11 | **Someone with the unlocked phone** | Out of scope. "Forget keys" and "Revoke all" exist | n/a |
 | T12 | **The user declares the wrong app for a screenshot** | Not preventable. Documented as declaration, not verification (D8) | By design |
 | T13 | **Speech recognition sends audio to the browser vendor** | Disclosed before first use (S10); device microphone switch | Vendor-side handling is outside Updraft's control |
+| T14 | **Catalog tampering** (a changed `locales/*.json` turns "Delete" into "Save", or injects markup or bidi controls) | I15 validation; catalogs are in the service-worker manifest (SHA-256, I11) and, in a release, in the import-map and `release.json` hashes; the gate uses structural labels (`data-risk`), never a translated name; a changed catalog changes words only | A mistranslation misleads the reader but cannot run anything; the owner's native review is the control |
+| T15 | **Camera capture** (a frame taken without the user's knowledge, or kept) | Own switch, off by default; one frame, only on submit (I16); a red "Camera on" pill with `role=status` while a track is live; stops on hide, tab change, Stop, revoke and after 2 minutes; nothing recorded or stored; consent text names camera pictures; no CSP change is needed | The picture goes to the provider the user chose, like a screenshot |
+| T16 | **Vault limits** (reading remembered keys) | AES-GCM with a non-extractable key; sealed blob validated and bound by additional data; a lost vault key loses the remembered key, never reveals it | Any script running in the page can call the vault like the app does; copied storage files alone do not yield the key |
+| T17 | **Cross-origin share** (another site posts an image at `/share`) | The worker reads the POST only when `Sec-Fetch-Site` is `none` or `same-origin`, or, where the engine does not show that header to a worker, when `Origin` is absent or this origin; otherwise it redirects without reading the body | Chromium hides `Sec-Fetch-*` from workers, so an attacker page that sets `Referrer-Policy: no-referrer` sends `Origin: null`: that is refused too, since the OS share sheet sends no `Origin` |
 
 ---
 
@@ -735,7 +751,9 @@ Why each part:
 
 > **v1.2.0:** the headers now come from one module, `scripts/headers.mjs` (`cspFor`, `SECURITY_HEADERS`, `renderHeadersFile`), used by `serve.mjs`, `build.mjs`, the generated `_headers` and the `<meta>` tag (tests fail on drift). Added: `Strict-Transport-Security` (no `preload`), `X-Frame-Options: DENY`, COOP/CORP `same-origin`, a full `Permissions-Policy`, `Cache-Control: no-cache`. `node scripts/build.mjs` writes `dist/` for Netlify and Cloudflare Pages.
 
-Not possible in a `<meta>` tag: `frame-ancestors`. Where the host can send headers, send the same policy plus `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()`. `scripts/serve.mjs` MUST send these so tests run under the real policy. Ship a `_headers` file with the same values for hosts that read it (Netlify, Cloudflare Pages); it is ignored elsewhere.
+Not possible in a `<meta>` tag: `frame-ancestors`.
+
+> **v1.4.0 (P2-13):** `dist/` (only) gets an import map as the first script in `<head>`: `{"integrity": {"./js/app.js": "sha256-…", …}}` for every script, so a script changed after the build does not load. That inline script is allowed by its own hash: the `dist` CSP (meta and `_headers`) is `script-src 'self' 'sha256-<hash>'`. `cspFor({meta, scriptHashes})` builds it; `scripts/serve.mjs` serves a built tree with its generated `_headers`; `scripts/check-headers.mjs` verifies a live site (the hash is the only allowed difference). The source `index.html` has no import map. `dist/release.json` lists every file's hash and a digest of them (no timestamp: the same commit builds the same bytes), and the Settings footer shows `Updraft <version> · build <digest>` so a user can compare it with the published release. `node scripts/build.mjs --bundle` bundles with `esbuild@0.28.2` through `npx` (exit code 3 when it cannot be fetched; `--bundle=auto` falls back to copy mode). Where the host can send headers, send the same policy plus `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()`. `scripts/serve.mjs` MUST send these so tests run under the real policy. Ship a `_headers` file with the same values for hosts that read it (Netlify, Cloudflare Pages); it is ignored elsewhere.
 
 > **v1.3.0 (P1):** `connect-src` names exact hosts (OpenAI, Anthropic, Google Gemini, OpenRouter) plus `http://localhost:*` and `http://127.0.0.1:*`; there is no wide variant. `require-trusted-types-for 'script'; trusted-types updraft-phone` is added in the header and the meta policy. The single policy `updraft-phone` has `createHTML` (used only by `renderSafe` in `js/dom-safe.js`) and `createScriptURL`, which accepts only the string `sw.js` (registering a service worker is a Trusted Types sink in Chromium). It is never exported.
 

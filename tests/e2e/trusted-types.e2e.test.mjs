@@ -15,7 +15,8 @@ test('the response header and the meta policy both carry require-trusted-types-f
   const csp = res.headers.get('content-security-policy');
   assert.ok(csp.includes("require-trusted-types-for 'script'"));
   assert.ok(csp.includes('trusted-types updraft-phone'));
-  assert.equal(csp, cspFor({ meta: false }));
+  // A release build adds the hash of its import map to script-src (P2-13); nothing else may differ.
+  assert.equal(csp.replace(/ 'sha256-[A-Za-z0-9+/=]+'/, ''), cspFor({ meta: false }));
   const html = await res.text();
   assert.ok(html.includes("require-trusted-types-for 'script'; trusted-types updraft-phone"));
 });
@@ -71,7 +72,7 @@ test('a full demo run, a hostile text and every panel: zero violations and zero 
 test('renderSafe strips what the phone never emits: tags, on* handlers, style, href, src', async () => {
   const { page, context } = await open(browser, srv.url);
   const out = await page.evaluate(async () => {
-    const { renderSafe, ALLOWED_TAGS } = await import('/js/dom-safe.js');
+    const { renderSafe, ALLOWED_TAGS } = window.updraft.lib;
     const root = document.createElement('div');
     renderSafe(root, '<img src=x onerror=1><script>window.__x=1</script><iframe src="//e.test"></iframe><svg onload=1></svg><b onclick="x()" style="color:red" href="//e" data-keep="1">hi</b><a href="javascript:1">l</a><button formaction="//e" data-action="open">b</button>');
     return { html: root.innerHTML, x: window.__x ?? null, tags: [...ALLOWED_TAGS] };

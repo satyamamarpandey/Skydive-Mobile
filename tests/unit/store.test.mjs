@@ -20,7 +20,7 @@ test('v1 blob is migrated: key kept, consent and permissions reset, v1 removed',
   assert.equal(s.permsOnboarded, false);
   assert.ok(st.m.has('updraft.settings.v2'));
   assert.ok(!st.m.has('updraft.settings.v1'), 'the old copy of the key must be gone');
-  assert.equal(JSON.parse(st.m.get('updraft.settings.v2')).keys.openai, 'sk-test');
+  assert.deepEqual(JSON.parse(st.m.get('updraft.settings.v2')).keys, {}, 'schema 5: a plaintext key is never written');
 });
 
 test('corrupt JSON gives defaults; a newer schema is left untouched', () => {
@@ -73,7 +73,7 @@ const raw = (st) => JSON.parse(st.m.get('updraft.settings.v2'));
 test('schema 3: with the switch off no key reaches disk; with it on the key round-trips', () => {
   const st = memoryStorage();
   const s = load(st);
-  assert.equal(SCHEMA, 4);
+  assert.equal(SCHEMA, 5);
   assert.equal(s.rememberKeys, false);
   s.keys.openai = 'sk-secret-key-value';
   save(s, st);
@@ -81,8 +81,8 @@ test('schema 3: with the switch off no key reaches disk; with it on the key roun
   assert.equal(s.keys.openai, 'sk-secret-key-value', 'the in-memory copy is untouched');
   s.rememberKeys = true;
   save(s, st);
-  assert.equal(raw(st).keys.openai, 'sk-secret-key-value');
-  assert.equal(load(st).keys.openai, 'sk-secret-key-value');
+  assert.deepEqual(raw(st).keys, {}, 'P2: even with the switch on, plaintext never reaches disk (the vault seals it)');
+  assert.equal(load(st).keys.openai, undefined);
 });
 
 test('a risky origin never writes keys, and load() drops rememberKeys but keeps keys in memory', () => {
@@ -125,7 +125,7 @@ test('migrate2to3 is idempotent', () => {
 test('a schema-2 blob loads, keeps its key, and is told once; unknown notices are dropped', () => {
   const st = memoryStorage({ 'updraft.settings.v2': JSON.stringify({ schema: 2, provider: 'openai', keys: { openai: 'sk-old' } }) });
   const s = load(st);
-  assert.equal(s.schema, 4);
+  assert.equal(s.schema, 5);
   assert.equal(s.keys.openai, 'sk-old');
   assert.equal(s.rememberKeys, true);
   assert.deepEqual(s.notices, ['keys-remembered']);

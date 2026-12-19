@@ -1,7 +1,7 @@
 // A small, safe Markdown subset for the answer card. `parseMarkdown` is pure
 // and returns blocks of h3 | p | ol | ul with inline runs of text | b | code.
 // `renderBlocks` builds DOM with createElement/textContent only, so model
-// output can never produce a link, image, attribute or script.
+// output can never produce a link, image, script or any attribute other than dir="auto".
 
 function inlines(s) {
   const out = [];
@@ -65,10 +65,14 @@ export function renderBlocks(root, blocks, doc = globalThis.document) {
     if (b.type === 'ol' || b.type === 'ul') {
       for (const it of b.items) {
         const li = doc.createElement('li');
+        li.setAttribute('dir', 'auto');
         fill(li, it, doc);
         el.appendChild(li);
       }
-    } else fill(el, b.runs, doc);
+    } else {
+      el.setAttribute('dir', 'auto'); // the only attribute the renderer writes (I5)
+      fill(el, b.runs, doc);
+    }
     nodes.push(el);
   }
   root.replaceChildren(...nodes);

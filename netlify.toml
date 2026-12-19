@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/build.mjs"
+  command = "node scripts/build.mjs --bundle=auto"
   publish = "dist"
 
 [build.environment]

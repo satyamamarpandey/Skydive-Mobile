@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+Languages, RTL, camera, accessibility, encrypted vault, release integrity (P2).
+
+- Seven languages (English, Spanish, Hindi, Portuguese (Brazil), Indonesian, Arabic, French): catalogs are checked against English, the practice phone, the Demo model and the instant commands speak them, and right-to-left layout works. Non-English catalogs are machine drafts marked "needs native review" (beta).
+- Voice: a speech language per request with a check before listening, voices picked by tag, replies spoken sentence by sentence, early commands while you are still speaking.
+- Live camera "point and ask" (off by default, its own permission, one frame only when you ask), on-device translation of answers where the browser has it, and a magnifier.
+- Accessibility pass: keyboard order and arrow keys on tabs and modes, themes (dark, light, high contrast), mic toggle, 44 px targets, skip link.
+- API keys you choose to remember are now stored encrypted (AES-GCM, non-extractable key in IndexedDB; settings schema 5).
+- Release integrity: `dist/` carries an import map with a SHA-256 for every script and a `release.json`; optional esbuild bundle (`node scripts/build.mjs --bundle`).
+- Fixes from the P1 review: bidi controls in the confirmation preview are shown as visible markers; a coordinate tap on a control with no safety label is refused; the share-target POST accepts only the OS share sheet.
+- CI: ZAP baseline, header check, OpenSSF Scorecard.
+
 ## 1.3.0
 
 Multilingual gate and structural defences (P1).

@@ -3,22 +3,27 @@
 
 import { PracticePhone, SCREEN_W, SCREEN_H } from './sandbox.js';
 import { Overlay } from './overlay.js';
-import { Agent } from './agent.js';
-import { PROVIDERS, egress, providerHost, isLocalUrl } from './providers.js';
+import { Agent, MAX_CONFIRMS_PER_RUN } from './agent.js';
+import { PROVIDERS, egress, providerHost, isLocalUrl, providerLabel } from './providers.js';
 import { createWarmup } from './warmup.js';
 import { serviceWorkerUrl } from './dom-safe.js';
-import { load, save, forgetKeys, adoptRemember, STORAGE_KEY } from './store.js';
-import { Voice, speak, stopSpeaking, speechSupported } from './voice.js';
+import { load, save, forgetKeys, adoptRemember, persistKeys, unlockKeys, STORAGE_KEY } from './store.js';
+import { Voice, speak, stopSpeaking, speechSupported, SPEECH_LANGS, speechTag } from './voice.js';
 import { initInstall, canPrompt, promptInstall, onInstallChange, isStandalone, platform, STEPS } from './install.js';
-import { describeParts } from './safety.js';
+import { describeI18n, gate } from './safety.js';
+import { parseLine } from './commands.js';
+import { renderSafe, ALLOWED_TAGS } from './dom-safe.js';
 import { parseMarkdown, renderBlocks } from './markdown.js';
 import { createAppsPanel } from './permissions-ui.js';
 import { appEnabled, canGuide, canSpeak, enabledPracticeIds, revokeAll } from './permissions.js';
 import { PRACTICE_IDS } from './apps.js';
 import * as audit from './audit.js';
 import { originRisk, originMessage } from './origin.js';
+import { showBidi } from './textnorm.js';
+import { t as L, tParts, iso, has, SUPPORTED, REVIEWED, pickLocale, setLocale, onLocale, langName, locale } from './i18n.js';
+import { loadGrammars } from './instant.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 if (window.top !== window.self) {
   // Framed by another page: a framing page could overlay Allow or a permission
@@ -28,14 +33,14 @@ if (window.top !== window.self) {
   const a = document.createElement('a');
   a.href = location.href;
   a.target = '_top';
-  a.textContent = 'Open Updraft in its own tab';
+  a.textContent = L('ui.framed');
   box.append(a);
   document.body.replaceChildren(box);
 } else {
-  start();
+  start().catch((e) => console.error(e));
 }
 
-function start() {
+async function start() {
   const $ = (id) => document.getElementById(id);
   // I13: on a risky origin keys live in memory only, and any already on disk are removed now.
   const appRootPath = new URL('./', document.baseURI).pathname;
@@ -43,6 +48,37 @@ function start() {
   const settings = load(undefined, { risky: risk.risky });
   if (risk.risky) save(settings, undefined, { risky: true });
   const saveSettings = () => save(settings, undefined, { risky: risk.risky });
+
+  // ---------- language, theme and keys come first (P2-1, P2-12) ----------
+  const htmlEl = document.documentElement;
+  const wanted = pickLocale(settings.uiLocale, navigator.languages);
+  const applyTheme = () => { htmlEl.dataset.theme = settings.theme || 'auto'; };
+  applyTheme();
+  if (wanted !== 'en') {
+    htmlEl.classList.add('i18n-wait'); // the app stays hidden until the catalog is in, or 1.5 s
+    await Promise.race([setLocale(wanted), new Promise((r) => setTimeout(r, 1500))]);
+    htmlEl.classList.remove('i18n-wait');
+  } else {
+    await setLocale('en');
+  }
+  // The vault modules are only loaded when a key has to be opened, written or removed.
+  let vaultP = null;
+  const getVault = () => {
+    vaultP ||= Promise.all([import('./vault.js'), import('./idb.js')]).then(([v, i]) => v.createVault({ kv: i.openKv('updraft', 'vault') }));
+    return vaultP;
+  };
+  const storeKeys = async () => {
+    const had = !!settings.keysEnc;
+    const wantsVault = (settings.rememberKeys && !risk.risky) || had;
+    let vault = null;
+    if (wantsVault) { try { vault = await getVault(); } catch { vault = null; } }
+    const r = await persistKeys(settings, vault, { risky: risk.risky });
+    if (!r.ok && r.reason === 'vault-unavailable') say(L('ui.keys.vaultUnavailable'), { spoken: false });
+    return r;
+  };
+  const unlock = await unlockKeys(settings, getVault, { risky: risk.risky });
+  if (unlock && unlock.ok === false && unlock.reason === 'vault-unavailable' && !settings.notices.includes('vault-unavailable')) settings.notices.push('vault-unavailable');
+
   const PACE = { slow: { pause: 650, fly: 500 }, normal: { pause: 220, fly: 180 }, fast: { pause: 60, fly: 100 }, instant: { pause: 0, fly: 0 } };
   const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const paceOf = (name) => {
@@ -52,6 +88,10 @@ function start() {
   const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
   const SHARE_MAX_AGE_MS = 10 * 60 * 1000;
   const perms = () => settings.permissions;
+  // The languages the instant grammars are tried in: the speech language, then the app language, then English.
+  const speechBase = () => (speechTag(settings.speechLang, locale()) || 'en').split('-')[0];
+  const grammarLangs = () => [speechBase(), locale().split('-')[0], 'en'];
+  await loadGrammars(grammarLangs());
 
   // ---------- surfaces ----------
   fitPhone();
@@ -75,6 +115,8 @@ function start() {
     focused() { return null; },
   };
   let surface = 'phone';
+  let camera = null; // the live camera surface, created on first use (js/camera.js)
+  let cameraOverlay = null;
 
   // Only sets custom properties: the phone is absolutely placed and can never move its neighbours.
   function fitPhone() {
@@ -90,13 +132,21 @@ function start() {
 
   // ---------- UI pieces ----------
   const stepsEl = $('steps');
-  const STATUS_TEXT = { idle: 'Ready', listening: 'Listening…', thinking: 'Thinking…', working: 'Working…', paused: 'Waiting', error: 'Something went wrong', done: 'Done' };
   const ICON = { ok: '✓', planned: '◌', refused: '⛔', error: '!', cancelled: '✕' };
+  const STATUS_LABELS = { 'Waiting for you': 'ui.status.waitingYou', Blocked: 'ui.status.blocked', Stopped: 'ui.status.stopped', Paused: 'ui.paused.label', 'Dry run': 'gate.dry' };
+
+  // The companion's own labels ("Waiting for you", "Dry run") come from the agent in English: show them in the app language.
+  const localizeLabel = (txt) => (STATUS_LABELS[txt] ? L(STATUS_LABELS[txt]) : txt);
+  phoneOverlay.localize = localizeLabel;
+  photoOverlay.localize = localizeLabel;
 
   let stepNo = 0; // steps taken in this run (the first list item is the task itself, numbered 0)
+  let statusState = 'idle';
   function setStatus(state, text) {
+    statusState = state;
     $('status-dot').className = `status-dot ${state}`;
-    $('status-text').textContent = text || (state === 'working' && agent?.running ? `Working… step ${stepNo + 1}` : STATUS_TEXT[state] || state);
+    const known = text && STATUS_LABELS[text] ? L(STATUS_LABELS[text]) : text;
+    $('status-text').textContent = known || (state === 'working' && agent?.running ? L('ui.status.workingStep', { n: stepNo + 1 }) : has(`ui.status.${state}`) ? L(`ui.status.${state}`) : state);
   }
 
   // Text that came from the screen or the model goes in <bdi>, so bidi controls cannot reorder the sentence.
@@ -112,28 +162,89 @@ function start() {
     return frag;
   }
 
-  function addStep({ desc, parts, status, detail }) {
+  /** A localised sentence as nodes: text nodes, with every iso() value in <bdi>. */
+  function tNode(key, params) {
+    const frag = document.createDocumentFragment();
+    for (const piece of tParts(key, params)) {
+      if (typeof piece === 'string') frag.append(document.createTextNode(piece));
+      else if (piece instanceof Node) frag.append(piece);
+      else if (piece) { const b = document.createElement('bdi'); b.textContent = piece.name; frag.append(b); }
+    }
+    return frag;
+  }
+  const describeNode = (cmd, target) => {
+    const d = describeI18n(cmd, target);
+    return tNode(d.key, d.params);
+  };
+
+  const reasonParams = (p) => ({ ...p, name: iso(p?.name ?? '') });
+  const reasonNodes = (decision) => {
+    const items = (decision.reasons || []).filter((r) => has(`gate.${r.code}`));
+    if (!items.length) return document.createTextNode(decision.reason || '');
+    const frag = document.createDocumentFragment();
+    items.forEach((r, i) => {
+      if (i) frag.append(document.createTextNode('; '));
+      frag.append(tNode(`gate.${r.code}`, reasonParams(r.params)));
+    });
+    return frag;
+  };
+  const plainReason = (decision) => {
+    const items = (decision.reasons || []).filter((r) => has(`gate.${r.code}`));
+    return items.length ? items.map((r) => L(`gate.${r.code}`, r.params)).join('; ') : decision.reason || '';
+  };
+
+  /** The text of a permission refusal or a limit, in the current language. */
+  function blockedText(b) {
+    const code = b.code || '';
+    const app = PRACTICE_IDS.includes(b.app) ? L(`apps.${b.app}`) : b.app || '';
+    if (code === 'perm:app') return L('blocked.perm.app', { app });
+    if (code === 'perm:policy') return L('blocked.perm.policy');
+    if (code === 'perm:photo') return L(b.app ? 'blocked.perm.photo' : 'blocked.perm.photoNone');
+    if (code === 'perm:camera') return L('blocked.perm.camera');
+    if (code === 'limit:confirm') return L('blocked.limit.confirm', { n: MAX_CONFIRMS_PER_RUN });
+    const m = /^perm:(\w+)$/.exec(code);
+    if (m && has(`caps.${m[1]}.label`)) return L('blocked.perm.cap', { app, cap: L(`caps.${m[1]}.label`) });
+    return b.reason || L('blocked.other');
+  }
+
+  // A decision's reason as shown under a step (refusals by code, dry-run plans, and so on).
+  function decisionDetail(d, fallback) {
+    if (!d) return fallback;
+    if (d.action === 'simulate') return d.reason === 'dry run' ? L('gate.dry') : L('gate.wouldAsk', { reason: plainReason({ ...d, reason: d.reason.replace(/^would ask first: /, '') }) });
+    if (d.action === 'refuse') {
+      if (/^perm:|^limit:/.test(d.code || '')) return blockedText({ code: d.code, app: d.app, cap: d.cap, reason: d.reason });
+      if (has(`gate.${d.code}`)) return L(`gate.${d.code}`);
+    }
+    return fallback;
+  }
+
+  function addStep({ desc, parts, loc, status, detail, detailKey, decision }) {
     const li = document.createElement('li');
     li.className = `step ${status}`;
     const icon = document.createElement('span');
     icon.className = 'step-icon';
     icon.textContent = ICON[status] || '·';
+    icon.setAttribute('aria-hidden', 'true');
     const d = document.createElement('span');
     d.className = 'step-desc';
-    d.append(partsNode(parts, desc));
+    d.setAttribute('dir', 'auto');
+    d.append(loc && has(loc.key) ? tNode(loc.key, loc.params) : partsNode(parts, desc));
     if (stepsEl.children.length) stepNo++;
     li.append(icon, d);
-    if (detail) {
+    const text = detailKey ? L(detailKey) : decisionDetail(decision, detail);
+    if (text) {
       const small = document.createElement('small');
-      small.textContent = detail;
+      small.setAttribute('dir', 'auto');
+      small.textContent = text;
       li.append(small);
     }
     stepsEl.appendChild(li);
-    $('steps-count').textContent = `${stepsEl.children.length} steps`;
+    $('steps-count').textContent = L('ui.steps.count', { count: stepsEl.children.length });
     li.scrollIntoView?.({ block: 'nearest' });
   }
 
   let bubbleTimer;
+  let noVoiceShown = false;
   function say(text, { spoken = true } = {}) {
     const b = $('bubble');
     b.textContent = text;
@@ -141,21 +252,34 @@ function start() {
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => { b.hidden = true; }, Math.max(4000, text.length * 70));
     // E21: a screenshot reply is spoken only if that app's "speak" permission is on.
-    const mayShout = surface === 'phone' || canSpeak(perms(), photo.appKey);
-    if (spoken && settings.speakReplies && mayShout) speak(text, settings.language);
+    const mayShout = surface === 'phone' || (surface === 'photo' && canSpeak(perms(), photo.appKey)) || surface === 'camera';
+    if (spoken && settings.speakReplies && mayShout) speakOut(text);
+  }
+  async function speakOut(text) {
+    const tag = speechTag(settings.speechLang, locale());
+    const r = await speak(text, tag, settings.speechRate);
+    if (r.reason === 'no-voice' && !noVoiceShown) {
+      noVoiceShown = true;
+      say(L('voice.noVoice', { lang: langName(tag) }), { spoken: false });
+    }
+    return r;
   }
 
   // No carry-over (P1-6): a task string comes only from the ask box, the mic transcript or a chip.
   // Model output (answers, say, notes) is never written into #ask and never passed to run().
+  let lastAnswer = null;
   function showAnswer(md) {
-    renderBlocks($('answer-body'), parseMarkdown(md));
+    const blocks = parseMarkdown(md);
+    lastAnswer = { blocks };
+    renderBlocks($('answer-body'), blocks);
     $('answer').hidden = false;
+    offerTranslate(blocks);
   }
   $('answer-close').onclick = () => { $('answer').hidden = true; };
 
   // Blocked card: a permission refusal ended the run. It has no grant button.
   function showBlocked(b) {
-    $('blocked-text').textContent = b.reason;
+    $('blocked-text').textContent = blockedText(b);
     $('blocked').hidden = false;
     $('blocked').dataset.app = b.app || '';
     $('blocked-open').hidden = /^limit:/.test(b.code || ''); // a limit is not a permission: nothing to open
@@ -170,13 +294,13 @@ function start() {
     return new Promise((resolve) => {
       const box = $('confirm');
       const yes = $('confirm-yes');
-      $('confirm-text').replaceChildren(partsNode(describeParts(cmd, target)), '?');
+      $('confirm-text').replaceChildren(describeNode(cmd, target), L('ui.question'));
       // The preview comes from the live target (what would really be sent) and the exact text to be typed.
-      // The model's own words about what it is doing never appear here. textContent only.
+      // The model's own words about what it is doing never appear here. textContent only; bidi controls are shown, not obeyed.
       const typed = cmd.verb === 'type' && cmd.args ? String(cmd.args.text ?? '') : '';
-      $('confirm-preview').textContent = [typed, (target && target.preview) || ''].filter(Boolean).join('\n');
+      $('confirm-preview').textContent = showBidi([typed, (target && target.preview) || ''].filter(Boolean).join('\n'));
       $('confirm-origin').hidden = !info.modelWritten;
-      $('confirm-reason').textContent = `Asks first because ${decision.reason}.`;
+      $('confirm-reason').replaceChildren(tNode('ui.confirm.because', { reason: reasonNodes(decision) }));
       box.hidden = false;
       yes.disabled = true;
       // Allow stays off until the whole preview has been on screen: a long text cannot hide its end below the fold.
@@ -227,24 +351,25 @@ function start() {
       model: settings.models[settings.provider] || PROVIDERS[settings.provider]?.defaultModel,
       key: settings.keys[settings.provider] || '',
       baseUrl: settings.baseUrls[settings.provider] || '',
-      language: settings.language,
+      language: speechTag(settings.speechLang, locale()),
+      langs: grammarLangs(),
     }),
     ui: {
       state: (s, label) => setStatus(s, s === 'paused' && label ? label : undefined),
       step: addStep,
       cancelConfirm: () => agentCancelConfirm?.(),
       paused: (on) => { $('paused').hidden = !on; if (on) setStatus('paused', 'Paused'); },
-      say,
+      say: (text, o) => say(o?.key && has(o.key) ? L(o.key) : text),
       answer: showAnswer,
       confirm: confirmStep,
       blocked: showBlocked,
       done: (r) => {
-        setStatus(r.ok ? 'done' : 'paused', r.summary ? `${r.ok ? 'Done' : 'Stopped'}: ${r.summary}` : undefined);
+        setStatus(r.ok ? 'done' : 'paused', r.summary ? L(r.ok ? 'ui.status.doneWith' : 'ui.status.stoppedWith', { summary: r.summary }) : undefined);
         document.body.dataset.lastResult = JSON.stringify({ ok: r.ok, summary: r.summary, instant: r.instant, blocked: r.blocked || null });
       },
       error: (msg) => {
         setStatus('error', msg.length > 90 ? `${msg.slice(0, 88)}…` : msg);
-        addStep({ desc: 'Error', status: 'error', detail: msg });
+        addStep({ desc: L('ui.steps.error'), status: 'error', detail: msg });
         document.body.dataset.lastResult = JSON.stringify({ ok: false, summary: msg });
       },
     },
@@ -259,8 +384,9 @@ function start() {
   function setRunning(on) {
     document.body.classList.toggle('running', on);
     if (!on) $('paused').hidden = true;
-    $('go').textContent = on ? '■' : '➤';
-    $('go').setAttribute('aria-label', on ? 'Stop' : 'Run');
+    $('go-glyph').textContent = on ? '■' : '➤';
+    $('go-glyph').classList.toggle('glyph-dir', !on);
+    $('go').setAttribute('aria-label', on ? L('ui.stop') : L('ui.run'));
     $('settings-btn').disabled = on; // B7: the modal would hide Stop
     if (!on) showUpdateIfIdle();
     panel.render();
@@ -271,7 +397,7 @@ function start() {
     if (p === 'demo') return Promise.resolve(true);
     const host = providerHost(p, settings.baseUrls[p]);
     if (settings.consented[p] === host) return Promise.resolve(true);
-    $('consent-text').textContent = egress(p, settings.baseUrls[p]);
+    $('consent-text').textContent = egress(p, settings.baseUrls[p], { camera: perms().device.liveCamera === true });
     const dlg = $('consent');
     dlg.returnValue = ''; // S2: a stale "yes" from an earlier opening must not count
     return new Promise((resolve) => {
@@ -285,21 +411,26 @@ function start() {
     });
   }
 
-  async function run(text, { mode: forcedMode } = {}) {
+  async function run(text, { mode: forcedMode, intent = null } = {}) {
     const task = String(text || '').trim();
     if (!task || agent.running) return;
     if (surface === 'photo') {
       if (!photo.dataUrl) {
-        say('Share a screenshot first, or switch to the practice phone.');
+        say(L('ui.photo.needShot'));
         return;
       }
       if (!photo.appKey) {
-        say('First tell me which app this screenshot is from.');
+        say(L('ui.photo.needApp'));
         $('photo-app').focus();
         return;
       }
     }
-    if ((surface === 'phone' || canGuide(perms(), photo.appKey)) && !(await askConsent())) return;
+    if (surface === 'camera' && (!camera || !camera.live || !canGuide(perms(), '@camera'))) {
+      say(L('camera.off'), { spoken: false });
+      return;
+    }
+    const askable = surface === 'phone' || canGuide(perms(), surface === 'camera' ? '@camera' : photo.appKey);
+    if (askable && !(await askConsent())) return;
     stopSpeaking();
     stepsEl.replaceChildren();
     stepNo = 0;
@@ -307,16 +438,27 @@ function start() {
     $('answer').hidden = true;
     $('blocked').hidden = true;
     delete document.body.dataset.lastResult;
-    const mode = surface === 'photo' ? 'guide' : forcedMode || settings.mode;
+    const mode = surface !== 'phone' ? 'guide' : forcedMode || settings.mode;
     applyPace();
     try {
+      // I16: a camera frame is captured only now, because the user submitted a task on this surface.
+      if (surface === 'camera') {
+        try {
+          const f = camera.freeze();
+          cameraOverlay.setSize(f.width, f.height);
+          cameraOverlay.moveTo(f.width * 0.85, f.height * 0.9, '', 0);
+        } catch {
+          say(L('camera.denied'), { spoken: false });
+          return;
+        }
+      }
       setRunning(true);
-      addStep({ desc: `“${task}”`, status: 'ok', detail: `${mode} · ${PROVIDERS[settings.provider]?.label ?? settings.provider}` });
-      const res = await agent.run(task, { mode });
+      addStep({ desc: `“${task}”`, status: 'ok', detail: `${mode} · ${providerLabel(settings.provider)}` });
+      const res = await agent.run(task, { mode, intent });
       const ft = [...(agent.stats?.firstTokenMs || [])].sort((x, y) => x - y);
       if (settings.provider !== 'demo' && ft.length && res && !res.instant) {
         const first = stepsEl.firstElementChild?.querySelector('small');
-        if (first) first.textContent += ` · first reply ${ft[Math.floor((ft.length - 1) / 2)]} ms`;
+        if (first) first.textContent += ` · ${ft[Math.floor((ft.length - 1) / 2)]} ms`;
       }
     } catch (e) {
       agent.ui.error(String(e?.message || e));
@@ -324,6 +466,7 @@ function start() {
       setRunning(false);
       $('ask').value = '';
       autoGrow();
+      camera?.touch();
     }
   }
 
@@ -347,6 +490,7 @@ function start() {
     warm({ provider: p, base: settings.baseUrls[p] || '', consentedHost: settings.consented[p], saveData: !!navigator.connection?.saveData });
   };
   ask.addEventListener('focus', warmNow);
+  $('skip-link').addEventListener('click', (e) => { e.preventDefault(); ask.focus(); });
 
   // P1-11: a real touch on the practice phone during a run pauses it. Updraft never resumes by itself.
   $('phone-stack').addEventListener('pointerdown', (e) => { if (e.isTrusted && agent.running) agent.pause('touch'); }, true);
@@ -364,69 +508,131 @@ function start() {
     else run(ask.value);
   });
 
+  // Chips: the label (in the app language) is the task; the intent tells the Demo model what it means.
   const CHIPS = {
-    phone: ['search for Jev', 'text Ava saying see you at the drop zone', 'turn on dark mode', 'note pack the altimeter', 'add goggles to my cart and pay', 'scroll down', 'how do I turn on Bluetooth?'],
-    photo: ['How do I turn on dark mode here?', 'Where is the search button?', 'What does this screen do?'],
+    phone: [
+      { id: 'search', intent: { kind: 'search', q: 'Jev' } },
+      { id: 'message', intent: { kind: 'message', who: 'Ava', text: 'chips.messageText' } },
+      { id: 'dark', intent: { kind: 'toggle', id: 'dark', want: true } },
+      { id: 'note', intent: { kind: 'note', text: 'chips.noteText' } },
+      { id: 'cart', intent: { kind: 'buy', item: 'p3', pay: true } },
+      { id: 'scroll' },
+      { id: 'bluetooth', guide: true, intent: { kind: 'how', topic: 'settings', id: 'bluetooth' } },
+      { id: 'describe', guide: true, task: 'chips.describeTask', intent: { kind: 'how', topic: 'other' } },
+    ],
+    photo: [{ id: 'photo.dark', guide: true }, { id: 'photo.search', guide: true }, { id: 'photo.what', guide: true }, { id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }],
+    camera: [{ id: 'translate', guide: true, task: 'chips.translateTask' }, { id: 'describe', guide: true, task: 'chips.describeTask' }, { id: 'photo.what', guide: true }],
   };
   function renderChips() {
     const box = $('chips');
     box.replaceChildren();
-    for (const c of CHIPS[surface]) {
+    for (const c of CHIPS[surface] || []) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
-      b.textContent = c;
+      const label = L(`chips.${c.id}`);
+      b.textContent = label;
+      const task = c.task ? L(c.task, { lang: langName(locale()) }) : label;
+      // The intent's text fields name catalog keys, so the typed text is in the app language too.
+      const intent = c.intent ? Object.fromEntries(Object.entries(c.intent).map(([k, v]) => [k, typeof v === 'string' && v.startsWith('chips.') ? L(v) : v])) : null;
       // B8: one task in the right mode; the saved mode is not touched.
-      b.onclick = () => run(c, { mode: /^how|^where|^what/i.test(c) ? 'guide' : settings.mode === 'guide' ? 'drive' : settings.mode });
+      b.onclick = () => run(task, { mode: c.guide ? 'guide' : settings.mode === 'guide' ? 'drive' : settings.mode, intent });
       box.appendChild(b);
     }
   }
 
+  const mic = $('mic');
+  let iosNoVoice = false;
   const voice = new Voice({
-    lang: settings.language,
+    lang: speechTag(settings.speechLang, locale(), navigator.language),
     allowed: () => perms().device.microphone,
     onPartial: (t) => { ask.value = t; autoGrow(); },
     onFinal: (t) => run(t),
-    onState: (s) => {
-      $('mic').classList.toggle('on', s === 'listening');
-      setStatus(s === 'listening' ? 'listening' : 'idle');
-      (surface === 'phone' ? phoneOverlay : photoOverlay).setState(s === 'listening' ? 'listening' : 'idle');
+    onStable: (t) => {
+      // P2-15: scroll, page, again/more and clear can run while the person is still speaking.
+      if (surface !== 'phone' || agent.running || settings.mode === 'guide') return;
+      const cmd = agent.instant.matchEarly(t, { width: SCREEN_W, height: SCREEN_H }, { langs: grammarLangs(), peek: true });
+      if (cmd) { voice.cancel(); run(t); }
     },
-    onError: (m) => say(m),
+    onUnavailable: (tag) => { setMicOn(false); say(L('voice.langUnavailable', { lang: langName(tag) }), { spoken: false }); ask.focus(); },
+    onStartFailure: () => {
+      // Standalone iPhone: the page cannot use the recogniser. Show the keyboard microphone instead.
+      if (ios && isStandalone() && perms().device.microphone) {
+        iosNoVoice = true;
+        mic.hidden = true;
+        say(L('voice.useKeyboard'), { spoken: false });
+        ask.focus();
+      }
+    },
+    onState: (s) => {
+      setMicOn(s === 'listening');
+      setStatus(s === 'listening' ? 'listening' : 'idle');
+      (surface === 'phone' ? phoneOverlay : surface === 'camera' ? cameraOverlay : photoOverlay)?.setState(s === 'listening' ? 'listening' : 'idle');
+    },
+    onError: (code, detail) => say(code === 'denied' ? L('voice.denied') : L('voice.error', { error: detail || code }), { spoken: false }),
   });
-  const mic = $('mic');
+  function setMicOn(on) {
+    mic.classList.toggle('on', on);
+    mic.setAttribute('aria-pressed', String(on));
+    mic.setAttribute('aria-label', L(on ? 'ui.mic.stop' : 'ui.mic.start'));
+  }
   if (!speechSupported()) {
     mic.classList.add('unsupported');
-    mic.title = 'Voice input is not supported in this browser. Type instead, or use your keyboard\'s dictation key.';
+    mic.title = L('ui.mic.unsupported');
   }
   let holding = false;
-  mic.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    warmNow();
-    if (!perms().device.microphone) return;
-    if (!speechSupported()) { say('Voice input is not available in this browser. Use your keyboard\'s microphone key, or type.'); return; }
+  let suppressClickUntil = 0;
+  async function beginListening() {
+    if (!perms().device.microphone || iosNoVoice) return false;
+    if (!speechSupported()) { say(L('voice.notAvailable'), { spoken: false }); return false; }
     if (!settings.voiceNoticeSeen) {
       // S10: say once where the audio may go before the first use.
       const dlg = $('voice-notice');
       dlg.returnValue = '';
       dlg.onclose = () => {
         dlg.onclose = null;
-        if (dlg.returnValue === 'yes') { settings.voiceNoticeSeen = true; saveSettings(); say('Hold the mic to talk.', { spoken: false }); }
+        if (dlg.returnValue === 'yes') { settings.voiceNoticeSeen = true; saveSettings(); say(L(settings.micMode === 'hold' ? 'ui.mic.holdHint' : 'ui.mic.tapHint'), { spoken: false }); }
       };
       dlg.showModal();
-      return;
+      return false;
     }
     if (agent.running) stopAll();
     stopSpeaking();
+    voice.lang = speechTag(settings.speechLang, locale(), navigator.language);
+    return voice.start();
+  }
+  function toggleMic() {
+    warmNow();
+    if (voice.rec || voice._starting) { voice.stop(); return; }
+    beginListening();
+  }
+  // Hold mode: press to talk, release to send. Toggle mode (default): tap to start, tap to stop.
+  mic.addEventListener('pointerdown', (e) => {
+    warmNow();
+    if (settings.micMode !== 'hold') return;
+    e.preventDefault();
     holding = true;
-    voice.lang = settings.language;
-    voice.start();
+    beginListening().then((ok) => { if (!ok) holding = false; else if (!holding) voice.stop(); });
     mic.setPointerCapture?.(e.pointerId);
   });
   const release = () => { if (holding) { holding = false; voice.stop(); } };
   mic.addEventListener('pointerup', release);
   mic.addEventListener('pointercancel', release);
+  mic.addEventListener('click', (e) => {
+    if ((e.detail === 0 && Date.now() < suppressClickUntil) || settings.micMode === 'hold') return; // the click a key press can synthesise
+    toggleMic();
+  });
+  // The keyboard always toggles, in both modes.
+  mic.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+      e.preventDefault();
+      suppressClickUntil = Date.now() + 400;
+      toggleMic();
+    }
+  });
+  mic.addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault(); });
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
+  setMicOn(false);
 
   // Esc cancels an open confirmation; Esc twice within a second stops everything (as in Freefall).
   let lastEsc = 0;
@@ -438,37 +644,137 @@ function start() {
   });
 
   // ---------- modes and surfaces ----------
+  function paintModes(active) {
+    for (const b of document.querySelectorAll('.modes [data-mode]')) {
+      const on = b.dataset.mode === active;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+  }
   function setMode(mode) {
     settings.mode = mode;
     saveSettings();
-    for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+    paintModes(mode);
     document.body.dataset.mode = mode;
   }
-  for (const b of document.querySelectorAll('[data-mode]')) {
+  for (const b of document.querySelectorAll('.modes [data-mode]')) {
     b.addEventListener('click', () => {
       if (agent.running) return;
-      if (surface === 'photo' && b.dataset.mode !== 'guide') { say('Screenshots are explained in Guide mode: Updraft cannot tap your real apps.'); return; }
+      if (surface !== 'phone' && b.dataset.mode !== 'guide') { say(L('ui.mode.photoNote')); return; }
       setMode(b.dataset.mode);
     });
   }
+  // ARIA radio group: arrow keys move and select, one tab stop.
+  document.querySelector('.modes').addEventListener('keydown', (e) => {
+    const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!dir || agent.running) return;
+    const flip = htmlEl.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') ? -1 : 1;
+    const btns = [...document.querySelectorAll('.modes [data-mode]')].filter((b) => !b.disabled);
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = btns[(i + dir * flip + btns.length) % btns.length];
+    next.focus();
+    next.click();
+  });
 
+  const visibleTabs = () => [...document.querySelectorAll('[role=tab][data-surface]')].filter((t) => !t.hidden);
   function setSurface(name) {
     if (agent.running) return;
+    if (name === 'camera' && !camera) return;
+    if (surface === 'camera' && name !== 'camera') camera?.stop();
     surface = name;
-    for (const t of document.querySelectorAll('[data-surface]')) t.setAttribute('aria-selected', String(t.dataset.surface === name));
+    for (const t of document.querySelectorAll('[role=tab][data-surface]')) {
+      const on = t.dataset.surface === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    }
     $('surface-phone').hidden = name !== 'phone';
     $('surface-photo').hidden = name !== 'photo';
+    $('surface-camera').hidden = name !== 'camera';
     document.body.dataset.surface = name;
-    agent.setSurface(name === 'phone' ? phone : photo);
-    agent.overlay = name === 'phone' ? phoneOverlay : photoOverlay;
-    for (const b of document.querySelectorAll('[data-mode]')) b.disabled = name === 'photo' && b.dataset.mode !== 'guide';
-    if (name === 'photo') {
-      for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === 'guide'));
-    } else setMode(settings.mode);
+    agent.setSurface(name === 'phone' ? phone : name === 'camera' ? camera : photo);
+    agent.overlay = name === 'phone' ? phoneOverlay : name === 'camera' ? cameraOverlay : photoOverlay;
+    for (const b of document.querySelectorAll('.modes [data-mode]')) b.disabled = name !== 'phone' && b.dataset.mode !== 'guide';
+    if (name !== 'phone') paintModes('guide');
+    else setMode(settings.mode);
     renderChips();
+    refreshCameraUi();
     if (name === 'phone') requestAnimationFrame(fitPhone);
   }
-  for (const t of document.querySelectorAll('[data-surface]')) t.addEventListener('click', () => setSurface(t.dataset.surface));
+  for (const t of document.querySelectorAll('[role=tab][data-surface]')) {
+    t.addEventListener('click', async () => {
+      if (t.dataset.surface === 'camera') await ensureCamera();
+      setSurface(t.dataset.surface);
+    });
+  }
+  // ARIA tabs: arrow keys, Home and End move and select, one tab stop.
+  document.querySelector('.surface-tabs').addEventListener('keydown', (e) => {
+    const tabs = visibleTabs();
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const flip = htmlEl.dir === 'rtl' ? -1 : 1;
+    let next = null;
+    if (e.key === 'ArrowRight') next = tabs[(i + flip + tabs.length) % tabs.length];
+    else if (e.key === 'ArrowLeft') next = tabs[(i - flip + tabs.length) % tabs.length];
+    else if (e.key === 'Home') next = tabs[0];
+    else if (e.key === 'End') next = tabs[tabs.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.click();
+  });
+
+  // ---------- live camera (P2-9) ----------
+  const camSupported = !!navigator.mediaDevices?.getUserMedia;
+  $('tab-camera').hidden = !camSupported;
+  async function ensureCamera() {
+    if (camera || !camSupported) return;
+    const { createCameraSurface } = await import('./camera.js');
+    cameraOverlay = new Overlay($('overlay-camera'));
+    cameraOverlay.localize = localizeLabel;
+    camera = createCameraSurface({
+      video: $('cam'),
+      still: $('cam-still'),
+      policy: perms,
+      onChange: refreshCameraUi,
+      onIdle: () => say(L('camera.idle'), { spoken: false }),
+    });
+    if (window.updraft) window.updraft.camera = camera;
+    applyMagnifier();
+  }
+  function refreshCameraUi() {
+    const allowed = perms().device.liveCamera === true;
+    const live = !!camera && camera.live;
+    $('cam-start').disabled = !allowed || live;
+    $('cam-start').hidden = live;
+    $('cam-stop').hidden = !live;
+    $('cam-live').hidden = !(live && camera.frozen);
+    $('cam-on').hidden = !live;
+    $('camera-frame').hidden = !live;
+    $('camera-intro').hidden = live;
+    const hint = $('camera-hint');
+    hint.hidden = allowed || live;
+    hint.textContent = allowed ? '' : L('camera.off');
+  }
+  $('cam-start').addEventListener('click', async () => {
+    if (perms().device.liveCamera !== true) { refreshCameraUi(); return; }
+    await ensureCamera();
+    try {
+      await camera.start();
+      const fit = () => { if ($('cam').videoWidth) $('camera-frame').style.aspectRatio = `${$('cam').videoWidth} / ${$('cam').videoHeight}`; };
+      fit();
+      $('cam').addEventListener('loadedmetadata', fit, { once: true });
+    } catch (e) {
+      say(L(e?.message === 'camera-off' ? 'camera.off' : 'camera.denied'), { spoken: false });
+    }
+    refreshCameraUi();
+  });
+  $('cam-stop').addEventListener('click', () => { camera?.stop(); refreshCameraUi(); });
+  $('cam-live').addEventListener('click', () => { cameraOverlay.clear(); camera?.unfreeze(); refreshCameraUi(); });
+  // Hidden page: the camera goes off at once.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { camera?.stop(); refreshCameraUi(); } });
+  window.addEventListener('pagehide', () => camera?.stop());
 
   // ---------- screenshots ----------
   const MAX_SIDE = 1280;
@@ -477,7 +783,7 @@ function start() {
     const p = perms();
     const opt = (value, text, disabled = false) => Object.assign(document.createElement('option'), { value, textContent: text, disabled });
     const enabled = Object.entries(p.real).filter(([, r]) => r.enabled);
-    sel.replaceChildren(opt('', 'Choose…'), ...enabled.map(([k, r]) => opt(k, r.name)), opt('other', 'Another app (not in my list)', !p.allowUnlisted));
+    sel.replaceChildren(opt('', L('ui.photo.choosePlaceholder')), ...enabled.map(([k, r]) => opt(k, r.name)), opt('other', L('ui.photo.other'), !p.allowUnlisted));
     if (!canGuide(p, photo.appKey)) photo.appKey = '';
     sel.value = photo.appKey;
   }
@@ -486,13 +792,13 @@ function start() {
 
   async function loadPhoto(file) {
     if (!file || !/^image\//.test(file.type || 'image/')) return;
-    if (file.size > MAX_IMAGE_BYTES) { say('That image is larger than 25 MB. Choose a smaller one.', { spoken: false }); return; }
+    if (file.size > MAX_IMAGE_BYTES) { say(L('ui.photo.tooBig'), { spoken: false }); return; }
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((res, rej) => {
         const i = new Image();
         i.onload = () => res(i);
-        i.onerror = () => rej(new Error('That file is not an image this browser can read.'));
+        i.onerror = () => rej(new Error(L('ui.photo.notImage')));
         i.src = url;
       });
       const s = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
@@ -527,8 +833,10 @@ function start() {
   const ios = platform() === 'ios';
   if (ios) {
     $('photo-pick').replaceChildren($('photo-file-label'), $('photo-paste'), $('photo-camera-label'));
-    $('photo-file-text').textContent = '🖼 Choose from Photos';
-    $('photo-hint').textContent = 'On iPhone: take a screenshot, open Updraft, then tap Choose from Photos.';
+    $('photo-file-text').dataset.i18n = 'ui.photo.chooseIos';
+    $('photo-file-text').textContent = L('ui.photo.chooseIos');
+    $('photo-hint').dataset.i18n = 'ui.photo.iosHint';
+    $('photo-hint').textContent = L('ui.photo.iosHint');
     $('photo-hint').hidden = false;
     $('photo-share-hint').hidden = true;
   }
@@ -540,9 +848,9 @@ function start() {
           const type = item.types.find((t) => t.startsWith('image/'));
           if (type) { await loadPhoto(new File([await item.getType(type)], 'pasted', { type })); return; }
         }
-        say('There is no image on the clipboard. Take a screenshot first, or use "Choose screenshot".', { spoken: false });
+        say(L('ui.photo.noClipboard'), { spoken: false });
       } catch {
-        say('Paste was not allowed. Use "Choose screenshot" instead.', { spoken: false });
+        say(L('ui.photo.pasteDenied'), { spoken: false });
       }
     });
   }
@@ -583,13 +891,64 @@ function start() {
     history.replaceState(null, '', location.pathname);
   }
 
+  // ---------- translate the answer on this device (P2-10) ----------
+  let translateState = null;
+  async function offerTranslate(blocks) {
+    const btn = $('answer-translate');
+    btn.hidden = true;
+    translateState = null;
+    if (!('Translator' in globalThis && 'LanguageDetector' in globalThis)) return;
+    const od = await import('./ondevice.js');
+    const text = blocks.map((b) => b.text ?? (b.items || []).map((it) => it.map((r) => r.text).join('')).join(' ')).join('\n');
+    const det = await od.needsTranslation(text, locale());
+    if (!det) return;
+    const target = locale().split('-')[0];
+    const avail = await od.pairAvailability(det.lang, target);
+    if (avail !== 'available' && avail !== 'downloadable') return;
+    translateState = { od, blocks, source: det.lang, target };
+    btn.textContent = L(avail === 'downloadable' ? 'translate.download' : 'translate.button');
+    btn.hidden = false;
+  }
+  $('answer-translate').addEventListener('click', async () => {
+    const st = translateState;
+    if (!st) return;
+    const btn = $('answer-translate');
+    btn.disabled = true;
+    btn.textContent = L('translate.working');
+    try {
+      const out = await st.od.translateBlocks(st.blocks, st.source, st.target);
+      renderBlocks($('answer-body'), out);
+    } catch { /* leave the original */ }
+    btn.hidden = true;
+    btn.disabled = false;
+  });
+
   // ---------- settings ----------
   const sel = $('s-provider');
-  for (const [id, p] of Object.entries(PROVIDERS)) {
-    const o = document.createElement('option');
-    o.value = id;
-    o.textContent = p.label;
-    sel.appendChild(o);
+  function fillProviders() {
+    sel.replaceChildren();
+    for (const [id, p] of Object.entries(PROVIDERS)) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = providerLabel(id);
+      sel.appendChild(o);
+    }
+  }
+  fillProviders();
+  function fillLangSelects() {
+    const ui = $('s-ui-lang');
+    const optionFor = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+    ui.replaceChildren(optionFor('', L('settings.auto')));
+    for (const tag of SUPPORTED) {
+      const name = langName(tag);
+      // Catalogs ship as machine drafts: until a native speaker has reviewed one (REVIEWED), it is marked (beta).
+      ui.append(optionFor(tag, tag !== 'en' && !REVIEWED.has(tag) ? L('settings.beta', { name }) : name));
+    }
+    ui.value = settings.uiLocale;
+    const sp = $('s-speech-lang');
+    sp.replaceChildren(optionFor('', L('settings.speechAuto')));
+    for (const tag of SPEECH_LANGS) sp.append(optionFor(tag, `${langName(tag)} (${tag})`));
+    sp.value = settings.speechLang;
   }
   let shownProvider = settings.provider;
   function fillSettings() {
@@ -610,14 +969,13 @@ function start() {
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.textContent = new URL(info.keyUrl).host;
-      hint.append('Get a key at ', a, '.');
-    } else if (p === 'ollama') hint.textContent = 'Run Ollama with OLLAMA_ORIGINS set to this page\'s address so the browser may reach it.';
+      a.setAttribute('dir', 'ltr');
+      hint.append(tNode('settings.getKey', { host: a }));
+    } else if (p === 'ollama') hint.textContent = L('settings.ollama');
     $('s-base-row').hidden = !info.local; // I14: hosted providers have a fixed address
     $('s-base').value = settings.baseUrls[p] || info.base || '';
-    $('s-provider-hint').textContent = p === 'openrouter'
-      ? 'OpenRouter adds one extra network round trip to every step, because its servers do not let browsers remember permission checks. A provider\'s own key is faster.'
-      : '';
-    $('s-egress').textContent = egress(p, info.local ? $('s-base').value : '');
+    $('s-provider-hint').textContent = p === 'openrouter' ? L('settings.openrouter') : '';
+    $('s-egress').textContent = egress(p, info.local ? $('s-base').value : '', { camera: perms().device.liveCamera === true });
   }
   function refreshRemember() {
     const box = $('s-remember');
@@ -625,12 +983,8 @@ function start() {
     box.disabled = risk.risky;
     $('s-remember-row').classList.toggle('disabled', risk.risky);
     // The placeholder must say what really happens to a key typed here.
-    $('s-key').placeholder = box.checked ? 'Saved in this browser until you forget it' : 'Kept until you close or reload Updraft';
-    $('s-remember-hint').textContent = risk.risky
-      ? 'Not available on this address: keys are kept for this visit only.'
-      : box.checked
-        ? 'The key is saved in this browser\'s storage. Anyone with access to this browser profile can read it.'
-        : 'The key is kept until you close or reload Updraft.';
+    $('s-key').placeholder = L(box.checked ? 'settings.keyPlaceholderSaved' : 'settings.keyPlaceholderSession');
+    $('s-remember-hint').textContent = risk.risky ? L('settings.rememberRisky') : L(box.checked ? 'settings.rememberOn' : 'settings.rememberOff');
   }
   // Another tab turned "remember" off or forgot the keys: this tab must not write them back (I13).
   window.addEventListener('storage', (e) => {
@@ -638,11 +992,12 @@ function start() {
     adoptRemember(settings, e.key === null ? null : e.newValue);
     if ($('settings').open) refreshRemember();
   });
-  $('s-remember').addEventListener('change', () => {
+  $('s-remember').addEventListener('change', async () => {
     if (risk.risky) { $('s-remember').checked = false; return; }
     settings.rememberKeys = $('s-remember').checked;
     readProviderFields(shownProvider);
-    saveSettings(); // turning it off removes keys from disk at once
+    refreshRemember();
+    await storeKeys(); // turning it off removes keys from disk at once; turning it on seals them
     refreshRemember();
   });
   // Reads the fields for provider `p` (B3: the one shown, not the one selected now).
@@ -654,42 +1009,90 @@ function start() {
     const base = $('s-base').value.trim();
     if (PROVIDERS[p].local && base && base !== PROVIDERS[p].base && isLocalUrl(base)) settings.baseUrls[p] = base; else delete settings.baseUrls[p];
   }
-  function readSettings() {
+  async function readSettings() {
     readProviderFields(shownProvider);
     settings.provider = sel.value;
-    settings.language = $('s-lang').value.trim();
     settings.speakReplies = $('s-speak').checked;
     settings.pace = $('s-pace').value;
+    settings.speechLang = SPEECH_LANGS.includes($('s-speech-lang').value) ? $('s-speech-lang').value : '';
+    settings.speechRate = Math.min(2, Math.max(0.5, Number($('s-rate').value) || 1));
+    settings.theme = ['auto', 'dark', 'light', 'contrast'].includes($('s-theme').value) ? $('s-theme').value : 'auto';
+    settings.micMode = $('s-mic-mode').value === 'hold' ? 'hold' : 'toggle';
+    settings.magnifier = $('s-magnifier').checked;
+    const newLocale = SUPPORTED.includes($('s-ui-lang').value) ? $('s-ui-lang').value : '';
+    const changedLocale = newLocale !== settings.uiLocale;
+    settings.uiLocale = newLocale;
     applyPace();
+    applyTheme();
+    applyMagnifier();
     saveSettings();
+    voice.lang = speechTag(settings.speechLang, locale(), navigator.language);
+    await storeKeys();
+    if (changedLocale) await setLocale(pickLocale(settings.uiLocale, navigator.languages));
+    await loadGrammars(grammarLangs());
   }
   sel.addEventListener('change', () => { readProviderFields(shownProvider); fillSettings(); });
   $('s-base').addEventListener('input', () => {
     const v = $('s-base').value.trim();
     const bad = PROVIDERS[sel.value].local && v && !isLocalUrl(v);
-    $('s-provider-hint').textContent = bad ? 'Only a server on this device is allowed (http://localhost or http://127.0.0.1).' : '';
-    $('s-egress').textContent = egress(sel.value, bad ? '' : v);
+    $('s-provider-hint').textContent = bad ? L('settings.baseBad') : '';
+    $('s-egress').textContent = egress(sel.value, bad ? '' : v, { camera: perms().device.liveCamera === true });
   });
   $('settings-btn').addEventListener('click', () => {
     if (agent.running) return;
     sel.value = settings.provider;
-    $('s-lang').value = settings.language;
+    fillLangSelects();
     $('s-speak').checked = settings.speakReplies;
     $('s-pace').value = settings.pace;
+    $('s-rate').value = String(settings.speechRate);
+    $('s-theme').value = settings.theme;
+    $('s-mic-mode').value = settings.micMode;
+    $('s-magnifier').checked = settings.magnifier;
+    $('s-voice-hint').textContent = '';
     fillSettings();
     $('settings').showModal();
   });
-  $('settings').addEventListener('close', () => readSettings());
-  $('s-forget').addEventListener('click', () => {
+  $('settings').addEventListener('close', () => { readSettings(); });
+  $('s-forget').addEventListener('click', async () => {
     forgetKeys(settings);
     saveSettings();
     $('s-key').value = '';
     refreshRemember();
-    say('Keys removed from this device.', { spoken: false });
+    say(L('ui.keys.removed'), { spoken: false });
+    try { await (await getVault()).destroy(); } catch { /* no vault */ }
   });
-  $('s-reset').addEventListener('click', () => { phone.reset(); phoneOverlay.clear(); say('Practice phone reset.', { spoken: false }); });
+  $('s-reset').addEventListener('click', () => { phone.reset(); phoneOverlay.clear(); say(L('ui.reset.done'), { spoken: false }); });
   $('s-apps').addEventListener('click', () => { $('settings').close(); openApps({ invoker: $('apps-btn') }); });
-  $('s-version').textContent = VERSION;
+  $('s-test-voice').addEventListener('click', async () => {
+    const tag = speechTag($('s-speech-lang').value, $('s-ui-lang').value || locale());
+    const r = await speak(L('voice.testPhrase'), tag, Number($('s-rate').value) || 1);
+    $('s-voice-hint').textContent = r.reason === 'no-voice' ? L('voice.noVoice', { lang: langName(tag) }) : '';
+  });
+  // The footer: the version and the digest of the files this page is running (a user can compare it with the release).
+  async function showBuild() {
+    let build = 'dev';
+    try {
+      const c = navigator.serviceWorker?.controller;
+      if (c) {
+        build = await new Promise((resolve) => {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = (ev) => resolve(typeof ev.data === 'string' && /^[0-9a-f]{12}$/.test(ev.data) ? ev.data : 'dev');
+          c.postMessage({ type: 'DIGEST' }, [ch.port2]);
+          setTimeout(() => resolve('dev'), 800);
+        });
+      }
+    } catch { /* dev */ }
+    $('s-version').textContent = L('settings.build', { version: VERSION, build });
+  }
+  showBuild();
+
+  // ---------- magnifier (P2-11) ----------
+  function applyMagnifier() {
+    phoneOverlay.setMagnifier(settings.magnifier ? { mode: 'ring' } : null);
+    photoOverlay.setMagnifier(settings.magnifier ? { mode: 'lens', source: () => $('photo') } : null);
+    cameraOverlay?.setMagnifier(settings.magnifier ? { mode: 'lens', source: () => ($('cam-still').hidden ? $('cam') : $('cam-still')) } : null);
+  }
+  applyMagnifier();
 
   // ---------- apps & permissions ----------
   let pendingDemo = false;
@@ -707,13 +1110,15 @@ function start() {
     $('photo-camera').closest('label').classList.toggle('disabled', !p.device.camera);
     renderPhotoSelect();
     if (!p.device.microphone) voice.cancel();
+    if (!p.device.liveCamera && camera?.live) camera.stop(); // revoking the permission turns the camera off at once
+    refreshCameraUi();
     panel.render();
   }
   function setPerms(next, info = {}) {
     settings.permissions = next;
     saveSettings();
     if (info.audit) {
-      audit.record({ kind: 'perm', app: info.audit.app || '', outcome: info.audit.on ? 'granted' : 'revoked', desc: info.audit.desc || '' });
+      audit.record({ kind: 'perm', app: info.audit.app || '', outcome: info.audit.on ? 'granted' : 'revoked', desc: info.audit.desc || '', ...(info.audit.loc ? { loc: info.audit.loc } : {}) });
     }
     if (info.announce) announceApps(info.announce);
     refreshPermsUI();
@@ -732,8 +1137,9 @@ function start() {
     stop: stopAll,
     revokeAll: () => {
       stopAll();
+      camera?.stop();
       setPerms(revokeAll(perms()), {});
-      audit.record({ kind: 'perm', outcome: 'revoked', desc: 'Revoke all' });
+      audit.record({ kind: 'perm', outcome: 'revoked', desc: 'Revoke all', loc: { key: 'apps.log.revokeAll', params: {} } });
       $('blocked').hidden = true;
     },
     audit,
@@ -741,7 +1147,7 @@ function start() {
       if (!settings.permsOnboarded) { settings.permsOnboarded = true; saveSettings(); }
       if (pendingDemo) {
         pendingDemo = false;
-        if (appEnabled(perms(), 'directory')) { setMode('drive'); run('search for Jev'); }
+        if (appEnabled(perms(), 'directory')) { setMode('drive'); run(L('chips.search'), { intent: { kind: 'search', q: 'Jev' } }); }
       }
     },
   });
@@ -763,7 +1169,7 @@ function start() {
     $('install-now').hidden = !canPrompt();
     $('install-done').hidden = !installed;
     const steps = STEPS[platform()] || STEPS.desktop;
-    $('install-steps').replaceChildren(...steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
+    $('install-steps').replaceChildren(...steps.map((k) => Object.assign(document.createElement('li'), { textContent: L(k) })));
     $('install-steps').hidden = canPrompt() || installed;
     document.body.dataset.platform = platform();
   }
@@ -775,12 +1181,34 @@ function start() {
     refreshInstall();
   });
 
+  // ---------- language changes: everything dynamic is built again ----------
+  function relabel() {
+    setStatus(statusState === 'working' && !agent.running ? 'idle' : statusState);
+    setMicOn(mic.classList.contains('on'));
+    $('go').setAttribute('aria-label', L(agent.running ? 'ui.stop' : 'ui.run'));
+    if (!speechSupported()) mic.title = L('ui.mic.unsupported');
+    renderChips();
+    renderPhotoSelect();
+    fillProviders();
+    sel.value = settings.provider;
+    refreshInstall();
+    refreshCameraUi();
+    phone.render();
+    panel.render();
+    showBuild();
+    if (stepsEl.children.length) $('steps-count').textContent = L('ui.steps.count', { count: stepsEl.children.length });
+    if ($('settings').open) { fillLangSelects(); fillSettings(); }
+    if (lastAnswer && !$('answer').hidden) offerTranslate(lastAnswer.blocks);
+  }
+  onLocale(relabel);
+
   // ---------- start ----------
   setMode(settings.mode === 'guide' || settings.mode === 'dry-run' ? settings.mode : 'drive');
   setSurface(new URLSearchParams(location.search).get('surface') === 'photo' ? 'photo' : 'phone');
   refreshInstall();
   setStatus('idle');
   refreshPermsUI();
+  phone.render(); // the catalog is in: draw the phone in the app language
 
   if (!settings.onboarded) {
     const w = $('welcome');
@@ -806,12 +1234,11 @@ function start() {
   }
 
   // One-time notices (shown through the bubble, then removed).
-  if (settings.notices.includes('keys-remembered') && !risk.risky) {
-    say('Your API key is saved on this device, as before. You can change that in Settings.', { spoken: false });
-  }
+  if (settings.notices.includes('keys-remembered') && !risk.risky) say(L('ui.keys.remembered'), { spoken: false });
+  if (settings.notices.includes('vault-unavailable')) say(L('ui.keys.vaultUnavailable'), { spoken: false });
   if (settings.notices.includes('remote-server-removed')) {
-    $('notice-title').textContent = 'A saved server was removed';
-    $('notice-text').textContent = 'Updraft no longer connects to custom remote servers. The app can now only talk to OpenAI, Anthropic, Google Gemini, OpenRouter and servers running on this device, so a fault in the page cannot send your key anywhere else. Your saved server address was removed and the model was set to Demo. To keep using that server, reach it through a local proxy on this device, or use OpenRouter.';
+    $('notice-title').textContent = L('notice.removedTitle');
+    $('notice-text').textContent = L('notice.removedText');
     $('notice').showModal();
   }
   if (settings.notices.length) { settings.notices = []; saveSettings(); }
@@ -846,11 +1273,13 @@ function start() {
         lastUpdateCheck = Date.now();
         reg.update().catch(() => {});
       });
+      showBuild();
       return receiveShared();
     }).catch(() => {});
   }
 
   // For tests and debugging in the console. Not the settings object: it holds API keys.
-  window.updraft = { agent, phone, run, stopAll, setMode, setSurface, VERSION, permissions: () => structuredClone(perms()) };
+  // `lib`: pure functions the tests call in the page, so they work on a bundled build where the module files are gone.
+  window.updraft = { agent, phone, run, stopAll, setMode, setSurface, VERSION, permissions: () => structuredClone(perms()), lib: { gate, parseLine, renderSafe, ALLOWED_TAGS } };
   document.body.dataset.ready = '1';
 }

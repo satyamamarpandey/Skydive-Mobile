@@ -3,14 +3,18 @@
   "coldReadyMs": 3500,
   "warmReadyMs": 700,
   "longestTaskMs": 200,
-  "coldRequests": 30,
-  "rawBytes": 337920,
+  "coldRequests": 34,
+  "rawBytes": 430080,
   "measured": {
     "coldReadyMs": 2300,
     "warmReadyMs": 270,
     "cls": 0.0377,
     "coldRequests": 27,
     "rawBytes": 265378,
-    "note": "Pixel 7, 4x CPU, 150 ms, 1.6 Mbit/s. cold = min(4500, 1.5 x measured); warm is floored at 700 ms because 1.5 x 270 is below CI noise."
+    "note": "Pixel 7, 4x CPU, 150 ms, 1.6 Mbit/s. cold = min(4500, 1.5 x measured); warm is floored at 700 ms because 1.5 x 270 is below CI noise. P2: js/ + css/ raw <= 420 KB (locales not counted), cold requests <= 34 unbundled and <= 8 bundled (dist.e2e)."
+  },
+  "bundle": {
+    "coldRequests": 8,
+    "coldReadyMs": 3500
   }
 }

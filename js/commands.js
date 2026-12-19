@@ -101,9 +101,11 @@ export function normalizeKey(k) {
 // Strips what models add around a command: bullets, numbering, backticks,
 // fences, smart quotes, `verb(1, 2)` call syntax and commas between numbers.
 export function cleanLine(line) {
-  let s = String(line).replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"').replace(/[\u2018\u2019]/g, "'").trim();
+  // Smart and language-specific quotes to straight ones (« » ‹ › 「 」 『 』 „ ‚ ＂ too), then bullets and numbering
+  // (ASCII, Arabic-Indic and Devanagari digits; - * • · – — ・ as bullets).
+  let s = String(line).replace(/[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb\u2039\u203a\u300c\u300d\u300e\u300f\uff02]/g, '"').replace(/[\u2018\u2019\u201a]/g, "'").trim();
   if (/^(```|~~~)/.test(s)) return '';
-  s = s.replace(/^(?:[-*\u2022>]+\s*|\d{1,3}[.)]\s+)/, '').trim();
+  s = s.replace(/^(?:[-*\u2022\u00b7\u2013\u2014\u30fb>]+\s*|[\d\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]{1,3}[.)\u06d4\u0964]\s+)/u, '').trim();
   s = s.replace(/^`+|`+$/g, '').trim();
   // verb(1, 2) -> verb 1 2
   const call = s.match(/^([a-z_#]+)\s*\((.*)\)\s*$/i);

@@ -6,6 +6,7 @@
 const NS = 'http://www.w3.org/2000/svg';
 export const STATES = ['idle', 'listening', 'thinking', 'working', 'paused', 'error', 'done'];
 const FADE_MS = 6000;
+let overlays = 0;
 
 function svg(tag, attrs = {}) {
   const el = document.createElementNS(NS, tag);
@@ -19,7 +20,8 @@ export class Overlay {
     host.classList.add('overlay');
     this.svg = svg('svg', { class: 'ink', preserveAspectRatio: 'none' });
     const defs = svg('defs');
-    const marker = svg('marker', { id: 'arrowhead', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
+    this.markerId = `arrowhead-${++overlays}`; // one marker per overlay: ids must be unique in the page
+    const marker = svg('marker', { id: this.markerId, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
     marker.appendChild(svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'currentColor' }));
     defs.appendChild(marker);
     this.svg.appendChild(defs);
@@ -39,6 +41,51 @@ export class Overlay {
     this.moveTo(300, 640, '', 0);
   }
 
+  /**
+   * Magnifier (P2-11). { mode: 'lens', source: () => <img|video> }: a 140 px round 2x lens beside the pointer, drawn
+   * from the image. { mode: 'ring' }: on the practice phone (DOM, not an image) the companion's ring is enlarged. null: off.
+   */
+  setMagnifier(cfg) {
+    this.mag = cfg || null;
+    this.host.classList.toggle('mag-ring', !!cfg && cfg.mode === 'ring');
+    if (!cfg || cfg.mode !== 'lens') this._hideLens();
+  }
+
+  _hideLens() {
+    if (this.lens) this.lens.hidden = true;
+  }
+
+  _drawLens(x, y) {
+    const cfg = this.mag;
+    if (!cfg || cfg.mode !== 'lens' || typeof cfg.source !== 'function') return;
+    const src = cfg.source();
+    const nw = src && (src.naturalWidth || src.videoWidth);
+    const nh = src && (src.naturalHeight || src.videoHeight);
+    if (!src || !nw || !nh) { this._hideLens(); return; }
+    if (!this.lens) {
+      this.lens = document.createElement('canvas');
+      this.lens.className = 'lens';
+      this.lens.width = 280;
+      this.lens.height = 280;
+      this.lens.setAttribute('aria-hidden', 'true');
+      this.host.appendChild(this.lens);
+    }
+    const hw = this.host.clientWidth || this.w;
+    const k = this.w / hw; // image pixels per CSS pixel
+    const half = 35 * k; // a 70 px window shown at 140 px: 2x
+    const ctx = this.lens.getContext('2d');
+    ctx.clearRect(0, 0, 280, 280);
+    try {
+      ctx.drawImage(src, ((x - half) / this.w) * nw, ((y - half) / this.h) * nh, ((2 * half) / this.w) * nw, ((2 * half) / this.h) * nh, 0, 0, 280, 280);
+    } catch { this._hideLens(); return; }
+    const px = (x / this.w) * hw;
+    const py = (y / this.h) * (this.host.clientHeight || this.h);
+    const left = px > hw - 180 ? px - 170 : px + 30; // beside the pointer, away from the edge
+    this.lens.style.left = `${Math.max(0, left)}px`;
+    this.lens.style.top = `${Math.max(0, py - 70)}px`;
+    this.lens.hidden = false;
+  }
+
   setSize(w, h) {
     this.w = w;
     this.h = h;
@@ -54,7 +101,7 @@ export class Overlay {
 
   setLabel(text) {
     const l = this.companion.querySelector('.c-label');
-    l.textContent = text || '';
+    l.textContent = text && this.localize ? this.localize(text) : text || '';
     l.hidden = !text;
   }
 
@@ -68,6 +115,7 @@ export class Overlay {
     this.companion.classList.toggle('flip', px > this.w * 0.6);
     if (label != null) this.setLabel(label);
     this.pos = { x: px, y: py };
+    this._drawLens?.(px, py);
     return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
   }
 
@@ -81,6 +129,7 @@ export class Overlay {
   }
 
   clear() {
+    this._hideLens();
     this.layer.replaceChildren();
   }
 
@@ -139,7 +188,7 @@ export class Overlay {
         }
         const mx = (x1 + x2) / 2 - (y2 - y1) * 0.2;
         const my = (y1 + y2) / 2 + (x2 - x1) * 0.2;
-        g.appendChild(svg('path', { d: `M${x1},${y1} Q${mx},${my} ${x2},${y2}`, class: 'ink-stroke', 'marker-end': 'url(#arrowhead)' }));
+        g.appendChild(svg('path', { d: `M${x1},${y1} Q${mx},${my} ${x2},${y2}`, class: 'ink-stroke', 'marker-end': `url(#${this.markerId})` }));
         this._labelAt(x1, y1 > 24 ? y1 - 8 : y1 + 18, a.label, g);
         at = { x: x2, y: y2 };
         break;
