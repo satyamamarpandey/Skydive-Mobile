@@ -18,6 +18,15 @@ Later features and owner handoff (P3). Settings schema 6.
 - The performance budget for `js/` + `css/` rises from 420 KB to 576 KB for the new features, their grammars and the longer English catalog; everything new is loaded on demand, and the cold request budgets (34 unbundled, 8 bundled) are unchanged.
 - Permissions-Policy now allows `display-capture`, `publickey-credentials-create` and `publickey-credentials-get` for this origin only.
 
+Security review of P3 (before release):
+
+- Screen capture: the permission is read again when the browser's picker answers and while waiting for the first frame, so a grant that arrives after the switch (or "Revoke all") went off takes no picture; a video that never starts no longer keeps the stream open; a second press while the picker is open starts nothing.
+- Passkey lock: "Forget keys" also removes the lock, so a lost passkey is not a permanent lockout (the sealed keys are gone with it; turning the lock off while keeping the keys still needs an unlock). A stored blob whose version does not match the lock (version 1 beside a passkey, version 2 without one) is dropped on load instead of being opened.
+- Diagnostics: a value in the model field that looks like a key (any prefix) is never written to the performance log.
+- Saved guides: a replay ends when another picture is loaded, so saved pointers are never drawn over a different screenshot; one unusual line in a run no longer makes the whole guide unsaveable.
+- Gate words: more everyday Bengali and Urdu forms of send, delete and pay.
+- Performance: the Saved guides, Routines and Lessons sheets (new `js/extras.js`, with `js/guides.js` and `js/lessons.js`) load on first use instead of at startup. Budgets lowered again: cold ready 4500 to 4000 ms, `js/` + `css/` 576 to 520 KB, cold requests 34 to 33.
+
 ## 1.4.0
 
 Languages, RTL, camera, accessibility, encrypted vault, release integrity (P2).

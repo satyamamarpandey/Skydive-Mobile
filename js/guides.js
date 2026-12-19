@@ -58,7 +58,7 @@ export function linesFromRun(executed, scale = 1) {
   for (const cmd of executed || []) {
     if (!cmd || !['say', 'answer', 'point', 'box', 'circle', 'arrow', 'step', 'label', 'clear', 'move'].includes(cmd.verb)) continue;
     const line = serializeCommand(cmd, scale);
-    if (!line || line.length > lineMax(line)) continue;
+    if (!line || line.length > lineMax(line) || /[\r\n]/.test(line)) continue; // a line the store would refuse is left out, not the whole guide
     out.push(line);
     if (out.length >= LIMITS.lines) break;
   }

@@ -155,6 +155,9 @@ function sanitize(input) {
   out.lessonsDone = Array.isArray(v.lessonsDone) ? [...new Set(v.lessonsDone.filter((x) => typeof x === 'string' && LESSON_ID.test(x)))].slice(0, 10) : [];
   out.notifyDone = v.notifyDone === true;
   out.passkey = cleanPasskey(v.passkey);
+  // No downgrade (P3-8): under a passkey lock only a passkey-sealed blob (v 2) is ever opened, and a v 2 blob whose
+  // passkey record is gone can never be opened. Either mismatch means the stored blob is not ours: drop it.
+  if (out.keysEnc && (out.keysEnc.v === 2) !== !!out.passkey) out.keysEnc = null;
   delete out.language;
   return out;
 }
@@ -233,6 +236,7 @@ export function forgetKeys(settings) {
   settings.keysEnc = null;
   settings.consented = {};
   settings.rememberKeys = false;
+  settings.passkey = null; // with the sealed keys gone there is nothing left to lock: a lost passkey must not lock the person out
   return settings;
 }
 

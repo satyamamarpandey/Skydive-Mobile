@@ -7,7 +7,8 @@ const MODES = new Set(['drive', 'dry-run', 'guide']);
 const SURFACES = new Set(['phone', 'photo', 'camera']);
 const num = (v, max = 1e9) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : 0);
 // A value that looks like a key is dropped whole (a key typed into the model field must never reach the log).
-const SECRETISH = /sk-[\w-]{8,}|AIza[\w-]{16,}|Bearer|api[_-]?key/i;
+// Known prefixes, and any unbroken run of 24 or more letters, digits and underscores: no model name has one, every key does.
+const SECRETISH = /sk-[\w-]{8,}|AIza[\w-]{16,}|Bearer|api[_-]?key|[A-Za-z0-9_]{24,}/i;
 const word = (v, n) => (SECRETISH.test(String(v ?? '')) ? '' : String(v ?? '').replace(/[^\w.:/@+-]/g, '').slice(0, n));
 
 /** The whitelisted shape of one entry. Any other field of `e` is dropped. */
