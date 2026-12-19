@@ -12,6 +12,7 @@ Languages, RTL, camera, accessibility, encrypted vault, release integrity (P2).
 - Release integrity: `dist/` carries an import map with a SHA-256 for every script and a `release.json`; optional esbuild bundle (`node scripts/build.mjs --bundle`).
 - Fixes from the P1 review: bidi controls in the confirmation preview are shown as visible markers; a coordinate tap on a control with no safety label is refused; the share-target POST accepts only the OS share sheet.
 - CI: ZAP baseline, header check, OpenSSF Scorecard.
+- Fixes from the P2 security review: a camera stream that arrives after Stop, a tab change or a revoked permission is closed at once and never shown, and two quick Start presses open one stream; the confirmation preview also shows zero-width, tag, control and blank look-alike characters as markers; catalogs with such characters are refused; the ZAP and Scorecard container images are pinned by digest.
 
 ## 1.3.0
 

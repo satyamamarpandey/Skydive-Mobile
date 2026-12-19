@@ -103,13 +103,32 @@ export function mixedScript(s) {
   return false;
 }
 
-const BIDI_NAMES = {
+const HIDDEN_NAMES = {
   '\u202A': 'LRE', '\u202B': 'RLE', '\u202C': 'PDF', '\u202D': 'LRO', '\u202E': 'RLO',
   '\u2066': 'LRI', '\u2067': 'RLI', '\u2068': 'FSI', '\u2069': 'PDI', '\u200E': 'LRM', '\u200F': 'RLM', '\u061C': 'ALM',
+  '\u200B': 'ZWSP', '\u200C': 'ZWNJ', '\u200D': 'ZWJ', '\u2060': 'WJ', '\uFEFF': 'BOM', '\u00AD': 'SHY', '\u2028': 'LS', '\u2029': 'PS',
 };
-const BIDI_RX = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+// Everything that takes no visible space: format characters (bidi controls, zero-width characters, tag characters),
+// control characters other than line break and tab, private-use code points, line and paragraph separators,
+// variation selectors other than the emoji and text ones, and the letters and symbols that are drawn as a blank.
+const HIDDEN_RX = /[\p{Cf}\p{Co}\p{Zl}\p{Zp}\u0000-\u0008\u000B-\u001F\u007F-\u009F\uFE00-\uFE0D\u{E0100}-\u{E01EF}\u115F\u1160\u3164\uFFA0\u2800]/gu;
+const JOINS_BEFORE = /[\p{L}\p{M}\p{Extended_Pictographic}\uFE0F\u{1F3FB}-\u{1F3FF}]$/u;
+const JOINS_AFTER = /^[\p{L}\p{M}\p{Extended_Pictographic}]/u;
 
-/** Bidi override, embedding, isolate and mark characters written as visible ⟦RLO⟧-style markers (a preview must show them, not obey them). */
+/**
+ * Characters that cannot be seen, written as visible ⟦RLO⟧-style markers: a preview must show them, not obey or
+ * hide them. Covers bidi overrides, embeddings, isolates and marks, zero-width and other format characters, tag
+ * characters (⟦TAG x⟧ shows the hidden ASCII letter), stray control characters and blank look-alikes.
+ * A zero-width joiner or non-joiner between two letters or emoji is ordinary spelling (Hindi, Persian, emoji
+ * families) and is left alone.
+ */
 export function showBidi(s) {
-  return String(s ?? '').replace(BIDI_RX, (c) => `⟦${BIDI_NAMES[c]}⟧`);
+  const str = String(s ?? '');
+  return str.replace(HIDDEN_RX, (c, at) => {
+    if ((c === '\u200C' || c === '\u200D') && JOINS_BEFORE.test(str.slice(Math.max(0, at - 2), at)) && JOINS_AFTER.test(str.slice(at + 1, at + 3))) return c;
+    const cp = c.codePointAt(0);
+    if (cp >= 0xE0020 && cp <= 0xE007E) return `⟦TAG ${String.fromCodePoint(cp - 0xE0000)}⟧`;
+    return `⟦${HIDDEN_NAMES[c] || `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`}⟧`;
+  });
 }
+export { showBidi as showHidden };

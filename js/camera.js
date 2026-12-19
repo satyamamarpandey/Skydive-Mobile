@@ -10,6 +10,8 @@ export function createCameraSurface({
 } = {}) {
   let stream = null;
   let idleTimer = null;
+  let starting = null; // the pending start(), if any
+  let epoch = 0; // stop() moves it on, so a getUserMedia answer that arrives after a stop is thrown away
   const s = {
     dataUrl: null,
     width: 0,
@@ -18,18 +20,40 @@ export function createCameraSurface({
 
     get live() { return !!stream && stream.getTracks().some((t) => t.readyState === 'live'); },
 
-    /** Opens the camera (video only, never audio). Must be called from a user click; needs the Live camera permission. */
-    async start() {
-      const p = typeof policy === 'function' ? policy() : policy;
-      if (!p || !p.device || p.device.liveCamera !== true) throw new Error('camera-off');
-      if (!mediaDevices?.getUserMedia) throw new Error('camera-unsupported');
-      if (stream) return;
-      stream = await mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
-      video.srcObject = stream;
-      try { await video.play?.(); } catch { /* autoplay can be refused; the frame still renders */ }
-      s.frozen = false;
-      s.touch();
-      onChange(s);
+    /**
+     * Opens the camera (video only, never audio). Must be called from a user click; needs the Live camera permission.
+     * The browser's own prompt can stay open for a long time. If stop() ran meanwhile (tab change, hidden page, Stop,
+     * permission revoked), or the permission is no longer on, the stream that arrives late is stopped at once and
+     * never shown (I16). A second start() while one is pending joins it: one click, one stream.
+     */
+    start() {
+      const allowed = () => {
+        const p = typeof policy === 'function' ? policy() : policy;
+        return !!p && !!p.device && p.device.liveCamera === true;
+      };
+      if (!allowed()) return Promise.reject(new Error('camera-off'));
+      if (!mediaDevices?.getUserMedia) return Promise.reject(new Error('camera-unsupported'));
+      if (stream) return Promise.resolve();
+      if (starting) return starting;
+      const mine = ++epoch;
+      const p = (async () => {
+        const got = await mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+        if (mine !== epoch || !allowed()) {
+          for (const t of got.getTracks()) t.stop();
+          throw new Error('camera-off');
+        }
+        stream = got;
+        video.srcObject = stream;
+        try { await video.play?.(); } catch { /* autoplay can be refused; the frame still renders */ }
+        if (stream !== got) return; // stopped while the video was starting
+        s.frozen = false;
+        s.touch();
+        onChange(s);
+      })();
+      starting = p;
+      const clear = () => { if (starting === p) starting = null; };
+      p.then(clear, clear);
+      return p;
     },
 
     /** Keeps the camera on while the person is using it. */
@@ -76,6 +100,8 @@ export function createCameraSurface({
 
     /** Stops every track and forgets the picture. */
     stop() {
+      epoch++;
+      starting = null;
       clearTimeoutImpl(idleTimer);
       idleTimer = null;
       if (stream) for (const t of stream.getTracks()) t.stop();

@@ -3,6 +3,7 @@
 // ever rendered with textContent. A catalog can change words and nothing else.
 
 import en from './locale-en.js';
+import { showBidi } from './textnorm.js';
 
 export const SUPPORTED = ['en', 'es', 'hi', 'pt-BR', 'id', 'ar', 'fr'];
 export const RTL = new Set(['ar', 'he', 'fa', 'ur']);
@@ -15,6 +16,11 @@ const MAX_LEN = 600;
 // eslint-disable-next-line no-control-regex
 const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u202A-\u202E\u2066-\u2069]/u;
 const PARAM_RX = /\{(\w+)\}/g;
+// Direction marks are ordinary in right-to-left text; every other character that cannot be seen (zero-width and tag
+// characters, line separators, private use, blank look-alikes: the set showBidi() marks) has no place in a
+// translation and could carry text nobody reviews into a task or a label. A joiner inside a word is spelling.
+const MARKS = /[\u200E\u200F\u061C]/g;
+const hasHidden = (v) => { const x = v.replace(MARKS, ''); return showBidi(x) !== x; };
 
 const params = (s) => [...String(s).matchAll(PARAM_RX)].map((m) => m[1]).sort().join(',');
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -34,7 +40,7 @@ export function pickLocale(setting, navLanguages = []) {
 }
 
 function okString(v, expectParams) {
-  return typeof v === 'string' && v.length > 0 && v.length <= MAX_LEN && !BAD_CHARS.test(v) && params(v) === expectParams;
+  return typeof v === 'string' && v.length > 0 && v.length <= MAX_LEN && !BAD_CHARS.test(v) && !hasHidden(v) && params(v) === expectParams;
 }
 
 /** { catalog, dropped }: only keys that exist in English, with the same shape and placeholders. */

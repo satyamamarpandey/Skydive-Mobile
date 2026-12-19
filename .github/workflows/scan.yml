@@ -26,11 +26,12 @@ jobs:
           UPDRAFT_ROOT=dist node scripts/serve.mjs 8080 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
       - name: ZAP baseline (official image; fails on any High or Medium alert not listed in .zap/rules.tsv)
-        # No third-party action: the scanner runs from its own image. The owner pins the image by digest (docs/OWNER-CHECKLIST.md).
+        # No third-party action: the scanner runs from its own image, pinned by digest (a tag can be moved; a digest cannot).
+        # To update: pull the stable tag of this image, then put the new digest here (docs/OWNER-CHECKLIST.md).
         run: |
           mkdir -p zap-out && chmod 777 zap-out
           docker run --rm --network host -v "$PWD/.zap:/zap/wrk/rules:ro" -v "$PWD/zap-out:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8080 -c rules/rules.tsv -J report.json -I
+            ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c zap-baseline.py -t http://127.0.0.1:8080 -c rules/rules.tsv -J report.json -I
       - name: Fail on High or Medium
         run: |
           node -e "
