@@ -19,7 +19,7 @@ fun DiagnosticsScreen(c: AppController) {
     ScreenFrame(c, c.t("settings.diag.title"), leading = { BackButton(c) }) {
         UBody(c.t("n.diag.hint"))
         for ((k, v) in c.diagnostics(BuildConfig.VERSION_NAME, BuildConfig.FLAVOR)) {
-            val label = c.t("n.diag.$k")
+            val label = if (k.startsWith("perf.")) "${c.t("n.diag.perf")}: ${k.removePrefix("perf.")}" else c.t("n.diag.$k")
             Row(
                 Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$label: $v" },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

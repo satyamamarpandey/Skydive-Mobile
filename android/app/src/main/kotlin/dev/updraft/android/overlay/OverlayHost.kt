@@ -39,6 +39,9 @@ interface OverlayCallbacks {
     /** `ACTION_OUTSIDE` reached the sentinel: a touch outside Updraft's windows. */
     fun outsideTouch(timeMs: Long)
 
+    /** The microphone button of the status pill: a real touch on Updraft's own window (spec 4.8, A10). */
+    fun mic()
+
     /** The Blocked card's way to the panel: opens the app's own screen. */
     fun openPanel()
 }
@@ -176,7 +179,7 @@ class OverlayHost(
     private fun ensureStatus() {
         if (status == null) {
             val s = strings()
-            val v = StatusPillView(service, s, { callbacks.stop() }, { callbacks.resume() })
+            val v = StatusPillView(service, s, { callbacks.stop() }, { callbacks.resume() }, { callbacks.mic() })
             if (add(v, OverlayWindows.status())) status = v
         }
         if (sentinel == null) {

@@ -60,9 +60,21 @@ class ManifestSurfaceTest {
     @Test
     fun theServicesAreProtectedByTheirSystemPermissions() {
         val services = doc.elements("service").associateBy { it.attr("name") }
-        assertEquals(setOf("dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService"), services.keys)
+        assertEquals(
+            setOf("dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService", "dev.updraft.android.VoiceService"),
+            services.keys,
+        )
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", services.getValue("dev.updraft.android.UpdraftAccessibilityService").attr("permission"))
         assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", services.getValue("dev.updraft.android.UpdraftTileService").attr("permission"))
+    }
+
+    @Test
+    fun theVoiceServiceIsNotExportedIsOfTypeMicrophoneAndHasNoIntentFilter() {
+        val v = doc.elements("service").single { it.attr("name") == "dev.updraft.android.VoiceService" }
+        assertEquals("false", v.attr("exported"))
+        assertEquals("microphone", v.attr("foregroundServiceType"))
+        assertTrue("no intent filter: nothing can address it by action", v.children("intent-filter").isEmpty())
+        assertEquals("only a service of type microphone", 1, doc.elements("service").count { it.attr("foregroundServiceType") != null })
     }
 
     @Test

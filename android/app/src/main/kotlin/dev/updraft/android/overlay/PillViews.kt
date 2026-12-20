@@ -131,11 +131,15 @@ class ConfirmPillView(context: Context, private val strings: I18n, private val c
 
 /** The status pill (4.5): the state in words, Stop, and Resume when a touch paused the run. */
 @android.annotation.SuppressLint("ViewConstructor")
-class StatusPillView(context: Context, private val strings: I18n, private val onStop: () -> Unit, private val onResume: () -> Unit) : LinearLayout(context) {
+class StatusPillView(context: Context, private val strings: I18n, private val onStop: () -> Unit, private val onResume: () -> Unit, private val onMic: () -> Unit = {}) : LinearLayout(context) {
     private val state = label(context, "", 14f)
     private val stop: Button = style(Button(context), DANGER).also { it.plain(strings.t("n.status.stop")); it.setOnClickListener { onStop() } }
     private val resumeGuard = ButtonGuard()
     private val resume = TouchButton(context, strings.t("n.status.resume"), PRIMARY) { if (resumeGuard.on(it) == Press.PRESSED) onResume() }
+    private val micGuard = ButtonGuard()
+
+    /** Only a real touch on the pill turns the microphone on (the guard drops obscured, synthetic and too-short touches), as for Resume and Allow. */
+    private val mic = TouchButton(context, strings.t("n.status.mic"), NEUTRAL) { if (micGuard.on(it) == Press.PRESSED) onMic() }
 
     init {
         orientation = HORIZONTAL
@@ -145,6 +149,7 @@ class StatusPillView(context: Context, private val strings: I18n, private val on
         background = GradientDrawable().apply { setColor(CARD); cornerRadius = context.dp(24).toFloat() }
         filterTouchesWhenObscured = true
         addView(state)
+        addView(mic)
         addView(resume)
         addView(stop)
         resume.visibility = GONE

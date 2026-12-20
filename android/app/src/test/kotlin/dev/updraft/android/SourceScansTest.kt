@@ -33,7 +33,9 @@ class SourceScansTest {
      */
     private fun killIntentFile(f: File, word: String) =
         (rel(f) == "dev/updraft/android/UpdraftTileService.kt" && word in setOf("intent", "getAction")) ||
-            (rel(f) == "dev/updraft/android/service/KillNotifications.kt" && word == "intent")
+            (rel(f) == "dev/updraft/android/service/KillNotifications.kt" && word == "intent") ||
+            // The microphone service reads only the `action` of an intent that Updraft's own process built; `VoiceServiceTest` pins that it reads nothing more.
+            (rel(f) == "dev/updraft/android/VoiceService.kt" && word in setOf("intent", "getAction"))
 
     private fun rel(f: File) = f.invariantSeparatorsPath.substringAfter("src/main/kotlin/")
 

@@ -12,7 +12,12 @@ import dev.updraft.core.act.SecureWindows
 import dev.updraft.core.agent.AgentUi
 import dev.updraft.core.agent.RunConfig
 import dev.updraft.core.agent.Settle
+import dev.updraft.core.agent.Utterance
 import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.instant.InstantMatcher
+import dev.updraft.core.policy.Cap
+import dev.updraft.core.voice.BargeIn
+import dev.updraft.core.voice.SpokenText
 import dev.updraft.core.confirm.Announcer
 import dev.updraft.core.confirm.CancelCause
 import dev.updraft.core.confirm.ConfirmationController
@@ -47,7 +52,7 @@ import kotlinx.coroutines.launch
  * of phase A8 (the `actor` thread, the OS actuators and the [DeviceSurface] that the planner loop is given) and, since A9, the overlay, the
  * confirmation and the kill switch. Started by `onServiceConnected`, stopped by `onDestroy`.
  */
-class ServiceHost(private val service: AccessibilityService, private val container: AppContainer) {
+class ServiceHost(private val service: AccessibilityService, private val container: AppContainer) : HostLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val thread = HandlerThread("updraft-reader").also { it.start() }
     private val actorThread = Executors.newSingleThreadExecutor { r -> Thread(r, "updraft-actor") }
@@ -75,7 +80,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         override fun resume() { activeSession?.agent?.resume() }
         override fun confirmations(): ConfirmationController? = activeConfirmations
         override fun ownTouch(timeMs: Long) { controls.touch.ownTouch(timeMs) }
-        override fun outsideTouch(timeMs: Long) { controls.touch.onOutside(timeMs) }
+        override fun outsideTouch(timeMs: Long) { container.voice.cancelSpeech(BargeIn.TOUCH); controls.touch.onOutside(timeMs) }
+        override fun mic() { container.voice.pillMic() }
         override fun openPanel() = PanelOpener.open(service)
     }
 
@@ -112,7 +118,9 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             rejectConfirm = { activeConfirmations?.cancel(CancelCause.STOP) },
             stopHands = { activeSession?.surface?.stop() },
             stopAgent = { activeSession?.agent?.stop() },
-            pauseAgent = { activeSession?.agent?.pause("touch") },
+            pauseAgent = { activeSession?.agent?.pause("touch"); container.voice.cancelSpeech(BargeIn.PAUSE) },
+            stopSpeech = { container.voice.cancelSpeech(BargeIn.STOP) },
+            closeMic = { container.voice.closeMic() },
             closeLabels = { labels.close(); syncState() },
             goDormant = { runActive = false; syncState() },
             endHandsFree = { container.handsFree.revoke() },
@@ -140,7 +148,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      * The window of a session to the person: the pills, the Blocked card and the status words, with the Actor told when a confirmation is up. The
      * Actor is the surface's own, so Allow is possible only while it is waiting (A5). Called by the run code of the later phases.
      */
-    internal fun sessionUi(surface: DeviceSurface, base: AgentUi, speaking: () -> Boolean = { false }): AgentUi {
+    internal fun sessionUi(surface: DeviceSurface, base: AgentUi, speaking: () -> Boolean = { container.voice.speaking() }): AgentUi {
         val confirmations = ConfirmationController(
             sink = overlay, awaiting = { surface.actor.awaitingUser }, speaking = speaking, handsFree = container.handsFree,
             announcer = Announcer { text -> container.announce(strings().t("n.pill.handsFree", mapOf("what" to text))) }, audit = container.auditLog,
@@ -156,9 +164,74 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         surface, sessionUi(surface, base), config, model, policy, audit, settle, null, ink, labels, ::onRunState,
     ).also { activeSession = it }
 
-    private fun onRunState(on: Boolean) {
+    internal fun onRunState(on: Boolean) {
         runActive = on
         syncState()
+        container.runEvents.each { it.running(on) }
+        if (!on) container.voice.onRunEnded()
+    }
+
+    /** The kill switch and the host's own state learn of a session built by the flavor's factory. */
+    internal fun bind(session: DeviceSession): DeviceSession { activeSession = session; return session }
+
+    // ----- A10: the one way a run starts (the ask box and the microphone) -----
+
+    private val runSession = java.util.concurrent.atomic.AtomicReference<DeviceSession?>(null)
+    private val starting = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val runUi: AgentUi = RunUi(container.runEvents) { text ->
+        if (container.settings().speakReplies) container.voice.speakSay(text, readAllowed())
+    }
+
+    private fun runConfig(): RunConfig {
+        val s = container.settings()
+        val langs = container.voice.grammarLangs()
+        val tag = container.voice.tag()
+        return RunConfig(java.util.Locale.forLanguageTag(tag).getDisplayLanguage(java.util.Locale.ENGLISH), langs)
+    }
+
+    private fun session(): DeviceSession = runSession.get() ?: synchronized(runSession) {
+        runSession.get() ?: RunSessions.build(
+            host = this,
+            ask = { container.settings().askLevel },
+            base = runUi,
+            config = ::runConfig,
+            model = ModelStream { req -> (container.modelSource?.invoke() ?: EmptyModel).stream(req) },
+            policy = { container.worldFeed.world?.permissions },
+            audit = container.auditLog,
+            settle = core.settle,
+        ).also { runSession.set(it) }
+    }
+
+    override fun start(u: Utterance): Boolean {
+        if (runActive || container.worldFeed.world == null) return false
+        if (!starting.compareAndSet(false, true)) return false
+        val s = container.settings()
+        container.voice.cancelSpeech(BargeIn.NEW_TASK)
+        val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
+        scope.launch(actorDispatcher) {
+            try {
+                sess.run(u, s.mode)
+            } catch (t: Throwable) {
+                runUi.error(t.message.orEmpty())
+            } finally {
+                starting.set(false)
+            }
+        }
+        return true
+    }
+
+    override fun running(): Boolean = runActive || starting.get()
+    override fun confirmations(): ConfirmationController? = activeConfirmations
+    override fun stopRun() { controls.stop() }
+    override fun instant(): InstantMatcher? = runSession.get()?.agent?.instant
+
+    /** Spoken `say` text only when the app in front allows `read` (4.8). Never from a cached answer: the front app is a live query. */
+    override fun readAllowed(): Boolean {
+        val w = container.worldFeed.world ?: return false
+        val front = reader.frontApp()
+        if (front !is dev.updraft.core.driver.FrontApp.Known) return false
+        return w.permissions.can(w.registry, front.id, Cap.READ)
     }
 
     /** Changes only what the OS lets a running service change: the event types, the package names and the key-filter flag. */
@@ -175,6 +248,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         val c = core
         scope.launch { container.worldFeed.load(container.scanner, container.deviceStore) }
         container.handsFree.addListener(handsFreeListener)
+        container.host = this
         scope.launch {
             while (true) {
                 delay(TICK_MS)
@@ -185,6 +259,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     }
 
     fun stop() {
+        if (container.host === this) container.host = null
+        container.voice.closeMic()
         container.handsFree.removeListener(handsFreeListener)
         overlay.removeAll()
         notifications.cancelRun()
@@ -197,4 +273,9 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     private companion object {
         const val TICK_MS = 30_000L
     }
+}
+
+/** A model that says nothing: a run with no provider ready still does what the instant grammars and the numbers can do, and nothing else. */
+internal object EmptyModel : ModelStream {
+    override fun stream(req: dev.updraft.core.provider.ModelRequest): kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow()
 }

@@ -1,0 +1,58 @@
+package dev.updraft.android.service
+
+import dev.updraft.core.agent.AgentUi
+import dev.updraft.core.agent.Blocked
+import dev.updraft.core.agent.RunResult
+import dev.updraft.core.agent.Utterance
+import dev.updraft.core.confirm.ConfirmationController
+import dev.updraft.core.instant.InstantMatcher
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The run side as the voice code and the screens see it (docs/NATIVE-APPS-SPEC.md A14). [start] takes an [Utterance], the one type that proves the words are the
+ * person's (typed in Updraft's own field, or recognised from the microphone the person opened). The service host implements it; nothing else does.
+ */
+interface HostLink {
+    fun running(): Boolean
+    fun confirmations(): ConfirmationController?
+
+    /** Starts a run for [u]. False when none could start (one is on already, the service is not connected, nothing was agreed to). */
+    fun start(u: Utterance): Boolean
+
+    /** The kill switch's stop. */
+    fun stopRun()
+
+    /** May `say` text be spoken? Only when the app in front allows `read` (spec 4.8). */
+    fun readAllowed(): Boolean
+
+    /** The matcher of the agent, so that early commands and "again" share one memory of the last scroll. */
+    fun instant(): InstantMatcher?
+}
+
+/** What a run tells the screens. Every callback may come from any thread. */
+interface RunListener {
+    fun running(on: Boolean) {}
+    fun say(text: String) {}
+    fun answer(text: String) {}
+    fun error(message: String) {}
+    fun blocked(b: Blocked) {}
+}
+
+class RunEvents {
+    private val listeners = CopyOnWriteArrayList<RunListener>()
+    fun add(l: RunListener) { listeners.addIfAbsent(l) }
+    fun remove(l: RunListener) { listeners.remove(l) }
+    fun each(f: (RunListener) -> Unit) { for (l in listeners) try { f(l) } catch (_: RuntimeException) { /* a screen that is gone */ } }
+}
+
+/** The agent's window to the screens and to speech: replies go to the answer card and, when the person turned it on, are spoken. Never carries a choice to the agent (D6). */
+class RunUi(private val events: RunEvents, private val speakSay: (String) -> Unit) : AgentUi {
+    override fun say(text: String, key: String?) {
+        events.each { it.say(text) }
+        speakSay(text)
+    }
+
+    override fun answer(text: String) { events.each { it.answer(text) } }
+    override fun error(message: String) { events.each { it.error(message) } }
+    override fun blocked(blocked: Blocked, result: RunResult) { events.each { it.blocked(blocked) } }
+}

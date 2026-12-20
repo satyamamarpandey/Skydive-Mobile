@@ -24,6 +24,9 @@ class ModelDriveSession private constructor(private val session: DeviceSession) 
 
     val surface: DeviceSurface get() = session.surface
 
+    /** The underlying session, for the host's kill switch to know it. */
+    internal val device: DeviceSession get() = session
+
     companion object {
         /** [surface] must have been built with `modelMayAct = true` (the host's `surface(ask, modelMayAct = true)`). */
         internal fun create(

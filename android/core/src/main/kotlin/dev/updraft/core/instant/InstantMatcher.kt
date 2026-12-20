@@ -153,6 +153,17 @@ class InstantMatcher(private val now: () -> Long = System::currentTimeMillis) {
         return if (r != null && r.kind in EARLY) r.out else null
     }
 
+    /**
+     * The kind of command a phrase would be ("scroll", "page", "again", "clear", "back", "home", "open", ...) without counting a scroll, or null.
+     * The voice code (A10) decides on partial results with it: nothing is run here, and the matcher's memory of the last scroll is not changed.
+     */
+    fun peekKind(phrase: String?, screen: ScreenSize = ScreenSize(), langs: List<String>? = null): String? {
+        val keep = lastScroll
+        val r = run(phrase, screen, langs, false)
+        lastScroll = keep
+        return r?.kind
+    }
+
     private fun run(phrase: String?, screen: ScreenSize, langs: List<String>?, earlyOnly: Boolean): InstantMatch? {
         val raw = (phrase ?: "").jsTrimmed()
         if (raw.isEmpty()) return null

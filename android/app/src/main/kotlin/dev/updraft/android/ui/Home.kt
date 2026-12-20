@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.updraft.android.model.AppController
 import dev.updraft.android.model.Dest
+import dev.updraft.core.agent.Utterance
 import dev.updraft.core.provider.Catalog
 import kotlinx.coroutines.launch
 
@@ -55,10 +56,26 @@ fun HomeScreen(c: AppController) {
         UBody(c.t("n.home.provider", "provider" to provider))
         UBody(c.t("n.home.mode", "mode" to c.t("ui.mode.${c.settings.mode.id}")))
         UBody(c.t("n.home.apps", "count" to c.policy.enabledIds(c.permissions).size))
+        if (c.accessibilityOn) AskBox(c)
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
         UButton(c.t("ui.appsAria"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth())
         UButton(c.t("n.home.activity"), onClick = { c.navigate(Dest.Activity) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("settings.title"), onClick = { c.navigate(Dest.Settings) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+    }
+}
+
+/**
+ * The ask box (A10, A14): typed words and the microphone are the two ways a person starts a run. Send turns the text into the person's own
+ * words; the microphone listens for one utterance and shows what it hears here as it goes.
+ */
+@Composable
+fun AskBox(c: AppController) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UTextField(c.t("n.ask.label"), c.askText, c::editAsk, hint = if (c.listening) c.t("n.ask.listening") else c.t("n.ask.hint"))
+            UButton(c.t("n.ask.send"), onClick = { c.submitAsk(Utterance.typed(c.askText.trim())) }, modifier = Modifier.fillMaxWidth(), enabled = c.askText.isNotBlank() && !c.running)
+            if (c.voiceAvailable) UButton(c.t(if (c.listening) "n.ask.micStop" else "n.ask.mic"), onClick = { c.toggleMic() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        }
     }
 }
 

@@ -13,6 +13,17 @@ import dev.updraft.android.data.TextStore
 import dev.updraft.android.data.VaultException
 import dev.updraft.android.data.VaultLockedException
 import dev.updraft.android.data.AppScanner
+import dev.updraft.android.service.RunEvents
+import dev.updraft.android.service.RunListener
+import dev.updraft.core.agent.Blocked
+import dev.updraft.core.agent.Utterance
+import dev.updraft.core.provider.HostedHttp
+import dev.updraft.core.provider.LanHttpClient
+import dev.updraft.core.provider.ModelStream
+import dev.updraft.core.provider.ModelStreams
+import dev.updraft.core.voice.Availability
+import dev.updraft.core.voice.SpeechError
+import dev.updraft.core.voice.VoiceUi
 import dev.updraft.core.audit.AuditEntry
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.gate.Mode
@@ -71,6 +82,15 @@ class Env(
     val handsFree: HandsFreeSession? = null,
     /** Tells the service what the panel now holds (spec 3.2): called after every change to the installed apps or the permissions. */
     val onWorld: (DeviceRegistry, Permissions) -> Unit = { _, _ -> },
+    /** The one way a run starts from a screen (A14): the ask box turns what was typed into an [Utterance] and calls this. False when no run could start. */
+    val startRun: (Utterance) -> Boolean = { false },
+    /** Voice of this process (A10); null in a build or a test that has none. */
+    val voice: VoicePort? = null,
+    val runEvents: RunEvents? = null,
+    /** The controller tells the container where to get a model (the provider and the key in memory); the service uses it for a run. */
+    val onModelSource: ((() -> ModelStream?)) -> Unit = {},
+    /** The voice stages that have been timed, as "median / slowest ms" per stage id. Numbers only. */
+    val voicePerf: () -> List<Pair<String, String>> = { emptyList() },
 )
 
 /**
@@ -672,6 +692,102 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         answer = ""
     }
 
+    // =========================================================================================================
+    // A10: the ask box and the microphone. The only two ways a person's words start a run (A14).
+    // =========================================================================================================
+
+    /** What is in the ask box: typed, or the partial result while the microphone listens. */
+    var askText: String by mutableStateOf("")
+        private set
+
+    /** The microphone of the ask box is listening. */
+    var listening: Boolean by mutableStateOf(false)
+        private set
+
+    val voiceAvailable: Boolean get() = env.voice != null
+
+    /** Voice is kept ready (the microphone service is on; the microphone itself is open only while listening). */
+    var voiceReady: Boolean by mutableStateOf(false)
+        private set
+
+    fun editAsk(text: String) { askText = text.take(ASK_MAX) }
+
+    /** The Send button of the ask box. The screen turns the typed text into an [Utterance] (A14: only the screens and the voice code may); this starts the run. True when it started. */
+    fun submitAsk(u: Utterance): Boolean {
+        if (u.text.isEmpty()) return false
+        if (!env.startRun(u)) {
+            announce(t("n.run.notStarted"))
+            return false
+        }
+        askText = ""
+        answer = ""
+        return true
+    }
+
+    /** The microphone button of the ask box. */
+    fun toggleMic() {
+        val v = env.voice ?: return
+        when (v.toggleAskMic()) {
+            MicOutcome.NEEDS_PERMISSION -> env.actions.requestMicrophone()
+            MicOutcome.SERVICE_REFUSED -> announce(t("n.voice.notStarted"))
+            MicOutcome.NO_MICROPHONE -> announce(t("n.voice.noMic"))
+            MicOutcome.STARTED, MicOutcome.STOPPED, MicOutcome.LANGUAGE_UNAVAILABLE -> Unit // the voice listener says the rest
+        }
+    }
+
+    /** The result of the system's microphone question. */
+    fun onMicrophoneResult(granted: Boolean) {
+        announce(t(if (granted) "n.voice.granted" else "n.voice.denied"))
+    }
+
+    /** The switch of the voice section: keeps the microphone service ready, or turns it off. */
+    fun switchVoiceReady(on: Boolean) {
+        val v = env.voice ?: return
+        if (on && !v.microphoneGranted()) { env.actions.requestMicrophone(); return }
+        val ok = v.setReady(on)
+        voiceReady = if (ok) on else v.isReady
+        if (on && !ok) announce(t("n.voice.notStarted"))
+    }
+
+    private val voiceUi = object : VoiceUi {
+        override fun listening(on: Boolean) { this@AppController.listening = on }
+        override fun partial(text: String) { askText = text.take(ASK_MAX) }
+        override fun unavailable(tag: String, availability: Availability) { announce(t("n.voice.langUnavailable", "name" to tag)) }
+        override fun failed(error: SpeechError) {
+            announce(t(if (error == SpeechError.DENIED) "n.voice.denied" else "n.voice.error"))
+        }
+    }
+
+    private val runListener = object : RunListener {
+        override fun running(on: Boolean) { markRunning(on) }
+        override fun answer(text: String) { showAnswer(text) }
+        override fun error(message: String) { announce(t("n.run.failed")) }
+        override fun blocked(b: Blocked) { blocked = BlockedInfo(b.reason, b.app) }
+    }
+
+    private val hosted by lazy { HostedHttp.client() }
+    private val lan by lazy { LanHttpClient() }
+
+    /** The model of the provider the person chose, with the key that is in memory. Null without consent or with a provider that cannot be reached. */
+    private fun buildModel(): ModelStream? {
+        val s = settings
+        if (s.provider == ProviderId.DEMO || !s.hasConsent()) return null
+        return try { ModelStreams.create(s.providerConfig(keyFor(s.provider)), s.consented, hosted, lan) } catch (_: ProviderException) { null }
+    }
+
+    init {
+        env.voice?.setListener(voiceUi)
+        voiceReady = env.voice?.isReady == true
+        env.runEvents?.add(runListener)
+        env.onModelSource { buildModel() }
+    }
+
+    /** The screen is gone: the container no longer calls into this controller. */
+    fun close() {
+        env.voice?.setListener(null)
+        env.runEvents?.remove(runListener)
+    }
+
     // ----- the Blocked card (D5, D6) -----
 
     fun showBlockedApp(pkg: String) {
@@ -721,14 +837,17 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         "keyLock" to if (settings.requireUnlock) "on" else "off",
         "control" to if (accessibilityOn) "on" else "off",
         "microphone" to if (env.system.microphoneGranted()) "granted" else "not granted",
+        "voiceLang" to dev.updraft.core.voice.speechTag(settings.speechLang, settings.uiLocale, env.deviceLanguages().firstOrNull() ?: ""),
+        "voiceEngine" to if (settings.networkRecognizer) "on-device, network if needed" else "on-device",
         "appsFound" to registry.apps.size.toString(),
         "appsEnabled" to policy.enabledIds(permissions).size.toString(),
         "disclosure" to if (hasDisclosureConsent) "v$DISCLOSURE_VERSION" else "not agreed",
         "activityEntries" to env.audit.list(limit = 1000).size.toString(),
-    )
+    ) + env.voicePerf().map { (stage, text) -> "perf.$stage" to text }
 
     companion object {
         const val REVOKE_WINDOW_MS = 4000L
+        const val ASK_MAX = 2000
     }
 }
 

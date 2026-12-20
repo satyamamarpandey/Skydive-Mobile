@@ -53,9 +53,10 @@ class UtteranceTest {
         assertEquals(listOf<Acted>(Acted.Global(GlobalAction.BACK)), rig.log.all)
     }
 
-    @Test fun noMainSourceOfTheCoreOutsideTheAgentMakesAnUtterance() {
+    @Test fun noMainSourceOfTheCoreOutsideTheVoiceControllerMakesAnUtterance() {
         val root = File(System.getProperty("updraft.repoRoot") ?: "..", "android/core/src/main/kotlin")
         val makers = root.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .filter { f -> f.invariantSeparatorsPath.endsWith("/core/voice/VoiceController.kt").not() } // the voice code of A10 is the one place that makes a spoken one
             .filter { f -> Regex("""Utterance\.(spoken|typed)\(""").containsMatchIn(f.readText().lines().joinToString("\n") { it.substringBefore("//") }.let { t -> Regex("/\\*[\\s\\S]*?\\*/").replace(t, "") }) }
             .map { it.name }.toList()
         assertEquals(emptyList<String>(), makers)

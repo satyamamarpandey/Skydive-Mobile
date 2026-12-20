@@ -37,6 +37,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION")
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ActivitySystemActions.REQUEST_MICROPHONE) return
+        val i = permissions.indexOf(android.Manifest.permission.RECORD_AUDIO)
+        controller.onMicrophoneResult(i >= 0 && grantResults.getOrNull(i) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
+    override fun onDestroy() {
+        controller.close()
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         controller.onResume()

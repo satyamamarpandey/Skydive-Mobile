@@ -52,8 +52,24 @@ class FakeStatus(var accessibility: Boolean = false, var mic: Boolean = false) :
 class RecordingActions : SystemActions {
     var accessibility = 0
     var appInfo = 0
+    var microphone = 0
     override fun openAccessibilitySettings() { accessibility++ }
     override fun openAppInfo() { appInfo++ }
+    override fun requestMicrophone() { microphone++ }
+}
+
+/** The voice of the process as a controller sees it. */
+class FakeVoicePort(var granted: Boolean = true, var next: dev.updraft.android.model.MicOutcome = dev.updraft.android.model.MicOutcome.STARTED) : dev.updraft.android.model.VoicePort {
+    var ui: dev.updraft.core.voice.VoiceUi? = null
+    var toggles = 0
+    var ready = false
+    var readyCalls = ArrayList<Boolean>()
+    override fun setListener(l: dev.updraft.core.voice.VoiceUi?) { ui = l }
+    override fun microphoneGranted() = granted
+    override var listening: Boolean = false
+    override fun toggleAskMic(): dev.updraft.android.model.MicOutcome { toggles++; return next }
+    override fun setReady(on: Boolean): Boolean { readyCalls.add(on); ready = on; return true }
+    override val isReady: Boolean get() = ready
 }
 
 /** A plain JVM AES-256-GCM key standing in for the Keystore. [locked] makes decryption ask for an unlock first. */
@@ -100,6 +116,11 @@ class Rig(
     val published: MutableList<Pair<dev.updraft.core.policy.DeviceRegistry, dev.updraft.core.policy.Permissions>> = ArrayList(),
     val handsFree: dev.updraft.core.confirm.HandsFreeSession? = null,
     val revokes: MutableList<String> = ArrayList(),
+    val runs: MutableList<dev.updraft.core.agent.Utterance> = ArrayList(),
+    var runStarts: Boolean = true,
+    val voice: FakeVoicePort? = null,
+    val runEvents: dev.updraft.android.service.RunEvents? = null,
+    val modelSources: MutableList<() -> dev.updraft.core.provider.ModelStream?> = ArrayList(),
 ) {
     val auditStore = MemoryAuditStore()
     val audit = AuditLog(auditStore, 1000)
@@ -107,6 +128,7 @@ class Rig(
         ownPackage = TestApps.OWN, modelPlannedDrive = modelPlannedDrive, settingsStore = settingsStore, deviceStore = deviceStore, audit = audit,
         vaultFor = { vaults.getValue(it) }, scanner = scanner, credential = credential, system = status, actions = actions,
         rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
+        startRun = { u -> runs.add(u); runStarts }, voice = voice, runEvents = runEvents, onModelSource = { modelSources.add(it) },
     )
     val controller = AppController(env, scope)
 }

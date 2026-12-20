@@ -14,6 +14,11 @@ import dev.updraft.android.data.SystemActions
 import dev.updraft.android.model.DISCLOSURE_VERSION
 import dev.updraft.android.model.Env
 import dev.updraft.android.service.HomeLookup
+import dev.updraft.android.service.HostLink
+import dev.updraft.android.service.RunEvents
+import dev.updraft.android.voice.VoiceRuntime
+import dev.updraft.core.provider.ModelStream
+import dev.updraft.core.settings.Settings
 import dev.updraft.android.service.WorldFeed
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.confirm.HandsFreeSession
@@ -53,14 +58,27 @@ class AppContainer(private val context: Context) {
     /** The activity log of the process (the pill logs what a hands-free session answered). */
     val auditLog: AuditLog by lazy { AuditLog(FileAuditStore(FileTextStore(File(context.filesDir, "activity.jsonl"))), AUDIT_RING) }
 
-    /** Words the overlay speaks aloud and shows (a hands-free answer, 6.3). Replaced by the voice code of A10 (`Speaker`); until then it only reaches the log. */
-    @Volatile var announcer: (String) -> Unit = {}
+    /** Voice (A10): the hub, the recogniser, the speaker and the controller of this process. Nothing in it starts until a person touches a microphone control. */
+    val voice: VoiceRuntime by lazy { VoiceRuntime(context, this) }
 
-    internal fun announce(text: String) = announcer(text)
+    /** The connected accessibility service as the voice code and the screens reach it (A14); null while the service is not connected. */
+    @Volatile var host: HostLink? = null
+
+    /** What a run tells the screens. */
+    val runEvents = RunEvents()
+
+    /** The model of the provider the person chose, with the key that is in memory; set by the controller of the screens. Null: instant commands only. */
+    @Volatile var modelSource: (() -> ModelStream?)? = null
+
+    /** Words the overlay speaks aloud (a hands-free answer, 6.3): a catalog string, spoken whatever the other switches say. */
+    internal fun announce(text: String) = voice.announce(text)
+
+    /** The stored settings, read from the file each time. */
+    fun settings(): Settings = SettingsSanitizer.load(settingsStore.read(), Flavor.MODEL_PLANNED_DRIVE).settings
 
     /** The strings of the overlay, in the language the person chose in settings (read from the file each time, so a change shows at once). */
     fun overlayStrings(): I18n {
-        val s = SettingsSanitizer.load(settingsStore.read(), Flavor.MODEL_PLANNED_DRIVE).settings
+        val s = settings()
         val langs = context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } }
         return NativeStrings.create().also { it.setLocale(Catalogs.pickLocale(s.uiLocale, langs)) }
     }
@@ -97,5 +115,10 @@ class AppContainer(private val context: Context) {
         stopRun = { UpdraftAccessibilityService.controls?.stop() },
         revokeAll = { UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke() },
         handsFree = handsFree,
+        startRun = { u -> host?.start(u) == true },
+        voice = voice,
+        runEvents = runEvents,
+        onModelSource = { modelSource = it },
+        voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },
     )
 }

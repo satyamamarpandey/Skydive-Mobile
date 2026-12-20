@@ -81,6 +81,12 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- Microphone service (spec 4.7, 3.3): not exported, no intent filter, started only by a person's touch in Updraft's own UI. -->
+        <service
+            android:name=".VoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <service
             android:name=".UpdraftTileService"
             android:exported="true"

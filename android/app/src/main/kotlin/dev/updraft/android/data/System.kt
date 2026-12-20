@@ -74,6 +74,9 @@ class AndroidSystemStatus(private val context: Context) : SystemStatus {
 interface SystemActions {
     fun openAccessibilitySettings()
     fun openAppInfo()
+
+    /** The system's question for the microphone (and the notification permission of the microphone service). Only on a tap of the person. */
+    fun requestMicrophone() = Unit
 }
 
 class ActivitySystemActions(private val activity: Activity) : SystemActions {
@@ -83,5 +86,15 @@ class ActivitySystemActions(private val activity: Activity) : SystemActions {
 
     override fun openAppInfo() {
         activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+    }
+
+    override fun requestMicrophone() {
+        // The notification permission exists from API 33; below that the microphone service's notification needs none.
+        val wanted = if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO)
+        activity.requestPermissions(wanted, REQUEST_MICROPHONE)
+    }
+
+    companion object {
+        const val REQUEST_MICROPHONE = 41
     }
 }
