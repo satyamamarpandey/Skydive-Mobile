@@ -1,0 +1,651 @@
+{
+ "about": "One step line of a workflow with the single input `name`. The codec returns `canonical`, or refuses the whole workflow.",
+ "cases": [
+  {
+   "line": "tap \"Search\"",
+   "canonical": "tap \"Search\""
+  },
+  {
+   "line": "double \"Search\"",
+   "canonical": "double \"Search\""
+  },
+  {
+   "line": "long \"Search\"",
+   "canonical": "long \"Search\""
+  },
+  {
+   "line": "focus \"Search\"",
+   "canonical": "focus \"Search\""
+  },
+  {
+   "line": "Click \"Search\"",
+   "canonical": "tap \"Search\"",
+   "why": "alias"
+  },
+  {
+   "line": "select \"A\"",
+   "canonical": "tap \"A\"",
+   "why": "alias"
+  },
+  {
+   "line": "touch \"A\"",
+   "canonical": "tap \"A\"",
+   "why": "alias"
+  },
+  {
+   "line": "hold \"A\"",
+   "canonical": "long \"A\"",
+   "why": "alias"
+  },
+  {
+   "line": "longpress \"A\"",
+   "canonical": "long \"A\"",
+   "why": "alias"
+  },
+  {
+   "line": "doubleclick \"A\"",
+   "canonical": "double \"A\"",
+   "why": "alias"
+  },
+  {
+   "line": "tap   \"  Search  \"",
+   "canonical": "tap \"Search\"",
+   "why": "the name is trimmed"
+  },
+  {
+   "line": "tap \"Caf\u00e9\"",
+   "canonical": "tap \"Caf\u00e9\""
+  },
+  {
+   "line": "tap \"\u65e5\u672c\u8a9e\"",
+   "canonical": "tap \"\u65e5\u672c\u8a9e\""
+  },
+  {
+   "line": "tap \"\ud83d\ude00 ok\"",
+   "canonical": "tap \"\ud83d\ude00 ok\""
+  },
+  {
+   "line": "tap \u201cSearch\u201d",
+   "canonical": "tap \"Search\"",
+   "why": "smart quotes become straight quotes"
+  },
+  {
+   "line": "- tap \"A\"",
+   "canonical": "tap \"A\"",
+   "why": "a list bullet is dropped"
+  },
+  {
+   "line": "1. tap \"A\"",
+   "canonical": "tap \"A\"",
+   "why": "list numbering is dropped"
+  },
+  {
+   "line": "tap \"say \\\"hi\\\"\"",
+   "canonical": "tap \"say \\\"hi\\\"\"",
+   "why": "escaped quotes stay escaped"
+  },
+  {
+   "line": "open \"Notes\"",
+   "canonical": "open \"Notes\""
+  },
+  {
+   "line": "launch Notes",
+   "canonical": "open \"Notes\"",
+   "why": "alias, bare word"
+  },
+  {
+   "line": "open Notes",
+   "canonical": "open \"Notes\""
+  },
+  {
+   "line": "open   \"Notes\"  ",
+   "canonical": "open \"Notes\""
+  },
+  {
+   "line": "press HOME",
+   "canonical": "press home"
+  },
+  {
+   "line": "press   home",
+   "canonical": "press home"
+  },
+  {
+   "line": "key enter",
+   "canonical": "press enter",
+   "why": "alias"
+  },
+  {
+   "line": "press return",
+   "canonical": "press enter",
+   "why": "key alias"
+  },
+  {
+   "line": "press search",
+   "canonical": "press enter",
+   "why": "key alias"
+  },
+  {
+   "line": "press esc",
+   "canonical": "press escape",
+   "why": "key alias"
+  },
+  {
+   "line": "press back",
+   "canonical": "press back"
+  },
+  {
+   "line": "press recents",
+   "canonical": "press recents"
+  },
+  {
+   "line": "press notifications",
+   "canonical": "press notifications"
+  },
+  {
+   "line": "press quicksettings",
+   "canonical": "press quicksettings"
+  },
+  {
+   "line": "press backspace",
+   "canonical": "press backspace"
+  },
+  {
+   "line": "press tab",
+   "canonical": "press tab"
+  },
+  {
+   "line": "press space",
+   "canonical": "press space"
+  },
+  {
+   "line": "press up",
+   "canonical": "press up"
+  },
+  {
+   "line": "press down",
+   "canonical": "press down"
+  },
+  {
+   "line": "press left",
+   "canonical": "press left"
+  },
+  {
+   "line": "press right",
+   "canonical": "press right"
+  },
+  {
+   "line": "scroll down",
+   "canonical": "scroll down 300"
+  },
+  {
+   "line": "scroll up",
+   "canonical": "scroll up 300"
+  },
+  {
+   "line": "scroll up 200",
+   "canonical": "scroll up 200"
+  },
+  {
+   "line": "Scroll DOWN 99999",
+   "canonical": "scroll down 4000",
+   "why": "clamped to 4000"
+  },
+  {
+   "line": "scroll down 0",
+   "canonical": "scroll down 1",
+   "why": "at least 1"
+  },
+  {
+   "line": "scroll down 12.5",
+   "canonical": "scroll down 12",
+   "why": "whole pixels, cut"
+  },
+  {
+   "line": "scroll down abc",
+   "canonical": "scroll down 300",
+   "why": "not a number: the default"
+  },
+  {
+   "line": "wait 500",
+   "canonical": "wait 500"
+  },
+  {
+   "line": "sleep 250",
+   "canonical": "wait 250",
+   "why": "alias"
+  },
+  {
+   "line": "wait 99999",
+   "canonical": "wait 10000",
+   "why": "at most 10000"
+  },
+  {
+   "line": "wait 0",
+   "canonical": "wait 0"
+  },
+  {
+   "line": "waitfor \"Done\"",
+   "canonical": "waitfor \"Done\" 3000",
+   "why": "default 3000"
+  },
+  {
+   "line": "waitfor \"Done\" 1000",
+   "canonical": "waitfor \"Done\" 1000"
+  },
+  {
+   "line": "waitfor \"Done\" 99999",
+   "canonical": "waitfor \"Done\" 30000",
+   "why": "at most 30000"
+  },
+  {
+   "line": "waitfor \"x\" 0",
+   "canonical": "waitfor \"x\" 0"
+  },
+  {
+   "line": "waitfor \"x\" 250.4",
+   "canonical": "waitfor \"x\" 250",
+   "why": "rounded to the nearest millisecond"
+  },
+  {
+   "line": "waitfor \"x\" 250.5",
+   "canonical": "waitfor \"x\" 251"
+  },
+  {
+   "line": "waitfor \"  Done  \" 10",
+   "canonical": "waitfor \"Done\" 10"
+  },
+  {
+   "line": "expect \"Done\"",
+   "canonical": "expect \"Done\""
+  },
+  {
+   "line": "expect \"  Done  \"",
+   "canonical": "expect \"Done\""
+  },
+  {
+   "line": "type \"hello\"",
+   "canonical": "type \"hello\""
+  },
+  {
+   "line": "write \"hi\"",
+   "canonical": "type \"hi\"",
+   "why": "alias"
+  },
+  {
+   "line": "input \"hi\"",
+   "canonical": "type \"hi\"",
+   "why": "alias"
+  },
+  {
+   "line": "type \"hi {{name}}!\"",
+   "canonical": "type \"hi {{name}}!\"",
+   "why": "a declared input in the quoted text of type"
+  },
+  {
+   "line": "type \"{{name}} and {{name}}\"",
+   "canonical": "type \"{{name}} and {{name}}\""
+  },
+  {
+   "line": "type \"a\\nb\"",
+   "canonical": "type \"a\\nb\"",
+   "why": "an escaped line feed is kept escaped"
+  },
+  {
+   "line": "type \"a\\tb\"",
+   "canonical": "type \"a\\tb\""
+  },
+  {
+   "line": "type \"say \\\"hi\\\"\"",
+   "canonical": "type \"say \\\"hi\\\"\""
+  },
+  {
+   "line": "type \"back\\\\slash\"",
+   "canonical": "type \"back\\\\slash\""
+  },
+  {
+   "line": "type \"single { brace } is text\"",
+   "canonical": "type \"single { brace } is text\""
+  },
+  {
+   "line": "type \"type \\\"tap #3\\\" now\"",
+   "canonical": "type \"type \\\"tap #3\\\" now\"",
+   "why": "text that looks like a command is only text"
+  },
+  {
+   "line": "tap #3",
+   "refused": true
+  },
+  {
+   "line": "tap 10 20",
+   "refused": true
+  },
+  {
+   "line": "double #1",
+   "refused": true
+  },
+  {
+   "line": "long 5 5",
+   "refused": true
+  },
+  {
+   "line": "focus #2",
+   "refused": true
+  },
+  {
+   "line": "drag 1 2 3 4",
+   "refused": true
+  },
+  {
+   "line": "say \"hi\"",
+   "refused": true
+  },
+  {
+   "line": "done",
+   "refused": true
+  },
+  {
+   "line": "done \"x\"",
+   "refused": true
+  },
+  {
+   "line": "scroll 1 2 3 4",
+   "refused": true
+  },
+  {
+   "line": "scroll left",
+   "refused": true
+  },
+  {
+   "line": "press nothing",
+   "refused": true
+  },
+  {
+   "line": "press #3",
+   "refused": true
+  },
+  {
+   "line": "look",
+   "refused": true
+  },
+  {
+   "line": "point #1",
+   "refused": true
+  },
+  {
+   "line": "box 1 2 3 4",
+   "refused": true
+  },
+  {
+   "line": "note \"x\"",
+   "refused": true
+  },
+  {
+   "line": "hover",
+   "refused": true
+  },
+  {
+   "line": "move 1 2",
+   "refused": true
+  },
+  {
+   "line": "answer \"x\"",
+   "refused": true
+  },
+  {
+   "line": "clear",
+   "refused": true
+  },
+  {
+   "line": "tap",
+   "refused": true
+  },
+  {
+   "line": "tap Search",
+   "refused": true
+  },
+  {
+   "line": "tap \"A\" extra",
+   "refused": true
+  },
+  {
+   "line": "wait",
+   "refused": true
+  },
+  {
+   "line": "wait soon",
+   "refused": true
+  },
+  {
+   "line": "waitfor",
+   "refused": true
+  },
+  {
+   "line": "waitfor Done",
+   "refused": true
+  },
+  {
+   "line": "waitfor \"x\" soon",
+   "refused": true
+  },
+  {
+   "line": "waitfor \"\" 10",
+   "refused": true
+  },
+  {
+   "line": "waitfor \"x\" 10 20",
+   "refused": true
+  },
+  {
+   "line": "expect",
+   "refused": true
+  },
+  {
+   "line": "expect Done",
+   "refused": true
+  },
+  {
+   "line": "expect that it loads",
+   "refused": true
+  },
+  {
+   "line": "expect \"x\" \"y\"",
+   "refused": true
+  },
+  {
+   "line": "expect \"\"",
+   "refused": true
+  },
+  {
+   "line": "open",
+   "refused": true
+  },
+  {
+   "line": "open \"\"",
+   "refused": true
+  },
+  {
+   "line": "type",
+   "refused": true
+  },
+  {
+   "line": "type hello",
+   "refused": true
+  },
+  {
+   "line": "type #3 \"x\"",
+   "refused": true
+  },
+  {
+   "line": "rightclick \"A\"",
+   "refused": true
+  },
+  {
+   "line": "ink tap \"A\"",
+   "refused": true
+  },
+  {
+   "line": "unknownverb \"A\"",
+   "refused": true
+  },
+  {
+   "line": "1234",
+   "refused": true
+  },
+  {
+   "line": "tap1 \"A\"",
+   "refused": true
+  },
+  {
+   "line": "   ",
+   "refused": true
+  },
+  {
+   "line": "",
+   "refused": true
+  },
+  {
+   "line": "tap \"{{name}}\"",
+   "refused": true,
+   "why": "an input only inside the quotes of type"
+  },
+  {
+   "line": "open \"{{name}}\"",
+   "refused": true
+  },
+  {
+   "line": "waitfor \"{{name}}\" 100",
+   "refused": true
+  },
+  {
+   "line": "expect \"{{name}}\"",
+   "refused": true
+  },
+  {
+   "line": "press {{name}}",
+   "refused": true
+  },
+  {
+   "line": "type {{name}}",
+   "refused": true
+  },
+  {
+   "line": "type \"x\" {{name}}",
+   "refused": true
+  },
+  {
+   "line": "scroll down {{name}}",
+   "refused": true
+  },
+  {
+   "line": "wait {{name}}",
+   "refused": true
+  },
+  {
+   "line": "long \"{{name}}\"",
+   "refused": true
+  },
+  {
+   "line": "{{name}} \"x\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{other}}\"",
+   "refused": true,
+   "why": "not a declared input"
+  },
+  {
+   "line": "type \"hi {{Name}}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{ name }}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{name\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{}}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{1a}}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{name}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"{{aaaaaaaaaaaaaaaaaaaaa}}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"hi {{na-me}}\"",
+   "refused": true
+  },
+  {
+   "line": "type \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "canonical": "type \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "why": "a line of exactly 300 characters"
+  },
+  {
+   "line": "type \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "refused": true,
+   "why": "a line of 301 characters"
+  },
+  {
+   "line": "waitfor \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" 10",
+   "canonical": "waitfor \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" 10",
+   "why": "text of 120"
+  },
+  {
+   "line": "waitfor \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" 10",
+   "refused": true
+  },
+  {
+   "line": "tap \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "refused": true
+  },
+  {
+   "line": "open \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "canonical": "open \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+   "why": "an app name of exactly 60 characters"
+  },
+  {
+   "line": "tap \"A\u200bB\"",
+   "refused": true,
+   "why": "a zero-width character (format)"
+  },
+  {
+   "line": "tap \"A\u202eB\"",
+   "refused": true,
+   "why": "a right-to-left override (format)"
+  },
+  {
+   "line": "tap \"A\u0007B\"",
+   "refused": true,
+   "why": "a control character"
+  },
+  {
+   "line": "tap \"A\u2028B\"",
+   "refused": true,
+   "why": "a line separator"
+  },
+  {
+   "line": "tap \"A\ue000B\"",
+   "refused": true,
+   "why": "a private-use character"
+  },
+  {
+   "line": "tap \"A\nB\"",
+   "refused": true,
+   "why": "a real line feed"
+  },
+  {
+   "line": "type \"A\u200bB\"",
+   "refused": true
+  }
+ ]
+}

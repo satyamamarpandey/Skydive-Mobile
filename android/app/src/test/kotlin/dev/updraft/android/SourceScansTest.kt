@@ -88,7 +88,8 @@ class SourceScansTest {
     @Test fun textFromAModelOrAnotherAppIsDrawnOnlyByModelTextOrTheAnswerView() {
         // The places that draw such text: ModelText (plain Text of a plain String), AnswerView (the same through ModelText and one heading Text).
         val callers = sources.filter { Regex("""\bModelText\(""").containsMatchIn(code(it)) }.map { rel(it) }.toSet()
-        assertEquals(setOf("dev/updraft/android/ui/Common.kt", "dev/updraft/android/ui/Answer.kt", "dev/updraft/android/ui/AppsPanel.kt"), callers)
+        // A13 adds the workflow screens: names, steps and labels may come from a file someone else wrote.
+        assertEquals(setOf("dev/updraft/android/ui/Common.kt", "dev/updraft/android/ui/Answer.kt", "dev/updraft/android/ui/AppsPanel.kt", "dev/updraft/android/ui/WorkflowsScreen.kt"), callers)
         val common = code(File("src/main/kotlin/dev/updraft/android/ui/Common.kt"))
         assertTrue(common.contains("text = isolate(text)"))
         val answer = code(File("src/main/kotlin/dev/updraft/android/ui/Answer.kt"))

@@ -32,6 +32,12 @@ class MainActivity : ComponentActivity() {
             app.container.capture.onConsentResult(r.resultCode, r.data)
         }
         app.container.capture.consentLauncher = { consent.launch(it) }
+        // Export and import of a workflow (A13): the system's document pickers, opened only by a button of Updraft's own screen, answered here, used once.
+        val picker = app.container.workflowPicker
+        val exportDoc = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { picker.onExportUri(it) }
+        val importDoc = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { picker.onImportUri(it) }
+        picker.exportLauncher = { exportDoc.launch(it) }
+        picker.importLauncher = { importDoc.launch(arrayOf("*/*")) }
         controller = AppController(env, lifecycleScope)
         controller.scan(silent = true)
         val icons = IconLoader { pkg ->
@@ -52,6 +58,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        (application as? UpdraftApplication)?.container?.workflowPicker?.let { it.exportLauncher = null; it.importLauncher = null }
         (application as? UpdraftApplication)?.container?.capture?.let { it.consentLauncher = null; it.consentLost() }
         controller.close()
         super.onDestroy()

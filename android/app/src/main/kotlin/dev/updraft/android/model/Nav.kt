@@ -11,6 +11,8 @@ sealed interface Dest {
     data object Activity : Dest
     data object Language : Dest
     data object Diagnostics : Dest
+    data object Workflows : Dest
+    data object WorkflowEditor : Dest
 }
 
 enum class OnboardStep { WELCOME, DISCLOSURE, PROVIDER, APPS }

@@ -1,0 +1,148 @@
+{
+ "about": "The values the person gives for a run of a workflow that has the single input `name`. `result` is what the run gets; `refused` means the run does not start.",
+ "cases": [
+  {
+   "values": {
+    "name": "bob"
+   },
+   "result": {
+    "name": "bob"
+   }
+  },
+  {
+   "values": {
+    "name": " bob "
+   },
+   "result": {
+    "name": "bob"
+   },
+   "why": "trimmed"
+  },
+  {
+   "values": {
+    "name": "\tbob\t"
+   },
+   "result": {
+    "name": "bob"
+   },
+   "why": "a tab is white space"
+  },
+  {
+   "values": {
+    "name": "bob\u00a0"
+   },
+   "result": {
+    "name": "bob"
+   },
+   "why": "a no-break space is white space"
+  },
+  {
+   "values": {
+    "name": "a b"
+   },
+   "result": {
+    "name": "a b"
+   }
+  },
+  {
+   "values": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "result": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "why": "exactly 300"
+  },
+  {
+   "values": {
+    "name": "Caf\u00e9 \ud83d\ude00"
+   },
+   "result": {
+    "name": "Caf\u00e9 \ud83d\ude00"
+   }
+  },
+  {
+   "values": {
+    "name": "{{other}}"
+   },
+   "result": {
+    "name": "{{other}}"
+   },
+   "why": "a value is text; it is never read again"
+  },
+  {
+   "values": {
+    "name": "\" \ntap 1 2\nopen \"Bank\""
+   },
+   "refused": true,
+   "why": "a line break"
+  },
+  {
+   "values": {},
+   "refused": true,
+   "why": "missing"
+  },
+  {
+   "values": {
+    "name": ""
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "   "
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\nb"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\rb"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\u0000b"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\u200bb"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\u202eb"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "a\u2028b"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "refused": true
+  },
+  {
+   "values": {
+    "name": "x",
+    "extra": "y"
+   },
+   "refused": true,
+   "why": "a value for an input the workflow does not have"
+  }
+ ]
+}

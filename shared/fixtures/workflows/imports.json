@@ -1,0 +1,442 @@
+{
+ "about": "The text of a file the person chose, decoded for import: validated, marked imported, given `newId`, written in canonical form. `nowMs` is the clock of the import (used when the file has no usable createdAt). `padTo`: append spaces to `input` until it is that many UTF-8 bytes long.",
+ "cases": [
+  {
+   "name": "the file of the iOS tests: new id, marked imported, name trimmed, line rewritten",
+   "input": "{ \"id\": \"wf-victim\", \"v\": 1, \"name\": \" Hello \", \"createdAt\": 5, \"imported\": false, \"platform\": \"ios\",\n  \"inputs\": [], \"steps\": [ { \"app\": \"notes\", \"line\": \"launch Notes\" } ] }",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"Hello\",\"createdAt\":5,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"open \\\"Notes\\\"\"}]}",
+   "why": "the file cannot choose which workflow it replaces"
+  },
+  {
+   "name": "an Android file keeps its platform and its package names",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":1,\"platform\":\"android\",\"inputs\":[],\"steps\":[{\"app\":\"com.example.notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1,\"imported\":true,\"platform\":\"android\",\"inputs\":[],\"steps\":[{\"app\":\"com.example.notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "members in another order are written in the spec order",
+   "input": "{\"steps\":[{\"line\":\"tap \\\"A\\\"\",\"app\":\"notes\"}],\"platform\":\"ios\",\"name\":\"A\",\"inputs\":[{\"label\":\"Who\",\"key\":\"who\"}],\"createdAt\":7,\"v\":1}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":7,\"imported\":true,\"platform\":\"ios\",\"inputs\":[{\"key\":\"who\",\"label\":\"Who\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "no id, no imported: both are optional",
+   "input": "{\"v\":1,\"name\":\"A\",\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}],\"createdAt\":3}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":3,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "the id of the file is ignored even when it is not an id",
+   "input": "{\"id\":\"../../etc/passwd\",\"v\":1,\"name\":\"A\",\"createdAt\":4,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":4,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "the imported member is not read, whatever it holds",
+   "input": "{\"imported\":\"yes\",\"v\":1,\"name\":\"A\",\"createdAt\":4,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":4,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "an imported flag of false in the file does not make it the person's own",
+   "input": "{\"imported\":false,\"v\":1,\"name\":\"A\",\"createdAt\":4,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":4,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "no createdAt: the time of the import",
+   "input": "{\"v\":1,\"name\":\"A\",\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000999,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a fractional createdAt: the time of the import",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":1.5,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000999,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a negative createdAt: the time of the import",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":-5,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000999,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a createdAt of 10^13: the time of the import",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":10000000000000,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000999,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a createdAt that is text: the time of the import",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":\"5\",\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000999,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a createdAt in exponent form",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":1.7e12,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000000,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "a createdAt with a zero fraction",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":1700000000000.0,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":1700000000000,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "the last of two equal keys wins",
+   "input": "{\"v\":1,\"name\":\"First\",\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "escapes: \\u00e9 and \\/ in the name, an escaped line feed inside a typed line",
+   "input": "{\"v\":1,\"name\":\"Caf\\u00e9 \\/ x\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"a\\\\nb\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"Caf\u00e9 / x\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"a\\\\nb\\\"\"}]}"
+  },
+  {
+   "name": "a lone surrogate escape becomes U+FFFD (the other platform cannot hold one)",
+   "input": "{\"v\":1,\"name\":\"A\\ud800\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\ufffd\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "an escaped pair of surrogates is one character",
+   "input": "{\"v\":1,\"name\":\"A\\ud83d\\ude00\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\ud83d\ude00\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "white space between tokens",
+   "input": " \n\t{ \"v\" : 1 , \"name\" : \"A\" , \"createdAt\" : 2 , \"platform\" : \"ios\" , \"inputs\" : [ ] , \"steps\" : [ { \"app\" : \"notes\" , \"line\" : \"tap \\\"A\\\"\" } ] }\n ",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "inputs and a typed placeholder",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[{\"key\":\"who\",\"label\":\"Who\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"write \\\"hi {{who}}\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[{\"key\":\"who\",\"label\":\"Who\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"hi {{who}}\\\"\"}]}"
+  },
+  {
+   "name": "an unknown member is refused, not ignored",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}],\"run\":true}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an unknown member in a step",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\",\"allow\":true}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an unknown member in an input",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[{\"key\":\"a\",\"label\":\"L\",\"default\":\"x\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an input without a label",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[{\"key\":\"a\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a step without a line",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a step that is not an object",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[\"tap\"]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an app that is not text",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":3,\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "v 2",
+   "input": "{\"v\":2,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "v as text",
+   "input": "{\"v\":\"1\",\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "no v",
+   "input": "{\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a platform that is neither",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"web\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a platform in capitals",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"IOS\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "no platform",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "no name",
+   "input": "{\"v\":1,\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a name that is a number",
+   "input": "{\"v\":1,\"name\":5,\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "inputs that are not a list",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":{},\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "steps that are not a list",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":{}}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "no steps member",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an empty steps list",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a step that is not safe",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"drag 1 2 3 4\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a placeholder that is not an input",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"{{x}}\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "six inputs",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[{\"key\":\"k0\",\"label\":\"L\"},{\"key\":\"k1\",\"label\":\"L\"},{\"key\":\"k2\",\"label\":\"L\"},{\"key\":\"k3\",\"label\":\"L\"},{\"key\":\"k4\",\"label\":\"L\"},{\"key\":\"k5\",\"label\":\"L\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "forty-one steps",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a name of 41 characters",
+   "input": "{\"v\":1,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a raw tab inside a string",
+   "input": "{\"v\":1,\"name\":\"A\tB\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a raw line feed inside a string",
+   "input": "{\"v\":1,\"name\":\"A\nB\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an escaped line feed in the name",
+   "input": "{\"v\":1,\"name\":\"A\\nB\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a bad escape",
+   "input": "{\"v\":1,\"name\":\"A\\qB\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a short \\u escape",
+   "input": "{\"v\":1,\"name\":\"A\\u12\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a trailing comma",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}],}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "single quotes",
+   "input": "{'v':1}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "trailing text",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]} x",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a comment",
+   "input": "{\"v\":1,/*x*/\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a byte order mark in front",
+   "input": "\ufeff{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "an array",
+   "input": "[]",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a number",
+   "input": "5",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "null",
+   "input": "null",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "text",
+   "input": "nope",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "empty",
+   "input": "",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "white space only",
+   "input": "   ",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true
+  },
+  {
+   "name": "a file of 100,001 bytes",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "refused": true,
+   "padTo": 100001
+  },
+  {
+   "name": "a file of exactly 100,000 bytes",
+   "input": "{\"v\":1,\"name\":\"A\",\"createdAt\":2,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "newId": "fresh-1",
+   "nowMs": 1700000000999,
+   "canonical": "{\"id\":\"fresh-1\",\"v\":1,\"name\":\"A\",\"createdAt\":2,\"imported\":true,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}",
+   "padTo": 100000
+  }
+ ]
+}

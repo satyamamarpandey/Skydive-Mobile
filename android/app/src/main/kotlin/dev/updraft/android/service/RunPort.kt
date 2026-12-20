@@ -6,6 +6,8 @@ import dev.updraft.core.agent.RunResult
 import dev.updraft.core.agent.Utterance
 import dev.updraft.core.confirm.ConfirmationController
 import dev.updraft.core.instant.InstantMatcher
+import dev.updraft.core.workflow.LastRun
+import dev.updraft.core.workflow.WorkflowStart
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -18,6 +20,18 @@ interface HostLink {
 
     /** Starts a run for [u]. False when none could start (one is on already, the service is not connected, nothing was agreed to). */
     fun start(u: Utterance): Boolean
+
+    /**
+     * Starts a workflow (4.11). A [WorkflowStart] can be made only by the person's voice ([dev.updraft.core.workflow.WorkflowVoice], inside [start]) or by
+     * a tap in Updraft's own screen. [dryRun] plans every step and moves nothing. False when none could start.
+     */
+    fun startWorkflow(s: WorkflowStart, dryRun: Boolean = false): Boolean = false
+
+    /** What the last task that acted did, for "save what I just did" (4.11); null when nothing ran or it was forgotten. */
+    fun lastRun(): LastRun? = null
+
+    /** Forgets the follow-up memory and what the last task did (Stop-all, Revoke all, screen lock, a provider change; 4.10). */
+    fun forgetFollowUp() {}
 
     /** The kill switch's stop. */
     fun stopRun()

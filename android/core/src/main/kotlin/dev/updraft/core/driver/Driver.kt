@@ -45,8 +45,13 @@ typealias ActionResult = ExecResult
 /** [reveal]: whether the result text may echo content (read is on for the front app). [canEnter]: is this app permitted? */
 class ExecOpts(val reveal: Boolean = false, val canEnter: (AppId) -> Boolean = { false })
 
-/** Who wrote the command: the person's own words (instant commands, numbers) or the model. A `deviceGate` rule may differ (6.3). */
-enum class Origin { USER, MODEL }
+/**
+ * Who wrote the command: the person's own words (instant commands, numbers, a workflow the person made), the model, or a workflow that came from a
+ * file (4.11): it acts in every flavor like the person's own, because a person started it and sees its steps, but the `deviceGate` rules that
+ * distrust an author who is not the person (a nameless or hidden control, text that was not said) apply to it as they do to the model. A
+ * `deviceGate` rule may differ (6.3).
+ */
+enum class Origin { USER, MODEL, IMPORTED }
 
 /**
  * The right to run one command, issued only by the [Agent][dev.updraft.core.agent.Agent] after the ported gate said run (or

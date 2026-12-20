@@ -63,6 +63,7 @@ fun HomeScreen(c: AppController) {
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
         if (c.captureAvailable) CaptureCard(c)
         UButton(c.t("ui.appsAria"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth())
+        if (c.workflows.available) UButton(c.t("n.wf.open"), onClick = { c.workflows.open() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("n.home.activity"), onClick = { c.navigate(Dest.Activity) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("settings.title"), onClick = { c.navigate(Dest.Settings) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
     }

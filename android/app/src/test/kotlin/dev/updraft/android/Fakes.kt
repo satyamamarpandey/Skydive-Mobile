@@ -145,6 +145,12 @@ class Rig(
     val capture: FakeCapturePort? = null,
     val runEvents: dev.updraft.android.service.RunEvents? = null,
     val modelSources: MutableList<() -> dev.updraft.core.provider.ModelStream?> = ArrayList(),
+    val workflows: dev.updraft.core.workflow.WorkflowLibrary? = null,
+    val workflowFiles: FakeWorkflowFiles? = null,
+    var lastRun: dev.updraft.core.workflow.LastRun? = null,
+    val workflowStarts: MutableList<Pair<dev.updraft.core.workflow.WorkflowStart, Boolean>> = ArrayList(),
+    var workflowStarts_ok: Boolean = true,
+    val forgets: MutableList<String> = ArrayList(),
 ) {
     val auditStore = MemoryAuditStore()
     val audit = AuditLog(auditStore, 1000)
@@ -153,8 +159,20 @@ class Rig(
         vaultFor = { vaults.getValue(it) }, scanner = scanner, credential = credential, system = status, actions = actions,
         rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
         startRun = { u -> runs.add(u); runStarts }, voice = voice, capture = capture, runEvents = runEvents, onModelSource = { modelSources.add(it) },
+        workflows = workflows, workflowFiles = workflowFiles, startWorkflow = { w, dry -> workflowStarts.add(w to dry); workflowStarts_ok },
+        lastRun = { lastRun }, forgetFollowUp = { forgets.add("forget") },
     )
     val controller = AppController(env, scope)
+}
+
+/** The system's document pickers as a controller sees them: nothing happens until a test answers. */
+class FakeWorkflowFiles : dev.updraft.android.model.WorkflowFilePort {
+    val exports = ArrayList<Pair<String, String>>()
+    var pendingImport: ((dev.updraft.core.workflow.WorkflowResult<String>?) -> Unit)? = null
+    var imports = 0
+    override fun export(suggestedName: String, text: String) { exports.add(suggestedName to text) }
+    override fun import(onText: (dev.updraft.core.workflow.WorkflowResult<String>?) -> Unit) { imports++; pendingImport = onText }
+    fun answer(r: dev.updraft.core.workflow.WorkflowResult<String>?) { pendingImport?.invoke(r); pendingImport = null }
 }
 
 object TestApps {

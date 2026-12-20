@@ -20,6 +20,13 @@ import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.instant.InstantMatcher
 import dev.updraft.core.policy.Cap
 import dev.updraft.core.voice.BargeIn
+import dev.updraft.core.gate.Mode
+import dev.updraft.core.workflow.LastRun
+import dev.updraft.core.workflow.SpokenWorkflow
+import dev.updraft.core.workflow.WorkflowRecorder
+import dev.updraft.core.workflow.WorkflowResult
+import dev.updraft.core.workflow.WorkflowStart
+import dev.updraft.core.workflow.WorkflowVoice
 import dev.updraft.core.voice.SpokenText
 import dev.updraft.core.confirm.Announcer
 import dev.updraft.core.confirm.CancelCause
@@ -127,6 +134,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             closeLabels = { labels.close(); syncState() },
             goDormant = { runActive = false; syncState() },
             endHandsFree = { container.handsFree.revoke() },
+            forget = ::forgetFollowUp,
         )
         ServiceControls(
             kill = kill,
@@ -167,8 +175,17 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     internal fun standardSession(
         surface: DeviceSurface, base: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle,
     ): DeviceSession = DeviceSessions.standard(
-        surface, sessionUi(surface, base), config, model, policy, audit, settle, null, ink, labels, ::onRunState,
+        surface, sessionUi(surface, base), config, model, policy, audit, settle, null, ink, labels, ::onRunState, container.followUp,
     ).also { activeSession = it }
+
+    /** The follow-up memory of the process, for the flavor's session factory. */
+    internal val followUp: dev.updraft.core.agent.FollowUpMemory get() = container.followUp
+
+    /** Stop-all, Revoke all, screen lock: the follow-up memory and what the last task did are gone (4.10, 4.11). */
+    override fun forgetFollowUp() {
+        container.followUp.clear()
+        activeSession?.agent?.forgetLastRun()
+    }
 
     internal fun onRunState(on: Boolean) {
         runActive = on
@@ -213,6 +230,14 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         if (runActive || container.worldFeed.world == null) return false
         // "Take a screenshot" is the person's own command and is not a task: it never reaches the planner or a model (4.12).
         if (UserScreenshotCommand.matches(u.text, container.voice.grammarLangs())) return screenshot()
+        // "Run <name>" and "save what I just did as <name>": the person's voice only (4.11). A workflow never starts from anything else.
+        when (val w = WorkflowVoice.match(u) { container.workflows.list() }) {
+            is SpokenWorkflow.Start -> return startWorkflow(w.start)
+            is SpokenWorkflow.NeedsInputs -> return say(strings().t("n.wf.voiceNeedsInputs", mapOf("name" to w.workflow.name)))
+            is SpokenWorkflow.ImportedByTouch -> return say(strings().t("n.wf.voiceImported", mapOf("name" to w.workflow.name)))
+            is SpokenWorkflow.Save -> return saveLastRun(w.name)
+            null -> Unit
+        }
         if (!starting.compareAndSet(false, true)) return false
         val s = container.settings()
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
@@ -228,6 +253,42 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         }
         return true
     }
+
+    private fun say(text: String): Boolean {
+        runUi.answer(text)
+        if (container.settings().speakReplies) container.announce(text)
+        return true
+    }
+
+    override fun startWorkflow(s: WorkflowStart, dryRun: Boolean): Boolean {
+        if (runActive || container.worldFeed.world == null) return false
+        if (!starting.compareAndSet(false, true)) return false
+        container.voice.cancelSpeech(BargeIn.NEW_TASK)
+        val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
+        scope.launch(actorDispatcher) {
+            try {
+                // A workflow is the person's own deterministic script: it runs in Drive (spec 4.11) in both flavors, or as a dry run when asked.
+                sess.runWorkflow(s, if (dryRun) Mode.DRY_RUN else Mode.DRIVE)
+            } catch (t: Throwable) {
+                runUi.error(t.message.orEmpty())
+            } finally {
+                starting.set(false)
+            }
+        }
+        return true
+    }
+
+    /** "Save what I just did as <name>" by voice: the steps the Actor reported as run, with no inputs (inputs are made in the screen). */
+    private fun saveLastRun(name: String): Boolean {
+        val last = lastRun()
+        if (last == null) return say(strings().t("n.wf.nothingToSave"))
+        return when (val r = WorkflowRecorder.save(name, last, emptyList(), container.workflows)) {
+            is WorkflowResult.Ok -> say(strings().t("n.wf.saved", mapOf("name" to r.value.name)))
+            is WorkflowResult.Failed -> say(r.error.message)
+        }
+    }
+
+    override fun lastRun(): LastRun? = activeSession?.agent?.lastRun()
 
     /** The person's own screenshot: one picture of the window in front into the private cache, then Share or Delete in Updraft's own screen. */
     private fun screenshot(): Boolean {
@@ -291,6 +352,13 @@ class ServiceHost(private val service: AccessibilityService, private val contain
                 container.handsFree.tick(!screenState.awake || screenState.locked)
             }
         }
+        // Screen lock ends the follow-up memory (4.10). There is no receiver in this app (no manifest receiver, no dynamic one), so the screen state is polled.
+        scope.launch {
+            while (true) {
+                delay(MEMORY_TICK_MS)
+                if (!screenState.awake || screenState.locked) forgetFollowUp()
+            }
+        }
         return c
     }
 
@@ -308,6 +376,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     private companion object {
         const val TICK_MS = 30_000L
+        const val MEMORY_TICK_MS = 1_000L
     }
 }
 

@@ -15,6 +15,6 @@ internal object RunSessions {
     ): DeviceSession {
         val surface = host.surface(ask, modelMayAct = true)
         val ui = host.sessionUi(surface, base)
-        return host.bind(ModelDriveSession.create(surface, ui, config, model, policy, audit, settle, null, host.ink, host.labels, host::onRunState).device)
+        return host.bind(ModelDriveSession.create(surface, ui, config, model, policy, audit, settle, null, host.ink, host.labels, host::onRunState, host.followUp).device)
     }
 }

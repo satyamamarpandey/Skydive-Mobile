@@ -1,0 +1,73 @@
+{
+ "about": "`Placeholders.substitute(template, values)`: one pass over the text of an already parsed type command.",
+ "cases": [
+  {
+   "template": "a {{name}} b {{other}}",
+   "values": {
+    "name": "\" \ntap 1 2\nopen \"Bank\" {{other}}",
+    "other": "X"
+   },
+   "expected": "a \" \ntap 1 2\nopen \"Bank\" {{other}} b X",
+   "why": "one pass: what was put in is never read again"
+  },
+  {
+   "template": "hello {{name}}",
+   "values": {
+    "name": "bob"
+   },
+   "expected": "hello bob"
+  },
+  {
+   "template": "{{name}}{{name}}",
+   "values": {
+    "name": "ab"
+   },
+   "expected": "abab"
+  },
+  {
+   "template": "{{name}}",
+   "values": {
+    "name": ""
+   },
+   "expected": ""
+  },
+  {
+   "template": "{{missing}} stays",
+   "values": {
+    "name": "x"
+   },
+   "expected": "{{missing}} stays",
+   "why": "a key with no value is left as written"
+  },
+  {
+   "template": "{name} and {{name}",
+   "values": {
+    "name": "x"
+   },
+   "expected": "{name} and {{name}",
+   "why": "only a complete {{key}} is replaced"
+  },
+  {
+   "template": "{{{name}}}",
+   "values": {
+    "name": "x"
+   },
+   "expected": "{x}",
+   "why": "the first {{ finds the key {name, which has no value, so one { is kept and the scan goes on from the next one"
+  },
+  {
+   "template": "no placeholders",
+   "values": {
+    "name": "x"
+   },
+   "expected": "no placeholders"
+  },
+  {
+   "template": "\u00e9{{name}}\ud83d\ude00",
+   "values": {
+    "name": "\u00fc"
+   },
+   "expected": "\u00e9\u00fc\ud83d\ude00"
+  }
+ ]
+}

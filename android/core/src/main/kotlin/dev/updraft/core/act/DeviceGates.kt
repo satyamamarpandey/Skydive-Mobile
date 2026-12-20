@@ -122,10 +122,10 @@ class NativeDeviceGate(
         if (ctx.fidelity != Fidelity.TREE) add(DeviceReasons.LOW_FIDELITY, "the screen is read from pixels, so every action asks")
         if (ctx.frontApp.certainty < 2 && !homeKey) add(DeviceReasons.UNCERTAIN_APP, "Updraft is not sure which app is in front")
 
-        if (nameless(cmd, target) && (ctx.origin == Origin.MODEL || ask() == AskLevel.EVERY_ACTION)) {
+        if (nameless(cmd, target) && (ctx.origin != Origin.USER || ask() == AskLevel.EVERY_ACTION)) {
             add(DeviceReasons.NAMELESS, "this control has no name, so Updraft cannot tell what it does")
         }
-        if (ctx.origin == Origin.MODEL && pointing(cmd) && blind(target, front)) {
+        if (ctx.origin != Origin.USER && pointing(cmd) && blind(target, front)) {
             add(DeviceReasons.HIDDEN_TARGET, "the model cannot read what this control is, so you decide")
         }
         // With `read` off the reader withholds the dialog title, which is where the ported gate would have found these words.

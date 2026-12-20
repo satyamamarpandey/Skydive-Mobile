@@ -1,0 +1,1383 @@
+{
+ "about": "A workflow value (as the app builds it or reads a stored file) validated and written in canonical form: members in the spec order, lines rewritten, no spaces. `canonical` is the exact text; `refused` means no file is written.",
+ "cases": [
+  {
+   "name": "minimal, members in the spec order, lines rewritten",
+   "workflow": {
+    "id": "wf-1",
+    "name": " Test ",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "name",
+      "label": " Name "
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "Click \"Search\""
+     },
+     {
+      "app": "notes",
+      "line": "type \"hi {{name}}\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[{\"key\":\"name\",\"label\":\"Name\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"Search\\\"\"},{\"app\":\"notes\",\"line\":\"type \\\"hi {{name}}\\\"\"}]}"
+  },
+  {
+   "name": "android packages and home",
+   "workflow": {
+    "id": "a1-b2",
+    "name": "Test",
+    "createdAt": 0,
+    "imported": true,
+    "platform": "android",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "home",
+      "line": "open \"Notes\""
+     },
+     {
+      "app": "com.example.notes",
+      "line": "tap \"New\""
+     },
+     {
+      "app": "com.example.notes",
+      "line": "type \"x\""
+     },
+     {
+      "app": "home",
+      "line": "press home"
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"a1-b2\",\"v\":1,\"name\":\"Test\",\"createdAt\":0,\"imported\":true,\"platform\":\"android\",\"inputs\":[],\"steps\":[{\"app\":\"home\",\"line\":\"open \\\"Notes\\\"\"},{\"app\":\"com.example.notes\",\"line\":\"tap \\\"New\\\"\"},{\"app\":\"com.example.notes\",\"line\":\"type \\\"x\\\"\"},{\"app\":\"home\",\"line\":\"press home\"}]}"
+  },
+  {
+   "name": "unicode is written as it is, not escaped",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Caf\u00e9 \u2615 \u65e5\u672c\u8a9e \ud83d\ude00",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"Caf\u00e9 \u2615\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Caf\u00e9 \u2615 \u65e5\u672c\u8a9e \ud83d\ude00\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"Caf\u00e9 \u2615\\\"\"}]}"
+  },
+  {
+   "name": "quote and backslash in the name are escaped",
+   "workflow": {
+    "id": "wf-1",
+    "name": "A \"quoted\" \\ name",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"A \\\"quoted\\\" \\\\ name\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "an escaped line feed and tab in a typed text stay one escaped line",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "type \"a\\nb\\tc\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"a\\\\nb\\\\tc\\\"\"}]}"
+  },
+  {
+   "name": "the name is trimmed of white space and line breaks at its ends",
+   "workflow": {
+    "id": "wf-1",
+    "name": " \t\n Test \u00a0\n",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "five inputs, a key of 20 characters, underscore and digits",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a_1",
+      "label": "L1"
+     },
+     {
+      "key": "bbbbbbbbbbbbbbbbbbbb",
+      "label": "L2"
+     },
+     {
+      "key": "c",
+      "label": "L3"
+     },
+     {
+      "key": "d9",
+      "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     {
+      "key": "e",
+      "label": "L5"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "type \"{{a_1}}\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[{\"key\":\"a_1\",\"label\":\"L1\"},{\"key\":\"bbbbbbbbbbbbbbbbbbbb\",\"label\":\"L2\"},{\"key\":\"c\",\"label\":\"L3\"},{\"key\":\"d9\",\"label\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"key\":\"e\",\"label\":\"L5\"}],\"steps\":[{\"app\":\"notes\",\"line\":\"type \\\"{{a_1}}\\\"\"}]}"
+  },
+  {
+   "name": "forty steps",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A0\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A1\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A2\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A3\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A4\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A5\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A6\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A7\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A8\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A9\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A10\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A11\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A12\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A13\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A14\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A15\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A16\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A17\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A18\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A19\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A20\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A21\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A22\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A23\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A24\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A25\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A26\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A27\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A28\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A29\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A30\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A31\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A32\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A33\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A34\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A35\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A36\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A37\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A38\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A39\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A0\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A1\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A2\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A3\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A4\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A5\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A6\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A7\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A8\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A9\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A10\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A11\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A12\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A13\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A14\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A15\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A16\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A17\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A18\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A19\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A20\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A21\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A22\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A23\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A24\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A25\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A26\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A27\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A28\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A29\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A30\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A31\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A32\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A33\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A34\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A35\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A36\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A37\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A38\\\"\"},{\"app\":\"notes\",\"line\":\"tap \\\"A39\\\"\"}]}"
+  },
+  {
+   "name": "a name of 40 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "an id of 40 characters",
+   "workflow": {
+    "id": "aaaaaaaaaaaaaaaaaaaa-0000000000000000000",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"aaaaaaaaaaaaaaaaaaaa-0000000000000000000\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "an app of 64 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":1700000000000,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "the largest createdAt",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 9999999999999,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "canonical": "{\"id\":\"wf-1\",\"v\":1,\"name\":\"Test\",\"createdAt\":9999999999999,\"imported\":false,\"platform\":\"ios\",\"inputs\":[],\"steps\":[{\"app\":\"notes\",\"line\":\"tap \\\"A\\\"\"}]}"
+  },
+  {
+   "name": "forty-one steps",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     },
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "no steps",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": []
+   },
+   "refused": true
+  },
+  {
+   "name": "six inputs",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "k0",
+      "label": "L"
+     },
+     {
+      "key": "k1",
+      "label": "L"
+     },
+     {
+      "key": "k2",
+      "label": "L"
+     },
+     {
+      "key": "k3",
+      "label": "L"
+     },
+     {
+      "key": "k4",
+      "label": "L"
+     },
+     {
+      "key": "k5",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a name of 41 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an empty name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a blank name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "  \t ",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a control character in the name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "bad\u0007name",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a line feed inside the name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "two\nlines",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a bidi override in the name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "a\u202eb",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a zero-width space in the name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "a\u200bb",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a private-use character in the name",
+   "workflow": {
+    "id": "wf-1",
+    "name": "a\ue000b",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id ''",
+   "workflow": {
+    "id": "",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id 'WF-1'",
+   "workflow": {
+    "id": "WF-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id 'wf 1'",
+   "workflow": {
+    "id": "wf 1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id 'wf_1'",
+   "workflow": {
+    "id": "wf_1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+   "workflow": {
+    "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id '../x'",
+   "workflow": {
+    "id": "../x",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the id '\u00e9'",
+   "workflow": {
+    "id": "\u00e9",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a negative createdAt",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": -1,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a createdAt of 10^13",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 10000000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key 'Name'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "Name",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key '1a'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "1a",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key 'a-b'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a-b",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key ''",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key 'aaaaaaaaaaaaaaaaaaaaa'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "aaaaaaaaaaaaaaaaaaaaa",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key '\u00e9'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "\u00e9",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the input key 'a b'",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a b",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "the same input key twice",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a",
+      "label": "L"
+     },
+     {
+      "key": "a",
+      "label": "M"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an input label of 41 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a",
+      "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an empty input label",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a",
+      "label": "  "
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a control character in an input label",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a",
+      "label": "a\nb"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a placeholder that is not an input",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [
+     {
+      "key": "a",
+      "label": "L"
+     }
+    ],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "type \"{{b}}\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a placeholder with no inputs at all",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "type \"{{a}}\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an empty app",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an app of 65 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an app with a space at the start",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": " notes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an app with a line feed",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "no\ntes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "an app with a zero-width space",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "no\u200btes",
+      "line": "tap \"A\""
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a step that is not a safe command",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "tap #3"
+     }
+    ]
+   },
+   "refused": true
+  },
+  {
+   "name": "a step line of 301 characters",
+   "workflow": {
+    "id": "wf-1",
+    "name": "Test",
+    "createdAt": 1700000000000,
+    "imported": false,
+    "platform": "ios",
+    "inputs": [],
+    "steps": [
+     {
+      "app": "notes",
+      "line": "type \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+     }
+    ]
+   },
+   "refused": true
+  }
+ ]
+}

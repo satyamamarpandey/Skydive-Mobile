@@ -96,6 +96,16 @@ class Env(
     val onModelSource: ((() -> ModelStream?)) -> Unit = {},
     /** The voice stages that have been timed, as "median / slowest ms" per stage id. Numbers only. */
     val voicePerf: () -> List<Pair<String, String>> = { emptyList() },
+    /** The person's workflows (A13); null in a build or a test that has none. */
+    val workflows: dev.updraft.core.workflow.WorkflowLibrary? = null,
+    /** The system's document pickers for export and import of workflows (A13). */
+    val workflowFiles: WorkflowFilePort? = null,
+    /** A tap on Run in the workflow screen: the second argument asks for a dry run. False when none could start (A14: only a [dev.updraft.core.workflow.WorkflowStart] opens this). */
+    val startWorkflow: (dev.updraft.core.workflow.WorkflowStart, Boolean) -> Boolean = { _, _ -> false },
+    /** What the last task that acted did, for "save what I just did". */
+    val lastRun: () -> dev.updraft.core.workflow.LastRun? = { null },
+    /** A provider change forgets the follow-up memory (4.10). */
+    val forgetFollowUp: () -> Unit = {},
 )
 
 /**
@@ -112,6 +122,11 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         private set
     var strings: I18n by mutableStateOf(NativeStrings.create())
         private set
+
+    // ----- workflows (A13) -----
+    val workflows: WorkflowsModel = WorkflowsModel(
+        env.workflows, env.lastRun, env.workflowFiles, env.startWorkflow, ::navigate, { back() },
+    ) { key, params -> strings.t(key, params) }
 
     // ----- permissions -----
     private var policyState: DevicePolicy by mutableStateOf(DevicePolicy(DeviceRegistry(emptyList(), env.rules, env.ownPackage)))
@@ -356,11 +371,15 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     // provider, model and keys
     // =========================================================================================================
 
-    fun selectProvider(p: ProviderId) = commitSettings(settings.copy(provider = p))
+    fun selectProvider(p: ProviderId) {
+        if (p != settings.provider) env.forgetFollowUp() // a provider change ends the follow-up memory (4.10)
+        commitSettings(settings.copy(provider = p))
+    }
 
     fun setModel(p: ProviderId, model: String) {
         val m = model.trim()
         val models = if (m.isEmpty()) settings.models - p.id else if (HostRules.validModel(p, m)) settings.models + (p.id to m) else return
+        env.forgetFollowUp()
         commitSettings(settings.copy(models = models))
     }
 
@@ -368,6 +387,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun setBaseUrl(p: ProviderId, typed: String): Boolean {
         if (p != ProviderId.CUSTOM_HTTPS && p != ProviderId.LAN) return false
         val url = typed.trim().trimEnd('/')
+        env.forgetFollowUp()
         if (url.isEmpty()) {
             commitSettings(settings.copy(baseUrls = settings.baseUrls - p.id, consented = settings.consented - p.id))
             return true
@@ -391,6 +411,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun setAzure(resource: String, host: AzureHost): Boolean {
         val r = resource.trim()
         if (r.isNotEmpty() && !HostRules.validAzureResource(r)) return false
+        env.forgetFollowUp()
         commitSettings(settings.copy(azure = AzureSettings(r, host), consented = settings.consented - ProviderId.AZURE.id))
         return true
     }
@@ -703,6 +724,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     /** The run engine (A8) tells the shell whether a task is running. Not reachable from outside the process. */
     fun markRunning(on: Boolean) {
         running = on
+        if (!on) workflows.runEnded()
     }
 
     /** Shows an answer (already text). It is only ever drawn through plain `Text` blocks. */

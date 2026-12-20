@@ -23,6 +23,8 @@ fun UpdraftApp(c: AppController, observe: @Composable (LayoutDirection) -> Unit 
             Dest.Activity -> ActivityScreen(c)
             Dest.Language -> LanguageScreen(c)
             Dest.Diagnostics -> DiagnosticsScreen(c)
+            Dest.Workflows -> WorkflowsScreen(c)
+            Dest.WorkflowEditor -> WorkflowEditorScreen(c)
         }
     }
 }

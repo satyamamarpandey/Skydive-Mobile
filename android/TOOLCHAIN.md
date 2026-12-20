@@ -122,3 +122,10 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
 5. The biometric or credential prompt with System UI switched on in Apps: confirm it reads as empty, `press back` is refused as protected, and
    only `press home` works.
 6. Switch the service on in system settings without ever opening Updraft: confirm nothing is read (Diagnostics shows no admitted events).
+
+## Phase A13 additions (workflows and follow-up memory)
+
+* **No new dependency and no manifest change.** Export and import use the Storage Access Framework (`CreateDocument`, `OpenDocument` through the activity's own launchers): no permission, no intent filter, no provider. `verifyDeps` and `ManifestSurfaceTest` are unchanged.
+* **Where things are.** `:core`, package `dev.updraft.core.workflow` (format, canonical JSON codec with its own strict parser, step grammar, library over `WorkflowFiles`, recorder, `WorkflowStart` and `WorkflowVoice`); `Agent.runWorkflow` and `Agent.lastRun` in `agent/Agent.kt`; `agent/FollowUp.kt`. `:app`: `data/WorkflowFiles.kt` (`filesDir/workflows/<id>.json`), `data/WorkflowPicker.kt`, `model/WorkflowsModel.kt`, `ui/WorkflowsScreen.kt`.
+* **Shared fixtures** `shared/fixtures/workflows/*.json` are read by `WorkflowFixturesTest`; the iOS side has no test over them yet (see the README there). A generator is not kept: the files are hand-written expectations, read case by case against `ios/.../Workflow/*.swift`.
+* **Strings** are in `shared/data/native-locales/en.json` (`n.wf.*`), English only like the other native keys. The messages of the workflow codec (`WorkflowError.message`) are English, as on iOS.

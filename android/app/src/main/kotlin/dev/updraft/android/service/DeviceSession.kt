@@ -40,6 +40,8 @@ class DeviceSession internal constructor(
     numbered: dev.updraft.core.overlay.NumberResolver? = null,
     /** Told when a run starts (true) and ends (false): the service is Running while it is, which is what asks the OS for key events (4.6). */
     private val onRunState: (Boolean) -> Unit = {},
+    /** The follow-up memory of the process (4.10); null in a session with none. */
+    memory: dev.updraft.core.agent.FollowUpMemory? = null,
 ) {
     @Volatile private var mode: Mode = Mode.DRY_RUN
 
@@ -54,6 +56,7 @@ class DeviceSession internal constructor(
         access = { p -> surface.deviceAccess(p) },
         overlay = overlay,
         numbered = numbered,
+        memory = memory,
     )
 
     /** Starts a run for what the person said or typed in Updraft's own UI (A14): the type has no other way to be made. */
@@ -63,6 +66,22 @@ class DeviceSession internal constructor(
         onRunState(true)
         try {
             return agent.run(task, runMode, tag)
+        } finally {
+            onRunState(false)
+        }
+    }
+
+    /**
+     * Starts a workflow the person started by voice or by a tap in Updraft's own screen (4.11, A14): [dev.updraft.core.workflow.WorkflowStart] cannot be
+     * made by anything else. Every step goes through the agent's own `handle`, so the gates and the Actor are the same as for any other command, and the
+     * mode is the person's setting.
+     */
+    suspend fun runWorkflow(start: dev.updraft.core.workflow.WorkflowStart, runMode: Mode): RunResult {
+        mode = runMode
+        surface.newRun()
+        onRunState(true)
+        try {
+            return agent.runWorkflow(start, runMode)
         } finally {
             onRunState(false)
         }
@@ -79,5 +98,6 @@ object DeviceSessions {
     internal fun standard(
         surface: DeviceSurface, ui: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle, i18n: I18n? = null,
         overlay: dev.updraft.core.agent.Overlay? = null, numbered: dev.updraft.core.overlay.NumberResolver? = null, onRunState: (Boolean) -> Unit = {},
-    ): DeviceSession = DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = false, overlay = overlay, numbered = numbered, onRunState = onRunState)
+        memory: dev.updraft.core.agent.FollowUpMemory? = null,
+    ): DeviceSession = DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = false, overlay = overlay, numbered = numbered, onRunState = onRunState, memory = memory)
 }

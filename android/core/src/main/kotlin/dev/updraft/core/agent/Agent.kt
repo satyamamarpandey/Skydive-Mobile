@@ -12,6 +12,7 @@ import dev.updraft.core.commands.OBSERVE_VERBS
 import dev.updraft.core.commands.ParseError
 import dev.updraft.core.commands.ParseOptions
 import dev.updraft.core.commands.ParsedLine
+import dev.updraft.core.commands.parseLine
 import dev.updraft.core.commands.SHOW_VERBS
 import dev.updraft.core.commands.Verb
 import dev.updraft.core.commands.targetPoint
@@ -39,6 +40,7 @@ import dev.updraft.core.overlay.NumberOutcome
 import dev.updraft.core.overlay.NumberResolver
 import dev.updraft.core.instant.InstantMatcher
 import dev.updraft.core.instant.ScreenSize
+import dev.updraft.core.policy.AppRef
 import dev.updraft.core.policy.Cap
 import dev.updraft.core.policy.ModelView
 import dev.updraft.core.policy.Permissions
@@ -52,6 +54,16 @@ import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.text.displayText
 import dev.updraft.core.text.fold
 import dev.updraft.core.text.jsString
+import dev.updraft.core.policy.HOME
+import dev.updraft.core.workflow.LastRun
+import dev.updraft.core.workflow.Placeholders
+import dev.updraft.core.workflow.RanStep
+import dev.updraft.core.workflow.StepLine
+import dev.updraft.core.workflow.WorkflowCodec
+import dev.updraft.core.workflow.WorkflowLimits
+import dev.updraft.core.workflow.WorkflowResult
+import dev.updraft.core.workflow.WorkflowStart
+import dev.updraft.core.workflow.WorkflowStartSource
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -202,6 +214,10 @@ class Agent(
     private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Spoken numbers ("show numbers", "click 2"): looked at before the instant grammars; null on a driver without an overlay. */
     private val numbered: NumberResolver? = null,
+    /** Follow-up memory (4.10): the last few finished tasks, shown to the model on the first turn of the next one. Null: none. */
+    private val memory: FollowUpMemory? = null,
+    /** How long a workflow step waits for the app it was recorded in to be in front (4.11). */
+    private val frontWaitMs: Long = 2_500L,
 ) {
     val instant = InstantMatcher(clock)
 
@@ -231,6 +247,18 @@ class Agent(
 
     /** The say, answer and show commands that ran (what "Save guide" keeps). */
     val executed = ArrayList<Command>()
+
+    /** The acting commands the Actor reported as run in the current task, in order (what "save what I just did" keeps, 4.11). A workflow run adds none. */
+    private val ran = ArrayList<RanStep>()
+    private var recording = false
+
+    @Volatile private var last: LastRun? = null
+
+    /** The last task that did something: its words and the steps that ran. In memory only; null after [forgetLastRun]. */
+    fun lastRun(): LastRun? = last
+
+    /** Stop-all, Revoke all, screen lock and a provider change forget what the last task did, like [FollowUpMemory] (4.10). */
+    fun forgetLastRun() { last = null }
 
     private var turn = TurnState()
     val turnCommandCount: Int get() = turn.count
@@ -329,6 +357,8 @@ class Agent(
         intent = runIntent
         notes.clear()
         executed.clear()
+        ran.clear()
+        recording = true
         blocked = null
         paused = false
         discard = false
@@ -339,6 +369,7 @@ class Agent(
         turnsDone = 0
         commandsDone = 0
         val result = RunResult()
+        val earlier = memory?.turns().orEmpty()
         try {
             val raw0 = surface.snapshot()
             kind = raw0.kind
@@ -419,6 +450,7 @@ class Agent(
                         turnMessage(
                             task = taskText, screen = screen, turn = turnNo, results = results, notes = notes, language = cfg.language,
                             access = if (raw.kind == ScreenKind.PHONE && pol != null) access(pol) else "", photoApp = photoApp,
+                            earlier = if (turnNo == 0) earlier else emptyList(),
                         ),
                     ),
                 )
@@ -521,7 +553,242 @@ class Agent(
             return result
         } finally {
             turnJob = null
+            recording = false
+            if (ran.isNotEmpty()) last = LastRun(taskText, ran.toList())
             runningFlag.set(false)
+        }
+    }
+
+    // ----- workflows (4.11) -----
+
+    @Volatile private var workflowRun = false
+
+    /** The package an acting command is recorded under: the app in front, or for `open` the app that was opened. Empty when Updraft did not know. */
+    private fun ranApp(cmd: Command, front: String): String = when (cmd.verb) {
+        Verb.OPEN -> when (val r = surface.registry.resolveApp(cmd.args.name ?: "")) {
+            is AppRef.App -> r.id
+            AppRef.Home -> HOME
+            null -> ""
+        }
+        else -> front
+    }
+
+    private class WorkflowPlan(val steps: List<StepLine>, val values: Map<String, String>, val gateTask: String)
+
+    /** Everything is checked before the first step moves anything: the workflow, its inputs, every line and that every app it names is on this phone. */
+    private fun plan(start: WorkflowStart): Pair<WorkflowPlan?, String> {
+        val wf = (WorkflowCodec.validate(start.workflow) as? WorkflowResult.Ok)?.value ?: return null to "This workflow is not valid, so nothing ran."
+        val values = when (val v = WorkflowCodec.checkValues(wf, start.values)) {
+            is WorkflowResult.Failed -> return null to v.error.message
+            is WorkflowResult.Ok -> v.value
+        }
+        val lines = ArrayList<StepLine>()
+        for ((i, s) in wf.steps.withIndex()) {
+            val l = (StepLine.parse(s.line) as? WorkflowResult.Ok)?.value ?: return null to "Step ${i + 1} is not valid, so nothing ran."
+            lines.add(l)
+        }
+        for ((i, s) in wf.steps.withIndex()) {
+            if (s.app != HOME && !surface.registry.offers(s.app, Cap.READ)) {
+                return null to "Step ${i + 1} was recorded in an app that is not on this phone (${displayText(s.app).take(40)}). Edit the step, or install the app."
+            }
+        }
+        // What the person said is what the typed text may be made of. A workflow the person made says its own words (the person wrote them and sees
+        // them), an imported one says only its name and the values the person typed for it, so every other text it types is shown and flagged.
+        val typed = lines.filterIsInstance<StepLine.Cmd>().filter { it.command.verb == Verb.TYPE }.map { Placeholders.substitute(it.command.args.text ?: "", values) }
+        val said = if (wf.imported) listOf(wf.name) + values.values else listOf(wf.name) + typed + values.values
+        return WorkflowPlan(lines, values, said.joinToString(" ")) to ""
+    }
+
+    private suspend fun awaitFront(app: String): Boolean {
+        if (surface.currentApp().id == app) return true
+        var waited = 0L
+        while (waited < frontWaitMs) {
+            delay(POLL_MS)
+            check()
+            waited += POLL_MS
+            if (surface.currentApp().id == app) return true
+        }
+        return surface.currentApp().id == app
+    }
+
+    /** Sleeps in slices of at most 250 ms so that a stop is seen within one slice. */
+    private suspend fun sleepChecked(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            check()
+            whenResumed()
+            val slice = minOf(250L, left)
+            delay(slice)
+            left -= slice
+        }
+        check()
+    }
+
+    /**
+     * Runs a workflow the person started (voice or a tap in Updraft, [WorkflowStart]): line by line through the same [handle] as every other command,
+     * so each acting step goes through the ported gate, `deviceGate`, the confirmation, the re-judgement and the token. A workflow stores no approval:
+     * every step that would ask, asks, and the three confirmations of a run still apply. `{{key}}` is replaced in the argument of the already parsed
+     * `type` command, once, and the value is never parsed, so an input cannot add a verb or a target. A step runs in the app it was recorded in or the
+     * run stops. The commands are the person's own (an imported workflow's are [Origin.IMPORTED]), so this works in `play` too.
+     */
+    suspend fun runWorkflow(start: WorkflowStart, runMode: Mode = Mode.DRIVE): RunResult {
+        if (!runningFlag.compareAndSet(false, true)) throw IllegalStateException("A task is already running")
+        stopped = false
+        mode = runMode
+        intent = "workflow"
+        notes.clear()
+        executed.clear()
+        blocked = null
+        paused = false
+        discard = false
+        touched = false
+        lookNext = false
+        confirms = 0
+        firstTokenMs = ArrayList()
+        turnsDone = 0
+        commandsDone = 0
+        recording = false
+        workflowRun = true
+        val result = RunResult()
+        try {
+            val raw0 = surface.snapshot()
+            kind = raw0.kind
+            val wf = start.workflow
+            val (plan, why) = plan(start)
+            task = wf.name
+            if (plan == null || kind != ScreenKind.PHONE) {
+                result.ok = false
+                result.summary = if (plan == null) why else "Workflows run on the phone's own screen."
+                setState("paused", "Stopped")
+                ui.step(StepInfo("refused", result.summary, result.summary, listOf(Part.Name(displayText(result.summary).take(120)))))
+                ui.done(result)
+                return result
+            }
+            task = plan.gateTask
+            val origin = if (wf.imported) Origin.IMPORTED else Origin.USER
+            record(entry("", "", "", "ran", false, "workflow:start", if (start.source == WorkflowStartSource.VOICE) "Workflow started (voice)" else "Workflow started (touch)", "run"))
+            setState("working", "")
+            val lines = plan.steps
+            var n = 0
+            var retries = 0
+            while (n < lines.size) {
+                check()
+                whenResumed() // never auto-resumes
+                discard = false
+                touched = false
+                val line = lines[n]
+                val step = wf.steps[n]
+                val no = n + 1
+                fun emit(status: String, detail: String = "") =
+                    ui.step(StepInfo(status, detail, "$no. ${line.canonical}", listOf(Part.Name(displayText("$no. ${line.canonical}").take(120)))))
+                fun stopWith(summary: String): RunResult { result.ok = false; result.summary = summary; return end(result) }
+
+                if (!line.leavesTheApp && !awaitFront(step.app)) {
+                    val there = surface.registry.label(step.app)
+                    val msg = "This step was recorded in ${displayText(there).take(40)}. Open it and run the workflow again."
+                    record(entry(step.app, line.verbName, "", "refused", false, "workflow:app", "Workflow stopped: the app in front is not the one recorded"))
+                    emit("refused", msg)
+                    blockWith(step.app, "workflow:app", msg)
+                    return blockedResult(result)
+                }
+                commandsDone = maxOf(commandsDone, no)
+
+                when (line) {
+                    is StepLine.Wait -> {
+                        if (runMode != Mode.DRY_RUN) sleepChecked(minOf(line.ms, WorkflowLimits.MAX_WAIT_MS).toLong())
+                        emit(if (runMode == Mode.DRY_RUN) "planned" else "ok")
+                        n++; retries = 0; continue
+                    }
+                    is StepLine.Expect, is StepLine.WaitFor -> {
+                        if (runMode == Mode.DRY_RUN) { emit("planned", "not checked in a dry run"); n++; retries = 0; continue }
+                        val cmd = parseLine(line.canonical, ParseOptions(null, null, true)) as? Command ?: return stopWith("Step $no is not valid.")
+                        turn = TurnState()
+                        observe(cmd) { status, detail, _, _ -> emit(status, detail) }
+                        val failed = turn.failed
+                        if (failed != null) {
+                            record(entry("", line.verbName, "", "failed", false, "workflow:${line.verbName}", "Workflow stopped: ${line.verbName} failed"))
+                            val text = if (line is StepLine.Expect) line.text else (line as StepLine.WaitFor).text
+                            return stopWith("Step $no: \"${displayText(text).take(40)}\" ${if (line is StepLine.Expect) "is not on the screen" else "did not appear in time"}, so the workflow stopped.")
+                        }
+                        n++; retries = 0; continue
+                    }
+                    else -> Unit
+                }
+
+                // An acting step: the command is made on the screen as it is now.
+                val raw = surface.snapshot()
+                val cmd: Command = when (val made = makeCommand(line, plan.values, raw)) {
+                    is Made.Failed -> { emit("error", made.why); return stopWith("Step $no: ${made.why}") }
+                    is Made.Ok -> made.command
+                }
+                setState("working", "")
+                turn = TurnState()
+                handle(cmd, false, origin)
+                check()
+                if (blocked != null) return blockedResult(result)
+                if (turn.declined) { result.ok = false; result.summary = "cancelled: you declined step $no"; return end(result) }
+                val failed = turn.failed
+                if (failed != null) return stopWith("Step $no: $failed")
+                if (turn.refused > 0) return stopWith("Step $no was refused: ${turn.lastRefusal.ifEmpty { "it could not run" }}")
+                if (turn.ran > 0) { n++; retries = 0; continue }
+                // Nothing ran and nothing was refused: the person touched the screen (a pause). After Resume the same step is made again on the new screen.
+                if (++retries > MAX_STEP_RETRIES) return stopWith("Step $no: the screen kept changing, so the workflow stopped.")
+            }
+            result.summary = if (runMode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "Workflow done."
+            result.turns = 0
+            result.commands = commandsDone
+            return end(result)
+        } catch (e: Stopped) {
+            return stoppedResult(result)
+        } catch (e: CancellationException) {
+            if (stopped) return stoppedResult(result)
+            throw e
+        } catch (e: Exception) {
+            if (stopped) return stoppedResult(result)
+            result.ok = false
+            result.summary = e.message ?: e.toString()
+            setState("error", "Error")
+            ui.error(result.summary)
+            return result
+        } finally {
+            turnJob = null
+            workflowRun = false
+            runningFlag.set(false)
+        }
+    }
+
+    private sealed interface Made {
+        class Ok(val command: Command) : Made
+        class Failed(val why: String) : Made
+    }
+
+    /** The command for one acting step on this screen. `{{key}}` is replaced in the **argument** of the parsed `type` command; nothing is re-parsed. */
+    private fun makeCommand(line: StepLine, values: Map<String, String>, raw: Screen): Made {
+        val opts = ParseOptions(elements = null, bounds = Bounds(raw.width, raw.height), native = true)
+        when (line) {
+            is StepLine.ByName -> {
+                val named = parseLine("${if (line.verb == Verb.DOUBLE) "tap" else line.verb.word} ${dev.updraft.core.commands.quote(line.name)}", opts) as? Command
+                    ?: return Made.Failed("the control cannot be tapped")
+                val row = surface.resolve(named)
+                    ?: return Made.Failed("there is no \"${displayText(line.name).take(40)}\" on the screen, or more than one, and Updraft does not guess between them")
+                if (line.verb != Verb.DOUBLE) return Made.Ok(named)
+                val double = parseLine("double #${row.id}", ParseOptions(listOf(row), Bounds(raw.width, raw.height), true)) as? Command
+                    ?: return Made.Failed("the control cannot be tapped")
+                return Made.Ok(double)
+            }
+            is StepLine.Cmd -> {
+                val c = line.command
+                return when (c.verb) {
+                    Verb.TYPE -> {
+                        val text = Placeholders.substitute(c.args.text ?: "", values)
+                        if (text.length > dev.updraft.core.commands.MAX_TYPE_CHARS) Made.Failed("the text is longer than ${dev.updraft.core.commands.MAX_TYPE_CHARS} characters")
+                        else Made.Ok(c.copy(args = c.args.copy(text = text)))
+                    }
+                    Verb.SCROLL -> (parseLine(line.canonical, opts) as? Command)?.let { Made.Ok(it) } ?: Made.Failed("the scroll is not valid")
+                    else -> Made.Ok(c)
+                }
+            }
+            else -> return Made.Failed("not an acting step")
         }
     }
 
@@ -555,6 +822,7 @@ class Agent(
 
     private fun end(result: RunResult): RunResult {
         if (blocked != null) return blockedResult(result)
+        if (!workflowRun) memory?.record(task, result.summary, notes)
         setState(if (result.ok) "done" else "paused", if (result.ok) "" else "Stopped")
         ui.done(result)
         return result
@@ -805,6 +1073,7 @@ class Agent(
             val r = surface.execute(cmd, token, ExecOpts(reveal) { id -> currentPolicy()?.appEnabled(id) == true })
             turn.acted++
             turn.ran++
+            if (recording && r.ok) ran.add(RanStep(ranApp(cmd, frontApp), cmd, target?.name.orEmpty()))
             step(if (r.ok) "ok" else "error", r.text)
             turn.results.add("${cmd.raw}: ${if (r.ok) "ok" else "failed"}${if (r.text.isNotEmpty()) " (${r.text})" else ""}")
             rec(if (r.ok) "ran" else "failed", confirmed)
@@ -901,5 +1170,6 @@ class Agent(
     private companion object {
         const val TOKEN_MS = 400L
         const val POLL_MS = 100L
+        const val MAX_STEP_RETRIES = 5
     }
 }

@@ -32,6 +32,7 @@ class ModelDriveSession private constructor(private val session: DeviceSession) 
         internal fun create(
             surface: DeviceSurface, ui: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle, i18n: I18n? = null,
             overlay: dev.updraft.core.agent.Overlay? = null, numbered: dev.updraft.core.overlay.NumberResolver? = null, onRunState: (Boolean) -> Unit = {},
-        ): ModelDriveSession = ModelDriveSession(DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = true, overlay = overlay, numbered = numbered, onRunState = onRunState))
+            memory: dev.updraft.core.agent.FollowUpMemory? = null,
+        ): ModelDriveSession = ModelDriveSession(DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = true, overlay = overlay, numbered = numbered, onRunState = onRunState, memory = memory))
     }
 }

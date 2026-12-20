@@ -22,6 +22,10 @@ import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.settings.Settings
 import dev.updraft.android.service.WorldFeed
 import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.agent.FollowUpMemory
+import dev.updraft.core.workflow.WorkflowLibrary
+import dev.updraft.android.data.FileWorkflowFiles
+import dev.updraft.android.data.WorkflowPicker
 import dev.updraft.core.confirm.HandsFreeSession
 import dev.updraft.core.i18n.Catalogs
 import dev.updraft.core.i18n.I18n
@@ -64,6 +68,15 @@ class AppContainer(private val context: Context) {
 
     /** Screenshots and recordings (A12): the private cache folder, the recorder, the share. Created at start, which empties whatever an earlier process left. */
     val capture: CaptureRuntime by lazy { CaptureRuntime(context) }
+
+    /** Follow-up memory (4.10): in memory only, cleared on Stop-all, Revoke all, screen lock and a provider change. */
+    val followUp: FollowUpMemory by lazy { FollowUpMemory() }
+
+    /** The person's workflows (4.11): one JSON file each in `filesDir/workflows`, at most 30. */
+    val workflows: WorkflowLibrary by lazy { WorkflowLibrary(FileWorkflowFiles(File(context.filesDir, "workflows"))) }
+
+    /** The system's document pickers for exporting and importing a workflow (A13). The activity that is on screen gives it its launchers. */
+    val workflowPicker: WorkflowPicker by lazy { WorkflowPicker(context) }
 
     /** The connected accessibility service as the voice code and the screens reach it (A14); null while the service is not connected. */
     @Volatile var host: HostLink? = null
@@ -116,14 +129,19 @@ class AppContainer(private val context: Context) {
         onWorld = worldFeed::publish,
         deviceLanguages = { context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } } },
         buildLabel = "(${BuildConfig.FLAVOR})",
-        stopRun = { UpdraftAccessibilityService.controls?.stop() },
-        revokeAll = { UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke(); capture.abort() },
+        stopRun = { followUp.clear(); UpdraftAccessibilityService.controls?.stop() },
+        revokeAll = { followUp.clear(); UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke(); capture.abort() },
         handsFree = handsFree,
         startRun = { u -> host?.start(u) == true },
         voice = voice,
         capture = capture,
         runEvents = runEvents,
         onModelSource = { modelSource = it },
+        workflows = workflows,
+        workflowFiles = workflowPicker,
+        startWorkflow = { s, dry -> host?.startWorkflow(s, dry) == true },
+        lastRun = { host?.lastRun() },
+        forgetFollowUp = { followUp.clear(); host?.forgetFollowUp() },
         voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },
     )
 }
