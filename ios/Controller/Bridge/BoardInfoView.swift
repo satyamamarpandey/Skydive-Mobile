@@ -27,6 +27,7 @@ struct BoardInfoView: View {
         let armLabel = "Arm"
         let forgetLabel = "Forget this board"
         let cancelLabel = "Cancel pairing"
+        let scanAgainLabel = "Scan again"
         let codeLabel = "Code"
         let sendLabel = "Send code"
         let firmwareLabel = "Firmware"
@@ -43,7 +44,17 @@ struct BoardInfoView: View {
                     LabeledContent(outputLabel) { Text(verbatim: profileName(info)) }
                 }
             }
-            if awaitingCode {
+            if controller.choosingBoard {
+                Section {
+                    Text(verbatim: controller.scanFinished ? "Tap your board. If more than one is listed, unplug the others or compare signal strength: the closest board is usually the strongest." : "Looking for boards...")
+                    ForEach(controller.candidates, id: \.id) { c in
+                        Button(c.label) { controller.chooseBoard(c) }
+                    }
+                    if controller.scanFinished && controller.candidates.isEmpty { Text(verbatim: "No board found. Hold the board's button for 5 seconds and scan again.") }
+                    if controller.scanFinished { Button(scanAgainLabel) { controller.beginPairing() } }
+                    Button(cancelLabel, role: .cancel) { controller.cancelBoardChoice() }
+                }
+            } else if awaitingCode {
                 Section {
                     TextField(codeLabel, text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                     Button(sendLabel) { controller.submitCode(code) }

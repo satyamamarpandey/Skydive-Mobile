@@ -30,8 +30,8 @@ Pairing is done once. It needs the board's button and your eyes: no one can pair
 1. Plug the board into the iPhone. If iOS asks whether to allow the accessory, choose **Allow**. The board's LED stays **off**: that is the idle state.
 2. Open Updraft Controller and go to the **Board** tab. Allow Bluetooth when iOS asks. The text says the board needs pairing.
 3. **Hold the board's button for 5 seconds.** The LED shows a **blue double blink**: it is waiting to pair, and this erases any earlier pairing.
-4. Within 60 seconds, tap **Pair** in the Board tab. The app and the board exchange a secret over an encrypted Bluetooth link.
-5. The board now shows a **four-digit code as white blinks**, one group per digit (a zero is one long blink). Read it, type it into the app and tap **Send**. A wrong code fails and you start again from step 3.
+4. Within 60 seconds, tap **Pair** in the Board tab. The app listens for about 5 seconds and lists the boards it hears: each row shows the name, a signal strength (strong, good, fair, weak) and **ID** with four characters. The app never picks one for you, even when only one is listed. If two rows appear, unplug or move away any board that is not yours and tap **Scan again**; your board is normally the strongest. Tap your board. The app and the board then exchange a secret over an encrypted Bluetooth link. The app remembers that exact board (its ID) and will never connect to another one that advertises the same name.
+5. The board now shows a **four-digit code as white blinks**, one group per digit (a zero is one long blink). Read it, type it into the app and tap **Send**. A wrong code fails and you start again from step 3. The code is the proof you picked the right board: if no code blinks on the board in your hand, tap **Cancel pairing**.
 6. The Board tab shows the firmware version and build. If it says **Stopped**, the button was pressed: **double-press** the board's button, then tap **Arm** in the app. Only the board can undo its own stop.
 7. In **Settings > Accessibility > Touch > AssistiveTouch > Devices** the board should now appear. Tap it once if iOS asks to **Pair** or **Allow** it as a keyboard.
 
@@ -73,4 +73,5 @@ If anything surprises you, press the board's button first and read afterwards.
 | Clicks land beside the target | Calibrate again. |
 | Text comes out in lower case or is refused | Shifted letters are typed only after the owner's typing test passes; otherwise Updraft asks you to type that text. |
 | "Start the screen broadcast first" | Run once and pick Updraft Controller Broadcast in the picker. |
+| Several boards are listed, or your board is missing | Unplug other boards, move closer, and tap **Scan again**. Use **Forget this board** to remove the remembered board before pairing a replacement. |
 | Pairing code is wrong or the window closed | Hold the button 5 seconds again and start over. |

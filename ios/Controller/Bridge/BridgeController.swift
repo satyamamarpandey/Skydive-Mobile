@@ -12,6 +12,10 @@ final class BridgeController: ObservableObject {
     @Published private(set) var lastNotice: SessionNotice?
     /// Set by `submitCode`; the view shows it next to the entry field.
     @Published private(set) var codeProblem: String?
+    /// The boards heard during the pairing scan; the person picks one. Empty outside the selection step.
+    @Published private(set) var candidates: [BoardCandidate] = []
+    @Published private(set) var scanFinished = false
+    @Published private(set) var choosingBoard = false
 
     /// The link, for `BridgeLinkPort` (which submits commands on the main queue). Nothing else may call it.
     let link: BridgeLink
@@ -19,6 +23,7 @@ final class BridgeController: ObservableObject {
     var onLinkEvent: ((LinkEvent) -> Void)?
     private let transport: CoreBluetoothBridgeTransport
     private let store: KeychainBoardSecretStore
+    private let selection: BoardSelection
     private var timer: Timer?
 
     private final class MonotonicClock: BridgeClock {
@@ -26,14 +31,19 @@ final class BridgeController: ObservableObject {
     }
 
     init(sharedKeychainGroup: String) {
-        let transport = CoreBluetoothBridgeTransport()
         let store = KeychainBoardSecretStore(sharedGroup: sharedKeychainGroup)
+        let selection = BoardSelection(store: store)
+        let transport = CoreBluetoothBridgeTransport(selection: selection)
+        self.selection = selection
         self.transport = transport
         self.store = store
         self.link = BridgeLink(transport: transport, clock: MonotonicClock(), store: store, hmac: CryptoKitHMACSHA256(), random: SystemRandomSource())
         link.onEvent = { [weak self] event in
             // BridgeLink is called from the main queue, so this runs there already.
             MainActor.assumeIsolated { self?.handle(event) }
+        }
+        transport.onCandidates = { [weak self] list, finished in
+            MainActor.assumeIsolated { self?.candidates = list; self?.scanFinished = finished }
         }
         transport.onBluetoothAvailable = { [weak self] in MainActor.assumeIsolated { self?.start() } }
     }
@@ -42,10 +52,28 @@ final class BridgeController: ObservableObject {
     func stop() { link.stop(); updateTimer() }
     func arm() { link.rearm() }
 
+    /// Step 1 of pairing: scan for a few seconds and show what was heard. Nothing is connected until `chooseBoard`.
     func beginPairing() {
-        transport.forgetBoard()
+        link.stop()
         codeProblem = nil
+        choosingBoard = true
+        transport.beginPairingScan()
+    }
+
+    /// Step 2: the person tapped this board. Only now does the link connect, and only to it.
+    func chooseBoard(_ candidate: BoardCandidate) {
+        guard transport.select(candidateID: candidate.id) else { return }
+        choosingBoard = false
+        candidates = []
         link.beginPairing()
+        updateTimer()
+    }
+
+    func cancelBoardChoice() {
+        selection.abandonPairing()
+        choosingBoard = false
+        candidates = []
+        link.start()
         updateTimer()
     }
 
@@ -64,7 +92,7 @@ final class BridgeController: ObservableObject {
     func forgetBoard() {
         link.stop()
         try? store.deleteSecret()
-        transport.forgetBoard()
+        transport.forgetBoard()           // also clears the remembered peripheral identifier
         info = nil
         link.start()          // reports `needsPairing`
         updateTimer()
@@ -73,7 +101,10 @@ final class BridgeController: ObservableObject {
     private func handle(_ event: LinkEvent) {
         defer { onLinkEvent?(event) }
         switch event {
-        case let .state(s): linkState = s; updateTimer()
+        case let .state(s):
+            linkState = s
+            selection.handle(linkState: s, secretIsSaved: { ((try? store.loadSecret()) ?? nil) != nil })
+            updateTimer()
         case let .info(i): info = i
         case let .session(n): lastNotice = n
         }

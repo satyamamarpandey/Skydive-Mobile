@@ -10,9 +10,10 @@ The iPhone controller's client for the HID bridge board (docs/NATIVE-APPS-SPEC.m
 | `Wire/` | constants and UUIDs, `ProtoError` (codes, strikes, ATT mapping `0x80 + code`), `BoardInfo`, `BoardEvent`, `FrameCodec` (the only place a frame is built), `BridgeCommand` (validated payloads), `KeyMap`, `MoveMath`, `Homing` |
 | `Session/` | `BridgeSession`: hello, `C0`, strict +1 counters, MAC, strikes, heartbeat, hold, confirmation, stop, with no I/O |
 | `Pairing/` | `PairingFlow` (`pair`, the code, `pair_confirm`, cancel), `BoardSecretStore`, `SecureRandomSource` |
+| `Selection/` | `BoardSelection`: which peripheral is the board. Pairing collects candidates (`BoardCandidate`: advertised name, `SignalBucket`, last 4 hex of the identifier) for a 5 s window and never picks one; only the tapped one is connected. After pairing the identifier is saved through `BoardIdentityStore` (private Keychain group, next to the secret) and only it is connected; others advertising the same UUID are ignored. `forget()` clears it |
 | `Link/` | `BridgeTransport` (the CoreBluetooth seam), `BridgeLink` (reconnect state machine, subscribes first, reads info, arms) |
 
-## What the tests establish (113 on Linux, Swift 6.1.2)
+## What the tests establish (134 on Linux, Swift 6.1.2)
 
 * T10: `shared/spec/hid-bridge-vectors.json` passes: UUIDs, `C0`, every frame byte for byte, bad frames, the pairing frames, the move splits, all 97 key-map characters, homing, RFC 4231.
 * A frame with a wrong MAC or counter is never produced: `FrameCodec.encode` is the only way out and refuses a bad key, an oversized payload and the counter `0xFFFFFFFF`; the session derives the counter and the MAC in one step and advances it only on the board's answer. 60 randomised runs of the whole client (commands, radio loss, stops, releases, forced refusals and strikes) against a fake board that checks every MAC and counter itself saw no MAC, counter, nonce, length, version, secret or not-armed failure, and never two bad frames in a row. The mutation "counter + 2" fails 417 assertions.
@@ -29,6 +30,7 @@ The iPhone controller's client for the HID bridge board (docs/NATIVE-APPS-SPEC.m
 * The pairing code prompt exists only in the phase `awaitingCode`, after the board accepted this client's own `pair`. Before `pair`, `info` must say PAIRING. The secret goes to the Keychain just before `pair_confirm` leaves and is removed when the board says no; when the link dies during `pair_confirm` it is kept (the board may have committed).
 * After a successful pairing the link reconnects normally (the commit also notifies a nonce, so staying on the link would work; reconnecting keeps one path).
 * A restored CoreBluetooth connection is cancelled and remade: the board's session belongs to the app instance that said hello.
+* Board identity (protocol 9 item 8, no protocol change): the first peripheral advertising the service is never trusted. Pairing shows a list (name, signal bucket, last 4 hex of the identifier), refuses to auto-pick even a single candidate, and connects only to the tapped one; the identifier is remembered when the secret is saved (`confirming`) and dropped if pairing fails without a saved secret; afterwards `connect` uses only that identifier and a restored connection to any other peripheral is ignored. Forgetting the board deletes secret and identity. An identifier an older build kept in UserDefaults is migrated once. 21 tests in `SelectionTests`. This narrows the relay/impostor risk; it does not remove it (a nearby attacker can still be tapped by mistake, and the four-digit code on the board remains the proof).
 * The pairing secret is in a private Keychain group only (see `ios/VERIFY-ON-MAC.md`, item 3 of the BridgeKit section).
 
 ## Questions for the protocol text (nothing was changed; shared/spec is not ours to edit)

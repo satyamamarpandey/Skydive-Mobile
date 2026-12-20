@@ -13,11 +13,14 @@ import Foundation
 /// A restored connection is never reused: the board's session belongs to the app instance that said `hello`, and this instance does not
 /// know its counter, so the link is cancelled and made again (the board ends the old session on link loss).
 ///
+/// Which peripheral is the board is decided by `BoardSelection` (BridgeKit, tested on Linux): while pairing the scan only fills a list
+/// the person chooses from (no auto-pick), and afterwards only the remembered CBPeripheral identifier is ever connected (protocol 9 item 8).
+///
 /// Not compiled locally; verified only by the macOS workflow and, for the Bluetooth behaviour, on the owner's phone and board
 /// (ios/VERIFY-ON-MAC.md, "BridgeKit"). Likeliest first-compile slips: the `CBATTErrorDomain` cast, `maximumWriteValueLength`.
 final class CoreBluetoothBridgeTransport: NSObject, BridgeTransport, CBCentralManagerDelegate, CBPeripheralDelegate {
     static let restoreIdentifier = "dev.updraft.bridge.central"
-    /// The peripheral identifier of the paired board (an opaque UUID that is local to this phone; not a secret).
+    /// Where older builds kept the board's peripheral identifier; read once to migrate it into the Keychain, then removed.
     private static let peripheralDefaultsKey = "dev.updraft.bridge.peripheral"
 
     private static let serviceUUID = CBUUID(string: BridgeUUIDs.service)
@@ -28,8 +31,13 @@ final class CoreBluetoothBridgeTransport: NSObject, BridgeTransport, CBCentralMa
     weak var delegate: BridgeTransportDelegate?
     /// Called when Bluetooth becomes usable after having been off or unauthorised, so the owner of the link can start it again.
     var onBluetoothAvailable: (() -> Void)?
+    /// The pairing list changed (a candidate was heard) or the scan window closed (`scanFinished`).
+    var onCandidates: (([BoardCandidate], _ scanFinished: Bool) -> Void)?
 
     private let defaults: UserDefaults
+    private let selection: BoardSelection
+    private var heard: [String: CBPeripheral] = [:]
+    private var scanToken = 0
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var command: CBCharacteristic?
@@ -40,23 +48,63 @@ final class CoreBluetoothBridgeTransport: NSObject, BridgeTransport, CBCentralMa
     private var scanning = false
     private var bluetoothWasUnavailable = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(selection: BoardSelection, defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.selection = selection
+        if let legacy = defaults.string(forKey: Self.peripheralDefaultsKey) {
+            selection.adoptLegacy(id: legacy)
+            defaults.removeObject(forKey: Self.peripheralDefaultsKey)
+        }
         super.init()
         central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier])
     }
 
-    /// Forget which board this phone talks to (before pairing a new one, and when the user forgets the board).
+    /// Forget which board this phone talks to (when the user forgets the board).
     func forgetBoard() {
-        defaults.removeObject(forKey: Self.peripheralDefaultsKey)
+        selection.forget()
+        heard = [:]
+        stopScan()
         if let p = peripheral, p.state != .disconnected { central.cancelPeripheralConnection(p) }
         peripheral = nil
     }
+
+    // MARK: pairing selection
+
+    /// Open the pairing scan window: forgets the old board, lists what advertises the service, connects to nothing.
+    func beginPairingScan() {
+        if let p = peripheral, p.state != .disconnected { central.cancelPeripheralConnection(p) }
+        peripheral = nil; heard = [:]
+        selection.beginPairingScan(nowMs: nowMs)
+        publishCandidates(finished: false)
+        scanToken += 1
+        let token = scanToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(BoardSelection.scanWindowMs))) { [weak self] in
+            guard let self, token == self.scanToken, self.selection.mode == .scanning else { return }
+            self.stopScan()
+            self.publishCandidates(finished: true)
+        }
+        if central.state == .poweredOn { startScan() }
+    }
+
+    /// The person tapped a candidate; the next `connect()` goes to that peripheral only.
+    func select(candidateID: String) -> Bool {
+        guard selection.select(id: candidateID), let p = heard[BoardSelection.normalize(candidateID)] else { return false }
+        scanToken += 1
+        stopScan()
+        peripheral = p
+        p.delegate = self
+        return true
+    }
+
+    private var nowMs: UInt64 { DispatchTime.now().uptimeNanoseconds / 1_000_000 }
+
+    private func publishCandidates(finished: Bool) { onCandidates?(selection.candidates, finished) }
 
     // MARK: BridgeTransport
 
     func connect() {
         wantConnection = true
+        if selection.mode != .selected { selection.beginNormalConnect() }
         command = nil; event = nil; info = nil
         switch central.state {
         case .poweredOn: startConnecting()
@@ -93,10 +141,10 @@ final class CoreBluetoothBridgeTransport: NSObject, BridgeTransport, CBCentralMa
     // MARK: connecting
 
     private func startConnecting() {
-        if peripheral == nil, let saved = defaults.string(forKey: Self.peripheralDefaultsKey), let id = UUID(uuidString: saved) {
-            peripheral = central.retrievePeripherals(withIdentifiers: [id]).first
-        }
-        guard let p = peripheral else { startScan(); return }
+        // Only the chosen or remembered identifier is ever used; with none, nothing is connected and no scan picks "a" board.
+        guard let target = selection.connectTarget, let id = UUID(uuidString: target) else { delegate?.transportDidFail(.boardNotFound); return }
+        if peripheral?.identifier != id { peripheral = central.retrievePeripherals(withIdentifiers: [id]).first }
+        guard let p = peripheral else { startScan(); return }       // not known to iOS yet: scan, but didDiscover accepts only `target`
         p.delegate = self
         switch p.state {
         case .connected, .connecting:
@@ -141,21 +189,31 @@ final class CoreBluetoothBridgeTransport: NSObject, BridgeTransport, CBCentralMa
     }
 
     func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-        if let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first {
+        let remembered = selection.rememberedID
+        if let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first(where: { $0.identifier.uuidString.uppercased() == remembered }) {
             peripheral = restored
             restored.delegate = self
         }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover discovered: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        stopScan()
-        peripheral = discovered
-        discovered.delegate = self
-        central.connect(discovered)
+        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? discovered.name
+        switch selection.discovered(id: discovered.identifier.uuidString, name: name, rssi: RSSI.intValue, nowMs: nowMs) {
+        case .collect:
+            heard[BoardSelection.normalize(discovered.identifier.uuidString)] = discovered
+            publishCandidates(finished: false)
+        case .connect:
+            stopScan()
+            peripheral = discovered
+            discovered.delegate = self
+            central.connect(discovered)
+        case .ignore:
+            break
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect connected: CBPeripheral) {
-        defaults.set(connected.identifier.uuidString, forKey: Self.peripheralDefaultsKey)
+        guard connected.identifier.uuidString.uppercased() == selection.connectTarget else { central.cancelPeripheralConnection(connected); return }
         connected.discoverServices([Self.serviceUUID])
     }
 

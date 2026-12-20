@@ -12,7 +12,7 @@ import Security
 /// before `$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).shared` once the controller joins the app (phase I14; the guide app's entitlements
 /// are unchanged until then). If the default group turns out to be the shared one, the store refuses to store anything: it fails closed.
 /// Not compiled locally; verified only by the macOS workflow (the Keychain test skips itself on an unsigned build).
-final class KeychainBoardSecretStore: BoardSecretStore, @unchecked Sendable {
+final class KeychainBoardSecretStore: BoardSecretStore, BoardIdentityStore, @unchecked Sendable {
     struct StoreError: Error, Equatable { let message: String }
 
     private let service = "dev.updraft.bridge"
@@ -51,10 +51,12 @@ final class KeychainBoardSecretStore: BoardSecretStore, @unchecked Sendable {
         return group
     }
 
-    private func query() throws -> [String: Any] {
+    private let identityAccount = "board-peripheral-id"
+
+    private func query(account: String? = nil) throws -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
-         kSecAttrAccount as String: account,
+         kSecAttrAccount as String: account ?? self.account,
          kSecAttrAccessGroup as String: try privateGroup(),
          kSecAttrSynchronizable as String: kCFBooleanFalse as Any]
     }
@@ -85,6 +87,37 @@ final class KeychainBoardSecretStore: BoardSecretStore, @unchecked Sendable {
 
     func deleteSecret() throws {
         let status = SecItemDelete(try query() as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw StoreError(message: "Keychain delete failed (\(status))") }
+    }
+
+    // The paired board's CBPeripheral identifier (an opaque UUID local to this phone) lives next to the secret, in the same private group,
+    // so forgetting the board removes both and no other app or extension can change which peripheral the app trusts.
+    func loadPeripheralID() throws -> String? {
+        var q = try query(account: identityAccount)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = out as? Data else { throw StoreError(message: "Keychain read failed (\(status))") }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func savePeripheralID(_ id: String) throws {
+        let q = try query(account: identityAccount)
+        let changes: [String: Any] = [kSecValueData as String: Data(id.utf8), kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        let update = SecItemUpdate(q as CFDictionary, changes as CFDictionary)
+        if update == errSecSuccess { return }
+        guard update == errSecItemNotFound else { throw StoreError(message: "Keychain update failed (\(update))") }
+        var add = q
+        add[kSecValueData as String] = Data(id.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess else { throw StoreError(message: "Keychain add failed (\(status))") }
+    }
+
+    func deletePeripheralID() throws {
+        let status = SecItemDelete(try query(account: identityAccount) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw StoreError(message: "Keychain delete failed (\(status))") }
     }
 }
