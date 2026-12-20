@@ -58,6 +58,10 @@ data class Settings(
     val azure: AzureSettings = AzureSettings(),
     /** Per provider, the host the person agreed to send requests to. A different host has no consent. */
     val consented: Map<String, String> = emptyMap(),
+    /** The realtime voice provider (A14, 4.9): `""` (none), `openai` or `gemini`. Its consent is kept in [consented] under `realtime:<id>`, apart from the text provider's. */
+    val realtimeProvider: String = "",
+    /** Use the on-device model (A15) for what its role allows. Nothing happens unless the setting exists (a runtime and a verified pack) and the person switched it on. */
+    val useOffline: Boolean = false,
     val mode: Mode = Mode.DRY_RUN,
     val askLevel: AskLevel = AskLevel.WHEN_IT_MATTERS,
     val uiLocale: String = "",
@@ -96,6 +100,9 @@ data class Settings(
         null
     }
 
+    /** The realtime provider the person chose, or null for none. */
+    fun realtime(): dev.updraft.core.realtime.RealtimeProviderId? = dev.updraft.core.realtime.RealtimeProviderId.of(realtimeProvider)
+
     fun hasConsent(): Boolean = provider == ProviderId.DEMO || (consentHost()?.let { consented[provider.id] == it } ?: false)
 
     fun toJson(): JsonObject = buildJsonObject {
@@ -105,6 +112,8 @@ data class Settings(
         put("baseUrls", JsonObject(baseUrls.mapValues { JsonPrimitive(it.value) }))
         put("azure", buildJsonObject { put("resource", azure.resource); put("host", azure.host.id) })
         put("consented", JsonObject(consented.mapValues { JsonPrimitive(it.value) }))
+        put("realtimeProvider", realtimeProvider)
+        put("useOffline", useOffline)
         put("mode", mode.id)
         put("askLevel", askLevel.id)
         put("uiLocale", uiLocale)
@@ -174,6 +183,8 @@ object SettingsSanitizer {
         val mode = (Mode.of(o["mode"].str()) ?: Mode.DRY_RUN).let { if (it == Mode.DRIVE && !allowDrive) Mode.DRY_RUN else it }
         val base = Settings(
             provider = provider, models = models, baseUrls = urls, azure = AzureSettings(resource, azureHost), mode = mode, askLevel = ask,
+            realtimeProvider = dev.updraft.core.realtime.RealtimeProviderId.of(o["realtimeProvider"].str())?.id ?: "",
+            useOffline = o["useOffline"].bool() == true,
             uiLocale = o["uiLocale"].str()?.takeIf { it in Catalogs.SUPPORTED } ?: "",
             speechLang = validSpeechLang(o["speechLang"].str()),
             theme = o["theme"].str()?.takeIf { it in THEMES } ?: "auto",
@@ -194,6 +205,12 @@ object SettingsSanitizer {
         // Consent is bound to a host string: it survives only for the host the current configuration would send to.
         val consented = LinkedHashMap<String, String>()
         o["consented"].obj()?.forEach { (k, v) ->
+            // Realtime consent (A14) is its own entry, bound to the provider's fixed host.
+            if (k.startsWith("realtime:")) {
+                val rp = dev.updraft.core.realtime.RealtimeProviderId.of(k.removePrefix("realtime:")) ?: return@forEach
+                if (v.str() == dev.updraft.core.realtime.RealtimeConsent.hostOf(rp)) consented[k] = v.str()!!
+                return@forEach
+            }
             val p = ProviderId.of(k) ?: return@forEach
             val given = v.str() ?: return@forEach
             if (p == ProviderId.DEMO) return@forEach

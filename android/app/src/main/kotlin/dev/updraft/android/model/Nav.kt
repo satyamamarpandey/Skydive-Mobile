@@ -7,6 +7,7 @@ sealed interface Dest {
     data object Disclosure : Dest
     data object Settings : Dest
     data object Provider : Dest
+    data object Realtime : Dest
     data class Apps(val focus: String? = null) : Dest
     data object Activity : Dest
     data object Language : Dest

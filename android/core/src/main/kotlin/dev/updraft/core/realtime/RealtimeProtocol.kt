@@ -26,8 +26,11 @@ sealed interface RealtimeEvent {
     class ToolCall(val callId: String, val name: String, val lines: String?) : RealtimeEvent { override fun toString() = "ToolCall($name)" }
     data object TurnDone : RealtimeEvent
     data object GoAway : RealtimeEvent
-    /** The session is over. [message] was redacted. */
-    class Closed(val message: String, val failed: Boolean) : RealtimeEvent
+    /**
+     * The session is over. [message] was redacted. [unreachable]: the connection failed before any answer (no route, no TLS), which is how a phone that
+     * lost its network shows itself to an app that holds no network-state permission (3.3): the host ends the session as "network lost".
+     */
+    class Closed(val message: String, val failed: Boolean, val unreachable: Boolean = false) : RealtimeEvent
 }
 
 /** The two wire dialects. Pure: strings in, strings out, so the same tests run over a fake and over a socket. */

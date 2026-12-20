@@ -2,7 +2,7 @@ package dev.updraft.android.model
 
 import dev.updraft.core.voice.VoiceUi
 
-enum class MicOutcome { STARTED, STOPPED, NEEDS_PERMISSION, SERVICE_REFUSED, LANGUAGE_UNAVAILABLE, NO_MICROPHONE }
+enum class MicOutcome { STARTED, STOPPED, NEEDS_PERMISSION, SERVICE_REFUSED, LANGUAGE_UNAVAILABLE, NO_MICROPHONE, LIVE_BUSY }
 
 /** What the screens may ask of voice. Both calls are made by a tap of the person in Updraft's own screen; neither carries text. */
 interface VoicePort {

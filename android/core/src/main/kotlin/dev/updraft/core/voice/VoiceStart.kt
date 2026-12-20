@@ -1,6 +1,6 @@
 package dev.updraft.core.voice
 
-/** Everything that could try to turn the microphone service on. Only the first three may (spec 4.7, invariants A10 and A14). */
+/** Everything that could try to turn the microphone service on. Only the first four may (spec 4.7, invariants A10 and A14). */
 enum class StartTrigger(val userTap: Boolean, val needsVisibleUi: Boolean) {
     /** The switch in Updraft's own screen. */
     PANEL_SWITCH(userTap = true, needsVisibleUi = true),
@@ -10,6 +10,9 @@ enum class StartTrigger(val userTap: Boolean, val needsVisibleUi: Boolean) {
 
     /** The status pill's microphone: a touch the person made on Updraft's own window. */
     PILL_MIC(userTap = true, needsVisibleUi = false),
+
+    /** The "Talk live" button in Updraft's own screen (A14, spec 4.9): a person's touch with the screen in front. */
+    TALK_LIVE(userTap = true, needsVisibleUi = true),
 
     /** Never allowed: nothing but a person's touch starts the microphone. */
     BOOT(userTap = false, needsVisibleUi = false),

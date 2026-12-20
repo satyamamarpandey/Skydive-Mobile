@@ -122,11 +122,11 @@ class AudioHubTest {
     }
 
     @Test fun readingAWholeUtteranceCreatesNoFileAnywhere() {
-        val tmp = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.toSet()
+        val tmp = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.filter { !it.startsWith("robolectric-") /* the app's tests run in another JVM at the same time */ }.toSet()
         hub.open(); hub.attach(CountingSink(SinkKind.RECOGNISER), withPreRoll = true)
         src.feed(40); while (hub.step()) { /* read everything */ }
         hub.release()
-        val after = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.toSet()
+        val after = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.filter { !it.startsWith("robolectric-") /* the app's tests run in another JVM at the same time */ }.toSet()
         assertEquals(emptySet<String>(), after - tmp)
     }
 

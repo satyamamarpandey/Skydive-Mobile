@@ -18,6 +18,22 @@ import dev.updraft.android.service.HomeLookup
 import dev.updraft.android.service.HostLink
 import dev.updraft.android.service.RunEvents
 import dev.updraft.android.voice.VoiceRuntime
+import dev.updraft.android.offline.AssetEval
+import dev.updraft.android.offline.FileRecordSlot
+import dev.updraft.android.offline.OfflineHost
+import dev.updraft.android.offline.OnDeviceRuntimes
+import dev.updraft.android.voice.AssetWakeModels
+import dev.updraft.core.offline.FilePackStore
+import dev.updraft.core.offline.HttpsPackFetcher
+import dev.updraft.android.realtime.AudioTrackSink
+import dev.updraft.android.realtime.QueuedRealtimePlayer
+import dev.updraft.android.realtime.RealtimeHost
+import dev.updraft.android.service.AndroidScreenState
+import dev.updraft.core.realtime.RealtimeHttp
+import dev.updraft.core.realtime.WsRealtimeSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.settings.Settings
 import dev.updraft.android.service.WorldFeed
@@ -65,6 +81,36 @@ class AppContainer(private val context: Context) {
 
     /** Voice (A10): the hub, the recogniser, the speaker and the controller of this process. Nothing in it starts until a person touches a microphone control. */
     val voice: VoiceRuntime by lazy { VoiceRuntime(context, this) }
+
+    /**
+     * The realtime voice conversation (A14, spec 4.9): the controller, the session, the settings, the key and the consent of this process. Nothing starts until the
+     * "Talk live" button is touched. In the `play` flavor the `act` tool is not declared at all ([Flavor.MODEL_PLANNED_DRIVE] is false).
+     */
+    val realtime: RealtimeHost by lazy {
+        val screen = AndroidScreenState(context)
+        RealtimeHost(
+            voice = voice, settings = ::settings, actAllowedByFlavor = Flavor.MODEL_PLANNED_DRIVE, act = { mode -> host?.realtimeAct(mode) },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            openPlayer = { QueuedRealtimePlayer(AudioTrackSink()) }, closePlayer = { (it as? QueuedRealtimePlayer)?.release() },
+            newSession = { cfg, consent, instructions, withAct -> WsRealtimeSession.create(cfg, consent, RealtimeHttp.client(), instructions, withAct) },
+            screenProbe = { screen.awake to screen.locked }, stopRun = { host?.stopRun() },
+            speaker = voice::liveSpeaker, langs = { voice.grammarLangs() },
+            language = { java.util.Locale.forLanguageTag(voice.tag()).getDisplayLanguage(java.util.Locale.ENGLISH) },
+        )
+    }
+
+    /**
+     * The on-device model (A15): the packs pinned in `models.lock.json`, stored in the app-private `noBackupFilesDir/packs`, downloaded over TLS only on a
+     * tap, and hashed again before a runtime opens them. This build holds no runtime ([OnDeviceRuntimes.AVAILABLE]), so the setting is hidden.
+     */
+    val offline: OfflineHost by lazy {
+        val eval = AssetEval(context)
+        OfflineHost(
+            runtime = OnDeviceRuntimes.NONE, lockText = { AssetWakeModels(context).lock() },
+            store = FilePackStore(File(context.noBackupFilesDir, "packs")), fetcher = HttpsPackFetcher(),
+            record = FileRecordSlot(FileTextStore(File(context.noBackupFilesDir, "offline-eval.json"))), assets = eval::load,
+        )
+    }
 
     /** Screenshots and recordings (A12): the private cache folder, the recorder, the share. Created at start, which empties whatever an earlier process left. */
     val capture: CaptureRuntime by lazy { CaptureRuntime(context) }
@@ -142,6 +188,8 @@ class AppContainer(private val context: Context) {
         startWorkflow = { s, dry -> host?.startWorkflow(s, dry) == true },
         lastRun = { host?.lastRun() },
         forgetFollowUp = { followUp.clear(); host?.forgetFollowUp() },
+        realtime = realtime,
+        offline = offline,
         voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },
     )
 }

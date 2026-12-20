@@ -63,8 +63,11 @@ kotlin {
 }
 
 // models.lock.json (docs/NATIVE-APPS-SPEC.md 1.3) is read at run time from the assets; the build only copies it, and never fetches a model.
+// The on-device planner's evaluation (A15) runs on the phone over the recorded screens, so `android/screens` (the screens, the phone they are read on and the 40
+// tasks of `eval/tasks.json`) is copied into the assets under `eval/`. Synthetic data only; it is read at run time and never fetched.
 abstract class CopyModelsLock : DefaultTask() {
     @get:InputFile abstract val lock: RegularFileProperty
+    @get:InputDirectory abstract val screens: DirectoryProperty
     @get:OutputDirectory abstract val out: DirectoryProperty
 
     @TaskAction
@@ -72,9 +75,19 @@ abstract class CopyModelsLock : DefaultTask() {
         val d = out.get().asFile
         d.mkdirs()
         lock.get().asFile.copyTo(File(d, "models.lock.json"), overwrite = true)
+        val eval = File(d, "eval")
+        eval.deleteRecursively()
+        File(eval, "screens").mkdirs()
+        val src = screens.get().asFile
+        File(src, "eval/tasks.json").copyTo(File(eval, "tasks.json"), overwrite = true)
+        File(src, "context.json").copyTo(File(eval, "context.json"), overwrite = true)
+        src.listFiles { f -> f.isFile && f.extension == "json" && f.name != "context.json" }!!.forEach { it.copyTo(File(eval, "screens/${it.name}"), overwrite = true) }
     }
 }
-val copyModelsLock = tasks.register<CopyModelsLock>("copyModelsLock") { lock.set(layout.projectDirectory.file("models.lock.json")) }
+val copyModelsLock = tasks.register<CopyModelsLock>("copyModelsLock") {
+    lock.set(layout.projectDirectory.file("models.lock.json"))
+    screens.set(rootProject.layout.projectDirectory.dir("screens"))
+}
 
 dependencies {
     implementation(project(":core"))

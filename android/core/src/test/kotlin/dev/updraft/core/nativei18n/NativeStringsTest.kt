@@ -72,7 +72,7 @@ class NativeStringsTest {
             val text = if (v is Entry.Text) v.value else (v as Entry.Plural).forms.getValue("other")
             val open = Regex("""\{[A-Za-z0-9_]+\}""").findAll(text).map { it.value }.toList()
             // every placeholder is a known name
-            assertTrue("$k: $open", open.all { it in setOf("{provider}", "{mode}", "{count}", "{name}", "{host}", "{model}", "{number}", "{what}", "{minutes}", "{duration}", "{phrase}", "{seconds}") })
+            assertTrue("$k: $open", open.all { it in setOf("{provider}", "{mode}", "{count}", "{name}", "{host}", "{model}", "{number}", "{what}", "{minutes}", "{duration}", "{phrase}", "{seconds}", "{label}", "{license}", "{mb}", "{done}", "{total}", "{passed}") })
         }
     }
 

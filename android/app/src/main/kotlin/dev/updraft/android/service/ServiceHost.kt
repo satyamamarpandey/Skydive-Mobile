@@ -90,7 +90,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         override fun resume() { activeSession?.agent?.resume() }
         override fun confirmations(): ConfirmationController? = activeConfirmations
         override fun ownTouch(timeMs: Long) { controls.touch.ownTouch(timeMs) }
-        override fun outsideTouch(timeMs: Long) { container.voice.cancelSpeech(BargeIn.TOUCH); controls.touch.onOutside(timeMs) }
+        override fun outsideTouch(timeMs: Long) { container.voice.cancelSpeech(BargeIn.TOUCH); container.realtime.touch(); controls.touch.onOutside(timeMs) }
         override fun mic() { container.voice.pillMic() }
         override fun openPanel() = PanelOpener.open(service)
     }
@@ -135,6 +135,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             goDormant = { runActive = false; syncState() },
             endHandsFree = { container.handsFree.revoke() },
             forget = ::forgetFollowUp,
+            stopRealtime = { container.realtime.stop() },
+            pauseRealtime = { container.realtime.pause() },
         )
         ServiceControls(
             kill = kill,
@@ -288,6 +290,13 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         }
     }
 
+    override fun realtimeAct(mode: Mode): dev.updraft.android.realtime.LiveAct? {
+        if (container.worldFeed.world == null) return null
+        val sess = try { session() } catch (t: RuntimeException) { return null }
+        val runner = dev.updraft.core.realtime.AgentActRunner(sess.agent, mode)
+        return dev.updraft.android.realtime.LiveAct(runner, { runner.screen() }, { sess.surface.image(dev.updraft.core.driver.ImageReason.LOOK) })
+    }
+
     override fun lastRun(): LastRun? = activeSession?.agent?.lastRun()
 
     /** The person's own screenshot: one picture of the window in front into the private cache, then Share or Delete in Updraft's own screen. */
@@ -357,6 +366,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             while (true) {
                 delay(MEMORY_TICK_MS)
                 if (!screenState.awake || screenState.locked) forgetFollowUp()
+                container.realtime.screenState(screenState.awake, screenState.locked) // a live conversation ends with the display (A14)
             }
         }
         return c
@@ -364,6 +374,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     fun stop() {
         if (container.host === this) container.host = null
+        container.realtime.stop() // the service is going away: a conversation that acts through it ends
         container.voice.closeMic()
         container.handsFree.removeListener(handsFreeListener)
         overlay.removeAll()

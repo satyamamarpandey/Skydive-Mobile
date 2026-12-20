@@ -61,8 +61,11 @@ fun SettingsScreen(c: AppController) {
             USwitchRow(c.t("n.settings.wakeWord", "phrase" to c.wakePhrase), s.wakeWord, { c.setWakeWord(it) }, on, off, detail = c.t("n.settings.wakeWord.detail"))
             USwitchRow(c.t("n.settings.wakeScreenOff"), s.wakeScreenOff, { c.setWakeScreenOff(it) }, on, off, detail = c.t("n.settings.wakeScreenOff.detail"))
         }
+        if (c.liveAvailable) UButton(c.t("n.live.settingsBtn"), onClick = { c.navigate(Dest.Realtime) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         USwitchRow(c.t("settings.speak"), s.speakReplies, { c.setSpeakReplies(it) }, on, off)
         USwitchRow(c.t("n.settings.networkRecognizer"), s.networkRecognizer, { c.setNetworkRecognizer(it) }, on, off, detail = c.t("n.settings.networkRecognizer.detail"))
+
+        if (c.offlineVisible) OfflineSection(c)
 
         USubheading(c.t("n.settings.screen"))
         USwitchRow(c.t("n.settings.screenToModel"), s.screenToModel, { c.setScreenToModel(it) }, on, off, detail = c.t("n.settings.screenToModel.detail"))

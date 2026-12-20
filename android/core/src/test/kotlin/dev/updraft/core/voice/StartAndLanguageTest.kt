@@ -9,7 +9,7 @@ import org.junit.Test
 class StartAndLanguageTest {
     @Test fun onlyTheSwitchTheAskMicAndThePillMicMayStartTheService() {
         val allowed = StartTrigger.entries.filter { VoiceStartRules.allowed(it, uiVisible = true) }
-        assertEquals(setOf(StartTrigger.PANEL_SWITCH, StartTrigger.ASK_MIC, StartTrigger.PILL_MIC), allowed.toSet())
+        assertEquals(setOf(StartTrigger.PANEL_SWITCH, StartTrigger.ASK_MIC, StartTrigger.PILL_MIC, StartTrigger.TALK_LIVE), allowed.toSet())
     }
 
     @Test fun noBackgroundTriggerMayStartItEvenWithTheUiVisible() {

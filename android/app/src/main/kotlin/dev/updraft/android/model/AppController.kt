@@ -106,6 +106,10 @@ class Env(
     val lastRun: () -> dev.updraft.core.workflow.LastRun? = { null },
     /** A provider change forgets the follow-up memory (4.10). */
     val forgetFollowUp: () -> Unit = {},
+    /** The realtime voice conversation of this process (A14); null in a build or a test that has none. */
+    val realtime: RealtimePort? = null,
+    /** The on-device model and its packs (A15); null in a build or a test that has none. */
+    val offline: OfflinePort? = null,
 )
 
 /**
@@ -197,6 +201,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     private fun commitSettings(next: Settings) {
         settings = next
+        env.realtime?.settingsChanged(next) // a live conversation whose provider or consent is gone ends (A14)
         if (!settingsReadOnly) {
             try {
                 SettingsSanitizer.encode(next, env.settingsStore.read())?.let { env.settingsStore.write(it) }
@@ -775,6 +780,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
             MicOutcome.NEEDS_PERMISSION -> env.actions.requestMicrophone()
             MicOutcome.SERVICE_REFUSED -> announce(t("n.voice.notStarted"))
             MicOutcome.NO_MICROPHONE -> announce(t("n.voice.noMic"))
+            MicOutcome.LIVE_BUSY -> announce(t("n.live.busy"))
             MicOutcome.STARTED, MicOutcome.STOPPED, MicOutcome.LANGUAGE_UNAVAILABLE -> Unit // the voice listener says the rest
         }
     }
@@ -844,11 +850,171 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     /** The model of the provider the person chose, with the key that is in memory. Null without consent or with a provider that cannot be reached. */
     private fun buildModel(): ModelStream? {
         val s = settings
+        // The person's own switch for the on-device model (A15). When it is on and the model cannot be given, there is no model at all: never a quiet fall back to a hosted one.
+        if (s.useOffline && env.offline?.visible == true) return env.offline.modelStream()
         if (s.provider == ProviderId.DEMO || !s.hasConsent()) return null
         return try { ModelStreams.create(s.providerConfig(keyFor(s.provider)), s.consented, hosted, lan) } catch (_: ProviderException) { null }
     }
 
+    // ----- realtime voice (A14, spec 4.9) -----
+
+    val liveAvailable: Boolean get() = env.realtime != null
+
+    /** Whether the model may operate the phone in this build: the `full` flavor. The `play` flavor converses and explains only (7.7). */
+    val liveCanAct: Boolean get() = env.realtime?.canAct == true
+
+    /** A live conversation is on (or starting). */
+    var liveOn: Boolean by mutableStateOf(false)
+        private set
+
+    /** How the last conversation ended, as one line. Empty before the first. */
+    var liveNote: String by mutableStateOf("")
+        private set
+
+    val realtimeProviders: List<dev.updraft.core.realtime.RealtimeSpec> get() = dev.updraft.core.realtime.RealtimeCatalog.all
+
+    /** The provider of the live conversation, or "" for none. A change ends a conversation that is on. */
+    fun setRealtimeProvider(id: String) {
+        val p = dev.updraft.core.realtime.RealtimeProviderId.of(id)?.id ?: ""
+        if (p != settings.realtimeProvider) commitSettings(settings.copy(realtimeProvider = p))
+    }
+
+    val hasRealtimeConsent: Boolean
+        get() = settings.realtime()?.let { dev.updraft.core.realtime.RealtimeConsent.isGiven(settings.consented, it) } == true
+
+    /** The words of the consent sheet: the provider's host, and that the microphone and the screen text stream to it. Null while no provider is chosen. */
+    fun realtimeConsentCopy(): String? = settings.realtime()?.let { dev.updraft.core.realtime.RealtimeConsent.copy(it) }
+
+    /** "I understand, continue" on the sheet: consent for this provider's host, apart from the text provider's. */
+    fun grantRealtimeConsent() {
+        val p = settings.realtime() ?: return
+        commitSettings(settings.copy(consented = settings.consented + (dev.updraft.core.realtime.RealtimeConsent.key(p) to dev.updraft.core.realtime.RealtimeConsent.hostOf(p))))
+    }
+
+    fun revokeRealtimeConsent() {
+        val p = settings.realtime() ?: return
+        commitSettings(settings.copy(consented = settings.consented - dev.updraft.core.realtime.RealtimeConsent.key(p)))
+    }
+
+    /** The "Talk live" button: a touch in Updraft's own screen. What stops it from starting is said, and where the person can fix it is opened. */
+    fun talkLive() {
+        val r = env.realtime ?: return
+        liveNote = ""
+        when (r.talk()) {
+            TalkOutcome.NO_PROVIDER, TalkOutcome.NEEDS_CONSENT -> { announce(t("n.live.needSetup")); navigate(Dest.Realtime) }
+            TalkOutcome.NEEDS_KEY -> { announce(t("n.live.needKey")); navigate(Dest.Realtime) }
+            TalkOutcome.NEEDS_PERMISSION -> env.actions.requestMicrophone()
+            TalkOutcome.SERVICE_REFUSED -> announce(t("n.voice.notStarted"))
+            TalkOutcome.VOICE_BUSY -> announce(t("n.live.busy"))
+            TalkOutcome.NO_MICROPHONE -> announce(t("n.voice.noMic"))
+            TalkOutcome.FAILED -> announce(t("n.live.failed"))
+            TalkOutcome.STARTED, TalkOutcome.STARTING, TalkOutcome.ALREADY_RUNNING -> Unit // the listener says the rest
+        }
+    }
+
+    /** The End button of a live conversation. */
+    fun endLive() { env.realtime?.end() }
+
+    private val liveUi = object : LiveUi {
+        override fun live(on: Boolean) { liveOn = on }
+        override fun ended(reason: dev.updraft.core.realtime.EndReason, message: String) { liveNote = t("n.live.end.${reason.name}") }
+        override fun failed(outcome: TalkOutcome) { announce(t(if (outcome == TalkOutcome.SERVICE_REFUSED) "n.voice.notStarted" else "n.live.failed")) }
+    }
+
+    // ----- the on-device model (A15, spec 4.15): hidden unless a runtime and a pinned model exist -----
+
+    val offlineVisible: Boolean get() = env.offline?.visible == true
+
+    var offlinePacks: List<PackView> by mutableStateOf(emptyList())
+        private set
+
+    var offlineRole: dev.updraft.core.offline.OfflineRole by mutableStateOf(dev.updraft.core.offline.OfflineRole.NONE)
+        private set
+
+    /** "", `download`, `evaluate`: what is running now. */
+    var offlineBusy: String by mutableStateOf("")
+        private set
+
+    /** One line: progress while it runs, the result after. */
+    var offlineNote: String by mutableStateOf("")
+        private set
+
+    fun refreshOffline() {
+        val o = env.offline ?: return
+        if (!o.visible) return
+        scope.launch {
+            offlinePacks = o.packs()
+            offlineRole = o.role()
+        }
+    }
+
+    /** The Download button: the [dev.updraft.core.offline.DownloadRequest] a tap made. The address, the size and the hash come from the pinned manifest. */
+    fun downloadPack(r: dev.updraft.core.offline.DownloadRequest) {
+        val o = env.offline ?: return
+        if (!o.visible || offlineBusy.isNotEmpty()) return
+        offlineBusy = "download"
+        offlineNote = ""
+        scope.launch {
+            try {
+                val res = o.download(r) { done, total -> offlineNote = t("n.offline.progress", "done" to (done / 1_000_000), "total" to (total / 1_000_000)) }
+                offlineNote = when (res) {
+                    is dev.updraft.core.offline.InstallResult.Installed -> t("n.offline.installed")
+                    is dev.updraft.core.offline.InstallResult.Refused -> t("n.offline.refused.${res.why.name}")
+                }
+            } finally {
+                offlineBusy = ""
+                offlinePacks = o.packs()
+                offlineRole = o.role()
+            }
+        }
+    }
+
+    fun deletePack(packId: String) {
+        val o = env.offline ?: return
+        if (offlineBusy.isNotEmpty()) return
+        scope.launch {
+            o.delete(packId)
+            if (settings.useOffline && o.role() == dev.updraft.core.offline.OfflineRole.NONE) commitSettings(settings.copy(useOffline = false))
+            offlineNote = t("n.offline.deleted")
+            offlinePacks = o.packs()
+            offlineRole = o.role()
+        }
+    }
+
+    /** "Run the evaluation": the 40 tasks on this phone. The model is a planner only if at least 32 pass. */
+    fun evaluateOffline() {
+        val o = env.offline ?: return
+        if (!o.visible || offlineBusy.isNotEmpty()) return
+        offlineBusy = "evaluate"
+        offlineNote = ""
+        scope.launch {
+            try {
+                val r = o.evaluate { done, total -> offlineNote = t("n.offline.evalProgress", "done" to done, "total" to total) }
+                offlineNote = if (r == null) t("n.offline.evalCannot") else t(if (r.gatePassed) "n.offline.evalPassed" else "n.offline.evalFailed", "passed" to r.passed, "total" to r.total)
+            } finally {
+                offlineBusy = ""
+                offlinePacks = o.packs()
+                offlineRole = o.role()
+            }
+        }
+    }
+
+    /** The switch "Use the on-device model": exists only with a model in a role; a helper only, until the evaluation passed. */
+    fun setUseOffline(on: Boolean) {
+        val o = env.offline ?: return
+        if (!o.visible) return
+        if (!on) { commitSettings(settings.copy(useOffline = false)); return }
+        scope.launch {
+            if (o.role() == dev.updraft.core.offline.OfflineRole.NONE) return@launch
+            (o as? dev.updraft.android.offline.OfflineHost)?.prepare()
+            commitSettings(settings.copy(useOffline = true))
+        }
+    }
+
     init {
+        env.realtime?.setListener(liveUi)
+        env.realtime?.setKeySource { id -> ProviderId.of(id.id)?.let(::keyFor).orEmpty() }
+        liveOn = env.realtime?.active == true
         env.voice?.setListener(voiceUi)
         env.capture?.setListener(captureUi)
         voiceReady = env.voice?.isReady == true
@@ -858,6 +1024,8 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     /** The screen is gone: the container no longer calls into this controller. */
     fun close() {
+        env.realtime?.setListener(null)
+        env.realtime?.setKeySource(null)
         env.voice?.setListener(null)
         env.capture?.setListener(null)
         env.runEvents?.remove(runListener)

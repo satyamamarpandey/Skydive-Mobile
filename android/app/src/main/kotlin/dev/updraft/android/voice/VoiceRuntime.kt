@@ -45,12 +45,12 @@ import dev.updraft.core.wake.WakeSettings
  * The controller and the speaker are used from the main thread only; the pump thread does nothing but [AudioHub.step]. A microphone is opened only by a
  * call of [toggleAskMic] or [pillMic], which are the two touches (the ask box's button, the status pill's button), or by [setReady] (the switch).
  */
-class VoiceRuntime(private val context: Context, private val container: AppContainer) : VoicePort, VoiceUi {
+class VoiceRuntime(private val context: Context, private val container: AppContainer) : VoicePort, VoiceUi, dev.updraft.android.realtime.LiveVoice {
     private val main = Handler(Looper.getMainLooper())
     val perf = VoicePerf()
     val permit = StartPermit()
     private val source = AndroidAudioSource(context)
-    val hub = AudioHub(source)
+    override val hub = AudioHub(source)
     private val onDevice by lazy { PlatformSpeechEngine(context, onDevice = true) }
     private val network by lazy { PlatformSpeechEngine(context, onDevice = false) }
     private val earcons by lazy { AndroidEarcons() }
@@ -140,6 +140,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     /** The kill switch's microphone step (`off`, Revoke all, the service going away): listening ends, the service stops. */
     fun closeMic() {
+        container.realtime.stop()
         main.post {
             if (spokenOnce) speaker.cancel(BargeIn.STOP)
             controller.stopListening()
@@ -182,7 +183,32 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     override val isReady: Boolean get() = ready
 
+    // ----- "Talk live" (A14): the microphone service is shared with listening; the permit is the touch of the button -----
+
+    override val serviceReady: Boolean get() = ready
+    @Volatile private var liveDone: ((Boolean) -> Unit)? = null
+
+    /** The speaker of local speech, once there is one: the live session cancels it when the person speaks over the model. */
+    internal fun liveSpeaker(): Speaker? = speakerOrNull()
+
+    override fun requestService(done: (Boolean) -> Unit): Boolean {
+        if (ready) { main.post { done(true) }; return true }
+        if (!ensureService(StartTrigger.TALK_LIVE, uiVisible = true)) return false
+        liveDone = done
+        main.postDelayed({ answerLive(false) }, LIVE_SERVICE_WAIT_MS)
+        return true
+    }
+
+    private fun answerLive(up: Boolean) {
+        val d = liveDone ?: return
+        liveDone = null
+        d(up)
+    }
+
+    override fun releaseService() { main.post { if (!controller.listening) stopService() } }
+
     private fun begin(origin: ListenOrigin): MicOutcome {
+        if (container.realtime.active) return MicOutcome.LIVE_BUSY // the microphone is in a live conversation
         onDevice.prefetch(tag())
         return when (controller.start(origin)) {
             StartOutcome.STARTED, StartOutcome.ALREADY -> MicOutcome.STARTED
@@ -213,9 +239,10 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
             onDevice.prefetch(tag())
             startPump()
             startTicker()
+            main.post { answerLive(true) }
         } else {
             pump = null
-            main.post { if (wakeAvailable) wake.stop(); controller.stopListening() }
+            main.post { answerLive(false); container.realtime.stop(); if (wakeAvailable) wake.stop(); controller.stopListening() }
         }
     }
 
@@ -247,6 +274,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private companion object {
         const val TICK_MS = 50L
+        const val LIVE_SERVICE_WAIT_MS = 4_000L
     }
 }
 

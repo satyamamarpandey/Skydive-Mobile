@@ -79,10 +79,10 @@ class WsRealtimeSession internal constructor(
 
     private fun fail(m: String): String = redact(m, cfg.key)
 
-    private fun finish(message: String, failed: Boolean) {
+    private fun finish(message: String, failed: Boolean, unreachable: Boolean = false) {
         if (closed.compareAndSet(false, true)) {
             ready = false
-            channel.trySend(RealtimeEvent.Closed(fail(message), failed))
+            channel.trySend(RealtimeEvent.Closed(fail(message), failed, unreachable))
             channel.close()
         }
     }
@@ -121,6 +121,7 @@ class WsRealtimeSession internal constructor(
                         else -> "The connection to ${endpoint.host} failed."
                     },
                     true,
+                    unreachable = code == null && (t is IOException || t is javax.net.ssl.SSLException),
                 )
             }
         })

@@ -19,6 +19,7 @@ fun UpdraftApp(c: AppController, observe: @Composable (LayoutDirection) -> Unit 
             Dest.Disclosure -> DisclosureScreen(c)
             Dest.Settings -> SettingsScreen(c)
             Dest.Provider -> ProviderScreen(c)
+            Dest.Realtime -> RealtimeScreen(c)
             is Dest.Apps -> AppsPanel(c, firstRun = false, focus = d.focus)
             Dest.Activity -> ActivityScreen(c)
             Dest.Language -> LanguageScreen(c)

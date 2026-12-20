@@ -61,6 +61,7 @@ fun HomeScreen(c: AppController) {
         UBody(c.t("n.home.apps", "count" to c.policy.enabledIds(c.permissions).size))
         if (c.accessibilityOn) AskBox(c)
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
+        if (c.liveAvailable) LiveCard(c)
         if (c.captureAvailable) CaptureCard(c)
         UButton(c.t("ui.appsAria"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth())
         if (c.workflows.available) UButton(c.t("n.wf.open"), onClick = { c.workflows.open() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)

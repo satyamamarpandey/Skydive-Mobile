@@ -151,6 +151,8 @@ class Rig(
     val workflowStarts: MutableList<Pair<dev.updraft.core.workflow.WorkflowStart, Boolean>> = ArrayList(),
     var workflowStarts_ok: Boolean = true,
     val forgets: MutableList<String> = ArrayList(),
+    val realtime: dev.updraft.android.model.RealtimePort? = null,
+    val offline: dev.updraft.android.model.OfflinePort? = null,
 ) {
     val auditStore = MemoryAuditStore()
     val audit = AuditLog(auditStore, 1000)
@@ -160,7 +162,7 @@ class Rig(
         rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
         startRun = { u -> runs.add(u); runStarts }, voice = voice, capture = capture, runEvents = runEvents, onModelSource = { modelSources.add(it) },
         workflows = workflows, workflowFiles = workflowFiles, startWorkflow = { w, dry -> workflowStarts.add(w to dry); workflowStarts_ok },
-        lastRun = { lastRun }, forgetFollowUp = { forgets.add("forget") },
+        lastRun = { lastRun }, forgetFollowUp = { forgets.add("forget") }, realtime = realtime, offline = offline,
     )
     val controller = AppController(env, scope)
 }

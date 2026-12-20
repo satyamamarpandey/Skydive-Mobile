@@ -39,6 +39,12 @@ interface HostLink {
     /** May `say` text be spoken? Only when the app in front allows `read` (spec 4.8). */
     fun readAllowed(): Boolean
 
+    /**
+     * What a live (realtime) conversation may use (A14): the agent's own tool-line runner, the screen as the model sees it, and the one picture a `look` may
+     * ask for. Null when there is no session. The runner reaches the Actor through the same gates as any other command.
+     */
+    fun realtimeAct(mode: dev.updraft.core.gate.Mode): dev.updraft.android.realtime.LiveAct? = null
+
     /** The matcher of the agent, so that early commands and "again" share one memory of the last scroll. */
     fun instant(): InstantMatcher?
 }

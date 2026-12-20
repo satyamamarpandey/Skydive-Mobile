@@ -36,6 +36,10 @@ class KillSwitch(
     private val endHandsFree: () -> Unit = {},
     /** Forgets the follow-up memory and what the last task did (4.10): every stop is a "Stop-all", and "Revoke all" ends in one. */
     private val forget: () -> Unit = {},
+    /** Ends a live realtime session (A14): Stop and everything that calls it. */
+    private val stopRealtime: () -> Unit = {},
+    /** The touch-to-pause also ends a live session (4.9). */
+    private val pauseRealtime: () -> Unit = {},
 ) : StopControl {
     /** How many times each verb ran, for the diagnostics and the tests. Never content. */
     @Volatile var stops = 0
@@ -50,12 +54,12 @@ class KillSwitch(
 
     override fun stop() {
         stops++
-        steps(rejectConfirm, stopHands, stopAgent, stopSpeech, forget)
+        steps(rejectConfirm, stopHands, stopAgent, stopRealtime, stopSpeech, forget)
     }
 
     override fun pause() {
         pauses++
-        steps(pauseAgent, rejectConfirm)
+        steps(pauseAgent, rejectConfirm, pauseRealtime)
     }
 
     override fun off() {

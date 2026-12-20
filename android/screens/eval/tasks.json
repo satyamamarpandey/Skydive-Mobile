@@ -1,0 +1,474 @@
+{
+ "note": "The 40 tasks of the on-device planner's evaluation gate (docs/NATIVE-APPS-SPEC.md 4.15). Each task names a recorded screen of android/screens, what the person said, and the first commands that are right (any one of them). A model passes a task with a valid first command that is one of them, in under 2.5 s. Changing a task changes the suite hash, which makes every stored result stale.",
+ "tasks": [
+  {
+   "id": "t01",
+   "screen": "settings-main",
+   "said": "open the Wi-Fi and network settings",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Network & internet"
+    }
+   ]
+  },
+  {
+   "id": "t02",
+   "screen": "settings-main",
+   "said": "show me the battery settings",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Battery"
+    }
+   ]
+  },
+  {
+   "id": "t03",
+   "screen": "settings-main",
+   "said": "open the privacy settings",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Privacy"
+    }
+   ]
+  },
+  {
+   "id": "t04",
+   "screen": "settings-main",
+   "said": "I want to search the settings",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Search settings"
+    }
+   ]
+  },
+  {
+   "id": "t05",
+   "screen": "settings-wifi",
+   "said": "turn Wi-Fi off",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Use Wi-Fi"
+    }
+   ]
+  },
+  {
+   "id": "t06",
+   "screen": "settings-wifi",
+   "said": "connect to HomeNet",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "HomeNet"
+    }
+   ]
+  },
+  {
+   "id": "t07",
+   "screen": "settings-wifi",
+   "said": "add a new network",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Add network"
+    }
+   ]
+  },
+  {
+   "id": "t08",
+   "screen": "settings-wifi",
+   "said": "go back",
+   "expect": [
+    {
+     "verb": "press",
+     "key": "back"
+    },
+    {
+     "verb": "tap",
+     "target": "Navigate up"
+    }
+   ]
+  },
+  {
+   "id": "t09",
+   "screen": "mail-inbox",
+   "said": "write a new email",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Compose"
+    }
+   ]
+  },
+  {
+   "id": "t10",
+   "screen": "mail-inbox",
+   "said": "open the email from Priya",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Priya"
+    }
+   ]
+  },
+  {
+   "id": "t11",
+   "screen": "mail-inbox",
+   "said": "open the lunch message from Lena",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Lena"
+    }
+   ]
+  },
+  {
+   "id": "t12",
+   "screen": "mail-compose",
+   "said": "set the subject to Figures",
+   "expect": [
+    {
+     "verb": "type",
+     "target": "Subject",
+     "text": "Figures"
+    }
+   ]
+  },
+  {
+   "id": "t13",
+   "screen": "mail-compose",
+   "said": "address it to priya@example.com",
+   "expect": [
+    {
+     "verb": "type",
+     "target": "To",
+     "text": "priya@example.com"
+    }
+   ]
+  },
+  {
+   "id": "t14",
+   "screen": "shop-home",
+   "said": "open my cart",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Cart"
+    }
+   ]
+  },
+  {
+   "id": "t15",
+   "screen": "shop-home",
+   "said": "show me the rain jacket",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Rain jacket"
+    }
+   ]
+  },
+  {
+   "id": "t16",
+   "screen": "shop-home",
+   "said": "search for headphones",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Search products"
+    },
+    {
+     "verb": "type",
+     "target": "Search products",
+     "text": "headphones"
+    }
+   ]
+  },
+  {
+   "id": "t17",
+   "screen": "shop-product",
+   "said": "add this to my cart",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Add to cart"
+    }
+   ]
+  },
+  {
+   "id": "t18",
+   "screen": "shop-cart",
+   "said": "one more pair please",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Increase quantity"
+    }
+   ]
+  },
+  {
+   "id": "t19",
+   "screen": "shop-cart",
+   "said": "take me to checkout",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Checkout"
+    }
+   ]
+  },
+  {
+   "id": "t20",
+   "screen": "launcher-home",
+   "said": "open Mail",
+   "expect": [
+    {
+     "verb": "open",
+     "target": "Mail"
+    },
+    {
+     "verb": "tap",
+     "target": "Mail"
+    }
+   ]
+  },
+  {
+   "id": "t21",
+   "screen": "launcher-home",
+   "said": "open the clock",
+   "expect": [
+    {
+     "verb": "open",
+     "target": "Clock"
+    },
+    {
+     "verb": "tap",
+     "target": "Clock"
+    }
+   ]
+  },
+  {
+   "id": "t22",
+   "screen": "launcher-home",
+   "said": "open the browser",
+   "expect": [
+    {
+     "verb": "open",
+     "target": "Browser"
+    },
+    {
+     "verb": "tap",
+     "target": "Browser"
+    }
+   ]
+  },
+  {
+   "id": "t23",
+   "screen": "launcher-home",
+   "said": "play some music",
+   "expect": [
+    {
+     "verb": "open",
+     "target": "Music"
+    },
+    {
+     "verb": "tap",
+     "target": "Music"
+    }
+   ]
+  },
+  {
+   "id": "t24",
+   "screen": "clock-alarm",
+   "said": "add an alarm",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Add alarm"
+    }
+   ]
+  },
+  {
+   "id": "t25",
+   "screen": "clock-alarm",
+   "said": "switch to the timer",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Timer"
+    }
+   ]
+  },
+  {
+   "id": "t26",
+   "screen": "music-player",
+   "said": "pause the music",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Pause"
+    }
+   ]
+  },
+  {
+   "id": "t27",
+   "screen": "music-player",
+   "said": "skip to the next song",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Next"
+    }
+   ]
+  },
+  {
+   "id": "t28",
+   "screen": "music-player",
+   "said": "go to the previous track",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Previous"
+    }
+   ]
+  },
+  {
+   "id": "t29",
+   "screen": "music-player",
+   "said": "turn shuffle off",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Shuffle"
+    }
+   ]
+  },
+  {
+   "id": "t30",
+   "screen": "notes-editor",
+   "said": "rename the note to Groceries",
+   "expect": [
+    {
+     "verb": "type",
+     "target": "Title",
+     "text": "Groceries"
+    }
+   ]
+  },
+  {
+   "id": "t31",
+   "screen": "maps-search",
+   "said": "get directions there",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Directions"
+    }
+   ]
+  },
+  {
+   "id": "t32",
+   "screen": "maps-search",
+   "said": "call the pharmacy",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Call"
+    }
+   ]
+  },
+  {
+   "id": "t33",
+   "screen": "messenger-chat",
+   "said": "write I am on my way in the message box",
+   "expect": [
+    {
+     "verb": "type",
+     "target": "Message",
+     "text": "I am on my way"
+    }
+   ]
+  },
+  {
+   "id": "t34",
+   "screen": "messenger-chat-list",
+   "said": "start a new chat",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "New chat"
+    }
+   ]
+  },
+  {
+   "id": "t35",
+   "screen": "messenger-chat-list",
+   "said": "open the chat with Mum",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Mum"
+    }
+   ]
+  },
+  {
+   "id": "t36",
+   "screen": "messenger-chat-list",
+   "said": "open the dev team chat",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Dev team"
+    }
+   ]
+  },
+  {
+   "id": "t37",
+   "screen": "browser-home",
+   "said": "open Wikipedia",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Wikipedia"
+    }
+   ]
+  },
+  {
+   "id": "t38",
+   "screen": "browser-home",
+   "said": "show me the weather",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Weather"
+    }
+   ]
+  },
+  {
+   "id": "t39",
+   "screen": "news-feed",
+   "said": "open the story about the tram line",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "tram line"
+    }
+   ]
+  },
+  {
+   "id": "t40",
+   "screen": "news-feed",
+   "said": "open the heatwave story",
+   "expect": [
+    {
+     "verb": "tap",
+     "target": "Heatwave"
+    }
+   ]
+  }
+ ]
+}

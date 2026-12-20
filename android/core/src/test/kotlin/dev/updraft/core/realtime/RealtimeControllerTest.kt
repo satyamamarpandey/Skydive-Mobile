@@ -303,12 +303,12 @@ class RealtimeControllerTest {
     }
 
     @Test fun readingAWholeSessionCreatesNoFileAndTheSourcesHaveNoFileApi() {
-        val tmp = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.toSet()
+        val tmp = File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.filter { !it.startsWith("robolectric-") /* the app's tests run in another JVM at the same time */ }.toSet()
         val c = started()
         src.feed(20); while (hub.step()) { /* all of it */ }
         session.emit(RealtimeEvent.AudioOut(ByteArray(64)))
         c.stop()
-        assertEquals(emptySet<String>(), File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.toSet() - tmp)
+        assertEquals(emptySet<String>(), File(System.getProperty("java.io.tmpdir")).walkTopDown().maxDepth(1).map { it.name }.filter { !it.startsWith("robolectric-") /* the app's tests run in another JVM at the same time */ }.toSet() - tmp)
         val banned = listOf("java.io.File", "FileOutputStream", "FileWriter", "RandomAccessFile", "java.nio.file", "openFileOutput", "MediaRecorder", "Files.write", "writeBytes", "writeText", "DataOutputStream", "android.util.Log", "println(")
         val bad = ArrayList<String>()
         File("src/main/kotlin/dev/updraft/core/realtime").listFiles { f -> f.extension == "kt" }!!.forEach { f ->
