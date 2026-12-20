@@ -54,6 +54,8 @@ final class MovePlanner {
     /// Where the pointer is believed to be (the last observation, moved by the counts sent since). nil after homing or at the start.
     private(set) var estimated: PixelPoint?
     private(set) var homings = 0
+    /// Where the timing of a homing goes (9.6: "about 400 ms extra"). Local only.
+    var perf: PerfSink?
     private(set) var movesSent = 0
     /// The report of the last successful `move` (for the tests and the diagnostics screen).
     private(set) var lastMove: MoveReport?
@@ -150,7 +152,9 @@ final class MovePlanner {
     /// Homing (4.8): the only motion allowed while the pointer is lost. It needs a frame younger than 500 ms all the same.
     func home(scope: ActionScope) async -> ControllerFailure? {
         guard sensor.motionAllowed(nowMs: clock.nowMs, homing: true) else { return .noFreshFrame }
-        if let fail = await sender.play(.home, scope: scope, settleMaxMs: Double(Homing.durationMs) + config.settleSlackMs) { return fail }
+        let timer = PerfTimer(clock)
+        if let fail = await sender.play(.home, scope: scope, settleMaxMs: Double(Homing.durationMs) + config.settleSlackMs) { timer.finish(.homing, ok: false, into: perf); return fail }
+        timer.finish(.homing, ok: true, into: perf)
         homings += 1
         sensor.reset()
         estimated = nil

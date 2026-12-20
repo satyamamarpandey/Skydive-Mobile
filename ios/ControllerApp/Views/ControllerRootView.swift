@@ -9,6 +9,7 @@ struct ControllerRootView: View {
     var body: some View {
         TabView {
             DriveView().tabItem { Label("Drive", systemImage: "hand.point.up.left") }
+            WorkflowsView().tabItem { Label("Workflows", systemImage: "list.number") }
             BoardTab().tabItem { Label("Board", systemImage: "cable.connector") }
             SetupView().tabItem { Label("Setup", systemImage: "checklist") }
             SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
@@ -25,6 +26,7 @@ struct DriveView: View {
     @EnvironmentObject var drive: DriveCoordinator
     @State private var task = ""
     @State private var mode: DriveMode = .dryRun
+    @ObservedObject private var prefill = ControllerPrefill.shared
 
     private var running: Bool { drive.snapshot.phase.isRunning }
 
@@ -54,6 +56,9 @@ struct DriveView: View {
                 if let r = drive.lastResult { Section { Text(verbatim: r.summary) } header: { Text(verbatim: "Result") } }
             }
             .navigationTitle("Drive")
+            // an App Intent or a Shortcut can only fill the field; the person taps Run
+            .onChange(of: prefill.revision) { _, _ in if case .task(let t)? = prefill.take()?.kind { task = t } }
+            .onAppear { if case .task(let t)? = prefill.take()?.kind { task = t } }
         }
     }
 
@@ -133,6 +138,16 @@ struct SetupView: View {
                     Toggle("Allow payments and sign-ins with the board button", isOn: Binding(get: { s.settings.allowPayWithBoardButton }, set: { v in s.update { $0.allowPayWithBoardButton = v }; revision += 1 }))
                     Text(verbatim: "Off by default. When on, a payment or sign-in step is allowed only by pressing the button on the board. The app's number and touch never allow it.").font(.footnote)
                 }
+                Section {
+                    ForEach(s.registry.apps, id: \.id) { a in
+                        TextField("Shortcut that opens \(a.name)", text: Binding(get: { drive.shortcutBindings.shortcut(for: a.id) ?? "" }, set: { v in if v.isEmpty { drive.shortcutBindings.unbind(appId: a.id) } else { _ = drive.shortcutBindings.bind(appId: a.id, shortcut: v) }; revision += 1 }))
+                    }
+                } header: { Text(verbatim: "Fast path: your Shortcuts") } footer: { Text(verbatim: "Optional. Opening an app by a Shortcut you made is faster than Spotlight. It is used only after the open was allowed, and only if the screen shows the app afterwards.") }
+                Section {
+                    Toggle("Keep a timing log", isOn: Binding(get: { drive.perf.isEnabled }, set: { drive.perf.setEnabled($0); revision += 1 }))
+                    ForEach(drive.perf.summary(), id: \.stage) { p in Text(verbatim: "\(p.stage.rawValue): \(p.count) runs, median \(p.medianMs) ms, 90% under \(p.p90Ms) ms, target \(p.stage.budgetMs) ms, over target \(p.overBudget)").font(.footnote) }
+                    Button("Clear timings", role: .destructive) { drive.perf.clear(); revision += 1 }
+                } header: { Text(verbatim: "Timing (on this phone only)") } footer: { Text(verbatim: "Times only: no text, no app names, nothing from your screen. It never leaves the phone.") }
                 Section {
                     Text(verbatim: drive.selfTestText).font(.footnote)
                     Button("Revoke all", role: .destructive) { s.revokeAll(); revision += 1 }

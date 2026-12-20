@@ -150,3 +150,15 @@ Owner and workflow items:
 4. Phase I14 wires it: a `FrameProvider` over the broadcast and OCR, `BridgeLinkPort` over `BridgeController`'s link, `ConfirmationState`, `PasteClearance.grant` after the user confirms a text, and the `HandsObserver` into `FrontAppBelief`.
 5. Questions found while writing the Hands are in `ios/Packages/ControllerKit/README.md` ("Questions for the spec and the owner": Fn is not sendable, no `recents` verb, the token's clock).
 
+## Fast path, workflows and the timing log (phase I15): written but not finished
+
+**Status: written but not finished. Completion waits for the owner's 9.7 hardware go/no-go.** The logic is in `ControllerKit` and is tested on Linux (`swift test` in `ios/Packages/ControllerKit`: 312 tests, 78 of them new: 66 in I15 and 12 in I16). The device code is compiled only into `UpdraftController`: `ControllerApp/Intents/ControllerIntents.swift`, `ControllerPrefill.swift`, `Views/WorkflowsView.swift`, `Workflows/FileWorkflowFiles.swift`, `Controller/Hands/ShortcutsLauncher.swift`, and the changes to `DriveCoordinator.swift` and `ControllerRootView.swift`. They were only syntax-checked with `swiftc -parse`.
+
+1. First-compile suspects, most likely first: `ControllerIntents.swift` (`AppEnum` dictionary literal with string-literal `DisplayRepresentation`, `EntityQuery` returning `WorkflowEntity`, the `AppShortcutsProvider` result builder), `WorkflowsView.swift` (`DisclosureGroup` with a binding, `onChange(of:)` with the two-argument closure), `FileWorkflowFiles.swift` (`FileProtectionType` in `createDirectory` attributes), `ShortcutsLauncher.swift` (the continuation around `UIApplication.open`).
+2. Two `AppShortcutsProvider`s must never be in one target: the guide's is in `App/Intents`, which the controller target excludes; `ControllerShortcuts` is the controller's only one.
+3. Device: the fast path via a Shortcut (does `shortcuts://run-shortcut` open from the background; how long it takes against Spotlight); the Prepare actions with the phone locked; the 30% screen change that "believes" a Shortcut-opened app; workflow step times at 5 frames a second; the timing screen. Rows C18 to C22 of the device checklist.
+
+## The controller's submission pack and test documents (phase I16)
+
+`ios/submission/CONTROLLER-SETUP-GUIDE.md`, `CONTROLLER-REVIEW.md`, `CONTROLLER-INVARIANTS.md`; `docs/DEVICE-TEST-CHECKLIST.md` (controller section C1 to C24, board section B1 to B14); `docs/PENTEST-SCOPE.md` (addendum). Owner items: send the pre-submission question (9.7 item 9), record the answer; attach a loaner board and a demo video if the controller is submitted; fill the privacy answers for the controller as its own app; do the device pass. The guide app's pack is unchanged and does not depend on any of this.
+

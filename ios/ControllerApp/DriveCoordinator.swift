@@ -21,6 +21,12 @@ final class DriveCoordinator: ObservableObject {
     @Published private(set) var selfTestText = ""
 
     let kill: KillSwitch
+    /// Phase I15: the person's workflows, the local timing log of 9.6, and the Shortcuts bound to apps (the Hands' fast path).
+    let library = WorkflowLibrary(files: FileWorkflowFiles.shared)
+    let perf: PerfLog
+    let shortcutBindings: ShortcutBindingStore
+    @Published private(set) var workflowMessage = ""
+    @Published private(set) var lastTask = ""
     let settings: ControllerSettingsStore
     let audit: AuditLog
     private let guide: AppEnvironment
@@ -67,6 +73,8 @@ final class DriveCoordinator: ObservableObject {
         kill = KillSwitch(store: defaults)
         settings = ControllerSettingsStore(store: defaults)
         audit = AuditLog(store: KeyValueAuditStore(store: defaults))
+        perf = PerfLog(store: KeyValuePerfStore(store: defaults))
+        shortcutBindings = ShortcutBindingStore(store: defaults)
         calibrations = CalibrationStore(store: defaults)
         selfTest = SelfTestGuard(store: defaults, appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
                                  osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
@@ -92,7 +100,7 @@ final class DriveCoordinator: ObservableObject {
         }
         speaker.onFinished = { [weak self] in self?.speakingUntil = Date().timeIntervalSince1970 * 1000 + 600 }
         recognizer.onPartial = { [weak self] t in self?.heard(t) }
-        recognizer.onFinal = { [weak self] t in self?.heard(t) }
+        recognizer.onFinal = { [weak self] t in self?.heard(t); self?.currentSessions().forEach { $0.noteSpeechEnded() } }
         refreshBlocker()
     }
 
@@ -116,7 +124,10 @@ final class DriveCoordinator: ObservableObject {
         var freezer: BoardFreezer?
         if mode == .drive, let calibration {
             let h = HidBridgeHands(pointer: port, frames: frames, calibration: calibration, confirmation: broker, clock: clock, profile: s.hidProfile,
-                                   pasteboard: UIPasteboardWriter(), clearance: clearance, fastPath: nil, observer: tracker)
+                                   pasteboard: UIPasteboardWriter(), clearance: clearance,
+                                   fastPath: ShortcutFastPath(bindings: shortcutBindings, registry: { s.registry }, launcher: ShortcutsLauncher(), frames: frames, clock: clock, perf: perf),
+                                   observer: tracker)
+            h.perf = perf
             hands = h; freezer = h
         } else { hands = NullHands() }       // a dry run moves nothing: its Actor has no hands
         let env = environment()
@@ -128,6 +139,7 @@ final class DriveCoordinator: ObservableObject {
         })
         let session = DriveSession(actor: actor, env: env, model: model, broker: broker, tracker: tracker, audit: audit, readiness: { [readinessBox] in readinessBox.value },
                                    config: { [languageTag] in DriveConfig(language: languageTag.value, langs: []) }, kill: kill)
+        session.perf = perf
         let ui = UIBridge(owner: self)
         uiBridges.append(ui)
         session.ui = ui
@@ -167,13 +179,65 @@ final class DriveCoordinator: ObservableObject {
         let key = "\(mode)-\(cal?.measuredAtMs ?? 0)"
         if stacks[mode]?.key != key { stacks[mode] = (makeSession(mode, calibration: cal), key) }
         guard let session = stacks[mode]?.session else { return }
-        steps = []; lastResult = nil
+        steps = []; lastResult = nil; lastTask = task; workflowMessage = ""
         try? audioSession.activate()          // keeps the app alive in the background while the person is in other apps (9.7 item 5)
         startListening()
         startTicker(session)
         runTask = Task { [weak self] in
             let result = await session.run(task: task, mode: mode)
             await MainActor.run { self?.finished(result) }
+        }
+    }
+
+    private func session(for mode: DriveMode) -> DriveSession? {
+        languageTag.value = guide.language.localizer.tag
+        refreshBlocker()
+        let cal = calibrationKey.flatMap { calibrations.calibration(for: $0) }
+        let key = "\(mode)-\(cal?.measuredAtMs ?? 0)"
+        if stacks[mode]?.key != key { stacks[mode] = (makeSession(mode, calibration: cal), key) }
+        return stacks[mode]?.session
+    }
+
+    // MARK: workflows (phase I15)
+
+    /// Runs a workflow. Called only by a tap in the Workflows screen or by the voice handler below: `WorkflowStart` has no other source, and no
+    /// intent, widget or notification file mentions this method (a source scan checks it).
+    func startWorkflow(_ w: Workflow, inputs: [String: String], source: WorkflowStart.Source, dryRun: Bool) {
+        guard runTask == nil else { return }
+        let mode: DriveMode = dryRun ? .dryRun : .drive
+        guard let session = session(for: mode) else { return }
+        steps = []; lastResult = nil; workflowMessage = ""
+        try? audioSession.activate()
+        startListening()
+        startTicker(session)
+        runTask = Task { [weak self] in
+            let result = await session.runWorkflow(w, inputs: inputs, start: WorkflowStart(source), mode: mode)
+            await MainActor.run { self?.lastTask = ""; self?.finished(result) }
+        }
+    }
+
+    /// What the recogniser heard while the Workflows screen is listening: "run <name>" starts a workflow that has no inputs; one with inputs only
+    /// selects it, because the inputs are typed in the screen.
+    func voiceWorkflow(_ text: String) -> Workflow? {
+        let all = library.list()
+        guard let id = WorkflowVoice.match(text, in: all), let w = all.first(where: { $0.id == id }) else { return nil }
+        if w.inputs.isEmpty { startWorkflow(w, inputs: [:], source: .voice, dryRun: false) }
+        return w
+    }
+
+    /// "Save what I just did as ...": from the commands that ran in the last task.
+    func saveLastTask(as name: String, inputs: [RecordedInput]) {
+        guard let session = stacks[.drive]?.session ?? stacks[.dryRun]?.session else { workflowMessage = "Nothing has run yet."; return }
+        switch WorkflowRecorder.save(name: name, ran: session.ranSteps, task: lastTask, inputs: inputs, into: library) {
+        case .success(let w): workflowMessage = "Saved \"\(w.name)\"."
+        case .failure(let e): workflowMessage = e.message
+        }
+    }
+
+    func importWorkflow(_ text: String) {
+        switch library.importFile(text) {
+        case .success(let w): workflowMessage = "Imported \"\(w.name)\". Read its steps before the first run."
+        case .failure(let e): workflowMessage = e.message
         }
     }
 

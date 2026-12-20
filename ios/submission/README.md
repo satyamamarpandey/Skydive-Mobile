@@ -18,3 +18,5 @@ to I15) is a separate later submission, and a refusal of it cannot sink this one
 
 What this folder cannot do: nothing here has an Apple account, a Mac or an iPhone behind it. The owner items are marked **(owner)** and gathered in
 section "Owner items" of `TESTFLIGHT-CHECKLIST.md`. Not compiled locally; verified only by the macOS workflow.
+
+The controller's own pages (a separate, later submission, written but not finished until the owner's 9.7 go/no-go) are `CONTROLLER-SETUP-GUIDE.md`, `CONTROLLER-REVIEW.md` (App Review notes and the pre-submission question) and `CONTROLLER-INVARIANTS.md` (H1 to H6 and their tests). They are not part of this pack: the guide app is submitted on its own and needs none of them.

@@ -84,3 +84,67 @@ iPhone model and iOS: `________`  Build: `________`  Tester: `________`  Date: `
 ### Findings
 
 List every **fail** with the device, the row, what happened and a screen recording. Send them to the owner; fixes go through the normal change process.
+
+## iPhone controller (native, phases I12 to I16)
+
+**Written but not finished: completion waits for the owner's 9.7 hardware go/no-go.** For the separate app `UpdraftController` (`ios/`), after the board section below is built and flashed. Nothing in it has run on a phone. Do `ios/VERIFY-ON-MAC.md` first, then the setup in `ios/submission/CONTROLLER-SETUP-GUIDE.md`, then one copy of this table per iPhone (a small and a large screen for C2). Rows C1 to C9 are the nine tests of `docs/NATIVE-APPS-SPEC.md` 9.7 and are recorded in `docs/IPHONE-GO-NO-GO-REPORT.md`: if 2 or 4 fail the controller is not shipped. Write **pass**, **fail** (with a note and the build) or **n/a**.
+
+iPhone model and iOS: `________`  Build: `________`  Board firmware build hash: `________`  Tester: `________`  Date: `________`
+
+| # | Check | What to do and what you should see | Result | Notes |
+|---|---|---|---|---|
+| C1 | Typing ladder (9.7 item 1) | For each profile (composite, keyboard only, USB keyboard plus BLE mouse) type "hello", "Hello", "a1!?" and an emoji into Notes by rung 1, 2 and 3. Record which arrive and whether Shift works. Set `shiftVerified` only if 20 of 20 pass | | |
+| C2 | Pointer accuracy (9.7 item 2) | Calibrate, then click 100 targets 44 points tall at random places on two screen sizes. At least 95% must land. Repeat after rotating the phone (calibration is per orientation) | | |
+| C3 | One BLE link for HID and commands (9.7 item 3) | Run HID and commands on one link, then USB HID plus BLE commands. No dropped report, a 1-count move under 60 ms, no reconnect in 10 minutes | | |
+| C4 | Broadcast at 720 px, 5 frames a second (9.7 item 4) | A 10-minute Drive session; Xcode's memory gauge on `UpdraftControllerBroadcast` under 45 MB, median frame latency under 250 ms, the broadcast ended 0 times | | |
+| C5 | Background life with voice (9.7 item 5) | 30 minutes with voice active while another app is in front: alive, recognising, speaking, no stop | | |
+| C6 | Pasteboard from the background (9.7 item 6) | Write the local-only 10 s item while Updraft is in the background, then paste: 10 of 10, or rung 2 is removed. The pasteboard is empty afterwards | | |
+| C7 | Pointer click or finger touch (9.7 item 7) | With a confirmation up, click with the pointer and touch with a finger on its buttons: the two are told apart 20 of 20, or confirmation by touch stays off (the Allow button is not shown) | | |
+| C8 | Ten standard tasks (9.7 item 8) | Time ten tasks end to end with the confirmations the default asks for, against the Android controller. At least 8 finish; median under 2.5 s from end of speech to the first action | | |
+| C9 | Pre-submission question (9.7 item 9) | Send `ios/submission/CONTROLLER-REVIEW.md` question with the report; record the written answer | | |
+| C10 | Confirmation by number | In Drive, a tap asks; the two-digit number shows in the app and on the Lock Screen and is **never spoken**; saying it allows; saying a wrong number three times cancels the step | | |
+| C11 | Confirmation by the board's button | The same ask: press the board's button once while its LED pulses white: it allows and does not stop. Two presses within 2 seconds stop | | |
+| C12 | Pay and sign-in | With "Allow payments and sign-ins with the board button" **off**: a Checkout or Sign In target is refused. **On**: it asks, no number is shown, and only the board's button allows | | |
+| C13 | Blocked screens | Open the passcode prompt, a Wallet sheet, Settings and a bank app's sign-in while a Drive run is on: nothing is typed or tapped, the run ends as protected, and no frame goes to the model | | |
+| C14 | Stop everywhere | Stop from: the app's Stop, the Lock Screen Live Activity, Control Center, the board's button, saying "stop", ending the broadcast, unplugging the board. Each ends the run within a second and the pointer stops mid-move | | |
+| C15 | Kill switch | Engage it (Control Center control off, or Setup): the run stops and no run can start until you turn it on **inside Updraft**; a Shortcut or the Live Activity cannot turn it on | | |
+| C16 | Unexpected touch | During a run touch the screen with a finger: the run pauses; it resumes only on **Resume**, and looks at the screen again | | |
+| C17 | Unknown front app | Start in an app you did not open through Updraft: only `open` and `press home` run; a tap is refused until Updraft opened the app and read its name | | |
+| C18 | Fast-path Shortcut (phase I15) | Bind a Shortcut to Notes in Setup. Say "open Notes": the app opens through the Shortcut in under 300 ms from the allowed command (read Setup > Timing), after the confirmation. Delete the Shortcut: Spotlight opens it. A Shortcut that opens another app is not believed (Spotlight runs) | | |
+| C19 | Intents only prefill (phase I15) | Run "Prepare a task", "Prepare to open an app", "Prepare an action" and "Prepare a workflow" from Shortcuts and Siri, also with the phone locked: Updraft opens on Drive or Workflows with the text ready; **nothing runs, the microphone stays off, no confirmation appears**. "Stop" from a Shortcut stops a run | | |
+| C20 | Workflows (phase I15) | Save a 3-step task. Run it: each step asks as usual (3 confirmations at most per run) and stops with "This step was recorded in X" when another app is in front. Import a file: it is marked imported, shows its steps first, and its typed text is flagged. Say "run <name>" for one with no inputs: it starts; with inputs it only selects it | | |
+| C21 | Workflow waits | A workflow with `waitfor "Done" 5000` waits for the text and continues; with text that never comes it stops after the time; `expect` stops at once | | |
+| C22 | Timing (phase I15, 9.6) | Setup > Timing after 20 runs: fast path under 300 ms, tracked click under 800 ms, homing about 400 ms extra, speech to first action 1.5 to 2.5 s, workflow step under 1 s. Record the medians. The log holds only numbers (check by exporting the app's defaults: no screen text) | | |
+| C23 | Hide and find the pointer | Let AssistiveTouch hide the pointer (Auto-Hide on): the next action homes (about 0.4 s extra) and still lands | | |
+| C24 | Lock and unlock | Lock the phone during a run: it stops or waits and does nothing while locked; after unlock it asks again before continuing | | |
+
+### Findings
+
+List every **fail** with the device, the row, what happened and a screen recording. Send them to the owner.
+
+## HID bridge board (firmware, phases F1 to F3 and I16)
+
+**Written but not finished: completion waits for the owner's 9.7 hardware go/no-go.** The firmware (`firmware/hid-bridge`) compiles and its host tests pass; nothing has run on a board. Build and flash with `firmware/hid-bridge/FLASHING.md`. Use a logic analyser or a second computer where a row says timing. One copy per board and per output profile.
+
+Board: `________`  Firmware build hash: `________`  Profile: `________`  Tester: `________`  Date: `________`
+
+| # | Check | What to do and what you should see | Result | Notes |
+|---|---|---|---|---|
+| B1 | Enumeration | Plug the board into the iPhone: AssistiveTouch > Devices lists a mouse and a keyboard; the LED is off (idle). Nothing else (no storage, no serial) shows on a computer in the release build | | |
+| B2 | Pairing window | Hold the button 5 seconds: blue double blink for 60 seconds. A pairing attempt outside the window is refused. Starting a pairing erases the old one | | |
+| B3 | Pairing code | The four digits blink (a zero is one long blink); the right code commits, a wrong one fails, the app never shows the code itself | | |
+| B4 | Bond is not enough (H1) | With the board bonded to the phone, use a second app or `nRF Connect` to write a command to the command characteristic: refused. Only Updraft's authenticated frames act | | |
+| B5 | Replay (H1) | Capture a `move` frame and send it again: refused, nothing moves | | |
+| B6 | Stop latch (H2) | Press the button while armed: red, steady, within 100 ms. Reconnect, power-cycle the phone, send commands: nothing moves. Double press: back to idle (not armed). The app must arm again; the app cannot clear red | | |
+| B7 | Stop mid-gesture (H3) | Start a long drag and press the button: the button and keys are released within 100 ms (analyser) and the phone shows no stuck press | | |
+| B8 | Link loss and heartbeat (H3) | Walk out of range or turn Bluetooth off in a run: everything is released within 1.5 s of the last accepted frame (100 ms after the link drops) | | |
+| B9 | End of command (H3) | After every command type (move, button, wheel, key, text, consumer, home) nothing stays down | | |
+| B10 | No radio extras (H4) | Scan for Wi-Fi access points and OTA services from the board: none. Unplug and re-plug: no stored sequence runs, nothing moves without an app command | | |
+| B11 | LED states | Off idle, green flash armed, amber hold, white pulse confirm pending, red stopped, blue pairing, red fast blink fault: each as the table in `firmware/hid-bridge/HARDWARE.md` | | |
+| B12 | Confirmation press | While the LED pulses white, one press confirms and does not stop; two within 2 seconds stop even if the app keeps asking | | |
+| B13 | Profiles | `composite`, `keyboard_only`, `pointer_only` and the BLE profiles: the commands outside the profile are refused (E_PROFILE) | | |
+| B14 | Cable and power | Which cable and adapter give the board enough power from the iPhone; the unplug case ends a run | | |
+
+### Findings
+
+List every **fail** with the board, the row and what happened. Firmware fixes go through `firmware/hid-bridge` as a new build hash; repeat B1 to B14 on the new build.

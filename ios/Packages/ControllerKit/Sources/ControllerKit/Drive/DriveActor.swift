@@ -80,6 +80,8 @@ public struct StepReport: Equatable, Sendable {
     public var desc: String
     public var confirmed: Bool
     public var verdict: Verdict?
+    /// The visible text of the row under the command, from the Actor's own resolve (a workflow step is saved by this name). Empty when there was none.
+    public var targetName = ""
 
     /// The audit outcome word.
     public var auditOutcome: String {
@@ -158,7 +160,7 @@ public final class DriveActor: @unchecked Sendable {
     private func report(_ o: StepReport.Outcome, _ cmd: Command, _ j: Judgement?, detail: String = "", code: String = "", confirmed: Bool = false) -> StepReport {
         let v = j?.verdict
         return StepReport(outcome: o, detail: detail, code: code.isEmpty ? (v?.code ?? "") : code, app: v?.meta?.app ?? j?.front ?? "", risk: v?.meta?.risk ?? "",
-                          desc: auditDescribe(cmd, target: j?.target), confirmed: confirmed, verdict: v)
+                          desc: auditDescribe(cmd, target: j?.target), confirmed: confirmed, verdict: v, targetName: j?.target?.name ?? "")
     }
 
     private func pipeline(_ cmd: Command, task: String, mode: DriveMode, origin: Origin) async -> StepReport {

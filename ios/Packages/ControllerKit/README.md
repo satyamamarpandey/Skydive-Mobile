@@ -65,3 +65,51 @@ Decisions:
 - **Frames** go to the model never in I14 (the model gets the OCR table only; a blocked screen gets no text at all).
 
 Device items added: OCR cost per frame at 720 px (9.7 item 4), whether AssistiveTouch's pointer is tracked at the extension's hash policy, the Live Activity layouts, Control Center toggle, speech while the app is in the background (item 5), the 24 s confirmation on the Lock Screen.
+
+
+Phases I12 (BridgeKit, `ios/Packages/BridgeKit/README.md`) to I15 are all written but not finished; I16 is documents.
+
+## Phase I15: fast path and workflows (written but not finished: completion waits for the owner's 9.7 hardware go/no-go)
+
+`Sources/ControllerKit/Workflow/`, `Fast/`, `Perf/`. Device side: `ios/ControllerApp/Intents`, `ControllerPrefill.swift`, `Views/WorkflowsView.swift`, `Workflows/FileWorkflowFiles.swift`, `ios/Controller/Hands/ShortcutsLauncher.swift`.
+
+| What | Where | Rule it holds |
+|---|---|---|
+| The workflow format (4.11) | `Workflow`, `WorkflowCodec`, `StepLine` | at most 40 steps, 5 inputs, 300-character lines, 40-character names, 30 stored; canonical JSON (members in the spec's order); unknown members refused; an import is marked imported and gets a **new id** |
+| `{{inputs}}` that cannot inject a verb | `Placeholders`, `StepLine.parse`, `DriveSession.makeCommand` | `{{key}}` only inside the quoted text of `type`; replaced in the argument of the already parsed command, once; a value is one clean line of at most 300 characters and is never parsed |
+| Steps by visible name | `StepLine`, `DriveSession.resolve` | `tap "Name"` (also `double`, `long`, `focus`): the folded name equals, or else uniquely contains, a row of the live OCR table; none or several stops the run. No `#N`, no coordinates, no `drag` |
+| `wait`, `waitfor "text" MS`, `expect "text"` | `StepLine`, `WorkflowRun.swift` | `waitfor` at most 30,000 ms (default 3,000), `wait` at most 10,000 ms; `expect` reads the live table now and stops the run on failure; a blocked screen ends the run |
+| Replay through the same gates | `DriveSession.runWorkflow` | each acting step goes to `DriveActor.process` (gate, device gate, confirmation, re-judgement, Hands); no stored approval; the 3-confirmation limit applies; Drive by default, Dry-run on request |
+| The app it was recorded in | `runWorkflow` | another app in front stops the run: "This step was recorded in X". `open` and `press home|recents` are exempt |
+| Only the person starts one | `WorkflowStart` (`voice`, `appTouch`), `WorkflowVoice` | a source scan (`FastPathTests`) fails if an intent, widget, notification, broadcast or the package's other files can create one |
+| Imported is not the person's words | `runWorkflow` | an imported workflow runs with the model's origin, so every text it types is shown and flagged; the person's own typed text is not asked about beyond the ask level |
+| Save what just ran | `DriveSession.ranSteps`, `WorkflowRecorder` | only commands the Actor reported as run; unnamed targets, sideways scrolls, drags and `{{` in typed text refuse the save; only words the person said can become inputs |
+| Fast path for `open` | `ShortcutFastPath`, `ShortcutBindingStore`, `ShortcutURL` | a Shortcut the person bound to a declared app, tried before Spotlight, reached only from `HidBridgeHands.perform` after the Actor allowed the `open`; believed only if the screen changed by 30% and reads as the app; the one URL is `shortcuts://run-shortcut?name=<encoded>` |
+| Intents and Shortcuts | `PrefillInbox`, `CommonAction`, `ControllerIntents.swift` | they only fill the task field or pick a workflow (open the app, read once, five minutes); the person taps Run. Stop is the only one that needs no tap |
+| The perf log (9.6) | `PerfLog`, `PerfEntry`, `PerfStage` | five stages; an entry is `{stage, ms, ok}` and nothing else; local only; the newest 200; off switch; no text, app name or screen content |
+
+Decisions and consequences:
+
+- **Three confirmations per run, ask level Every action.** With the default level every acting step asks, so a workflow of more than three acting steps stops at the fourth ("asked 3 times"). That is the spec's rule and it is kept; *When it matters* (after the owner's numbers exist) lets ordinary steps run unasked. The owner decides whether workflows should get a larger limit on iPhone.
+- **Format details the spec leaves open:** `createdAt` is integer milliseconds; the ids are `[a-z0-9-]{1,40}`; `app` is a declared app's id or `home`; an `open` step carries the app it opens, a `press home` step carries `home`. Android should read and write the same file: it has no workflow code yet.
+- **The instant matcher has no phrase for the App Switcher**, so there is no "recents" common action; a model can still plan `press recents`.
+- **Speech starts workflows only without inputs.** "run <name>" starts a workflow with no inputs; one with inputs is selected and the inputs are typed.
+- **Workflows replay by name, not by position,** so a screen that moved still works and a screen that lost the text stops.
+
+Owner and device items added: whether `UIApplication.open("shortcuts://...")` runs from the background (9.7 item 5 territory); the speed of the Shortcut route against Spotlight (9.6: under 300 ms); how many workflow steps finish under 1 s at 5 frames a second (the settle wait after each step is one frame); the Live Activity and Siri phrasing of the Prepare actions.
+
+## Phase I16: hardening and submission pack (controller)
+
+The documents are `ios/submission/CONTROLLER-SETUP-GUIDE.md` (the board and AssistiveTouch, step by step, for the person), `CONTROLLER-REVIEW.md` (review notes and the pre-submission question for App Review), `CONTROLLER-INVARIANTS.md` (H1 to H6 and the tests that hold them: see the table there), the controller and board sections of `docs/DEVICE-TEST-CHECKLIST.md` and the controller addendum of `docs/PENTEST-SCOPE.md`. `HardeningTests` fails if a test named in the invariants table does not exist, if a document loses a part, or if the guide app's targets pick up controller code.
+
+| Invariant | Held by (one of several; the full list is in `ios/submission/CONTROLLER-INVARIANTS.md`) |
+|---|---|
+| H1 command needs a valid code and the next counter | firmware `test_session.c::test_counter_must_be_exactly_last_plus_one`, BridgeKit `SafetyTests.testTamperedFramesAreNeverAccepted` |
+| H2 the stop latches, only the board re-arms | firmware `test_latch.c::test_no_authentic_frame_of_any_opcode_and_shape_leaves_stopped`, BridgeKit `LinkTests.testStopFromTheAppEndsTheConnectionForGood` |
+| H3 everything released within 100 ms | firmware `test_state.c::test_stop_releases_everything_in_the_same_call_without_waiting_for_pacing`, `test_heartbeat_timeout_is_exactly_1500_ms` |
+| H4 no Wi-Fi, no OTA, no stored macros | `HardeningTests.testTheBoardHasOneApplicationSlotAndNoOverTheAirPartition`, `testTheProtocolHasNoOpcodeThatStoresSchedulesOrRepeatsInput` |
+| H5 no typing on a blocked screen, no pasteboard for text not cleared | `TypingTests.testNoTypingAndNoPasteboardOnAScreenWithAPasswordOrPaymentMarker`, `testTextTheUserDidNotClearNeverReachesThePasteboard` |
+| H6 nothing sent while a confirmation is pending; pay only by the board button | `GuardTests.testNothingIsSentWhileTheAppsOwnConfirmationIsPending`, `ConfirmationTests.testAPayConfirmationIsAnsweredOnlyByTheBoardButton` |
+
+What I16 cannot do: nothing in it has an App Review answer, a board or an iPhone behind it; those are the owner's items (9.7 item 9, the checklist rows C1 to C24 and B1 to B14).
+

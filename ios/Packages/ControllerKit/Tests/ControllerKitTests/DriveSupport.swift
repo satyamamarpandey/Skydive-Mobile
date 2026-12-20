@@ -58,6 +58,7 @@ final class DriveRig: @unchecked Sendable {
     let clearance = PasteClearance()
     let pasteboard: SimPasteboard
     let registry: DeclaredRegistry
+    private(set) var sensor: OracleSensor!
     let appId: String
     let lock = NSLock()
     var clock: SimClock { phone.clock }
@@ -75,7 +76,7 @@ final class DriveRig: @unchecked Sendable {
     var broadcastLive = true
     var hid: HidProfile
 
-    init(items: [SimText]? = nil, replies: [String] = [], cal: Calibration, cfg: SimConfig = SimConfig(), profile: HidProfile = .default) {
+    init(items: [SimText]? = nil, replies: [String] = [], cal: Calibration, cfg: SimConfig = SimConfig(), profile: HidProfile = .default, fastPath: AppFastPath? = nil, perf: PerfSink? = nil) {
         hid = profile
         let phone = SimPhone(cfg: cfg, items: items ?? sampleItems())
         self.phone = phone
@@ -90,9 +91,11 @@ final class DriveRig: @unchecked Sendable {
         self.tracker = tracker
         let pb = SimPasteboard(phone: phone); pasteboard = pb
         let sensor = OracleSensor(phone: phone)
+        self.sensor = sensor
         let hands = HidBridgeHands(pointer: board, keyboard: nil, frames: spy, sensor: sensor, calibration: cal, confirmation: broker, clock: phone.clock, profile: profile,
-                                   pasteboard: pb, clearance: clearance, fastPath: nil, observer: tracker, screens: .shared, planning: MovePlannerConfig(), gestures: GestureConfig())
+                                   pasteboard: pb, clearance: clearance, fastPath: fastPath, observer: tracker, screens: .shared, planning: MovePlannerConfig(), gestures: GestureConfig())
         self.hands = hands
+        hands.perf = perf
         model = ScriptedModel(replies)
         kill = KillSwitch(store: store)
         // closures read the rig through a box so they can be created before `self` is complete
@@ -109,6 +112,7 @@ final class DriveRig: @unchecked Sendable {
             d.link = r.link; d.sessionPhase = r.phase; d.boardProfile = r.board.boardProfile; d.calibrated = r.calibrated
             return d
         }, kill: kill, ui: ui)
+        session.perf = perf
         box.rig = self
         // the board freezes when told to hold, as the real one does
         board.onSend = { [unowned board] _, c in
@@ -145,8 +149,8 @@ final class DriveRig: @unchecked Sendable {
     static func boardButton(_ b: ConfirmationBroker, _ p: ConfirmationBroker.Pending) { b.boardConfirmed(requestId: p.boardRequestId ?? 0) }
     static func sayNumber(_ b: ConfirmationBroker, _ p: ConfirmationBroker.Pending) { b.heard("confirm \(p.code)", duringSpeech: false) }
 
-    static func make(items: [SimText]? = nil, replies: [String] = [], cfg: SimConfig = SimConfig(), profile: HidProfile = .default) async throws -> DriveRig {
-        DriveRig(items: items, replies: replies, cal: try await Cal.forOracle(), cfg: cfg, profile: profile)
+    static func make(items: [SimText]? = nil, replies: [String] = [], cfg: SimConfig = SimConfig(), profile: HidProfile = .default, fastPath: AppFastPath? = nil, perf: PerfSink? = nil) async throws -> DriveRig {
+        DriveRig(items: items, replies: replies, cal: try await Cal.forOracle(), cfg: cfg, profile: profile, fastPath: fastPath, perf: perf)
     }
 }
 

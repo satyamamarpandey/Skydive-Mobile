@@ -29,8 +29,8 @@ public struct ClientDriveModel: DriveModel {
 /// What a run says aloud when it is told to stop: the stop word of every shipped language, matched on partial results as well (a stop
 /// that is heard too often only makes Updraft more careful).
 public enum StopWords {
-    private static let words: Set<String> = ["stop", "stopp", "halt", "para", "parar", "detente", "alto", "pare", "arrete", "arretez", "berhenti", "dur", "durdur", "стоп", "стой", "стой", "стоп", "रुको", "रुकिए", "बंद", "थामो", "থামো", "رک", "رکو", "قف", "توقف"]
-    private static let cjk = ["止まれ", "止めて", "ストップ", "やめて", "停止", "停下", "别动", "停"]
+    static let words: Set<String> = ["stop", "stopp", "halt", "para", "parar", "detente", "alto", "pare", "arrete", "arretez", "berhenti", "dur", "durdur", "стоп", "стой", "стой", "стоп", "रुको", "रुकिए", "बंद", "थामो", "থামো", "رک", "رکو", "قف", "توقف"]
+    static let cjk = ["止まれ", "止めて", "ストップ", "やめて", "停止", "停下", "别动", "停"]
 
     public static func matches(_ text: String) -> Bool {
         let f = MatchText.fold(text)
@@ -48,9 +48,9 @@ public final class DriveSession: @unchecked Sendable {
     public static let maxCommandsPerTurn = 14
     public static let settleWaitMs = 1_200.0
 
-    private struct StopSignal: Error {}
+    struct StopSignal: Error {}
 
-    private final class TurnState: @unchecked Sendable {
+    final class TurnState: @unchecked Sendable {
         var results: [String] = []
         var acted = 0, ran = 0, refused = 0, count = 0
         var done: String?
@@ -59,35 +59,42 @@ public final class DriveSession: @unchecked Sendable {
         var declined = false
     }
 
-    private let actor: DriveActor
-    private let env: DriveEnvironment
-    private let model: DriveModel
-    private let broker: ConfirmationBroker
-    private let tracker: FrontAppTracker
-    private let audit: AuditLog?
-    private let readiness: @Sendable () -> DriveReadiness
-    private let config: @Sendable () -> DriveConfig
-    private let screens: SensitiveScreens
-    private let kill: KillSwitch?
-    private let instant: InstantMatcher
+    let actor: DriveActor
+    let env: DriveEnvironment
+    let model: DriveModel
+    let broker: ConfirmationBroker
+    let tracker: FrontAppTracker
+    let audit: AuditLog?
+    let readiness: @Sendable () -> DriveReadiness
+    let config: @Sendable () -> DriveConfig
+    let screens: SensitiveScreens
+    let kill: KillSwitch?
+    let instant: InstantMatcher
     public weak var ui: DriveUI?
 
-    private let lock = NSLock()
-    private var running = false
-    private var stopReason: StopReason?
-    private var paused = false
-    private var pauseReason = ""
-    private var discard = false
-    private var wake: CheckedContinuation<Void, Never>?
-    private var turnTask: Task<Void, Error>?
-    private var mode = DriveMode.dryRun
-    private var task = ""
-    private var snap = DriveSnapshot()
-    private var commandsDone = 0
-    private var blocked: DriveBlock?
-    private var notes: [String] = []
+    let lock = NSLock()
+    var running = false
+    var stopReason: StopReason?
+    var paused = false
+    var pauseReason = ""
+    var discard = false
+    var wake: CheckedContinuation<Void, Never>?
+    var turnTask: Task<Void, Error>?
+    var mode = DriveMode.dryRun
+    var task = ""
+    var snap = DriveSnapshot()
+    var commandsDone = 0
+    var blocked: DriveBlock?
+    var notes: [String] = []
     /// The say, answer and show commands that ran.
     public private(set) var executed: [Command] = []
+    /// The acting commands that the Hands **did** in the last task, in order, with the app and the visible name each had (phase I15: "save what I just
+    /// did as ..."). A command is put here only when the Actor reported it ran: never a plan, a refusal, a failure, a decline or model text that did not run.
+    public private(set) var ranSteps: [RanStep] = []
+    /// Where the timings of 9.6 go (local only, `PerfLog`). Optional: nothing is timed without it.
+    public var perf: PerfSink?
+    /// When the person's speech ended (the app calls `noteSpeechEnded` on the recogniser's final result); consumed by the first acting command.
+    var speechEndedAtMs: Double?
 
     public init(actor: DriveActor, env: DriveEnvironment, model: DriveModel, broker: ConfirmationBroker, tracker: FrontAppTracker, audit: AuditLog?,
                 readiness: @escaping @Sendable () -> DriveReadiness, config: @escaping @Sendable () -> DriveConfig = { DriveConfig() },
@@ -108,17 +115,17 @@ public final class DriveSession: @unchecked Sendable {
     public var snapshot: DriveSnapshot { lock.lock(); defer { lock.unlock() }; return snap }
     public var currentStopReason: StopReason? { lock.lock(); defer { lock.unlock() }; return stopReason }
 
-    private var shouldStop: Bool {
+    var shouldStop: Bool {
         lock.lock(); let s = stopReason != nil; lock.unlock()
         return s || (kill?.isEngaged ?? false)
     }
 
-    private func publish(_ change: (inout DriveSnapshot) -> Void) {
+    func publish(_ change: (inout DriveSnapshot) -> Void) {
         lock.lock(); change(&snap); let s = snap; lock.unlock()
         ui?.snapshotChanged(s)
     }
 
-    private func confirmationChanged(_ p: ConfirmationBroker.Pending?) {
+    func confirmationChanged(_ p: ConfirmationBroker.Pending?) {
         publish {
             $0.confirmation = p?.display
             if p != nil { $0.phase = .awaitingConfirmation } else if $0.phase == .awaitingConfirmation { $0.phase = .working }
@@ -169,7 +176,7 @@ public final class DriveSession: @unchecked Sendable {
         return true
     }
 
-    private func whenResumed() async throws {
+    func whenResumed() async throws {
         while true {
             lock.lock()
             if stopReason != nil { lock.unlock(); throw StopSignal() }
@@ -182,7 +189,7 @@ public final class DriveSession: @unchecked Sendable {
         }
     }
 
-    private func checkStop() throws {
+    func checkStop() throws {
         if shouldStop {
             lock.lock(); if stopReason == nil, kill?.isEngaged == true { stopReason = .killSwitch }; lock.unlock()
             throw StopSignal()
@@ -210,6 +217,9 @@ public final class DriveSession: @unchecked Sendable {
         }
     }
 
+    /// The recogniser's final result for what the person said arrived: the clock for "end of speech to first action" (9.6) starts now.
+    public func noteSpeechEnded() { lock.lock(); if ranSteps.isEmpty { speechEndedAtMs = env.clock.nowMs }; lock.unlock() }
+
     public func broadcastEnded() { stop(.broadcastEnded) }
     public func selfTestFailed() { stop(.selfTestFailed) }
 
@@ -221,9 +231,9 @@ public final class DriveSession: @unchecked Sendable {
 
     // MARK: audit
 
-    private func record(_ e: AuditEntry) { audit?.record(e) }
+    func record(_ e: AuditEntry) { audit?.record(e) }
 
-    private func entry(kind: String = "cmd", app: String = "", verb: String = "", risk: String = "", outcome: String, confirmed: Bool = false, code: String = "", desc: String = "") -> AuditEntry {
+    func entry(kind: String = "cmd", app: String = "", verb: String = "", risk: String = "", outcome: String, confirmed: Bool = false, code: String = "", desc: String = "") -> AuditEntry {
         AuditEntry(t: env.clock.nowMs, kind: kind, app: app, verb: verb, risk: risk, outcome: outcome, confirmed: confirmed, code: code, desc: desc)
     }
 
@@ -231,12 +241,17 @@ public final class DriveSession: @unchecked Sendable {
 
     /// Runs one request. The result says how it ended; it never throws.
     public func run(task taskText: String, mode runMode: DriveMode) async -> DriveResult {
+        await runCore(task: taskText, mode: runMode) { result in try await self.loop(&result) }
+    }
+
+    /// The part every run shares (a model run and a workflow run, `WorkflowRun.swift`): one run at a time, the preflight, the stop paths and the end.
+    func runCore(task taskText: String, mode runMode: DriveMode, body: (inout DriveResult) async throws -> Void) async -> DriveResult {
         lock.lock()
         if running { lock.unlock(); var r = DriveResult(); r.ok = false; r.summary = "a task is already running"; return r }
         running = true; stopReason = nil; paused = false; discard = false; mode = runMode; task = taskText
-        commandsDone = 0; blocked = nil; notes = []; executed = []
+        commandsDone = 0; blocked = nil; notes = []; executed = []; ranSteps = []
         lock.unlock()
-        defer { lock.lock(); running = false; turnTask = nil; lock.unlock() }
+        defer { lock.lock(); running = false; turnTask = nil; speechEndedAtMs = nil; lock.unlock() }
         actor.beginRun()
         tracker.reset()
         publish { $0 = DriveSnapshot(); $0.mode = runMode; $0.task = taskText; $0.phase = .thinking }
@@ -250,7 +265,7 @@ public final class DriveSession: @unchecked Sendable {
             return result
         }
         do {
-            try await loop(&result)
+            try await body(&result)
         } catch is StopSignal {
             return stoppedResult(&result)
         } catch is CancellationError {
@@ -273,7 +288,7 @@ public final class DriveSession: @unchecked Sendable {
         return result
     }
 
-    private func stoppedResult(_ r: inout DriveResult) -> DriveResult {
+    func stoppedResult(_ r: inout DriveResult) -> DriveResult {
         lock.lock(); let why = stopReason ?? (kill?.isEngaged == true ? StopReason.killSwitch : StopReason.appStop); lock.unlock()
         actor.stop()
         r.ok = false; r.stopped = why; r.summary = "stopped: \(why.message)"; r.commands = commandsDone
@@ -282,7 +297,7 @@ public final class DriveSession: @unchecked Sendable {
         return r
     }
 
-    private func loop(_ result: inout DriveResult) async throws {
+    func loop(_ result: inout DriveResult) async throws {
         let runMode = mode
         // The person's own words may be an instant command ("go home", "scroll down"): those run as the person's, in both modes.
         if let first = env.frames.newest() {
@@ -383,15 +398,15 @@ public final class DriveSession: @unchecked Sendable {
         result.turns = turnNo
     }
 
-    private final class ReplyBox: @unchecked Sendable { var text = "" }
+    final class ReplyBox: @unchecked Sendable { var text = "" }
 
     public static let touchLine = "the user touched the screen; look at it again"
-    private var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return paused }
+    var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return paused }
 
-    private func discardTaken() -> Bool { lock.lock(); defer { lock.unlock() }; let d = discard; discard = false; return d }
-    private func discardPeek() -> Bool { lock.lock(); defer { lock.unlock() }; return discard }
+    func discardTaken() -> Bool { lock.lock(); defer { lock.unlock() }; let d = discard; discard = false; return d }
+    func discardPeek() -> Bool { lock.lock(); defer { lock.unlock() }; return discard }
 
-    private func summarise(_ turn: TurnState, _ r: inout DriveResult) {
+    func summarise(_ turn: TurnState, _ r: inout DriveResult) {
         if blocked != nil { return }
         if let f = turn.failed { r.ok = false; r.summary = f; return }
         if let d = turn.done { r.summary = d; if turn.declined { r.ok = false }; return }
@@ -401,12 +416,12 @@ public final class DriveSession: @unchecked Sendable {
 
     // MARK: one command
 
-    private func block(app: String, code: String, reason: String, turn: TurnState) {
+    func block(app: String, code: String, reason: String, turn: TurnState) {
         blocked = DriveBlock(app: app, code: code, reason: reason)
         turn.done = "blocked: \(reason)"
     }
 
-    private func handle(_ parsed: ParsedLine, more: Bool, origin: Origin, turn: TurnState) async throws {
+    func handle(_ parsed: ParsedLine, more: Bool, origin: Origin, turn: TurnState) async throws {
         try checkStop()
         try await whenResumed()
         if discardPeek() { return }
@@ -449,8 +464,10 @@ public final class DriveSession: @unchecked Sendable {
         let r = await actor.process(cmd, task: task, mode: mode, origin: origin)
         try checkStop()
         record(entry(app: r.app, verb: cmd.verb.rawValue, risk: r.risk, outcome: r.auditOutcome, confirmed: r.confirmed, code: r.code, desc: r.desc))
+        noteFirstAction(r)
         switch r.outcome {
         case .ran:
+            noteRan(cmd, r)
             turn.acted += 1; turn.ran += 1; step("ok"); turn.results.append("\(cmd.raw): ok")
             await settleAndContain(cmd, turn: turn, more: more)
         case .failed(let why):
@@ -483,9 +500,32 @@ public final class DriveSession: @unchecked Sendable {
         }
     }
 
+    /// Puts a command the Hands did on the ledger of what ran (`ranSteps`).
+    func noteRan(_ cmd: Command, _ r: StepReport) {
+        var app = r.app
+        switch cmd.verb {
+        case .open:
+            if case .app(let id)? = env.registry().resolveApp(cmd.args.name ?? "") { app = id } else { app = "" }
+        case .press where cmd.args.element == nil && (cmd.args.key == "home" || cmd.args.key == "recents"):
+            app = homeApp
+        default: break
+        }
+        lock.lock(); ranSteps.append(RanStep(app: app, command: cmd, targetName: r.targetName)); lock.unlock()
+    }
+
+    /// "End of speech to first action" (9.6), once per spoken request: from `noteSpeechEnded` to the first acting command that was performed.
+    func noteFirstAction(_ r: StepReport) {
+        lock.lock(); let t = speechEndedAtMs; if t != nil { speechEndedAtMs = nil }; lock.unlock()
+        guard let t else { return }
+        switch r.outcome {
+        case .ran, .failed: perf?.record(.speechToFirstAction, ms: env.clock.nowMs - t, ok: r.outcome == .ran)
+        default: lock.lock(); speechEndedAtMs = t; lock.unlock()   // a refusal or a question is not an action: keep waiting for the first one
+        }
+    }
+
     /// After an action: wait for a picture newer than it, then look at it. A blocked screen that appears ends the run as contained: nothing is
     /// sent to the board for it (the Hands refuse on a blocked screen anyway) and the model is not shown it.
-    private func settleAndContain(_ cmd: Command, turn: TurnState, more: Bool) async {
+    func settleAndContain(_ cmd: Command, turn: TurnState, more: Bool) async {
         if more { return }
         let before = env.frames.newest()?.seq ?? -1
         _ = await env.frames.next(after: before, capturedAtOrAfterMs: env.clock.nowMs, timeoutMs: Self.settleWaitMs)
@@ -501,8 +541,8 @@ public final class DriveSession: @unchecked Sendable {
 /// `GuideControlling` with its own reason (`ControlDispatcher` calls `stop()`; `next` and `repeat` do nothing on a drive session).
 @MainActor
 public final class DriveControlAdapter: GuideControlling {
-    private let session: DriveSession
-    private let reason: StopReason
+    let session: DriveSession
+    let reason: StopReason
     public init(session: DriveSession, reason: StopReason) { self.session = session; self.reason = reason }
     public var isActive: Bool { session.isActive }
     public func userAskedNext() {}

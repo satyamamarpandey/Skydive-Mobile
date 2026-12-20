@@ -1154,6 +1154,8 @@ Total: at least 148 new tests. I1 depends on A1 (the golden files).
 | **I15** Fast path and workflows | App Intents and user-Shortcut fast path for `open` and common actions; workflow format of 4.11 with OCR-verified steps; perf log stages of 9.6 | Workflow rules of 4.11 hold on iOS; a fast-path action is still gated; nothing but voice or the app's UI starts a workflow | 30 |
 | **I16** Hardening and submission pack (controller) | Setup guide for the board and AssistiveTouch, review notes and the pre-submission question, `DEVICE-TEST-CHECKLIST.md` controller and board sections, `PENTEST-SCOPE.md` additions (BLE, board) | Every invariant H1 to H6 names at least one test in app or firmware (a table in the report) | 10 |
 
+**Status of the iPhone controller phases.** I12 to I15 are written but not finished: completion waits for the owner's 9.7 hardware go/no-go (I10, I11 and I16 are complete as far as Linux can show them; I16's documents are the owner's device pass). If 9.7 item 2 or 4 fails, none of it ships.
+
 Total for firmware and controller: at least 378 new tests. F1 can start any time after A1; I12 needs F1 (the vectors).
 
 ---

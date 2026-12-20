@@ -32,6 +32,9 @@ public final class HidBridgeHands: Hands, @unchecked Sendable {
     private let lock = NSLock()
     private var scope: ActionScope?
     private var profile: HidProfile
+    /// The timings of 9.6 (local only): a tracked click, a keyboard shortcut and a homing. `ShortcutFastPath` times its own route.
+    public var perf: PerfSink? { get { lock.lock(); defer { lock.unlock() }; return _perf } set { lock.lock(); _perf = newValue; lock.unlock(); planner.perf = newValue } }
+    private var _perf: PerfSink?
 
     /// For tests and for hardware that is not the tracker: any `PointerSensor`.
     init(pointer: BridgePort, keyboard: BridgePort?, frames: FrameProvider, sensor: PointerSensor, calibration: Calibration, confirmation: ConfirmationState,
@@ -101,13 +104,26 @@ public final class HidBridgeHands: Hands, @unchecked Sendable {
         defer { end() }
 
         let sentBefore = sender.commandsSent
+        let timer = PerfTimer(clock)
         let failure = await dispatch(cmd, scope: mine)
         if sender.commandsSent != sentBefore { observer?.handsActed(atMs: clock.nowMs) }
+        if let stage = Self.perfStage(cmd) { timer.finish(stage, ok: failure == nil, into: perf) }
         if let failure {
             if mine.isCancelled { sender.releaseEverything() }
             return .failed(failure.message)
         }
         return .done
+    }
+
+    /// Which stage of 9.6 an action is the measure of: a click on a visible target, or a navigation key (a keyboard shortcut).
+    static func perfStage(_ cmd: Command) -> PerfStage? {
+        switch cmd.verb {
+        case .tap, .double, .long, .focus: return .trackedClick
+        case .press:
+            if cmd.args.element != nil { return .trackedClick }
+            return ["home", "back", "recents"].contains(cmd.args.key ?? "") ? .fastPath : nil
+        default: return nil
+        }
     }
 
     private func begin(_ s: ActionScope) -> Bool {
