@@ -1,5 +1,7 @@
 package dev.updraft.android.service
 
+import dev.updraft.core.agent.Utterance
+
 import dev.updraft.android.Flavor
 import dev.updraft.core.act.Acted
 import dev.updraft.core.act.NodeAction
@@ -24,21 +26,21 @@ class FullModelDriveTest {
 
     @Test fun aModelPlannedTapReachesTheNodeThroughTheActor() = runBlocking {
         val rig = SessionRig(modelMayAct = true)
-        val r = drive(rig, "tap #5\ndone \"ok\"\n").run("attach a file")
+        val r = drive(rig, "tap #5\ndone \"ok\"\n").run(Utterance.typed("attach a file"))
         assertTrue(r.summary, r.ok)
         assertEquals(listOf(NodeAction.CLICK), rig.performed.filterIsInstance<Acted.OnNode>().map { it.action })
     }
 
     @Test fun aSessionBuiltTheStandardWayStillRefusesWhatTheModelWritesEvenInTheFullFlavor() = runBlocking {
         val rig = SessionRig(modelMayAct = false)
-        val r = rig.standard("tap #5\n").run("attach", Mode.DRIVE)
+        val r = rig.standard("tap #5\n").run(Utterance.typed("attach"), Mode.DRIVE)
         assertFalse(r.ok)
         assertTrue(rig.performed.isEmpty())
     }
 
     @Test fun aModelPlannedRunIsStillGated() = runBlocking {
         val rig = SessionRig("bank-accounts", modelMayAct = true)
-        val r = drive(rig, "tap #1\n").run("check the account")
+        val r = drive(rig, "tap #1\n").run(Utterance.typed("check the account"))
         assertFalse(r.ok) // nobody answered the confirmation: a sensitive app always asks
         assertTrue(rig.performed.isEmpty())
     }

@@ -4,8 +4,28 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Handler
 import android.os.HandlerThread
 import dev.updraft.android.AppContainer
+import dev.updraft.android.overlay.PanelOpener
+import dev.updraft.android.overlay.OverlayCallbacks
+import dev.updraft.android.overlay.OverlayHost
 import dev.updraft.core.act.DeviceSurface
 import dev.updraft.core.act.SecureWindows
+import dev.updraft.core.agent.AgentUi
+import dev.updraft.core.agent.RunConfig
+import dev.updraft.core.agent.Settle
+import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.confirm.Announcer
+import dev.updraft.core.confirm.CancelCause
+import dev.updraft.core.confirm.ConfirmationController
+import dev.updraft.core.confirm.PillAgentUi
+import dev.updraft.core.i18n.I18n
+import dev.updraft.core.kill.GestureClock
+import dev.updraft.core.kill.KillSwitch
+import dev.updraft.core.kill.TouchPause
+import dev.updraft.core.kill.VolumeKeyDetector
+import dev.updraft.core.overlay.InkOverlay
+import dev.updraft.core.overlay.LabelCommands
+import dev.updraft.core.policy.Permissions
+import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.screen.AppProfiles
 import dev.updraft.core.screen.NodeLabeller
 import dev.updraft.core.screen.ScreenReader
@@ -18,13 +38,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Wires the service (docs/NATIVE-APPS-SPEC.md 3.2): the reader thread (`reader`, one `HandlerThread`), the [ScreenReader] over the real
- * windows, the [ServiceCore] state machine that tells the OS which events to send, the load of the world (phase A7), and the act side
- * of phase A8: the `actor` thread, the OS actuators and the [DeviceSurface] that the planner loop is given. Started by
- * `onServiceConnected`, stopped by `onDestroy`.
+ * windows, the [ServiceCore] state machine that tells the OS which events to send, the load of the world (phase A7), the act side
+ * of phase A8 (the `actor` thread, the OS actuators and the [DeviceSurface] that the planner loop is given) and, since A9, the overlay, the
+ * confirmation and the kill switch. Started by `onServiceConnected`, stopped by `onDestroy`.
  */
 class ServiceHost(private val service: AccessibilityService, private val container: AppContainer) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +61,28 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     private val windows = AndroidUiWindows(service, size = { displaySize(service) }, secureProbe = secure::isSecure)
     private val screenState = AndroidScreenState(service)
 
+    private fun strings(): I18n = container.overlayStrings()
+
+    // ----- A9: the overlay, the number commands, the kill switch -----
+
+    @Volatile private var activeConfirmations: ConfirmationController? = null
+    @Volatile private var activeSession: DeviceSession? = null
+
+    private val gestures = GestureClock()
+
+    private val callbacks = object : OverlayCallbacks {
+        override fun stop() { controls.stop() }
+        override fun resume() { activeSession?.agent?.resume() }
+        override fun confirmations(): ConfirmationController? = activeConfirmations
+        override fun ownTouch(timeMs: Long) { controls.touch.ownTouch(timeMs) }
+        override fun outsideTouch(timeMs: Long) { controls.touch.onOutside(timeMs) }
+        override fun openPanel() = PanelOpener.open(service)
+    }
+
+    val overlay = OverlayHost(service, ::strings, callbacks)
+    val ink = InkOverlay(overlay)
+    val labels = LabelCommands(overlay, rtl = { strings().isRtl })
+
     val reader: ScreenReader by lazy {
         ScreenReader(
             windows = windows,
@@ -47,35 +90,111 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             state = screenState,
             labeller = NodeLabeller(profiles = AppProfiles.load()),
             dispatcher = Handler(thread.looper).asCoroutineDispatcher("reader"),
+            inkWindows = overlay::inkWindowIds,
         )
     }
 
     val core: ServiceCore by lazy { ServiceCore(service.packageName, container.worldFeed, applier(), reader) }
+
+    private val notifications = KillNotifications(service, ::strings)
+
+    @Volatile private var runActive = false
+
+    /** Running while a task or a label session is on (4.1); the key filter flag follows. */
+    private fun syncState() {
+        val on = runActive || labels.open
+        core.setState(if (on) ServiceState.RUNNING else ServiceState.DORMANT)
+        if (on) notifications.postRun() else notifications.cancelRun()
+    }
+
+    val controls: ServiceControls by lazy {
+        val kill = KillSwitch(
+            rejectConfirm = { activeConfirmations?.cancel(CancelCause.STOP) },
+            stopHands = { activeSession?.surface?.stop() },
+            stopAgent = { activeSession?.agent?.stop() },
+            pauseAgent = { activeSession?.agent?.pause("touch") },
+            closeLabels = { labels.close(); syncState() },
+            goDormant = { runActive = false; syncState() },
+            endHandsFree = { container.handsFree.revoke() },
+        )
+        ServiceControls(
+            kill = kill,
+            keys = VolumeKeyDetector(kill),
+            touch = TouchPause(kill, gestures) { core.state == ServiceState.RUNNING },
+            gestures = gestures,
+            running = { core.state == ServiceState.RUNNING },
+            awake = { core.state != ServiceState.DORMANT },
+        )
+    }
 
     /**
      * A new device surface for one session. [modelMayAct] is true only for the `full` flavor's `ModelDriveSession`; everything else
      * passes false, and a command the model wrote is then never carried out (7.7).
      */
     internal fun surface(ask: () -> AskLevel, modelMayAct: Boolean): DeviceSurface = DeviceSurface(
-        reader, windows, { container.worldFeed.world }, screenState, androidActuators(service), ask, modelMayAct, secure = secure,
+        reader, windows, { container.worldFeed.world }, screenState, androidActuators(service, gestures), ask, modelMayAct, secure = secure,
+        inkWindows = overlay::inkWindowIds,
     )
 
-    /** Changes only what the OS lets a running service change: the event types and the package names. Flags and capabilities stay. */
+    /**
+     * The window of a session to the person: the pills, the Blocked card and the status words, with the Actor told when a confirmation is up. The
+     * Actor is the surface's own, so Allow is possible only while it is waiting (A5). Called by the run code of the later phases.
+     */
+    internal fun sessionUi(surface: DeviceSurface, base: AgentUi, speaking: () -> Boolean = { false }): AgentUi {
+        val confirmations = ConfirmationController(
+            sink = overlay, awaiting = { surface.actor.awaitingUser }, speaking = speaking, handsFree = container.handsFree,
+            announcer = Announcer { text -> container.announce(strings().t("n.pill.handsFree", mapOf("what" to text))) }, audit = container.auditLog,
+        )
+        activeConfirmations = confirmations
+        return surface.ui(PillAgentUi(base, confirmations, overlay, overlay))
+    }
+
+    /** A session for one run (every flavor): everything of A9 attached. [bind] makes the kill switch know it. */
+    internal fun standardSession(
+        surface: DeviceSurface, base: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle,
+    ): DeviceSession = DeviceSessions.standard(
+        surface, sessionUi(surface, base), config, model, policy, audit, settle, null, ink, labels, ::onRunState,
+    ).also { activeSession = it }
+
+    private fun onRunState(on: Boolean) {
+        runActive = on
+        syncState()
+    }
+
+    /** Changes only what the OS lets a running service change: the event types, the package names and the key-filter flag. */
     private fun applier() = InfoSink { plan ->
         val info = service.serviceInfo
         if (info != null) service.serviceInfo = ServiceInfoApplier.apply(info, plan)
     }
 
+    private val handsFreeListener: (Boolean) -> Unit = { on ->
+        if (on) notifications.postHandsFree(container.handsFree.minutesLeft()) else notifications.cancelHandsFree()
+    }
+
     fun start(): ServiceCore {
         val c = core
         scope.launch { container.worldFeed.load(container.scanner, container.deviceStore) }
+        container.handsFree.addListener(handsFreeListener)
+        scope.launch {
+            while (true) {
+                delay(TICK_MS)
+                container.handsFree.tick(!screenState.awake || screenState.locked)
+            }
+        }
         return c
     }
 
     fun stop() {
+        container.handsFree.removeListener(handsFreeListener)
+        overlay.removeAll()
+        notifications.cancelRun()
         core.stop()
         scope.cancel()
         thread.quitSafely()
         actorThread.shutdown()
+    }
+
+    private companion object {
+        const val TICK_MS = 30_000L
     }
 }

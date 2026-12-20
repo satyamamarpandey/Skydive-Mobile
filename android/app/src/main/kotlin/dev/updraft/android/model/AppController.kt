@@ -37,6 +37,7 @@ import dev.updraft.core.settings.AzureSettings
 import dev.updraft.core.settings.Settings
 import dev.updraft.core.settings.SettingsSanitizer
 import dev.updraft.core.settings.THEMES
+import dev.updraft.core.confirm.HandsFreeSession
 import dev.updraft.core.provider.AzureHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -64,6 +65,10 @@ class Env(
     val clock: () -> Long = System::currentTimeMillis,
     val buildLabel: String = "",
     val stopRun: () -> Unit = {},
+    /** "Revoke all" reaches the running agent: a pending confirmation is cancelled, the run stops, the service goes dormant and a hands-free session ends (4.6 rule 7). */
+    val revokeAll: () -> Unit = {},
+    /** The hands-free session of this process (6.3). Null in a build or a test that has none. */
+    val handsFree: HandsFreeSession? = null,
     /** Tells the service what the panel now holds (spec 3.2): called after every change to the installed apps or the permissions. */
     val onWorld: (DeviceRegistry, Permissions) -> Unit = { _, _ -> },
 )
@@ -277,6 +282,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     /** Called when the app comes back to the front: re-read what the OS says, and notice a refused (greyed-out) permission (spec 7.6). */
     fun onResume() {
+        refreshHandsFree()
         accessibilityOn = env.system.accessibilityEnabled()
         if (accessibilityOn) {
             awaitingEnable = false
@@ -602,11 +608,47 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         }
         revokeJob?.cancel()
         revokeArmed = false
+        // First the agent: a confirmation that is up is cancelled and can no longer be allowed, before the permissions change.
+        env.revokeAll()
         if (running) env.stopRun()
         running = false
         saveDevice(policy.revokeAll(permissions))
+        refreshHandsFree()
         log("", false, t("apps.log.revokeAll"))
         announce(t("apps.revoked"))
+    }
+
+    // ----- the hands-free session (6.3): started only here, by a tap, after the device credential -----
+
+    /** Minutes left of the session, 0 when it is off. A screen reads this; [refreshHandsFree] updates it. */
+    var handsFreeMinutes: Int by mutableIntStateOf(0)
+        private set
+
+    fun refreshHandsFree() {
+        handsFreeMinutes = env.handsFree?.minutesLeft() ?: 0
+    }
+
+    /** True when the session started. The screen lock (or fingerprint) is asked first; a "no", an error or no lock at all is no session. */
+    suspend fun startHandsFree(minutes: Int): Boolean {
+        val hf = env.handsFree ?: return false
+        val ok = env.credential.verify(t("n.credential.reasonHandsFree"))
+        if (!hf.start(minutes, ok)) {
+            announce(t("n.handsFree.needCredential"))
+            return false
+        }
+        log("", true, t("n.handsFree.started"))
+        refreshHandsFree()
+        announce(t("n.handsFree.started"))
+        return true
+    }
+
+    fun endHandsFree() {
+        val hf = env.handsFree ?: return
+        if (!hf.active) return
+        hf.endNow()
+        log("", false, t("n.handsFree.ended"))
+        refreshHandsFree()
+        announce(t("n.handsFree.ended"))
     }
 
     /** The Stop button of the panel while a task runs (docs/ARCHITECTURE.md 6.2). */

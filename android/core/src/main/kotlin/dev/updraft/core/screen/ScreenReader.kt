@@ -1,5 +1,6 @@
 package dev.updraft.core.screen
 
+import dev.updraft.core.act.InkLayer
 import dev.updraft.core.agent.signature
 import dev.updraft.core.commands.Command
 import dev.updraft.core.commands.Element
@@ -82,6 +83,8 @@ class ScreenReader(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nanos: () -> Long = System::nanoTime,
     private val millis: () -> Long = System::currentTimeMillis,
+    /** Window ids of Updraft's own ink layer (A9). It is full screen and passes every touch, so it never covers a row (see [InkLayer]). */
+    private val inkWindows: () -> Set<Int> = { emptySet() },
 ) : Eyes {
     override val fidelity: Fidelity get() = Fidelity.TREE
 
@@ -140,8 +143,12 @@ class ScreenReader(
         if (appId != HOME && !w.permitted(pkg)) return blank(appId, label, pkg, root.windowId, Unread.NOT_PERMITTED)
 
         val display = Rect(0, 0, dw, dh)
-        val above = all.filter { o -> win != null && o.id != win.id && o.layer >= win.layer && o.type != WindowType.SPLIT_SCREEN_DIVIDER && !o.bounds.isEmpty }
-            .map { it.bounds }
+        val ink = inkWindows()
+        val own = w.registry.ownPackage
+        val above = all.filter { o ->
+            win != null && o.id != win.id && o.layer >= win.layer && o.type != WindowType.SPLIT_SCREEN_DIVIDER && !o.bounds.isEmpty &&
+                !InkLayer.isInk(o, ink, own)
+        }.map { it.bounds }
         val walk = Walk(root, pkg, display, started)
         walk.run()
         val secureWindow = win?.secure == true

@@ -217,3 +217,10 @@ Each has a regression test in `android/core/src/test/.../act/SecurityReviewA8Tes
 7. **Consent.** `WorldFeed` publishes no world until the stored settings hold consent to the current disclosure text (spec 7.7).
 8. **With `read` off a row labelled `credentials` asks by touch** (the dialog title that carried the words is withheld there, so the ported gate
    cannot find them itself).
+
+## 12. What the overlay and the kill switch add (phase A9)
+
+- **`Utterance`** is the only way a run starts: `Agent.run(Utterance)` is public, the string overload is `internal` to the core. Only the person's voice or touch in Updraft's UI may call `Utterance.spoken/typed` (scan). The tile, notification actions, volume keys and Stop pill hold a `StopControl` (`stop`, `pause`, `off`) and cannot start a run or carry text (A14).
+- **Number commands** ("show numbers", "click N", "confirm N", 14 languages, `NumberCommands`) are looked at before the instant grammars through `NumberResolver`; "click N" becomes `tap #id` run as the person's own words through the normal gate. A session that cannot find the row again renumbers and acts on nothing. Rows whose names the model may not read are numbered too (names stay hidden).
+- **Confirmation**: Allow only while the Actor is `AwaitingUser`, after the 700 ms arm delay, by a real unobscured touch (`ButtonGuard`) or the unspoken two-digit number (never for `DeviceReasons.touchOnly`, never while Updraft speaks; three wrong cancel). 24 s timeout, Stop, pause, revoke all complete with "no". A hands-free session answers only what `ConfirmPolicy.handsFreeMayAnswer` lists.
+- **Ink layer** is looked through by the hit-test and by the reader with the same `InkLayer.isInk` test (own package, accessibility-overlay type, id listed by Updraft).

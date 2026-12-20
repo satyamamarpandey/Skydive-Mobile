@@ -16,6 +16,10 @@ import dev.updraft.android.model.Env
 import dev.updraft.android.service.HomeLookup
 import dev.updraft.android.service.WorldFeed
 import dev.updraft.core.audit.AuditLog
+import dev.updraft.core.confirm.HandsFreeSession
+import dev.updraft.core.i18n.Catalogs
+import dev.updraft.core.i18n.I18n
+import dev.updraft.core.i18n.NativeStrings
 import dev.updraft.core.policy.SensitiveRules
 import dev.updraft.core.settings.SettingsSanitizer
 import java.io.File
@@ -43,6 +47,24 @@ class AppContainer(private val context: Context) {
         WorldFeed(context.packageName, rules, HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed)
     }
 
+    /** The one hands-free session of the process. In memory only: it is never written to a file, so a reboot or a new process ends it (6.3). */
+    val handsFree: HandsFreeSession by lazy { HandsFreeSession() }
+
+    /** The activity log of the process (the pill logs what a hands-free session answered). */
+    val auditLog: AuditLog by lazy { AuditLog(FileAuditStore(FileTextStore(File(context.filesDir, "activity.jsonl"))), AUDIT_RING) }
+
+    /** Words the overlay speaks aloud and shows (a hands-free answer, 6.3). Replaced by the voice code of A10 (`Speaker`); until then it only reaches the log. */
+    @Volatile var announcer: (String) -> Unit = {}
+
+    internal fun announce(text: String) = announcer(text)
+
+    /** The strings of the overlay, in the language the person chose in settings (read from the file each time, so a change shows at once). */
+    fun overlayStrings(): I18n {
+        val s = SettingsSanitizer.load(settingsStore.read(), Flavor.MODEL_PLANNED_DRIVE).settings
+        val langs = context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } }
+        return NativeStrings.create().also { it.setLocale(Catalogs.pickLocale(s.uiLocale, langs)) }
+    }
+
     private val settingsStore: FileTextStore by lazy { FileTextStore(File(context.filesDir, "settings.json")) }
 
     /** Read from the stored settings each time the world is published: the answer is the file's, never a cached yes. */
@@ -59,7 +81,7 @@ class AppContainer(private val context: Context) {
         modelPlannedDrive = Flavor.MODEL_PLANNED_DRIVE,
         settingsStore = settingsStore,
         deviceStore = deviceStore,
-        audit = AuditLog(FileAuditStore(FileTextStore(File(context.filesDir, "activity.jsonl"))), AUDIT_RING),
+        audit = auditLog,
         vaultFor = ::vaultFor,
         scanner = scanner,
         credential = FrameworkCredential(context),
@@ -72,5 +94,8 @@ class AppContainer(private val context: Context) {
         onWorld = worldFeed::publish,
         deviceLanguages = { context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } } },
         buildLabel = "(${BuildConfig.FLAVOR})",
+        stopRun = { UpdraftAccessibilityService.controls?.stop() },
+        revokeAll = { UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke() },
+        handsFree = handsFree,
     )
 }

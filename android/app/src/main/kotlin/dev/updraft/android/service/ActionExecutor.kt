@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
@@ -17,6 +18,7 @@ import dev.updraft.core.act.GlobalActions
 import dev.updraft.core.act.Gestures
 import dev.updraft.core.act.KeyInput
 import dev.updraft.core.act.NodeAction
+import dev.updraft.core.kill.GestureClock
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -50,7 +52,7 @@ internal object NodeActuator {
 }
 
 /** `dispatchGesture`. One gesture at a time; [cancel] releases the waiting caller at once (a gesture the OS already started runs out its <= 600 ms). */
-class AndroidGestures(private val service: AccessibilityService) : Gestures {
+class AndroidGestures(private val service: AccessibilityService, private val clock: GestureClock? = null) : Gestures {
     @Volatile private var waiting: kotlinx.coroutines.CancellableContinuation<Boolean>? = null
 
     private fun stroke(path: Path, start: Long, ms: Long) = GestureDescription.StrokeDescription(path, start, maxOf(1L, ms))
@@ -59,11 +61,16 @@ class AndroidGestures(private val service: AccessibilityService) : Gestures {
 
     private suspend fun dispatch(g: GestureDescription): Boolean = suspendCancellableCoroutine { cont ->
         waiting = cont
+        // The touch sentinel must not take this gesture for the person's (4.6 rule 4): it is told when the gesture starts and when it ends.
+        clock?.begin(SystemClock.uptimeMillis())
         val cb = object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) { if (cont.isActive) cont.resume(true) }
-            override fun onCancelled(gestureDescription: GestureDescription?) { if (cont.isActive) cont.resume(false) }
+            override fun onCompleted(gestureDescription: GestureDescription?) { clock?.end(SystemClock.uptimeMillis()); if (cont.isActive) cont.resume(true) }
+            override fun onCancelled(gestureDescription: GestureDescription?) { clock?.end(SystemClock.uptimeMillis()); if (cont.isActive) cont.resume(false) }
         }
-        if (!service.dispatchGesture(g, cb, null) && cont.isActive) cont.resume(false)
+        if (!service.dispatchGesture(g, cb, null)) {
+            clock?.end(SystemClock.uptimeMillis())
+            if (cont.isActive) cont.resume(false)
+        }
         cont.invokeOnCancellation { waiting = null }
     }
 
@@ -172,5 +179,5 @@ class AndroidKeyInput(private val service: AccessibilityService) : KeyInput {
 }
 
 /** The four seams of the running service. */
-fun androidActuators(service: AccessibilityService): Actuators =
-    Actuators(AndroidGestures(service), AndroidGlobals(service), AndroidAppLauncher(service), AndroidKeyInput(service))
+fun androidActuators(service: AccessibilityService, gestures: GestureClock? = null): Actuators =
+    Actuators(AndroidGestures(service, gestures), AndroidGlobals(service), AndroidAppLauncher(service), AndroidKeyInput(service))

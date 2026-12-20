@@ -5,6 +5,7 @@ import dev.updraft.core.agent.AgentUi
 import dev.updraft.core.agent.RunConfig
 import dev.updraft.core.agent.RunResult
 import dev.updraft.core.agent.Settle
+import dev.updraft.core.agent.Utterance
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.gate.Mode
 import dev.updraft.core.i18n.I18n
@@ -17,7 +18,7 @@ import dev.updraft.core.provider.ModelStream
  * `deviceGate`, the confirmation, and the token checked by the hands right before it acts.
  */
 class ModelDriveSession private constructor(private val session: DeviceSession) {
-    suspend fun run(task: String, tag: String? = null): RunResult = session.run(task, Mode.DRIVE, tag)
+    suspend fun run(task: Utterance, tag: String? = null): RunResult = session.run(task, Mode.DRIVE, tag)
 
     fun stop() = session.stop()
 
@@ -27,6 +28,7 @@ class ModelDriveSession private constructor(private val session: DeviceSession) 
         /** [surface] must have been built with `modelMayAct = true` (the host's `surface(ask, modelMayAct = true)`). */
         internal fun create(
             surface: DeviceSurface, ui: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle, i18n: I18n? = null,
-        ): ModelDriveSession = ModelDriveSession(DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = true))
+            overlay: dev.updraft.core.agent.Overlay? = null, numbered: dev.updraft.core.overlay.NumberResolver? = null, onRunState: (Boolean) -> Unit = {},
+        ): ModelDriveSession = ModelDriveSession(DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = true, overlay = overlay, numbered = numbered, onRunState = onRunState))
     }
 }

@@ -15,6 +15,17 @@ sealed interface Landing {
 }
 
 /**
+ * Updraft's own ink layer (A9): full screen, in the window list, passes every touch. The one window the hit-test and the reader may look
+ * through, and only when it is unmistakably ours: the id Updraft was given when it added the window, Updraft's own package (the OS vouches
+ * for it) and the accessibility-overlay type that no application window has. Both the hit-test and the screen reader use this one test, so
+ * they cannot disagree about it.
+ */
+object InkLayer {
+    fun isInk(w: UiWindow, ignored: Set<Int>, ownPackage: String): Boolean =
+        w.id in ignored && w.pkg == ownPackage && w.type == WindowType.ACCESSIBILITY_OVERLAY
+}
+
+/**
  * The gesture hit-test of docs/NATIVE-APPS-SPEC.md 6.6 rule 5, against the live window list by layer. For every point the topmost window
  * must be the token's own window; any other window there (an overlay, a dialog, the keyboard, a heads-up notification) is `obscured`;
  * a protected surface or a secure window anywhere under the point, topmost or not, is refused (A3: no gesture may end inside one).
@@ -36,9 +47,7 @@ object HitTest {
     ): Landing {
         // The ink layer is the only window that may be looked through, and only when it is unmistakably Updraft's own: the id Updraft
         // was given for it, Updraft's package (the OS vouches for it) and the accessibility-overlay type no other app's window can have.
-        val live = windows.filter { w ->
-            !w.bounds.isEmpty && !(w.id in ignored && w.pkg == world.registry.ownPackage && w.type == WindowType.ACCESSIBILITY_OVERLAY)
-        }
+        val live = windows.filter { w -> !w.bounds.isEmpty && !InkLayer.isInk(w, ignored, world.registry.ownPackage) }
         val own = live.firstOrNull { it.id == windowId } ?: return Landing.Refused("obscured")
         for ((x, y) in points) {
             if (!display.contains(x, y)) return Landing.Refused("outside")

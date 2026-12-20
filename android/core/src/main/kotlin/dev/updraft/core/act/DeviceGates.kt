@@ -38,7 +38,7 @@ object DeviceReasons {
     const val REFUSE_MODEL_DRIVE = "mode:no-model-drive"
 
     /** Confirmations that only a touch can answer (6.4 rule 5): never by voice. Base reasons (pay, credentials, secure field) are in the set too. */
-    val TOUCH_ONLY: Set<String> = setOf(SENSITIVE_APP, CREDENTIAL_SCREEN, CROSS_APP_TEXT, "credentials", "label:pay", "word:pay", "secure-field", "enter:pay", "label:credentials", "word:credentials")
+    val TOUCH_ONLY: Set<String> = setOf(SENSITIVE_APP, CREDENTIAL_SCREEN, CROSS_APP_TEXT, "credentials", "label:pay", "word:pay", "secure-field", "enter:pay", "enter:credentials", "label:credentials", "word:credentials")
 
     fun touchOnly(v: Verdict): Boolean = v is Verdict.Confirm && (v.meta.cap == "pay" || v.meta.reasons.any { it.code in TOUCH_ONLY })
 }

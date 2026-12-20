@@ -114,6 +114,7 @@ class AndroidUiWindow(private val info: AccessibilityWindowInfo, private val sec
             return Rect(r.left, r.top, r.right, r.bottom)
         }
     override val active: Boolean get() = info.isActive
+    override val title: String? get() = info.title?.toString()
 
     /** `FLAG_SECURE` is not in the window info. The probe says what is known (a refused screenshot, phase A12); until then it is false. */
     override val secure: Boolean get() = secureProbe(info.id)

@@ -35,6 +35,18 @@ fun SettingsScreen(c: AppController) {
         UChoice(c.t("n.ask.matters"), s.askLevel == AskLevel.WHEN_IT_MATTERS, { c.setAskLevel(AskLevel.WHEN_IT_MATTERS) }, detail = c.t("n.ask.matters.detail"))
         UBody(c.t("n.ask.sensitiveNote"))
 
+        USubheading(c.t("n.handsFree.title"))
+        UBody(c.t("n.handsFree.detail"))
+        if (c.handsFreeMinutes > 0) {
+            UBody(c.t("n.handsFree.on", "minutes" to c.handsFreeMinutes))
+            UButton(c.t("n.handsFree.end"), onClick = { c.endHandsFree() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        } else {
+            UBody(c.t("n.handsFree.off"))
+            for ((minutes, key) in listOf(15 to "n.handsFree.d15", 60 to "n.handsFree.d60", 240 to "n.handsFree.d240", 480 to "n.handsFree.d480")) {
+                UButton(c.t("n.handsFree.start", "duration" to c.t(key)), onClick = { scope.launch { c.startHandsFree(minutes) } }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            }
+        }
+
         USubheading(c.t("settings.uiLang"))
         UButton(c.t("n.settings.languageBtn"), onClick = { c.navigate(Dest.Language) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
 

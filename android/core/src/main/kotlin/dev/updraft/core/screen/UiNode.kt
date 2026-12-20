@@ -97,6 +97,9 @@ interface UiWindow {
     /** The OS reports the window as secure (`FLAG_SECURE`), when it can tell. */
     val secure: Boolean
     val root: UiNode?
+
+    /** The title the window's owner gave it (`AccessibilityWindowInfo.getTitle`); only a label, never a proof of who owns it. */
+    val title: String? get() = null
 }
 
 interface UiWindows {

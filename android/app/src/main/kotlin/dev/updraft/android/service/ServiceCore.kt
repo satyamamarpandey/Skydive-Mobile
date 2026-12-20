@@ -10,7 +10,16 @@ import dev.updraft.core.screen.ScreenReader
 enum class ServiceState { DORMANT, LISTENING, RUNNING }
 
 /** What to ask the OS for in one state: event types and package names (a package filter must never be empty, or it means every app). */
-data class ServicePlan(val state: ServiceState, val eventTypes: Int, val packages: List<String>) {
+data class ServicePlan(
+    val state: ServiceState,
+    val eventTypes: Int,
+    val packages: List<String>,
+    /**
+     * Ask the OS for key events (`flagRequestFilterKeyEvents`): true only while Running, so the volume-key kill switch hears keys only while
+     * something is running and the service sees no key at all the rest of the time (spec 4.6 rule 2).
+     */
+    val filterKeys: Boolean = state == ServiceState.RUNNING,
+) {
     /** The package names as the OS wants them. */
     fun packageArray(): Array<String> = packages.toTypedArray()
 }
@@ -43,7 +52,8 @@ object ServicePlans {
      * events are requested at all.
      */
     fun of(state: ServiceState, world: DeviceWorld?, own: String): ServicePlan {
-        if (state == ServiceState.DORMANT || world == null) return ServicePlan(state, 0, listOf(own))
+        // Key events do not depend on the world: a run that is on needs its kill switch whatever the permissions say.
+        if (state == ServiceState.DORMANT || world == null) return ServicePlan(state, 0, listOf(own), filterKeys = state == ServiceState.RUNNING)
         val pkgs = LinkedHashSet<String>()
         for (p in world.eventPackages().sorted()) if (p != own) pkgs.add(p)
         pkgs.add(own)
@@ -67,11 +77,16 @@ class EventGate(private val own: String, private val world: () -> DeviceWorld?) 
     }
 }
 
-/** Writes a plan into a service info. Only the two properties a running service may change; flags, capabilities and feedback stay. */
+/**
+ * Writes a plan into a service info. The event types, the package names and, since A9, the one flag of the kill switch
+ * (`flagRequestFilterKeyEvents`, present only while Running). Capabilities, the other flags and the feedback stay.
+ */
 object ServiceInfoApplier {
     fun apply(info: AccessibilityServiceInfo, plan: ServicePlan): AccessibilityServiceInfo {
         info.eventTypes = plan.eventTypes
         info.packageNames = plan.packageArray()
+        info.flags = if (plan.filterKeys) info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        else info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
         return info
     }
 }

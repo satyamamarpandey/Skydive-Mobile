@@ -24,6 +24,17 @@ class SourceScansTest {
         return noBlock.lines().joinToString("\n") { it.substringBefore("//") }
     }
 
+    /** The overlay windows (A9) are built from platform views: they are the one place a platform `Button` and `TextView` are allowed, checked by `OverlayScansTest`. */
+    private fun inOverlay(f: File) = rel(f).startsWith("dev/updraft/android/overlay/")
+
+    /**
+     * The tile service reads the `action` of the two fixed kill intents (never an extra, never data), and the notification builder only builds
+     * outgoing ones; `KillSurfacesTest` pins both.
+     */
+    private fun killIntentFile(f: File, word: String) =
+        (rel(f) == "dev/updraft/android/UpdraftTileService.kt" && word in setOf("intent", "getAction")) ||
+            (rel(f) == "dev/updraft/android/service/KillNotifications.kt" && word == "intent")
+
     private fun rel(f: File) = f.invariantSeparatorsPath.substringAfter("src/main/kotlin/")
 
     // ---------- every control through Controls.kt ----------
@@ -37,7 +48,7 @@ class SourceScansTest {
 
     @Test fun noScreenUsesARawControlOnlyControlsKtDoes() {
         assertTrue(sources.size > 15)
-        val bad = sources.filter { rel(it) != "dev/updraft/android/ui/Controls.kt" }.flatMap { f -> rawControlUses(f.readText()).map { "${rel(f)}: $it" } }
+        val bad = sources.filter { rel(it) != "dev/updraft/android/ui/Controls.kt" && !inOverlay(it) }.flatMap { f -> rawControlUses(f.readText()).map { "${rel(f)}: $it" } }
         assertEquals(emptyList<String>(), bad)
         assertTrue(rawControlUses(File("src/main/kotlin/dev/updraft/android/ui/Controls.kt").readText()).isNotEmpty())
     }
@@ -59,7 +70,7 @@ class SourceScansTest {
     private fun richTextUses(text: String): List<String> = code(text).let { c -> richText.filter { c.contains(it) } }
 
     @Test fun noSourceRendersAnythingButPlainText() {
-        val bad = sources.flatMap { f -> richTextUses(f.readText()).map { "${rel(f)}: $it" } }
+        val bad = sources.filter { !inOverlay(it) }.flatMap { f -> richTextUses(f.readText()).map { "${rel(f)}: $it" } }
         assertEquals(emptyList<String>(), bad)
     }
 
@@ -87,7 +98,7 @@ class SourceScansTest {
         val bad = sources.flatMap { f ->
             val c = code(f)
             // Outgoing intents (the two system screens) are built in data/System.kt; reading one is the rule.
-            reading.filter { w -> Regex("""(?<![A-Za-z_])${Regex.escape(w)}""").containsMatchIn(c) && !(rel(f).endsWith("data/System.kt") && (w == "getAction")) }.map { "${rel(f)}: $it" }
+            reading.filter { w -> Regex("""(?<![A-Za-z_])${Regex.escape(w)}""").containsMatchIn(c) && !(rel(f).endsWith("data/System.kt") && (w == "getAction")) && !killIntentFile(f, w) }.map { "${rel(f)}: $it" }
         }
         assertEquals(emptyList<String>(), bad)
     }

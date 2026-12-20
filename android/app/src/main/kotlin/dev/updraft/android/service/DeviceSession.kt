@@ -6,6 +6,7 @@ import dev.updraft.core.agent.AgentUi
 import dev.updraft.core.agent.RunConfig
 import dev.updraft.core.agent.RunResult
 import dev.updraft.core.agent.Settle
+import dev.updraft.core.agent.Utterance
 import dev.updraft.core.audit.AuditLog
 import dev.updraft.core.gate.Mode
 import dev.updraft.core.i18n.I18n
@@ -34,6 +35,11 @@ class DeviceSession internal constructor(
     settle: Settle,
     i18n: I18n?,
     private val modelDrives: Boolean,
+    /** The ink layer's hand (pointer, marks) and the spoken-number commands; null in a session with no overlay (tests, a headless run). */
+    overlay: dev.updraft.core.agent.Overlay? = null,
+    numbered: dev.updraft.core.overlay.NumberResolver? = null,
+    /** Told when a run starts (true) and ends (false): the service is Running while it is, which is what asks the OS for key events (4.6). */
+    private val onRunState: (Boolean) -> Unit = {},
 ) {
     @Volatile private var mode: Mode = Mode.DRY_RUN
 
@@ -46,12 +52,20 @@ class DeviceSession internal constructor(
         surface = surface, ui = surface.ui(ui), config = config, model = guarded, policy = policy, audit = audit, settle = settle, i18n = i18n,
         native = true,
         access = { p -> surface.deviceAccess(p) },
+        overlay = overlay,
+        numbered = numbered,
     )
 
-    suspend fun run(task: String, runMode: Mode, tag: String? = null): RunResult {
+    /** Starts a run for what the person said or typed in Updraft's own UI (A14): the type has no other way to be made. */
+    suspend fun run(task: Utterance, runMode: Mode, tag: String? = null): RunResult {
         mode = runMode
         surface.newRun()
-        return agent.run(task, runMode, tag)
+        onRunState(true)
+        try {
+            return agent.run(task, runMode, tag)
+        } finally {
+            onRunState(false)
+        }
     }
 
     fun stop() {
@@ -64,5 +78,6 @@ object DeviceSessions {
     /** A session in which model output can never be carried out: every flavor may build it. */
     internal fun standard(
         surface: DeviceSurface, ui: AgentUi, config: () -> RunConfig, model: ModelStream, policy: () -> Permissions?, audit: AuditLog?, settle: Settle, i18n: I18n? = null,
-    ): DeviceSession = DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = false)
+        overlay: dev.updraft.core.agent.Overlay? = null, numbered: dev.updraft.core.overlay.NumberResolver? = null, onRunState: (Boolean) -> Unit = {},
+    ): DeviceSession = DeviceSession(surface, ui, config, model, policy, audit, settle, i18n, modelDrives = false, overlay = overlay, numbered = numbered, onRunState = onRunState)
 }

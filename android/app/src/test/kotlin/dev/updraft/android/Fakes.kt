@@ -98,13 +98,15 @@ class Rig(
     val stops: MutableList<String> = ArrayList(),
     /** What the controller told the service after each change (`Env.onWorld`). */
     val published: MutableList<Pair<dev.updraft.core.policy.DeviceRegistry, dev.updraft.core.policy.Permissions>> = ArrayList(),
+    val handsFree: dev.updraft.core.confirm.HandsFreeSession? = null,
+    val revokes: MutableList<String> = ArrayList(),
 ) {
     val auditStore = MemoryAuditStore()
     val audit = AuditLog(auditStore, 1000)
     val env = Env(
         ownPackage = TestApps.OWN, modelPlannedDrive = modelPlannedDrive, settingsStore = settingsStore, deviceStore = deviceStore, audit = audit,
         vaultFor = { vaults.getValue(it) }, scanner = scanner, credential = credential, system = status, actions = actions,
-        rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, onWorld = { r, p -> published.add(r to p) },
+        rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
     )
     val controller = AppController(env, scope)
 }

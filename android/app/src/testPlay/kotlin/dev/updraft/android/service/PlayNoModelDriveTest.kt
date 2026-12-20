@@ -1,5 +1,7 @@
 package dev.updraft.android.service
 
+import dev.updraft.core.agent.Utterance
+
 import dev.updraft.android.Flavor
 import dev.updraft.core.gate.Mode
 import java.io.File
@@ -23,7 +25,7 @@ class PlayNoModelDriveTest {
 
     @Test fun aModelThatWritesActionsInDriveReachesNothing() = runBlocking {
         val rig = SessionRig(modelMayAct = false)
-        val r = rig.standard("tap #5\ntype #6 \"x\"\npress back\nopen \"Mail\"\nscroll down\n").run("do things", Mode.DRIVE)
+        val r = rig.standard("tap #5\ntype #6 \"x\"\npress back\nopen \"Mail\"\nscroll down\n").run(Utterance.typed("do things"), Mode.DRIVE)
         assertFalse(r.ok)
         assertTrue(rig.performed.isEmpty())
     }
@@ -31,21 +33,21 @@ class PlayNoModelDriveTest {
     @Test fun evenIfTheModelStreamWereReachedTheGateWouldRefuseWhatItWrote() = runBlocking {
         // The surface of a play session is built with modelMayAct = false; a session in dry-run lets the model plan, which acts on nothing.
         val rig = SessionRig(modelMayAct = false)
-        val r = rig.standard("tap #5\ndone \"planned\"\n").run("attach", Mode.DRY_RUN)
+        val r = rig.standard("tap #5\ndone \"planned\"\n").run(Utterance.typed("attach"), Mode.DRY_RUN)
         assertTrue(r.summary, r.ok)
         assertTrue(rig.performed.isEmpty())
     }
 
     @Test fun thePersonsOwnInstantCommandsStillWork() = runBlocking {
         val rig = SessionRig(modelMayAct = false)
-        val r = rig.standard("done \"model\"\n").run("go back", Mode.DRIVE)
+        val r = rig.standard("done \"model\"\n").run(Utterance.typed("go back"), Mode.DRIVE)
         assertTrue(r.summary, r.instant)
         assertEquals(1, rig.performed.size)
     }
 
     @Test fun guideWithAModelShowsAndNeverActs() = runBlocking {
         val rig = SessionRig(modelMayAct = false)
-        val r = rig.standard("say \"this is attach\"\npoint #5\ntap #5\n").run("what is this", Mode.GUIDE)
+        val r = rig.standard("say \"this is attach\"\npoint #5\ntap #5\n").run(Utterance.typed("what is this"), Mode.GUIDE)
         assertTrue(r.summary, r.commands >= 3)
         assertTrue(rig.performed.isEmpty())
     }

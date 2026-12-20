@@ -213,7 +213,7 @@ class ServiceStatesTest {
 
     // ---------- applying a plan ----------
 
-    @Test fun applyingAPlanChangesOnlyEventTypesAndPackageNames() {
+    @Test fun applyingAPlanChangesOnlyEventTypesPackageNamesAndTheKeyFilterFlag() {
         val info = AccessibilityServiceInfo()
         info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.notificationTimeout = 50
@@ -222,7 +222,7 @@ class ServiceStatesTest {
         assertSame(info, out)
         assertEquals(ServicePlans.RUNNING_MASK, out.eventTypes)
         assertTrue(own in out.packageNames)
-        assertEquals(AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS, out.flags)
+        assertEquals(AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS, out.flags)
         assertEquals(50L, out.notificationTimeout)
         ServiceInfoApplier.apply(info, ServicePlans.of(ServiceState.DORMANT, ServiceFx.world(), own))
         assertEquals(0, info.eventTypes)

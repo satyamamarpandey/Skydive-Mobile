@@ -36,8 +36,8 @@ class ServiceConfigTest {
         assertEquals("true", service.attr("canTakeScreenshot"))
         assertEquals("N7: Updraft is not an accessibility tool", "false", service.attr("isAccessibilityTool"))
         assertEquals("dev.updraft.android.MainActivity", service.attr("settingsActivity"))
-        assertNull("no key-event filtering, no touch exploration, no fingerprint, no magnification", service.attr("canRequestFilterKeyEvents"))
-        assertNull(service.attr("canRequestTouchExplorationMode"))
+        assertEquals("only the capability, for the volume-key kill switch (4.6); the flag is added at run time", "true", service.attr("canRequestFilterKeyEvents"))
+        assertNull("no touch exploration, no fingerprint, no magnification", service.attr("canRequestTouchExplorationMode"))
         assertNull(service.attr("canControlMagnification"))
     }
 

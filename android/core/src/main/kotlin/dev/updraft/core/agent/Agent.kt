@@ -35,6 +35,8 @@ import dev.updraft.core.gate.Verdict
 import dev.updraft.core.gate.describeI18n
 import dev.updraft.core.gate.describeParts
 import dev.updraft.core.i18n.I18n
+import dev.updraft.core.overlay.NumberOutcome
+import dev.updraft.core.overlay.NumberResolver
 import dev.updraft.core.instant.InstantMatcher
 import dev.updraft.core.instant.ScreenSize
 import dev.updraft.core.policy.Cap
@@ -198,6 +200,8 @@ class Agent(
     private val native: Boolean = false,
     private val clock: () -> Long = System::currentTimeMillis,
     private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Spoken numbers ("show numbers", "click 2"): looked at before the instant grammars; null on a driver without an overlay. */
+    private val numbered: NumberResolver? = null,
 ) {
     val instant = InstantMatcher(clock)
 
@@ -311,8 +315,13 @@ class Agent(
         is Verdict.Refuse -> ""
     }
 
-    /** Runs one request. Resolves to a summary. [intent] is the tag of the entry point (never decides anything). */
-    suspend fun run(taskText: String, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult {
+    /**
+     * Runs one request the person made by voice or by typing in Updraft's own UI (A14). Resolves to a summary. [runIntent] is the tag of the
+     * entry point (never decides anything). This is the only way in from the app: the string overload below is internal to the core.
+     */
+    suspend fun run(utterance: Utterance, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult = run(utterance.text, runMode, runIntent)
+
+    internal suspend fun run(taskText: String, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult {
         if (!runningFlag.compareAndSet(false, true)) throw IllegalStateException("A task is already running")
         stopped = false
         mode = runMode
@@ -353,10 +362,19 @@ class Agent(
             }
 
             val screen0 = view(raw0, currentPolicy())
-            val instantText = if (raw0.kind == ScreenKind.PHONE && mode != Mode.GUIDE) {
-                instant.match(taskText, ScreenSize(raw0.width, raw0.height), config().langs)
-            } else {
-                null
+            var instantText: String? = null
+            if (raw0.kind == ScreenKind.PHONE && mode != Mode.GUIDE) {
+                when (val n = numbered?.resolve(taskText, screen0, config().langs)) {
+                    is NumberOutcome.Line -> instantText = n.text
+                    is NumberOutcome.Handled -> {
+                        // Not a step: nothing acts, and the model is never asked (a number is the person's own word).
+                        ui.say(n.say, n.key)
+                        result.instant = true
+                        result.summary = "done"
+                        return end(result)
+                    }
+                    null -> instantText = instant.match(taskText, ScreenSize(raw0.width, raw0.height), config().langs)
+                }
             }
             if (instantText != null) {
                 result.instant = true

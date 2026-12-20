@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- docs/NATIVE-APPS-SPEC.md 4.1. Event types and package names are set at run time (dormant by default, N8). -->
+<!--
+  docs/NATIVE-APPS-SPEC.md 4.1. Event types and package names are set at run time (dormant by default, N8).
+  canRequestFilterKeyEvents only makes the volume-key kill switch possible (4.6): the flag itself is never in this file, it is added at
+  run time while Running and removed after.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes=""
     android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows|flagInputMethodEditor"
     android:canPerformGestures="true"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:description="@string/a11y_description"

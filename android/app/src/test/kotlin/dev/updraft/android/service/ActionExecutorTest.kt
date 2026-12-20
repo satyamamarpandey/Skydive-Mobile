@@ -1,5 +1,7 @@
 package dev.updraft.android.service
 
+import dev.updraft.core.agent.Utterance
+
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect as AndroidRect
 import android.view.accessibility.AccessibilityNodeInfo
@@ -207,7 +209,7 @@ class ActionExecutorTest {
             surface = c.surface, ui = c.surface.ui(object : AgentUi {}), config = { RunConfig() }, model = model, policy = { world.permissions },
             settle = Settle.none, fly = 0, native = true,
         )
-        agent.run(task, Mode.DRIVE)
+        agent.run(Utterance.typed(task), Mode.DRIVE)
     }
 
     @Test fun aTapGoesFromTheCommandThroughTheLoopAndTheActorToAClickOnTheRealNode() {
@@ -251,7 +253,7 @@ class ActionExecutorTest {
             surface = c.surface, ui = c.surface.ui(object : AgentUi {}), config = { RunConfig() }, model = ModelStream { _: ModelRequest -> flowOf("tap #1\ndone \"planned\"\n") },
             policy = { world.permissions }, settle = Settle.none, fly = 0, native = true,
         )
-        val r = agent.run("do it", Mode.DRY_RUN)
+        val r = agent.run(Utterance.typed("do it"), Mode.DRY_RUN)
         assertTrue(r.summary, r.ok)
         assertTrue(seen.isEmpty())
     }
