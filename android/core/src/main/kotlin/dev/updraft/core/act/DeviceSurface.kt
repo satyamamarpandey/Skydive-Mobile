@@ -43,7 +43,7 @@ class DeviceSurface(
     val reader: ScreenReader,
     private val windows: UiWindows,
     private val world: () -> DeviceWorld?,
-    state: ScreenState,
+    private val state: ScreenState,
     actuators: Actuators,
     ask: () -> AskLevel,
     modelMayAct: Boolean,
@@ -51,6 +51,8 @@ class DeviceSurface(
     val secure: SecureWindows = SecureWindows(),
     private val clock: () -> Long = System::currentTimeMillis,
     inkWindows: () -> Set<Int> = { emptySet() },
+    /** The one-a-second budget of the OS, shared by the model's frames and the person's screenshot. */
+    private val limiter: ShotLimiter = ShotLimiter(clock),
 ) : Surface {
     private val book = ResolutionBook()
     private val actorRef = java.util.concurrent.atomic.AtomicReference<Actor?>()
@@ -126,23 +128,51 @@ class DeviceSurface(
     override suspend fun execute(cmd: Command, token: GateToken, opts: ExecOpts): ExecResult = actor.execute(cmd, token)
 
     /**
-     * A frame of the window in front, or null (4.12, A4). Never for a credential screen, a window the OS called secure, an app that is not
-     * permitted for reading, a sensitive or protected app, or while the screen-capture switch is off. A secure-window error from the OS
-     * marks the window secure for good and is never retried.
+     * A frame of the window in front, or null (4.12, A4). Never while the display is off or the phone is locked, for a credential screen, a window
+     * the OS called secure, an app that is not permitted for reading, a sensitive or protected app, the launcher, or while the screen-capture switch
+     * is off. A secure-window error from the OS marks the window secure for good and is never retried. At most one request a second reaches the OS:
+     * a request inside that gap returns null and the turn goes on with the table.
      */
     override suspend fun image(reason: ImageReason): Frame? {
+        if (!state.awake || state.locked) return null
         val w = world() ?: return null
+        if (!w.permissions.device.screenCapture) return null // the cheap refusal first: no tree walk for a switch that is off
         val snap = note(reader.snapshot())
         val app = snap.screen.appId
         if (snap.screen.credential || snap.windowId < 0 || secure.isSecure(snap.windowId)) return null
         if (app.isEmpty() || app == HOME) return null
         if (!w.permitted(snap.pkg ?: return null) || !w.canRead(app) || w.registry.category(app) != AppCategory.NORMAL) return null
-        if (!w.permissions.device.screenCapture) return null
+        if (!limiter.tryTake()) return null
         return when (val r = shots.capture(snap.windowId)) {
             // A frame is content of this app in the model's view, whatever the table held (a canvas or a picture has no rows): 6.5.
             is ShotResult.Ok -> { readSet.add(app); r.frame }
             ShotResult.SecureWindow -> { secure.mark(snap.windowId); null }
             is ShotResult.Failed -> null
+        }
+    }
+
+    /**
+     * The person's own screenshot command ("take a screenshot", 4.12): a full-quality picture of the window in front, which goes only to
+     * Updraft's private cache and then to the share sheet by the person's touch; it is never given to a model and does not enter the cross-app rule.
+     * Refused while the display is off or the phone is locked, for a credential screen, a secure window, a protected surface (Updraft's own windows,
+     * system prompts) and a sensitive or protected app. The `read` and screen-capture switches are about the model and do not apply.
+     */
+    suspend fun userShot(): UserShot {
+        if (!state.awake || state.locked) return UserShot.Refused(ShotRefusal.LOCKED)
+        val w = world() ?: return UserShot.Refused(ShotRefusal.NO_WINDOW)
+        val snap = note(reader.snapshot())
+        val app = snap.screen.appId
+        if (snap.unread == Unread.PROTECTED) return UserShot.Refused(ShotRefusal.PROTECTED)
+        if (snap.unread == Unread.ASLEEP) return UserShot.Refused(ShotRefusal.LOCKED)
+        if (snap.windowId < 0 || snap.unread == Unread.NO_WINDOW || snap.unread == Unread.NO_WORLD) return UserShot.Refused(ShotRefusal.NO_WINDOW)
+        if (snap.screen.credential) return UserShot.Refused(ShotRefusal.CREDENTIAL)
+        if (secure.isSecure(snap.windowId)) return UserShot.Refused(ShotRefusal.SECURE)
+        if (app.isNotEmpty() && app != HOME && w.registry.category(app) != AppCategory.NORMAL) return UserShot.Refused(ShotRefusal.SENSITIVE)
+        if (!limiter.tryTake()) return UserShot.Refused(ShotRefusal.TOO_SOON)
+        return when (val r = shots.captureFull(snap.windowId)) {
+            is FullShotResult.Png -> UserShot.Taken(r.bytes)
+            FullShotResult.SecureWindow -> { secure.mark(snap.windowId); UserShot.Refused(ShotRefusal.SECURE) }
+            is FullShotResult.Failed -> UserShot.Refused(ShotRefusal.FAILED)
         }
     }
 

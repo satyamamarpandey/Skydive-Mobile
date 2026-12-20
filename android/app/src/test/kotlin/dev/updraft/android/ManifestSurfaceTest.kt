@@ -61,7 +61,7 @@ class ManifestSurfaceTest {
     fun theServicesAreProtectedByTheirSystemPermissions() {
         val services = doc.elements("service").associateBy { it.attr("name") }
         assertEquals(
-            setOf("dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService", "dev.updraft.android.VoiceService"),
+            setOf("dev.updraft.android.UpdraftAccessibilityService", "dev.updraft.android.UpdraftTileService", "dev.updraft.android.VoiceService", "dev.updraft.android.RecordingService"),
             services.keys,
         )
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", services.getValue("dev.updraft.android.UpdraftAccessibilityService").attr("permission"))
@@ -74,12 +74,37 @@ class ManifestSurfaceTest {
         assertEquals("false", v.attr("exported"))
         assertEquals("microphone", v.attr("foregroundServiceType"))
         assertTrue("no intent filter: nothing can address it by action", v.children("intent-filter").isEmpty())
-        assertEquals("only a service of type microphone", 1, doc.elements("service").count { it.attr("foregroundServiceType") != null })
+        assertEquals(
+            "only the two foreground services of spec 3.3: microphone and mediaProjection",
+            mapOf("dev.updraft.android.VoiceService" to "microphone", "dev.updraft.android.RecordingService" to "mediaProjection"),
+            doc.elements("service").filter { it.attr("foregroundServiceType") != null }.associate { it.attr("name")!! to it.attr("foregroundServiceType")!! },
+        )
+    }
+
+    @Test
+    fun theRecordingServiceIsNotExportedIsOfTypeMediaProjectionAndHasNoIntentFilter() {
+        val r = doc.elements("service").single { it.attr("name") == "dev.updraft.android.RecordingService" }
+        assertEquals("false", r.attr("exported"))
+        assertEquals("mediaProjection", r.attr("foregroundServiceType"))
+        assertTrue("no intent filter: nothing can address it by action", r.children("intent-filter").isEmpty())
+        assertTrue("FOREGROUND_SERVICE_MEDIA_PROJECTION is on the list of spec 3.3", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" in specPermissions)
+    }
+
+    @Test
+    fun theOnlyProviderIsTheNonExportedFileProviderForCapturesThePersonMade() {
+        val providers = doc.elements("provider")
+        assertEquals(1, providers.size)
+        val p = providers.single()
+        assertEquals("androidx.core.content.FileProvider", p.attr("name"))
+        assertEquals("false", p.attr("exported"))
+        assertEquals("true", p.attr("grantUriPermissions"))
+        assertTrue(p.attr("authorities")!!.endsWith(".captures"))
+        assertTrue("androidx.startup is still removed", doc.elements("provider").none { it.attr("name") == "androidx.startup.InitializationProvider" })
     }
 
     @Test
     fun noProviderNoReceiverNoDeepLink() {
-        assertTrue("no content provider before the FileProvider of A12", doc.elements("provider").isEmpty())
+        assertEquals("no content provider but the FileProvider of A12", listOf("androidx.core.content.FileProvider"), doc.elements("provider").map { it.attr("name") })
         assertTrue("no broadcast receiver", doc.elements("receiver").isEmpty())
         assertTrue("no deep link, no custom scheme, no app link: an intent filter has no <data>", doc.elements("data").isEmpty())
         val actions = doc.elements("intent-filter").flatMap { it.children("action") }.mapNotNull { it.attr("name") }.toSet()

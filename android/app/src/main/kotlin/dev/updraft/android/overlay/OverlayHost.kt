@@ -113,6 +113,9 @@ class OverlayHost(
         return found
     }
 
+    /** The ink layer is hidden for the moment a screenshot of the whole display is taken (API 31 to 33, spec 4.12) and shown again after. */
+    fun setInkVisible(visible: Boolean) = onMain { ink?.visibility = if (visible) View.VISIBLE else View.INVISIBLE }
+
     override fun render(frame: InkFrame) {
         onMain {
             lastFrame = frame

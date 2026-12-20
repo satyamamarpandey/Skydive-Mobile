@@ -57,6 +57,10 @@ fun SettingsScreen(c: AppController) {
 
         USubheading(c.t("n.settings.voice"))
         if (c.voiceAvailable) USwitchRow(c.t("n.settings.voiceReady"), c.voiceReady, { c.switchVoiceReady(it) }, on, off, detail = c.t("n.settings.voiceReady.detail"))
+        if (c.wakeAvailable) {
+            USwitchRow(c.t("n.settings.wakeWord", "phrase" to c.wakePhrase), s.wakeWord, { c.setWakeWord(it) }, on, off, detail = c.t("n.settings.wakeWord.detail"))
+            USwitchRow(c.t("n.settings.wakeScreenOff"), s.wakeScreenOff, { c.setWakeScreenOff(it) }, on, off, detail = c.t("n.settings.wakeScreenOff.detail"))
+        }
         USwitchRow(c.t("settings.speak"), s.speakReplies, { c.setSpeakReplies(it) }, on, off)
         USwitchRow(c.t("n.settings.networkRecognizer"), s.networkRecognizer, { c.setNetworkRecognizer(it) }, on, off, detail = c.t("n.settings.networkRecognizer.detail"))
 

@@ -16,4 +16,11 @@ interface VoicePort {
     /** The switch: voice ready (the microphone service on, the microphone itself closed) or off. False when it could not be turned on. */
     fun setReady(on: Boolean): Boolean
     val isReady: Boolean
+
+    /** Whether the wake-word setting exists in this build: a verified model set and an engine to run it (A11). False in every build until the owner supplies a model. */
+    val wakeAvailable: Boolean get() = false
+    val wakePhrase: String get() = ""
+
+    /** The wake-word settings changed: look at the policy again now. */
+    fun wakeChanged() {}
 }

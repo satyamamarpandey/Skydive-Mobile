@@ -9,6 +9,9 @@ import dev.updraft.android.overlay.OverlayCallbacks
 import dev.updraft.android.overlay.OverlayHost
 import dev.updraft.core.act.DeviceSurface
 import dev.updraft.core.act.SecureWindows
+import dev.updraft.core.act.ShotRefusal
+import dev.updraft.core.act.UserShot
+import dev.updraft.core.capture.UserScreenshotCommand
 import dev.updraft.core.agent.AgentUi
 import dev.updraft.core.agent.RunConfig
 import dev.updraft.core.agent.Settle
@@ -141,8 +144,11 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      */
     internal fun surface(ask: () -> AskLevel, modelMayAct: Boolean): DeviceSurface = DeviceSurface(
         reader, windows, { container.worldFeed.world }, screenState, androidActuators(service, gestures), ask, modelMayAct, secure = secure,
-        inkWindows = overlay::inkWindowIds,
+        shots = screenshots, inkWindows = overlay::inkWindowIds,
     )
+
+    /** Pictures of the screen for `DeviceSurface.image` (the model's frame, after its rules) and `userShot` (the person's own command), 4.12. */
+    private val screenshots = AndroidScreenshots(service) { visible -> overlay.setInkVisible(visible) }
 
     /**
      * The window of a session to the person: the pills, the Blocked card and the status words, with the Actor told when a confirmation is up. The
@@ -205,6 +211,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     override fun start(u: Utterance): Boolean {
         if (runActive || container.worldFeed.world == null) return false
+        // "Take a screenshot" is the person's own command and is not a task: it never reaches the planner or a model (4.12).
+        if (UserScreenshotCommand.matches(u.text, container.voice.grammarLangs())) return screenshot()
         if (!starting.compareAndSet(false, true)) return false
         val s = container.settings()
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
@@ -214,6 +222,33 @@ class ServiceHost(private val service: AccessibilityService, private val contain
                 sess.run(u, s.mode)
             } catch (t: Throwable) {
                 runUi.error(t.message.orEmpty())
+            } finally {
+                starting.set(false)
+            }
+        }
+        return true
+    }
+
+    /** The person's own screenshot: one picture of the window in front into the private cache, then Share or Delete in Updraft's own screen. */
+    private fun screenshot(): Boolean {
+        if (!starting.compareAndSet(false, true)) return false
+        container.voice.cancelSpeech(BargeIn.NEW_TASK)
+        val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
+        scope.launch(actorDispatcher) {
+            try {
+                val key = when (val r = sess.surface.userShot()) {
+                    is UserShot.Taken -> if (container.capture.saveScreenshot(r.png)) "n.capture.shotSaved" else "n.capture.shotFailed"
+                    is UserShot.Refused -> when (r.why) {
+                        ShotRefusal.LOCKED -> "n.capture.shotLocked"
+                        ShotRefusal.FAILED, ShotRefusal.TOO_SOON, ShotRefusal.NO_WINDOW -> "n.capture.shotFailed"
+                        else -> "n.capture.shotRefused"
+                    }
+                }
+                val text = strings().t(key)
+                runUi.answer(text)
+                if (container.settings().speakReplies) container.announce(text)
+            } catch (_: Throwable) {
+                runUi.error("")
             } finally {
                 starting.set(false)
             }
@@ -249,6 +284,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         scope.launch { container.worldFeed.load(container.scanner, container.deviceStore) }
         container.handsFree.addListener(handsFreeListener)
         container.host = this
+        container.capture.controller.cleared() // the capture runtime is created now, which empties the capture folder of an earlier process
         scope.launch {
             while (true) {
                 delay(TICK_MS)

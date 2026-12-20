@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "models": {
+    "wakeword": null,
+    "vad": null,
+    "whisper": null,
+    "offline": null
+  }
+}

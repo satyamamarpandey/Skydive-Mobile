@@ -35,7 +35,9 @@ class SourceScansTest {
         (rel(f) == "dev/updraft/android/UpdraftTileService.kt" && word in setOf("intent", "getAction")) ||
             (rel(f) == "dev/updraft/android/service/KillNotifications.kt" && word == "intent") ||
             // The microphone service reads only the `action` of an intent that Updraft's own process built; `VoiceServiceTest` pins that it reads nothing more.
-            (rel(f) == "dev/updraft/android/VoiceService.kt" && word in setOf("intent", "getAction"))
+            (rel(f) == "dev/updraft/android/VoiceService.kt" && word in setOf("intent", "getAction")) ||
+            // The same for the screen-recording service (A12): it reads the `action` of an intent that Updraft's own process built, behind a one-time permit.
+            (rel(f) == "dev/updraft/android/RecordingService.kt" && word in setOf("intent", "getAction"))
 
     private fun rel(f: File) = f.invariantSeparatorsPath.substringAfter("src/main/kotlin/")
 

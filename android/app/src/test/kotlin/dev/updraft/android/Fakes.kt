@@ -70,6 +70,29 @@ class FakeVoicePort(var granted: Boolean = true, var next: dev.updraft.android.m
     override fun toggleAskMic(): dev.updraft.android.model.MicOutcome { toggles++; return next }
     override fun setReady(on: Boolean): Boolean { readyCalls.add(on); ready = on; return true }
     override val isReady: Boolean get() = ready
+    var wake = false
+    var wakeChanges = 0
+    override val wakeAvailable: Boolean get() = wake
+    override val wakePhrase: String get() = if (wake) "Hey Updraft" else ""
+    override fun wakeChanged() { wakeChanges++ }
+}
+
+/** Screenshots and recordings as a controller sees them. */
+class FakeCapturePort : dev.updraft.android.model.CapturePort {
+    var ui: dev.updraft.android.model.CaptureUi? = null
+    override var phase: dev.updraft.core.capture.RecordPhase = dev.updraft.core.capture.RecordPhase.IDLE
+    var made: dev.updraft.core.capture.Capture? = null
+    val requests = ArrayList<dev.updraft.core.capture.RecordRequest>()
+    var accept = true
+    var stops = 0
+    var shares = 0
+    var deletes = 0
+    override fun setListener(l: dev.updraft.android.model.CaptureUi?) { ui = l }
+    override fun pending(): dev.updraft.core.capture.Capture? = made
+    override fun record(r: dev.updraft.core.capture.RecordRequest): Boolean { requests.add(r); return accept }
+    override fun stopRecording() { stops++ }
+    override fun share(): Boolean { shares++; return made != null }
+    override fun delete() { deletes++; made = null }
 }
 
 /** A plain JVM AES-256-GCM key standing in for the Keystore. [locked] makes decryption ask for an unlock first. */
@@ -119,6 +142,7 @@ class Rig(
     val runs: MutableList<dev.updraft.core.agent.Utterance> = ArrayList(),
     var runStarts: Boolean = true,
     val voice: FakeVoicePort? = null,
+    val capture: FakeCapturePort? = null,
     val runEvents: dev.updraft.android.service.RunEvents? = null,
     val modelSources: MutableList<() -> dev.updraft.core.provider.ModelStream?> = ArrayList(),
 ) {
@@ -128,7 +152,7 @@ class Rig(
         ownPackage = TestApps.OWN, modelPlannedDrive = modelPlannedDrive, settingsStore = settingsStore, deviceStore = deviceStore, audit = audit,
         vaultFor = { vaults.getValue(it) }, scanner = scanner, credential = credential, system = status, actions = actions,
         rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
-        startRun = { u -> runs.add(u); runStarts }, voice = voice, runEvents = runEvents, onModelSource = { modelSources.add(it) },
+        startRun = { u -> runs.add(u); runStarts }, voice = voice, capture = capture, runEvents = runEvents, onModelSource = { modelSources.add(it) },
     )
     val controller = AppController(env, scope)
 }

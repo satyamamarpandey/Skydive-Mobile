@@ -27,6 +27,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as? UpdraftApplication
         val env: Env = app?.container?.also { it.actions = ActivitySystemActions(this) }?.env() ?: error("the application class is not UpdraftApplication")
+        // The system's screen-recording dialog (A12): started only by a record button of Updraft's own screen, answered here, used once.
+        val consent = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+            app.container.capture.onConsentResult(r.resultCode, r.data)
+        }
+        app.container.capture.consentLauncher = { consent.launch(it) }
         controller = AppController(env, lifecycleScope)
         controller.scan(silent = true)
         val icons = IconLoader { pkg ->
@@ -47,6 +52,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        (application as? UpdraftApplication)?.container?.capture?.let { it.consentLauncher = null; it.consentLost() }
         controller.close()
         super.onDestroy()
     }

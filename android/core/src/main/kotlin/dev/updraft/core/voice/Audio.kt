@@ -61,6 +61,17 @@ class FrameRing(private val capacity: Int = RING_FRAMES) : FrameSink {
 
     @Synchronized
     fun clear() { frames.clear(); head = 0 }
+
+    /** Keeps only the newest [keep] frames. */
+    @Synchronized
+    fun keepLast(keep: Int) {
+        if (frames.size <= keep) return
+        val all = copy()
+        val n = Math.max(0, keep)
+        frames.clear(); head = 0
+        val from = all.size - n * FRAME_SAMPLES
+        for (i in 0 until n) frames.add(all.copyOfRange(from + i * FRAME_SAMPLES, from + (i + 1) * FRAME_SAMPLES))
+    }
 }
 
 /**
@@ -139,6 +150,9 @@ class AudioHub(private val source: AudioSource, private val clock: () -> Long = 
     }
 
     fun detach(sink: FrameSink) { sinks.remove(sink) }
+
+    /** Keeps only the newest [keep] frames of the ring: what was said before a wake phrase is not handed to the recogniser (A10: a fresh utterance). */
+    fun trimRing(keep: Int) { ring.keepLast(keep) }
 
     /** Forgets the last 1.5 s: what was heard and handled must not be replayed to the next recognition. */
     fun clearRing() { ring.clear() }

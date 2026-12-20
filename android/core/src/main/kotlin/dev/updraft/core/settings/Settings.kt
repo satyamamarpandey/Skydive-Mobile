@@ -12,6 +12,7 @@ import dev.updraft.core.voice.STABLE_MAX_MS
 import dev.updraft.core.voice.STABLE_MIN_MS
 import dev.updraft.core.voice.STABLE_MS
 import dev.updraft.core.voice.validSpeechLang
+import dev.updraft.core.wake.WakeLimits
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -67,6 +68,12 @@ data class Settings(
     val speakReplies: Boolean = false,
     val screenToModel: Boolean = true,
     val networkRecognizer: Boolean = false,
+    /** The wake word (4.7). Off by default, and the setting is not shown at all unless a verified model set is present (A11); a stored true without one does nothing. */
+    val wakeWord: Boolean = false,
+    /** The score that counts as a detection, 0.3 to 0.9 (default 0.5). */
+    val wakeThreshold: Double = WakeLimits.DEFAULT_THRESHOLD,
+    /** Listen for the wake word while the display is off or the phone is locked. Off by default (4.7). */
+    val wakeScreenOff: Boolean = false,
     val lanSendKey: Boolean = false,
     val rememberKeys: Boolean = false,
     /** The optional lock of 7.4: saved keys are opened only after the device credential (a second Keystore key). */
@@ -108,6 +115,9 @@ data class Settings(
         put("speakReplies", speakReplies)
         put("screenToModel", screenToModel)
         put("networkRecognizer", networkRecognizer)
+        put("wakeWord", wakeWord)
+        put("wakeThreshold", wakeThreshold)
+        put("wakeScreenOff", wakeScreenOff)
         put("lanSendKey", lanSendKey)
         put("rememberKeys", rememberKeys)
         put("requireUnlock", requireUnlock)
@@ -171,6 +181,9 @@ object SettingsSanitizer {
             speakReplies = o["speakReplies"].bool() == true,
             screenToModel = o["screenToModel"].bool() ?: true,
             networkRecognizer = o["networkRecognizer"].bool() == true,
+            wakeWord = o["wakeWord"].bool() == true,
+            wakeThreshold = o["wakeThreshold"].num()?.let { WakeLimits.clampThreshold(Math.round(it * 100) / 100.0) } ?: WakeLimits.DEFAULT_THRESHOLD,
+            wakeScreenOff = o["wakeScreenOff"].bool() == true,
             lanSendKey = o["lanSendKey"].bool() == true,
             rememberKeys = o["rememberKeys"].bool() == true,
             requireUnlock = o["requireUnlock"].bool() == true,

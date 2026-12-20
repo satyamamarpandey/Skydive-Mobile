@@ -21,6 +21,9 @@ import dev.updraft.core.provider.HostedHttp
 import dev.updraft.core.provider.LanHttpClient
 import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.provider.ModelStreams
+import dev.updraft.core.capture.CaptureKind
+import dev.updraft.core.capture.RecordPhase
+import dev.updraft.core.capture.RecordRequest
 import dev.updraft.core.voice.Availability
 import dev.updraft.core.voice.SpeechError
 import dev.updraft.core.voice.VoiceUi
@@ -87,6 +90,8 @@ class Env(
     /** Voice of this process (A10); null in a build or a test that has none. */
     val voice: VoicePort? = null,
     val runEvents: RunEvents? = null,
+    /** Screenshots and recordings of this process (A12); null in a build or a test that has none. */
+    val capture: CapturePort? = null,
     /** The controller tells the container where to get a model (the provider and the key in memory); the service uses it for a run. */
     val onModelSource: ((() -> ModelStream?)) -> Unit = {},
     /** The voice stages that have been timed, as "median / slowest ms" per stage id. Numbers only. */
@@ -212,6 +217,23 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun setScreenToModel(on: Boolean) = commitSettings(settings.copy(screenToModel = on))
 
     fun setNetworkRecognizer(on: Boolean) = commitSettings(settings.copy(networkRecognizer = on))
+
+    // ----- the wake word (A11): the setting exists only when a verified model and an engine are present -----
+
+    val wakeAvailable: Boolean get() = env.voice?.wakeAvailable == true
+    val wakePhrase: String get() = env.voice?.wakePhrase.orEmpty()
+
+    fun setWakeWord(on: Boolean) {
+        if (!wakeAvailable) return
+        commitSettings(settings.copy(wakeWord = on))
+        env.voice?.wakeChanged()
+    }
+
+    fun setWakeScreenOff(on: Boolean) {
+        if (!wakeAvailable) return
+        commitSettings(settings.copy(wakeScreenOff = on))
+        env.voice?.wakeChanged()
+    }
 
     fun setLanSendKey(on: Boolean) = commitSettings(settings.copy(lanSendKey = on))
 
@@ -749,6 +771,35 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         if (on && !ok) announce(t("n.voice.notStarted"))
     }
 
+    // ----- screenshots and recordings (A12) -----
+
+    val captureAvailable: Boolean get() = env.capture != null
+
+    var capturePhase: RecordPhase by mutableStateOf(RecordPhase.IDLE)
+        private set
+
+    /** What the person has made and not yet dealt with: a screenshot or a recording. */
+    var capturePending: CaptureKind? by mutableStateOf(null)
+        private set
+
+    private val captureUi = CaptureUi {
+        val c = env.capture ?: return@CaptureUi
+        capturePhase = c.phase
+        capturePending = c.pending()?.kind
+    }
+
+    /** A record button of a screen. The [RecordRequest] only a touch can make (A12); Android's own dialog then asks, every time. */
+    fun record(r: RecordRequest) {
+        val c = env.capture ?: return
+        if (!c.record(r)) announce(t("n.capture.failed"))
+    }
+
+    fun stopRecording() { env.capture?.stopRecording() }
+
+    fun shareCapture() { env.capture?.share() }
+
+    fun deleteCapture() { env.capture?.delete() }
+
     private val voiceUi = object : VoiceUi {
         override fun listening(on: Boolean) { this@AppController.listening = on }
         override fun partial(text: String) { askText = text.take(ASK_MAX) }
@@ -777,6 +828,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     init {
         env.voice?.setListener(voiceUi)
+        env.capture?.setListener(captureUi)
         voiceReady = env.voice?.isReady == true
         env.runEvents?.add(runListener)
         env.onModelSource { buildModel() }
@@ -785,6 +837,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     /** The screen is gone: the container no longer calls into this controller. */
     fun close() {
         env.voice?.setListener(null)
+        env.capture?.setListener(null)
         env.runEvents?.remove(runListener)
     }
 

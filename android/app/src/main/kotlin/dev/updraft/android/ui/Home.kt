@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import dev.updraft.android.model.AppController
 import dev.updraft.android.model.Dest
 import dev.updraft.core.agent.Utterance
+import dev.updraft.core.capture.CaptureKind
+import dev.updraft.core.capture.RecordPhase
+import dev.updraft.core.capture.RecordRequest
 import dev.updraft.core.provider.Catalog
 import kotlinx.coroutines.launch
 
@@ -58,6 +61,7 @@ fun HomeScreen(c: AppController) {
         UBody(c.t("n.home.apps", "count" to c.policy.enabledIds(c.permissions).size))
         if (c.accessibilityOn) AskBox(c)
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
+        if (c.captureAvailable) CaptureCard(c)
         UButton(c.t("ui.appsAria"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth())
         UButton(c.t("n.home.activity"), onClick = { c.navigate(Dest.Activity) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("settings.title"), onClick = { c.navigate(Dest.Settings) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
@@ -87,6 +91,36 @@ fun BlockedCard(c: AppController, message: String) {
             USubheading(c.t("ui.blocked.title"))
             UBody(message)
             UButton(c.t("ui.blocked.open"), onClick = { c.openBlocked() })
+        }
+    }
+}
+
+/**
+ * Screenshots and recordings (A12, spec 4.12). The record buttons are touches in Updraft's own screen: they make the only [RecordRequest]s there are, and
+ * Android then asks for its own permission each time. A finished capture waits here for Share or Delete; it is never sent to a model.
+ */
+@Composable
+fun CaptureCard(c: AppController) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            USubheading(c.t("n.capture.title"))
+            UBody(c.t("n.capture.body"))
+            when (c.capturePhase) {
+                RecordPhase.CONSENT -> UBody(c.t("n.capture.consent"))
+                RecordPhase.RECORDING -> {
+                    UBody(c.t("n.capture.recording"))
+                    UButton(c.t("n.capture.stop"), onClick = { c.stopRecording() }, modifier = Modifier.fillMaxWidth())
+                }
+                else -> for (seconds in listOf(10, 20, 30)) {
+                    UButton(c.t("n.capture.record", "seconds" to seconds), onClick = { c.record(RecordRequest.fromTouch(seconds)) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+                }
+            }
+            val pending = c.capturePending
+            if (pending != null && c.capturePhase != RecordPhase.RECORDING && c.capturePhase != RecordPhase.CONSENT) {
+                UBody(c.t(if (pending == CaptureKind.RECORDING) "n.capture.readyRecording" else "n.capture.readyShot"))
+                UButton(c.t("n.capture.share"), onClick = { c.shareCapture() }, modifier = Modifier.fillMaxWidth())
+                UButton(c.t("n.capture.delete"), onClick = { c.deleteCapture() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            }
         }
     }
 }

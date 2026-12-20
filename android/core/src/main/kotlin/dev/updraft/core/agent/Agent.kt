@@ -430,6 +430,7 @@ class Agent(
                 val frame: Frame? = when {
                     raw.kind == ScreenKind.PHOTO -> surface.image(ImageReason.PHOTO)
                     lookNext -> surface.image(ImageReason.LOOK)
+                    native -> dev.updraft.core.act.FramePolicy.autoReason(screen, mode == Mode.GUIDE)?.let { surface.image(it) }
                     else -> null
                 }
                 lookNext = false

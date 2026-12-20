@@ -3,6 +3,7 @@ package dev.updraft.android.service
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
@@ -10,7 +11,13 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import androidx.core.graphics.scale
 import dev.updraft.core.act.Actuators
+import dev.updraft.core.act.FrameSpec
+import dev.updraft.core.act.FullShotResult
+import dev.updraft.core.act.ScreenshotSource
+import dev.updraft.core.act.ShotResult
+import dev.updraft.core.driver.Frame
 import dev.updraft.core.act.EditorTarget
 import dev.updraft.core.act.AppLauncher
 import dev.updraft.core.act.GlobalAction
@@ -19,7 +26,9 @@ import dev.updraft.core.act.Gestures
 import dev.updraft.core.act.KeyInput
 import dev.updraft.core.act.NodeAction
 import dev.updraft.core.kill.GestureClock
+import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /*
@@ -27,7 +36,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * `AccessibilityHands` of the core is the only caller of what is written here; a source scan in the tests checks both sides.
  *
  * There is deliberately no clipboard action (A8), and no lock-screen, power-dialog or screenshot global action: the model can never ask for
- * them because the seam has no name for them (4.4).
+ * them because the seam has no name for them (4.4). A picture of the screen is read-only and is taken only through [AndroidScreenshots], which
+ * `DeviceSurface` calls after its own rules (4.12); it never reaches the model except as the scaled frame those rules allow.
  */
 
 /** Node actions, translated. [AndroidUiNode] calls this and nothing else; it is the only place `performAction` appears. */
@@ -181,3 +191,75 @@ class AndroidKeyInput(private val service: AccessibilityService) : KeyInput {
 /** The four seams of the running service. */
 fun androidActuators(service: AccessibilityService, gestures: GestureClock? = null): Actuators =
     Actuators(AndroidGestures(service, gestures), AndroidGlobals(service), AndroidAppLauncher(service), AndroidKeyInput(service))
+
+/**
+ * `AccessibilityService.takeScreenshot` as the [ScreenshotSource] of the device surface (docs/NATIVE-APPS-SPEC.md 4.12). On API 34 and later it takes
+ * the window asked for (`takeScreenshotOfWindow`): only that window, and a `FLAG_SECURE` one answers `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW`, which
+ * [ScreenshotSource.failure] maps to a secure window for good. Below that it takes the display, with the ink layer hidden ([hideInk]) for the moment
+ * of the capture. A frame is scaled to 1,024 px on the long side and encoded as JPEG quality 70 in memory; the person's own screenshot is the full PNG.
+ * Nothing is written to storage here and the buffers are closed at once.
+ */
+class AndroidScreenshots(private val service: AccessibilityService, private val hideInk: (Boolean) -> Unit = {}) : ScreenshotSource {
+    private sealed interface Taken {
+        class Picture(val bitmap: Bitmap) : Taken
+        class Failed(val code: Int) : Taken
+    }
+
+    override suspend fun capture(windowId: Int): ShotResult = when (val t = take(windowId)) {
+        is Taken.Failed -> ScreenshotSource.failure(t.code)
+        is Taken.Picture -> try {
+            val (w, h) = FrameSpec.scaledSize(t.bitmap.width, t.bitmap.height)
+            val scaled = if (w == t.bitmap.width && h == t.bitmap.height) t.bitmap else t.bitmap.scale(w, h)
+            val out = ByteArrayOutputStream()
+            val ok = scaled.compress(Bitmap.CompressFormat.JPEG, FrameSpec.JPEG_QUALITY, out)
+            if (scaled !== t.bitmap) scaled.recycle()
+            if (ok) ShotResult.Ok(Frame(FrameSpec.dataUrl(out.toByteArray()))) else ShotResult.Failed(ScreenshotSource.NOT_AVAILABLE)
+        } finally {
+            t.bitmap.recycle()
+        }
+    }
+
+    override suspend fun captureFull(windowId: Int): FullShotResult = when (val t = take(windowId)) {
+        is Taken.Failed -> ScreenshotSource.fullFailure(t.code)
+        is Taken.Picture -> try {
+            val out = ByteArrayOutputStream()
+            if (t.bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) FullShotResult.Png(out.toByteArray()) else FullShotResult.Failed(ScreenshotSource.NOT_AVAILABLE)
+        } finally {
+            t.bitmap.recycle()
+        }
+    }
+
+    private suspend fun take(windowId: Int): Taken {
+        val ofWindow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        if (!ofWindow) { hideInk(true); delay(HIDE_MS) }
+        try {
+            return suspendCancellableCoroutine { cont ->
+                val cb = object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val hw = result.hardwareBuffer
+                        val wrapped = try { Bitmap.wrapHardwareBuffer(hw, result.colorSpace) } finally { hw.close() }
+                        // A software copy: the hardware buffer is closed, and a hardware bitmap cannot be scaled everywhere.
+                        val soft = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
+                        wrapped?.recycle()
+                        if (cont.isActive) cont.resume(if (soft != null) Taken.Picture(soft) else Taken.Failed(ScreenshotSource.NOT_AVAILABLE)) else soft?.recycle()
+                    }
+
+                    override fun onFailure(errorCode: Int) { if (cont.isActive) cont.resume(Taken.Failed(errorCode)) }
+                }
+                try {
+                    if (ofWindow) service.takeScreenshotOfWindow(windowId, service.mainExecutor, cb)
+                    else service.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, service.mainExecutor, cb)
+                } catch (_: RuntimeException) {
+                    if (cont.isActive) cont.resume(Taken.Failed(ScreenshotSource.NOT_AVAILABLE))
+                }
+            }
+        } finally {
+            if (!ofWindow) hideInk(false)
+        }
+    }
+
+    private companion object {
+        /** Time for the window manager to take the ink layer off the screen before the display is captured. */
+        const val HIDE_MS = 60L
+    }
+}

@@ -62,6 +62,20 @@ kotlin {
     }
 }
 
+// models.lock.json (docs/NATIVE-APPS-SPEC.md 1.3) is read at run time from the assets; the build only copies it, and never fetches a model.
+abstract class CopyModelsLock : DefaultTask() {
+    @get:InputFile abstract val lock: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val d = out.get().asFile
+        d.mkdirs()
+        lock.get().asFile.copyTo(File(d, "models.lock.json"), overwrite = true)
+    }
+}
+val copyModelsLock = tasks.register<CopyModelsLock>("copyModelsLock") { lock.set(layout.projectDirectory.file("models.lock.json")) }
+
 dependencies {
     implementation(project(":core"))
 
@@ -108,6 +122,7 @@ val syncRobolectricJars by tasks.registering(Sync::class) {
 // ---------------------------------------------------------------------------------------------------------------
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyModelsLock, CopyModelsLock::out)
         val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
         val unitTestName = "test${variant.name.replaceFirstChar { it.uppercase() }}UnitTest"
         tasks.withType<Test>().matching { it.name == unitTestName }.configureEach {

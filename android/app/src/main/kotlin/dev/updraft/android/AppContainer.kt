@@ -1,6 +1,7 @@
 package dev.updraft.android
 
 import android.content.Context
+import dev.updraft.android.capture.CaptureRuntime
 import dev.updraft.android.data.AndroidKeyProvider
 import dev.updraft.android.data.AndroidSystemStatus
 import dev.updraft.android.data.FileAuditStore
@@ -61,6 +62,9 @@ class AppContainer(private val context: Context) {
     /** Voice (A10): the hub, the recogniser, the speaker and the controller of this process. Nothing in it starts until a person touches a microphone control. */
     val voice: VoiceRuntime by lazy { VoiceRuntime(context, this) }
 
+    /** Screenshots and recordings (A12): the private cache folder, the recorder, the share. Created at start, which empties whatever an earlier process left. */
+    val capture: CaptureRuntime by lazy { CaptureRuntime(context) }
+
     /** The connected accessibility service as the voice code and the screens reach it (A14); null while the service is not connected. */
     @Volatile var host: HostLink? = null
 
@@ -113,10 +117,11 @@ class AppContainer(private val context: Context) {
         deviceLanguages = { context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } } },
         buildLabel = "(${BuildConfig.FLAVOR})",
         stopRun = { UpdraftAccessibilityService.controls?.stop() },
-        revokeAll = { UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke() },
+        revokeAll = { UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke(); capture.abort() },
         handsFree = handsFree,
         startRun = { u -> host?.start(u) == true },
         voice = voice,
+        capture = capture,
         runEvents = runEvents,
         onModelSource = { modelSource = it },
         voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },

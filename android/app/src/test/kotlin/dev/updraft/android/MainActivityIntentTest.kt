@@ -50,7 +50,9 @@ class MainActivityIntentTest {
         val info = context.packageManager.getActivityInfo(android.content.ComponentName(context, MainActivity::class.java), 0)
         assertTrue(info.exported)
         val providers = context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PROVIDERS).providers
-        assertTrue(providers.isNullOrEmpty())
+        // The only provider is the FileProvider of A12: not exported, read permission per file, one cache folder (ManifestSurfaceTest, CaptureScansTest).
+        assertEquals(listOf("androidx.core.content.FileProvider"), providers.orEmpty().map { it.name })
+        assertTrue(providers.orEmpty().none { it.exported })
     }
 
     @Test fun theApplicationClassIsTheOneThatHoldsTheWiringAndStartsNothing() {

@@ -83,11 +83,13 @@ class SettleAndFramesTest {
 
     private fun capture(w: DeviceWorld) = DeviceWorld(w.registry, w.permissions.copy(device = DeviceSwitches(screenCapture = true)), w.launchers)
 
+    private var now = 1_000_000L
+
     private fun surface(start: String, src: ScreenshotSource, w: DeviceWorld = capture(ScreenFx.world), secure: SecureWindows = SecureWindows()): Pair<DeviceSurface, ActRig> {
         val rig = ActRig(start, world = w)
         val s = DeviceSurface(
             ScreenReader(rig.eyes.windows, { w }, rig.eyes.state, NodeLabeller(profiles = AppProfiles.load()), ReaderBudget(cacheMillis = 0)),
-            rig.eyes.windows, { w }, rig.eyes.state, rig.rec.actuators, { rig.askLevel }, true, shots = src, secure = secure,
+            rig.eyes.windows, { w }, rig.eyes.state, rig.rec.actuators, { rig.askLevel }, true, shots = src, secure = secure, clock = { now },
         )
         return s to rig
     }
@@ -145,6 +147,7 @@ class SettleAndFramesTest {
         val (s, _) = surface("messenger-chat", src, secure = secure)
         assertNull(s.image(ImageReason.LOOK))
         assertFalse(secure.isSecure(1))
+        now += 1_001 // the OS allows one screenshot a second
         assertNull(s.image(ImageReason.LOOK))
         assertEquals(2, calls[0])
     }

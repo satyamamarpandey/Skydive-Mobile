@@ -22,7 +22,7 @@ object ProtectedSurfaces {
     /** Lower-case parts of a view id that mark a system prompt. */
     private val PROMPT_MARKERS = listOf(
         "keyguard", "bouncer", "lockscreen", "lock_screen", "biometric", "auth_credential", "fingerprint", "face_unlock",
-        "media_projection", "mediaprojection", "screen_capture", "screencapture", "device_admin", "deviceadmin", "admin_warning",
+        "media_projection", "mediaprojection", "screen_capture", "screencapture", "screen_share", "screenshare", "projection", "device_admin", "deviceadmin", "admin_warning",
     )
 
     private const val SCAN_NODES = 80

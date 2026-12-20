@@ -72,8 +72,10 @@ class ObserveVerbsAgentTest {
         assertTrue(currentTime in 1000..1200)
     }
 
+    private val full = listOf(save, Fx.row(3, "button", "Open note", "app" to "notes", "risk" to "none"), Fx.row(4, "button", "Share note", "app" to "notes", "risk" to "none"))
+
     @Test fun lookAsksForAFrameOnTheNextTurnOnly() = runTest {
-        val (r, s) = rig(Fx.on(Fx.base(), "notes"), "look\n", "done \"ok\"\n", els = listOf(save))
+        val (r, s) = rig(Fx.on(Fx.base(), "notes"), "look\n", "done \"ok\"\n", els = full)
         r.agent.run("see", Mode.DRIVE)
         assertEquals(listOf(ImageReason.LOOK), s.frames)
         assertEquals(2, r.model.calls.size)
@@ -86,5 +88,34 @@ class ObserveVerbsAgentTest {
         val res = r.agent.run("see", Mode.GUIDE)
         assertFalse(res.ok)
         assertTrue(res.summary.contains("Guide mode shows and never acts"))
+    }
+
+    // ---- 4.12: when the planner asks for a frame by itself (native surfaces only; the surface still decides) ----
+
+    @Test fun aSparseTableOnANativeSurfaceAsksForAFrameWithTheFirstTurn() = runTest {
+        val (r, s) = rig(Fx.on(Fx.base(), "notes"), "done \"ok\"\n", els = listOf(save))
+        r.agent.run("see", Mode.DRIVE)
+        assertEquals(listOf(ImageReason.SPARSE_TABLE), s.frames)
+        assertTrue(r.model.calls[0].image != null)
+    }
+
+    @Test fun aTableWithThreeNamedRowsAsksForNoFrame() = runTest {
+        val (r, s) = rig(Fx.on(Fx.base(), "notes"), "done \"ok\"\n", els = full)
+        r.agent.run("see", Mode.DRIVE)
+        assertEquals(emptyList<ImageReason>(), s.frames)
+        assertEquals(null, r.model.calls[0].image)
+    }
+
+    @Test fun aGuideTaskAsksForAFrame() = runTest {
+        val (r, s) = rig(Fx.on(Fx.base(), "notes"), "say \"here\"\ndone \"ok\"\n", els = full)
+        r.agent.run("where is share", Mode.GUIDE)
+        assertEquals(listOf(ImageReason.GUIDE_QUESTION), s.frames)
+    }
+
+    @Test fun aSurfaceThatIsNotNativeNeverAsksOnItsOwn() = runTest {
+        val s = FakeSurface("notes", listOf(save))
+        val r = Rig(s, Scripted("done \"ok\"\n"), perms = Fx.on(Fx.base(), "notes"), native = false)
+        r.agent.run("see", Mode.DRIVE)
+        assertEquals(emptyList<ImageReason>(), s.frames)
     }
 }

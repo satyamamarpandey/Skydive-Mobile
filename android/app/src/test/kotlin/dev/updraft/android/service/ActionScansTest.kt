@@ -33,8 +33,9 @@ class ActionScansTest {
         assertTrue(sources.size > 35)
         // `data/System.kt` opens two system screens (accessibility settings, app info) for the person who tapped a button in Updraft's own UI (A6).
         // `overlay/PanelOpener.kt` starts Updraft's own screen on a touch of the person on the Blocked card (A9).
-        val forThePerson = sources.filter { rel(it) == "dev/updraft/android/data/System.kt" || rel(it) == "dev/updraft/android/overlay/PanelOpener.kt" }
-        assertEquals(2, forThePerson.size)
+        // `capture/ShareSheet.kt` starts the system share sheet for the one capture the person made, on their touch of Share (A12).
+        val forThePerson = sources.filter { rel(it) in setOf("dev/updraft/android/data/System.kt", "dev/updraft/android/overlay/PanelOpener.kt", "dev/updraft/android/capture/ShareSheet.kt") }
+        assertEquals(3, forThePerson.size)
         assertEquals(setOf("ActionExecutor.kt"), files(*acting.filter { it != "startActivity(" }.toTypedArray()))
         assertEquals(setOf("ActionExecutor.kt"), files("startActivity(", from = sources - forThePerson.toSet()))
     }

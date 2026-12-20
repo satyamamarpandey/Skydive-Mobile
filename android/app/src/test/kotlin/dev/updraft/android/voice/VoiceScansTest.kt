@@ -53,7 +53,7 @@ class VoiceScansTest {
     }
 
     @Test fun theMicrophoneServiceIsStartedOnlyByTheRuntimeAfterAPermit() {
-        val starters = sources.filter { code(it.readText()).let { c -> c.contains("startForegroundService") || c.contains("startForeground(") } }.map { rel(it) }.sorted()
+        val starters = sources.filter { code(it.readText()).let { c -> c.contains("startForegroundService") || c.contains("startForeground(") } }.map { rel(it) }.sorted().filter { it != "dev/updraft/android/RecordingService.kt" && it != "dev/updraft/android/capture/CaptureRuntime.kt" } // the screen-recording pair is pinned by CaptureScansTest
         assertEquals(listOf("dev/updraft/android/VoiceService.kt", "dev/updraft/android/voice/VoiceRuntime.kt"), starters)
         val rt = code(File("src/main/kotlin/dev/updraft/android/voice/VoiceRuntime.kt").readText())
         assertTrue("a permit is granted before the service is started", rt.indexOf("permit.grant(") in 0 until rt.indexOf("startForegroundService"))

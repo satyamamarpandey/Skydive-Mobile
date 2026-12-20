@@ -30,6 +30,13 @@ import dev.updraft.core.voice.VoicePerf
 import dev.updraft.core.voice.VoiceSettings
 import dev.updraft.core.voice.VoiceTargets
 import dev.updraft.core.voice.VoiceUi
+import dev.updraft.core.wake.ListenOpener
+import dev.updraft.core.wake.WakeController
+import dev.updraft.core.wake.WakeLimits
+import dev.updraft.core.wake.WakeModelStatus
+import dev.updraft.core.wake.WakeModels
+import dev.updraft.core.wake.WakePolicy
+import dev.updraft.core.wake.WakeSettings
 
 /**
  * The assembly of voice for the process (docs/NATIVE-APPS-SPEC.md 4.7, 4.8): the hub on the one `AudioRecord`, the on-device recogniser, the speaker, the
@@ -67,6 +74,37 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     private val fallbackInstant = InstantMatcher()
 
     val controller: VoiceController by lazy { VoiceController(onDevice, network, hub, speaker, earcons, perf, targets, early, ::voiceSettings, this) }
+
+    // ----- the wake word (A11): present only with a verified model set and an engine; this build has neither -----
+
+    private val wakeStatus: WakeModelStatus by lazy { WakeModels.status(AssetWakeModels(context)) }
+
+    override val wakeAvailable: Boolean get() = WakePolicy.settingVisible(wakeStatus, WakeEngines.AVAILABLE)
+    override val wakePhrase: String get() = (wakeStatus as? WakeModelStatus.Ready)?.set?.phrase.orEmpty()
+
+    /** A detection only opens listening, on the main thread, as a wake-word origin; what is said next is a fresh utterance. */
+    private val wake: WakeController by lazy {
+        WakeController(
+            hub, { wakeStatus }, WakeEngines::create, AndroidWakeEnv(context), {
+                val s = container.settings()
+                WakeSettings(s.wakeWord, s.wakeThreshold, s.wakeScreenOff)
+            },
+            { ready }, { controller.busy },
+            ListenOpener { main.post { if (ready) { onDevice.prefetch(tag()); controller.start(ListenOrigin.WAKE_WORD) } } },
+        )
+    }
+
+    private var wakeAt = 0L
+
+    private fun evaluateWake(force: Boolean = false) {
+        if (!wakeAvailable) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && now - wakeAt < WakeLimits.EVALUATE_MS) return
+        wakeAt = now
+        wake.evaluate()
+    }
+
+    override fun wakeChanged() { main.post { evaluateWake(force = true) } }
 
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<VoiceUi>()
     @Volatile private var ready = false
@@ -177,7 +215,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
             startTicker()
         } else {
             pump = null
-            main.post { controller.stopListening() }
+            main.post { if (wakeAvailable) wake.stop(); controller.stopListening() }
         }
     }
 
@@ -192,7 +230,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private val tick = object : Runnable {
         override fun run() {
-            if (ready) { controller.tick(); main.postDelayed(this, TICK_MS) }
+            if (ready) { controller.tick(); evaluateWake(); main.postDelayed(this, TICK_MS) }
         }
     }
 

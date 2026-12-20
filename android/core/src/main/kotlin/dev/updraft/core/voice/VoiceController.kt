@@ -77,6 +77,9 @@ class VoiceController(
         private set
 
     private var starting = false
+
+    /** Listening is on or about to be (the wake word stays off the microphone meanwhile). */
+    val busy: Boolean get() = listening || starting
     private var engine: SpeechEngine? = null
     private var sink: FrameSink? = null
     private var origin = ListenOrigin.ASK_MIC

@@ -87,6 +87,23 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Screen-recording service (spec 4.12, 3.3): not exported, no intent filter, started only after the person answered the system consent dialog. -->
+        <service
+            android:name=".RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- The only provider: a recording or screenshot the person made, shared by their touch (spec 3.3). Not exported; read permission per file. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.captures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/capture_paths" />
+        </provider>
+
         <service
             android:name=".UpdraftTileService"
             android:exported="true"

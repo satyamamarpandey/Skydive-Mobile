@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder the share sheet may read from (spec 4.12): the captures the person made, in app-private cache. -->
+<paths>
+    <cache-path name="captures" path="captures/" />
+</paths>
