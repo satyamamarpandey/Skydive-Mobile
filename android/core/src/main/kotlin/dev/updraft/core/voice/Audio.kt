@@ -25,7 +25,7 @@ interface AudioSource {
  * Where a frame may go. This is a closed list on purpose: the hub accepts a sink only by one of these kinds, and none of them is a file, a
  * socket or a log (A10: audio is never stored). The recogniser sink of the Android engine writes into the pipe of `EXTRA_AUDIO_SOURCE`.
  */
-enum class SinkKind { RING, RECOGNISER, VAD, WAKE_WORD }
+enum class SinkKind { RING, RECOGNISER, VAD, WAKE_WORD, REALTIME }
 
 interface FrameSink {
     val kind: SinkKind

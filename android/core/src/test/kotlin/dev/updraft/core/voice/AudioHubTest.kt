@@ -118,7 +118,7 @@ class AudioHubTest {
         hub.open()
         hub.attach(CountingSink(SinkKind.RECOGNISER)); hub.attach(CountingSink(SinkKind.VAD)); hub.attach(CountingSink(SinkKind.WAKE_WORD)); hub.attach(CountingSink(SinkKind.RING))
         assertEquals(setOf(SinkKind.RECOGNISER, SinkKind.VAD, SinkKind.WAKE_WORD), hub.sinkKinds.toSet())
-        assertEquals(setOf("RING", "RECOGNISER", "VAD", "WAKE_WORD"), SinkKind.entries.map { it.name }.toSet())
+        assertEquals(setOf("RING", "RECOGNISER", "VAD", "WAKE_WORD", "REALTIME"), SinkKind.entries.map { it.name }.toSet())
     }
 
     @Test fun readingAWholeUtteranceCreatesNoFileAnywhere() {
