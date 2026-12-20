@@ -132,13 +132,13 @@ class RealtimeController(
         when (e) {
             RealtimeEvent.Ready -> { ready = true; scope.launch { pushScreenIfChanged(force = true) } }
             is RealtimeEvent.AudioOut -> { lastActivity = clock(); modelSpeaking = true; hub.setSpeaking(true); player.play(e.pcm) }
-            RealtimeEvent.Interrupted -> { lastActivity = clock(); bargeIn() }
+            RealtimeEvent.Interrupted -> { lastActivity = clock(); bargeIn(person = false) }
             is RealtimeEvent.UserSaid -> {
                 lastActivity = clock()
                 handler.userSaid(e.text)
                 when (SpokenControl.parse(e.text, langs())) {
                     Spoken.STOP -> end(EndReason.STOP_WORD)
-                    Spoken.CANCEL -> { bargeIn(); safe(stopRun) }
+                    Spoken.CANCEL -> { bargeIn(person = false); safe(stopRun) }
                     null -> Unit
                 }
             }
@@ -166,19 +166,22 @@ class RealtimeController(
         }
     }
 
-    /** The person spoke over the model, touched, or said a word: its voice stops now. */
-    private fun bargeIn() {
+    /**
+     * The person spoke over the model, touched, or said a word: its voice stops now. Only a touch ([person]) opens a new turn for the tool-call count by
+     * itself: "speech started" is the provider's message about a microphone that also hears the model.
+     */
+    private fun bargeIn(person: Boolean) {
         bargeIns++
         player.flush()
         if (modelSpeaking) session.cancelResponse()
         modelSpeaking = false
         hub.setSpeaking(false)
         speaker?.cancel(BargeIn.MIC)
-        handler.newTurn()
+        if (person) handler.newTurn()
     }
 
     /** A touch on the screen or the pill: the model's voice stops. The session goes on. */
-    fun touch() { if (active) bargeIn() }
+    fun touch() { if (active) bargeIn(person = true) }
 
     /** The screen is shown to the model only when it changed, awake and unlocked, at most every [RealtimeLimits.minContextGapMs]. */
     suspend fun pushScreenIfChanged(force: Boolean = false): Boolean {

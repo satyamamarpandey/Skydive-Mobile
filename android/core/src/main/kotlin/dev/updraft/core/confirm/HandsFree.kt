@@ -11,6 +11,7 @@ package dev.updraft.core.confirm
 class HandsFreeSession(private val clock: () -> Long = System::currentTimeMillis) {
     @Volatile private var endsAt = 0L
     @Volatile private var lockedSince = -1L
+    @Volatile private var lastTickAt = -1L
 
     /** Why the last session ended, for the log and the notification. */
     @Volatile var endedBy: HandsFreeEnd? = null
@@ -40,6 +41,7 @@ class HandsFreeSession(private val clock: () -> Long = System::currentTimeMillis
         val was = endsAt > 0L
         endsAt = clock() + minutes * 60_000L
         lockedSince = -1L
+        lastTickAt = clock()
         endedBy = null
         if (!was) changed(true)
         return true
@@ -49,6 +51,7 @@ class HandsFreeSession(private val clock: () -> Long = System::currentTimeMillis
         if (endsAt <= 0L) return
         endsAt = 0L
         lockedSince = -1L
+        lastTickAt = -1L
         endedBy = by
         changed(false)
     }
@@ -56,11 +59,19 @@ class HandsFreeSession(private val clock: () -> Long = System::currentTimeMillis
     /**
      * Called on a regular tick with whether the phone is locked or its screen is off. The session ends when its time is up, and when the phone
      * has been locked for more than [LOCK_LIMIT_MS] (a phone that sat locked is not in the hand that started the session).
+     *
+     * The tick is a timer of the process, and a phone whose screen is off stops running timers. So a silence between two ticks that is longer than
+     * the limit is itself a phone that sat with its screen off for that long, and so is a lock that was seen before such a silence: both end the
+     * session, whatever the phone looks like when the ticks come back.
      */
     fun tick(locked: Boolean) {
         if (endsAt <= 0L) return
         val now = clock()
         if (now >= endsAt) { end(HandsFreeEnd.TIME_UP); return }
+        val last = lastTickAt
+        lastTickAt = now
+        if (last >= 0 && now - last > LOCK_LIMIT_MS) { end(HandsFreeEnd.LOCKED); return }
+        if (lockedSince >= 0 && now - lockedSince > LOCK_LIMIT_MS) { end(HandsFreeEnd.LOCKED); return }
         if (!locked) { lockedSince = -1L; return }
         if (lockedSince < 0) lockedSince = now
         if (now - lockedSince > LOCK_LIMIT_MS) end(HandsFreeEnd.LOCKED)

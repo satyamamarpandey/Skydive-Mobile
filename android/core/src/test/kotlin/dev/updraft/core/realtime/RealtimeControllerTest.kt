@@ -35,8 +35,8 @@ class RealtimeControllerTest {
     private val runner = object : ActRunner {
         var text = "done"
         var frame = false
-        val said = ArrayList<String>()
-        override suspend fun run(said: String, lines: String, confirmsBefore: Int): ActOutcome { this.said.add(said); return ActOutcome(text, confirmsBefore, frame) }
+        val ran = ArrayList<String>()
+        override suspend fun run(lines: String, confirmsBefore: Int): ActOutcome { ran.add(lines); return ActOutcome(text, confirmsBefore, frame) }
     }
     private val stops = ArrayList<Int>()
     private val ends = ArrayList<Pair<EndReason, String>>()
@@ -224,7 +224,7 @@ class RealtimeControllerTest {
         started()
         session.emit(RealtimeEvent.UserSaid("open settings"))
         session.emit(RealtimeEvent.ToolCall("c9", "act", "open \"Settings\""))
-        assertEquals(listOf("open settings"), runner.said)
+        assertEquals(listOf("open \"Settings\""), runner.ran)
         assertEquals(Triple("c9", "act", "done"), session.results.single())
     }
 
@@ -287,12 +287,13 @@ class RealtimeControllerTest {
         assertEquals(1, ends.size)
     }
 
-    @Test fun anEndForgetsWhatThePersonSaid() {
+    @Test fun anEndForgetsTheCountsOfTheSession() {
         val c = started()
         session.emit(RealtimeEvent.UserSaid("my sister is Ava"))
-        assertEquals("my sister is Ava", handler.task())
+        session.emit(RealtimeEvent.ToolCall("c1", "act", "back"))
+        assertEquals(1, handler.calls)
         c.stop()
-        assertEquals("", handler.task())
+        assertEquals(0, handler.calls)
         assertEquals(0, handler.confirms)
     }
 

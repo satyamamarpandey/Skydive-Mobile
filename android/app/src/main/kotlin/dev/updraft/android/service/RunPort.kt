@@ -45,6 +45,9 @@ interface HostLink {
      */
     fun realtimeAct(mode: dev.updraft.core.gate.Mode): dev.updraft.android.realtime.LiveAct? = null
 
+    /** A live conversation started (true) or ended (false): the service is Running while one is on, so its kill switches work (4.6, 4.9). */
+    fun liveState(on: Boolean) {}
+
     /** The matcher of the agent, so that early commands and "again" share one memory of the last scroll. */
     fun instant(): InstantMatcher?
 }

@@ -58,6 +58,14 @@ interface ConfirmSink {
 /** What a hands-free session says aloud when it answers a confirmation itself (6.3: "announced aloud and logged"). */
 fun interface Announcer {
     fun say(text: String)
+
+    companion object {
+        /**
+         * What of [what] (`describe(cmd, target)`: a verb, then names and text from the screen) may be spoken. With `read` off for the app in front
+         * nothing that comes from the screen is spoken (4.8), so only the verb is.
+         */
+        fun spoken(what: String, readAllowed: Boolean): String = if (readAllowed) what else what.trim().substringBefore(' ')
+    }
 }
 
 /**
@@ -79,7 +87,7 @@ class ConfirmationController(
     private val awaiting: () -> Boolean,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Two-digit numbers come from here (a `SecureRandom` on the phone). It returns a value in the given range, end exclusive. */
-    private val random: (Int, Int) -> Int = { lo, hi -> java.util.concurrent.ThreadLocalRandom.current().nextInt(lo, hi) },
+    private val random: (Int, Int) -> Int = { lo, hi -> lo + SECURE.nextInt(hi - lo) },
     /** Updraft is speaking now: the recogniser hears itself, so what it returns is not the person's. */
     private val speaking: () -> Boolean = { false },
     private val handsFree: HandsFreeSession? = null,
@@ -189,6 +197,9 @@ class ConfirmationController(
     /** An event on the Allow button. True when it completed the confirmation with Allow. */
     fun allowTouch(e: TouchSample): Boolean {
         val p = pending ?: return false
+        // The whole press belongs after the arm delay (6.4 rule 4): a finger that was already coming down when the pill appeared under it is not an
+        // answer, however long it then stays.
+        if (e.action == TouchAction.DOWN && clock() < p.armAt) { p.allowGuard.reset(); return false }
         return when (p.allowGuard.on(e)) {
             Press.PRESSED -> allow(p, "touch")
             else -> false
@@ -234,5 +245,8 @@ class ConfirmationController(
         const val TIMEOUT_MS = 24_000L
         const val ARM_DELAY_MS = 700L
         const val MAX_WRONG = 3
+
+        /** The number on the pill must not be guessable from anything another app or a model can observe. */
+        private val SECURE = java.security.SecureRandom()
     }
 }

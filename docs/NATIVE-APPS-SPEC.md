@@ -446,7 +446,7 @@ Wake-word rules: runs only inside `VoiceService`; threshold 0.5 with two consecu
 
 ### 4.8 Speech output
 
-Platform `TextToSpeech`. The ported `Speaker`: sentences in order (`chunkText`), a voice for the chosen language or text only, rate 0.5 to 2. **Barge-in**: speech stops at once on wake word, the pill's mic, "stop", a touch, Stop, a new task or a pause. While Updraft speaks its own confirmation prompt, the recogniser's results are discarded (so its own voice cannot answer itself). Spoken text is only `say` text (600 characters) and fixed catalog strings; with `read` off for the app in front, nothing derived from screen content is spoken.
+Platform `TextToSpeech`. The ported `Speaker`: sentences in order (`chunkText`), a voice for the chosen language or text only, rate 0.5 to 2. **Barge-in**: speech stops at once on wake word, the pill's mic, "stop", a touch, Stop, a new task or a pause. While Updraft speaks, the recogniser's results are discarded (so its own voice cannot answer itself or start a task), and so is everything else of an utterance that overlapped its speech, however late it arrives. Spoken text is only `say` text (600 characters) and fixed catalog strings; with `read` off for the app in front, nothing derived from screen content is spoken.
 
 ### 4.9 Realtime voice conversation (phase A14)
 
@@ -455,6 +455,8 @@ Platform `TextToSpeech`. The ported `Speaker`: sentences in order (`chunkText`),
 Rules:
 
 - The realtime model gets exactly one tool, `act(lines: string)`. Its argument is fed to the same `LineParser`, then `gate`, `deviceGate` and the Actor. There is no second path to an action.
+- A realtime session has no "task": the provider's transcript of the microphone comes from the provider and from a microphone that hears the model's own voice, so it is never the person's own words to the gate. Everything a realtime model types is model-written text (6.5 applies to all of it). At most 4 `act` calls between two things the person said or touched, 60 in a session (`shared/spec/driver.md` section 16).
+- The service is Running for the whole session (4.6: volume keys, Stop notification); a touch pauses, and so ends the session, only while commands are being carried out.
 - Screen context is sent as the element table text (the model view), on change, never raw audio of the device and never a frame unless 4.12 allows one.
 - Audio leaves the device: a consent sheet names the host, as for any provider (I7). The session ends on Stop, on pause, on screen lock and after 10 minutes without speech.
 - In the `play` flavor a realtime session can explain, point and run instant-equivalent single commands the user spoke; it cannot plan (7.7).
@@ -479,7 +481,7 @@ Fixed bases, default models and current model ids are taken from the providers' 
 
 **Speed.** One shared OkHttp client per provider host with HTTP/2 and a warm connection: the ported `warmup` opens the connection when listening starts (not more than once a minute). The static system prompt is the first message and never changes within a session, so provider-side prompt caching applies. Earlier element tables are replaced with `(earlier screen omitted)` as in the PWA.
 
-**Follow-up memory.** The last 6 turns of `(task, done summary, notes)` are kept in memory for 5 minutes of inactivity so "now send it to Ava" works. Never element tables, never frames, never on disk. Cleared on Stop-all, Revoke all, screen lock and provider change.
+**Follow-up memory.** The last 6 turns of `(task, done summary, notes)` are kept in memory for 5 minutes of inactivity so "now send it to Ava" works. Never element tables, never frames, never on disk. Cleared on Stop-all, Revoke all, screen lock and provider change. While it is shown to a model, the apps read in those earlier tasks still count for the cross-app rule (6.5).
 
 ### 4.11 Workflows
 
@@ -507,7 +509,7 @@ Workflows are deterministic and human-defined, so they are available in the `pla
 
 ### 4.12 Screenshots and screen recording
 
-**Frames for the model** (`Surface.image`). A frame is taken only when all hold: the app in front has `read`; the device switch `screenToModel` is on (default on, consent text names frames); no row on screen is `secure`; the window is not known to be secure; and one of: the table has fewer than 3 named actionable rows; more than 40% of the window area is covered by nameless rows (canvas, game, an inaccessible WebView); the model wrote `look`; the task is a Guide question. Mechanism: `takeScreenshotOfWindow` for the app window on API 34+ (error `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW` marks the window secure for the session and the turn continues with the table only, names hidden), else `takeScreenshot` with the ink layer hidden. The OS allows about one screenshot per second; a frame request inside that interval returns null and the turn proceeds without it. Scaled to 1,024 px on the long side, JPEG quality 70, in memory only, dropped after the request.
+**Frames for the model** (`Surface.image`). A frame is taken only when all hold: the app in front has `read`; the device switch `screenToModel` is on (default on, consent text names frames); no row on screen is `secure`; the window is not known to be secure; and one of: the table has fewer than 3 named actionable rows; more than 40% of the window area is covered by nameless rows (canvas, game, an inaccessible WebView); the model wrote `look`; the task is a Guide question. Mechanism: `takeScreenshotOfWindow` for the app window on API 34+ (error `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW` marks the window secure for the session and the turn continues with the table only, names hidden), else `takeScreenshot` with the ink layer hidden, cut to that window with every other window over it painted black (`shared/spec/driver.md` section 16 rule 4). The OS allows about one screenshot per second; a frame request inside that interval returns null and the turn proceeds without it. Scaled to 1,024 px on the long side, JPEG quality 70, in memory only, dropped after the request.
 
 **Screen recording** (user feature, "record my screen for 20 seconds"). `MediaProjection` with the system consent dialog every time (the agent can never press it: it is a protected surface, 6.2), a foreground service of type `mediaProjection`, at most 30 s, H.264 to app-private storage, then the system share sheet. A recording is never sent to a model. Secure windows are black by OS design.
 
@@ -538,7 +540,7 @@ Instant commands, numbers and workflows are available in every mode except that 
 
 `OnDeviceModel` interface; implementation with LiteRT-LM and a `.litertlm` model file. Not in the base APK. Delivered as a download the user starts (SHA-256 from `models.lock.json`), or for Play as an install-time asset pack if the owner wants "bundled".
 
-Candidates are chosen by the coder from what LiteRT-LM supports at the time, in this order of preference: Apache-2.0 or MIT weights first; Gemma only with its terms shown to the owner. **Evaluation gate:** the model is offered as a planner only if it completes at least 32 of the 40 recorded-screen tasks in `android/screens/eval/` in Dry-run with a valid first command in under 2.5 s on the reference device **(device)**. Otherwise it is offered only as an intent helper: it maps an utterance that no instant grammar matched to exactly one command line, which is then parsed and gated like any other. Either way its output is untrusted model output.
+Candidates are chosen by the coder from what LiteRT-LM supports at the time, in this order of preference: Apache-2.0 or MIT weights first; Gemma only with its terms shown to the owner. **Evaluation gate:** the model is offered as a planner only if it completes at least 32 of the 40 recorded-screen tasks in `android/screens/eval/` in Dry-run with a valid first command in under 2.5 s on the reference device **(device)**. Otherwise it is offered only as an intent helper: it maps an utterance that no instant grammar matched to exactly one command line for the whole task (it is not asked again on later turns), which is then parsed and gated like any other. Either way its output is untrusted model output.
 
 ---
 
@@ -621,7 +623,7 @@ The level is a user setting, changed only in Updraft's own settings screen.
 | Show verbs, `say`, `done`, `wait` | run | run | run |
 
 - **When it matters** is E14, E15 and E8 to E12 as in the PWA, with E22 narrowed to nameless controls. That is weaker than PWA invariant I12, on purpose and stated: in a normal app a named control whose name contains no risk word in 13 languages, has no risky id, no risky IME action and no profile entry runs without asking. Compensations: sensitive apps keep the full rule (every action asks); the cross-app rule (6.5); terminal permission refusals; three confirmations a run; the audit log.
-- **Hands-free session** is the narrowed form of Opensky's "never". It is turned on only by touch in Updraft's settings after the device credential, for a duration the user picks (15 minutes to 8 hours), shows a persistent notification with "End now", ends on reboot, screen lock longer than 5 minutes or Revoke all, and never covers pay, credentials, sensitive apps, credential screens or cross-app text. It amends I3 (7.2, I3a).
+- **Hands-free session** is the narrowed form of Opensky's "never". It is turned on only by touch in Updraft's settings after the device credential, for a duration the user picks (15 minutes to 8 hours), shows a persistent notification with "End now", ends on reboot, screen lock longer than 5 minutes (also when the phone slept through it) or Revoke all, and never covers pay, credentials, sensitive apps, credential screens or cross-app text. It amends I3 (7.2, I3a).
 - **Every action** is the level forced in sensitive apps and on the iPhone controller by default (9.4).
 
 A confirmation times out after **24 s** to "cancel" (Opensky parity; the PWA's 30 s becomes 24 s on native only). Never to "allow" (I4).
@@ -633,7 +635,7 @@ Shown as a `TYPE_ACCESSIBILITY_OVERLAY` window: what will happen (`describe(cmd,
 1. **Structural lock.** While a confirmation is pending the Actor is in state `AwaitingUser` and `Hands.perform` throws. Updraft's own agent cannot dispatch anything, to any window.
 2. **Protected surface.** Updraft's package is protected (6.2): no node action on its nodes, no gesture inside its windows' bounds, ever. So even a bug in (1) cannot press Allow.
 3. **Real touch only.** Allow requires `ACTION_DOWN` and `ACTION_UP` on the button from a touchscreen or stylus source, with a real device id and a tool type of finger or stylus, held at least 80 ms. Events flagged `FLAG_WINDOW_IS_OBSCURED` or `FLAG_WINDOW_IS_PARTIALLY_OBSCURED` are dropped and `filterTouchesWhenObscured` is set. Accessibility overlays are above application overlays, so another app cannot cover the pill; these checks are the second line.
-4. **Arm delay.** Allow is disabled for 700 ms; focus is on Cancel.
+4. **Arm delay.** Allow is disabled for 700 ms; focus is on Cancel. A press that began inside the 700 ms does not count.
 5. **Voice confirmation**, for hands-free use, only for `send`, `call`, `delete`, `camera`, `microphone`, enter-risk and plain "every action" asks, never for pay, credentials, sensitive apps, credential screens or cross-app text. The pill shows a random two-digit number that is **not spoken**; the user says "confirm 47" (in their language's grammar). A video, a voicemail or Updraft's own speech cannot know the number. Recogniser results that arrive while Updraft is speaking are discarded. Three wrong numbers cancel.
 6. After Allow: re-resolve, re-gate with a fresh policy, compare signatures (PWA 5.6), then execute through a fresh `GateToken`.
 

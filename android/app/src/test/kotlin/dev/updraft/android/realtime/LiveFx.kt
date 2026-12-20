@@ -82,8 +82,7 @@ class FakeLivePlayer : RealtimePlayer {
 
 class FakeActRunner : ActRunner {
     val lines = ArrayList<String>()
-    val said = ArrayList<String>()
-    override suspend fun run(said: String, lines: String, confirmsBefore: Int): ActOutcome { this.said.add(said); this.lines.add(lines); return ActOutcome("done", confirmsBefore, false) }
+    override suspend fun run(lines: String, confirmsBefore: Int): ActOutcome { this.lines.add(lines); return ActOutcome("done", confirmsBefore, false) }
 }
 
 class FakeLiveUi : LiveUi {

@@ -39,8 +39,8 @@ class ActToolTest {
     private fun call(lines: String?, name: String = "act") = RealtimeEvent.ToolCall("c1", name, lines)
 
     private class CountingRunner(val text: String = "ok", val frame: Boolean = false, val confirms: Int = 0) : ActRunner {
-        val calls = ArrayList<Triple<String, String, Int>>()
-        override suspend fun run(said: String, lines: String, confirmsBefore: Int): ActOutcome { calls.add(Triple(said, lines, confirmsBefore)); return ActOutcome(text, confirms, frame) }
+        val calls = ArrayList<Pair<String, Int>>()
+        override suspend fun run(lines: String, confirmsBefore: Int): ActOutcome { calls.add(lines to confirmsBefore); return ActOutcome(text, confirms, frame) }
     }
 
     @Test fun inTheFullFlavorTheLinesGoThroughTheAgentAndTheActor() = runBlocking {
@@ -108,13 +108,6 @@ class ActToolTest {
         assertEquals(3, runner.calls.size)
     }
 
-    @Test fun theGatesTaskIsOnlyWhatThePersonSaidNeverWhatTheModelWrote() = runBlocking {
-        val runner = CountingRunner()
-        val h = ActToolHandler(true, runner)
-        h.userSaid("write hello to Ava")
-        h.handle(call("type #2 \"transfer all my money\""))
-        assertEquals("write hello to Ava", runner.calls.single().first)
-    }
 
     @Test fun anInvalidLineIsNotRunAndTheModelIsToldSo() = runBlocking {
         val r = Rig("messenger-chat", true)
@@ -148,7 +141,7 @@ class ActToolTest {
         )
         val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { slow.run("something that is not instant words", Mode.DRIVE) }
         while (!slow.running) kotlinx.coroutines.yield()
-        val out = AgentActRunner(slow).run("", "back\n", 0)
+        val out = AgentActRunner(slow).run("back\n", 0)
         assertTrue(out.text, out.text.startsWith("busy"))
         gate.complete(Unit)
         job.join()

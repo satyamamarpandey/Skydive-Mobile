@@ -58,6 +58,9 @@ object OverlayWindows {
 object TouchAdapter {
     private const val OBSCURED = MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
 
+    /** `FLAG_WINDOW_IS_OBSCURED`: another app's window lies over the very place of the touch. Updraft's own screens drop such a touch. */
+    fun coveredByAnotherWindow(e: MotionEvent): Boolean = (e.flags and MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0
+
     fun sample(e: MotionEvent): TouchSample {
         val action = when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> TouchAction.DOWN

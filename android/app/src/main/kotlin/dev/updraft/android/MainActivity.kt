@@ -68,4 +68,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         controller.onResume()
     }
+
+    /**
+     * A touch that reached this window through another app's window is dropped (tapjacking). Every switch that widens what Updraft may do, and every
+     * start by touch (Run of a workflow, Talk live, Record, Download), is a touch in this activity: it counts only when the person could see what they
+     * touched. The pills of the overlay drop the same touches (6.4 rule 3).
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (dev.updraft.android.overlay.TouchAdapter.coveredByAnotherWindow(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
 }

@@ -89,7 +89,7 @@ class AppContainer(private val context: Context) {
     val realtime: RealtimeHost by lazy {
         val screen = AndroidScreenState(context)
         RealtimeHost(
-            voice = voice, settings = ::settings, actAllowedByFlavor = Flavor.MODEL_PLANNED_DRIVE, act = { mode -> host?.realtimeAct(mode) },
+            voice = voice, settings = ::settings, actAllowedByFlavor = Flavor.MODEL_PLANNED_DRIVE, act = { mode -> host?.realtimeAct(mode) }, onActive = { on -> host?.liveState(on) },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             openPlayer = { QueuedRealtimePlayer(AudioTrackSink()) }, closePlayer = { (it as? QueuedRealtimePlayer)?.release() },
             newSession = { cfg, consent, instructions, withAct -> WsRealtimeSession.create(cfg, consent, RealtimeHttp.client(), instructions, withAct) },

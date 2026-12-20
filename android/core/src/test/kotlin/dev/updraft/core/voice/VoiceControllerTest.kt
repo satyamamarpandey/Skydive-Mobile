@@ -369,6 +369,8 @@ class VoiceControllerTest {
         r.engine.final("open the calendar")
         assertTrue(r.targets.runs.isEmpty())
         r.clock.now += Speaker.TAIL_MS
+        r.controller.tick() // the recognition that overlapped the speech is thrown away; the next one is the person's
+        r.engine.ready()
         r.engine.final("open the calendar")
         assertEquals(1, r.targets.runs.size)
     }
@@ -578,6 +580,7 @@ class VoiceControllerTest {
         rig.engine.final("confirm 47")
         assertTrue(pill.confirm.view != null) // its own voice cannot answer the question
         rig.tts.doneAll(); rig.clock.now += Speaker.TAIL_MS
+        vc.tick(); rig.engine.ready() // a recognition that overlapped the speech is not the person's; a clean one starts after the tail
         rig.engine.final("confirm 47")
         assertTrue(answer.await())
         assertEquals(VoiceResult.NONE, pill.confirm.voice("confirm 47"))

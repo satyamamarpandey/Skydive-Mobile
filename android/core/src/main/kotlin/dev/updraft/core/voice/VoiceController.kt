@@ -90,6 +90,13 @@ class VoiceController(
     private var failures = 0
     private var ownMicRetried = false
 
+    /**
+     * Updraft spoke at some moment of the utterance the recogniser is hearing now. What it returns for that utterance is not the person's, however
+     * late it arrives: the recogniser ends an utterance a second or so after the sound did, long after the speaker's own tail is over, and a barge-in
+     * leaves no tail at all. The mark is cleared only when a new recognition starts ([relisten], [start]); see [heardOwnVoice].
+     */
+    private var tainted = false
+
     /** Results dropped because Updraft was speaking, for the tests and the diagnostics. */
     @Volatile var discarded: Int = 0
         private set
@@ -99,6 +106,12 @@ class VoiceController(
         private set
 
     private val continuous: Boolean get() = origin != ListenOrigin.ASK_MIC
+
+    /** True when this utterance overlapped Updraft's own speech (now, or at any earlier look since the recognition began). */
+    private fun heardOwnVoice(): Boolean {
+        if (speaker.speaking()) tainted = true
+        return tainted
+    }
 
     // ----- start and stop -----
 
@@ -132,6 +145,7 @@ class VoiceController(
         heldText = null
         failures = 0
         ownMicRetried = false
+        tainted = false
         starting = true
         e.start(s.tag, this)
         return StartOutcome.STARTED
@@ -192,7 +206,13 @@ class VoiceController(
         val langs = settings().langs
         val ctl = SpokenControl.parse(t, langs)
         if (ctl != null) { control(ctl); return }
-        if (speaker.speaking()) { discarded++; return }
+        if (heardOwnVoice()) {
+            // Not the person's: it must not become the text the stable rule ends the utterance with either.
+            discarded++
+            stable.reset()
+            heldText = null
+            return
+        }
         if (targets.running() || targets.confirmationPending()) return
         val d = early.decide(t, langs)
         if (d == null) { heldText = null; return }
@@ -244,8 +264,16 @@ class VoiceController(
     fun tick() {
         if (!listening) return
         val now = clock()
+        if (heardOwnVoice()) {
+            stable.reset()
+            heldText = null
+            // The speech (and its tail) is over, or was cut off: what the recogniser holds of it is thrown away with the recognition, and a new one
+            // starts clean, so the person's next words are not lost with it.
+            if (!speaker.speaking()) { engine?.cancel(); relisten(force = true) }
+            return
+        }
         val held = heldText
-        if (held != null && now - heldAt >= early.holdMs && !speaker.speaking() && !targets.running() && !targets.confirmationPending()) {
+        if (held != null && now - heldAt >= early.holdMs && !targets.running() && !targets.confirmationPending()) {
             heldText = null
             fire(held, now)
             return
@@ -289,7 +317,7 @@ class VoiceController(
         val langs = settings().langs
         val ctl = SpokenControl.parse(text, langs)
         if (ctl != null) { control(ctl); return }
-        if (speaker.speaking()) { discarded++; return }
+        if (heardOwnVoice()) { discarded++; return }
         if (targets.confirmationPending()) { targets.confirmVoice(text, langs); return }
         if (targets.running()) return
         val ok = targets.startRun(Utterance.spoken(text))
@@ -314,6 +342,8 @@ class VoiceController(
         if (!listening && !force) return
         hub?.clearRing()
         sink?.let { hub?.attach(it, withPreRoll = false) }
+        // A new recognition: it is tainted again at once if Updraft is still speaking.
+        tainted = speaker.speaking()
         e.start(settings().tag, this)
     }
 

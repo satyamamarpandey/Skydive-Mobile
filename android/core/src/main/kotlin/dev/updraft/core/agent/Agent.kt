@@ -572,14 +572,16 @@ class Agent(
     /**
      * The realtime model's `act` tool (spec 4.9): the lines it wrote go through the same [LineParser] and the same [handle] as a typed model's, with
      * [Origin.MODEL], so the ported gate, `deviceGate` (which refuses every mutating command in `play`), the confirmation, the re-judgement and the
-     * token all apply. There is no other path. [said] is what the person said (the provider's transcript of the microphone): it is the task the gate
-     * compares typed text with, never anything the model wrote. Internal to the core: only the realtime tool handler calls it.
+     * token all apply. There is no other path. The task the gate compares typed text with is **empty**: in a realtime session the only record of what the
+     * person said is the provider's transcript, which arrives from the same server as the model's output and is made from a microphone that also hears
+     * the model's own voice, so it is never the person's own words to the gate (driver.md section 16 rule 2). Every text a realtime model types is
+     * therefore "written by the model". Internal to the core: only the realtime tool handler calls it.
      */
-    internal suspend fun runToolLines(said: String, lines: String, confirmsBefore: Int, runMode: Mode = Mode.DRIVE): ToolRun {
+    internal suspend fun runToolLines(lines: String, confirmsBefore: Int, runMode: Mode = Mode.DRIVE): ToolRun {
         if (!runningFlag.compareAndSet(false, true)) return ToolRun("busy: another task is running, nothing ran", confirmsBefore, false, false)
         stopped = false
         mode = runMode
-        task = said
+        task = ""
         intent = "realtime"
         notes.clear()
         executed.clear()
@@ -675,9 +677,10 @@ class Agent(
             }
         }
         // What the person said is what the typed text may be made of. A workflow the person made says its own words (the person wrote them and sees
-        // them), an imported one says only its name and the values the person typed for it, so every other text it types is shown and flagged.
+        // them), an imported one says only the values the person typed for it, so every other text it types is shown and flagged. Its name is not the
+        // person's either: the file chose it, and a name is long enough to hold a web address.
         val typed = lines.filterIsInstance<StepLine.Cmd>().filter { it.command.verb == Verb.TYPE }.map { Placeholders.substitute(it.command.args.text ?: "", values) }
-        val said = if (wf.imported) listOf(wf.name) + values.values else listOf(wf.name) + typed + values.values
+        val said = if (wf.imported) values.values.toList() else listOf(wf.name) + typed + values.values
         return WorkflowPlan(lines, values, said.joinToString(" ")) to ""
     }
 

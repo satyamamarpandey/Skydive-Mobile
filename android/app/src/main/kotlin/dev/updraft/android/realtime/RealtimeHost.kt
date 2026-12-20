@@ -76,6 +76,11 @@ class RealtimeHost(
     private val clock: () -> Long = System::currentTimeMillis,
     private val controllerTickMs: Long = 1_000,
     private val hostTickMs: Long = 1_000,
+    /**
+     * Told when a conversation is on (true) and when it is over (false). The service is Running while one is, which is what gives it the volume-key
+     * kill switch and the "Stop" notification (4.6): a conversation in which a model may act has every kill switch a run has.
+     */
+    private val onActive: (Boolean) -> Unit = {},
 ) : RealtimePort {
     @Volatile private var live: RealtimeController? = null
     @Volatile private var player: RealtimePlayer? = null
@@ -93,6 +98,9 @@ class RealtimeHost(
 
     override val canAct: Boolean get() = actAllowedByFlavor
     override val active: Boolean get() = live?.active == true || pending
+
+    /** A conversation is connected or connecting (not merely waiting for the microphone service). */
+    val conversing: Boolean get() = live?.active == true
 
     override fun setListener(l: LiveUi?) { listener = l }
     override fun setKeySource(source: ((RealtimeProviderId) -> String)?) { keys = source }
@@ -135,7 +143,7 @@ class RealtimeHost(
         // Only the `full` flavor declares `act` at all; `play` still gets the screen as context, so it can explain.
         val liveAct = act(s.mode)
         val withAct = actAllowedByFlavor && liveAct != null
-        val handler = ActToolHandler(withAct, liveAct?.runner ?: ActRunner { _, _, c -> ActOutcome("refused: there is no connected service", c, false) }, limits, key)
+        val handler = ActToolHandler(withAct, liveAct?.runner ?: ActRunner { _, c -> ActOutcome("refused: there is no connected service", c, false) }, limits, key)
         val session = try {
             newSession(RealtimeConfig(p, key = key), s.consented, RealtimeInstructions.text(withAct, language()), withAct)
         } catch (e: ProviderException) {
@@ -168,6 +176,7 @@ class RealtimeHost(
             )
         }
         startTicker()
+        try { onActive(true) } catch (_: RuntimeException) { /* the service is gone; the conversation only talks */ }
         listener?.live(true)
         return TalkOutcome.STARTED
     }
@@ -189,6 +198,7 @@ class RealtimeHost(
         pending = false
         if (out != null) try { closePlayer(out) } catch (_: RuntimeException) { /* gone */ }
         if (startedService) { startedService = false; try { voice.releaseService() } catch (_: RuntimeException) { /* gone */ } }
+        try { onActive(false) } catch (_: RuntimeException) { /* gone */ }
         listener?.live(false)
         listener?.ended(reason, message)
     }

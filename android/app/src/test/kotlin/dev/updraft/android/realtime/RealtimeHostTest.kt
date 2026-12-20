@@ -47,6 +47,7 @@ class RealtimeHostTest {
         var stops = 0
         val made = ArrayList<Triple<String, Boolean, String>>() // key, withAct, instructions
         var refuse: ProviderException? = null
+        val actives = ArrayList<Boolean>()
         val host = RealtimeHost(
             voice = voice, settings = { settings }, actAllowedByFlavor = flavorAct, act = { act }, scope = scope,
             openPlayer = { player }, closePlayer = { player.closed++ },
@@ -56,6 +57,7 @@ class RealtimeHostTest {
                 session
             },
             screenProbe = { probe }, stopRun = { stops++ }, clock = { now }, limits = limits, controllerTickMs = 0, hostTickMs = 0,
+            onActive = { actives.add(it) },
         ).also { it.setKeySource { key }; it.setListener(ui) }
     }
 
@@ -161,6 +163,19 @@ class RealtimeHostTest {
     }
 
     // ---------- every end condition is wired ----------
+
+    /** Security review A9 to A15: the service is told for how long a conversation lasts, so it is Running (volume keys, Stop notification) all that time. */
+    @Test fun theServiceIsToldWhenAConversationIsOnAndWhenItIsOver() {
+        val h = H()
+        assertTrue(h.actives.isEmpty())
+        started(h)
+        assertEquals(listOf(true), h.actives)
+        h.host.stop()
+        assertEquals(listOf(true, false), h.actives)
+        val refused = H(ready = false)
+        refused.host.talk(); refused.voice.serviceUp(false)
+        assertTrue("a conversation that never began is never on", refused.actives.none { it })
+    }
 
     @Test fun stopFromTheKillSwitchEndsIt() {
         val h = started(); h.host.stop(); endedWith(h, EndReason.KILL_SWITCH)

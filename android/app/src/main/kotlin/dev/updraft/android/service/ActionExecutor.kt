@@ -11,8 +11,10 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import dev.updraft.core.act.Actuators
+import dev.updraft.core.act.FrameMask
 import dev.updraft.core.act.FrameSpec
 import dev.updraft.core.act.FullShotResult
 import dev.updraft.core.act.ScreenshotSource
@@ -196,10 +198,16 @@ fun androidActuators(service: AccessibilityService, gestures: GestureClock? = nu
  * `AccessibilityService.takeScreenshot` as the [ScreenshotSource] of the device surface (docs/NATIVE-APPS-SPEC.md 4.12). On API 34 and later it takes
  * the window asked for (`takeScreenshotOfWindow`): only that window, and a `FLAG_SECURE` one answers `ERROR_TAKE_SCREENSHOT_SECURE_WINDOW`, which
  * [ScreenshotSource.failure] maps to a secure window for good. Below that it takes the display, with the ink layer hidden ([hideInk]) for the moment
- * of the capture. A frame is scaled to 1,024 px on the long side and encoded as JPEG quality 70 in memory; the person's own screenshot is the full PNG.
+ * of the capture, and keeps of that picture only the window that was asked for: [mask] reads the window list right after the capture, the picture is
+ * cut to that window and every other window over it is painted black ([FrameMasks]); with no mask there is no picture. A frame is scaled to 1,024 px on the long side and encoded as JPEG quality 70 in memory; the person's own screenshot is the full PNG.
  * Nothing is written to storage here and the buffers are closed at once.
  */
-class AndroidScreenshots(private val service: AccessibilityService, private val hideInk: (Boolean) -> Unit = {}) : ScreenshotSource {
+class AndroidScreenshots(
+    private val service: AccessibilityService,
+    private val hideInk: (Boolean) -> Unit = {},
+    /** For a picture of the whole display: what of it belongs to the window with this id, or null when nothing may be kept. */
+    private val mask: (windowId: Int) -> FrameMask? = { null },
+) : ScreenshotSource {
     private sealed interface Taken {
         class Picture(val bitmap: Bitmap) : Taken
         class Failed(val code: Int) : Taken
@@ -233,28 +241,41 @@ class AndroidScreenshots(private val service: AccessibilityService, private val 
         val ofWindow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         if (!ofWindow) { hideInk(true); delay(HIDE_MS) }
         try {
-            return suspendCancellableCoroutine { cont ->
-                val cb = object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                        val hw = result.hardwareBuffer
-                        val wrapped = try { Bitmap.wrapHardwareBuffer(hw, result.colorSpace) } finally { hw.close() }
-                        // A software copy: the hardware buffer is closed, and a hardware bitmap cannot be scaled everywhere.
-                        val soft = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
-                        wrapped?.recycle()
-                        if (cont.isActive) cont.resume(if (soft != null) Taken.Picture(soft) else Taken.Failed(ScreenshotSource.NOT_AVAILABLE)) else soft?.recycle()
-                    }
-
-                    override fun onFailure(errorCode: Int) { if (cont.isActive) cont.resume(Taken.Failed(errorCode)) }
-                }
-                try {
-                    if (ofWindow) service.takeScreenshotOfWindow(windowId, service.mainExecutor, cb)
-                    else service.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, service.mainExecutor, cb)
-                } catch (_: RuntimeException) {
-                    if (cont.isActive) cont.resume(Taken.Failed(ScreenshotSource.NOT_AVAILABLE))
-                }
-            }
+            if (ofWindow) return grab(windowId, true)
+            // The picture is of the whole display: only the window that was asked for leaves this function. The window list is read before and
+            // after the capture, and a window that was there at either moment is painted over; a window in front that moved gives no picture.
+            val before = maskOrNull(windowId) ?: return Taken.Failed(ScreenshotSource.NOT_AVAILABLE)
+            val taken = grab(windowId, false)
+            if (taken !is Taken.Picture) return taken
+            val m = maskOrNull(windowId)?.let { before.with(it) }
+            val cut = if (m == null) null else DisplayCut.apply(taken.bitmap, m)
+            taken.bitmap.recycle()
+            return if (cut != null) Taken.Picture(cut) else Taken.Failed(ScreenshotSource.NOT_AVAILABLE)
         } finally {
             if (!ofWindow) hideInk(false)
+        }
+    }
+
+    private fun maskOrNull(windowId: Int): FrameMask? = try { mask(windowId) } catch (_: RuntimeException) { null }
+
+    private suspend fun grab(windowId: Int, ofWindow: Boolean): Taken = suspendCancellableCoroutine { cont ->
+        val cb = object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                val hw = result.hardwareBuffer
+                val wrapped = try { Bitmap.wrapHardwareBuffer(hw, result.colorSpace) } finally { hw.close() }
+                // A software copy: the hardware buffer is closed, and a hardware bitmap cannot be scaled everywhere.
+                val soft = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
+                wrapped?.recycle()
+                if (cont.isActive) cont.resume(if (soft != null) Taken.Picture(soft) else Taken.Failed(ScreenshotSource.NOT_AVAILABLE)) else soft?.recycle()
+            }
+
+            override fun onFailure(errorCode: Int) { if (cont.isActive) cont.resume(Taken.Failed(errorCode)) }
+        }
+        try {
+            if (ofWindow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(windowId, service.mainExecutor, cb)
+            else service.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, service.mainExecutor, cb)
+        } catch (_: RuntimeException) {
+            if (cont.isActive) cont.resume(Taken.Failed(ScreenshotSource.NOT_AVAILABLE))
         }
     }
 
@@ -262,4 +283,24 @@ class AndroidScreenshots(private val service: AccessibilityService, private val 
         /** Time for the window manager to take the ink layer off the screen before the display is captured. */
         const val HIDE_MS = 60L
     }
+}
+
+/** Applies a [FrameMask] to a picture of the display: the part of the window in front, with what other windows cover painted black. */
+internal object DisplayCut {
+    fun apply(display: Bitmap, m: FrameMask): Bitmap? {
+        val k = m.keep
+        // A picture that is not the size the window list was measured in cannot be cut safely: no picture.
+        if (display.width != m.displayWidth || display.height != m.displayHeight) return null
+        if (k.left < 0 || k.top < 0 || k.right > display.width || k.bottom > display.height || k.isEmpty) return null
+        val out = createBitmap(k.width, k.height)
+        val row = IntArray(k.width)
+        for (y in 0 until k.height) {
+            display.getPixels(row, 0, k.width, k.left, k.top + y, k.width, 1)
+            for (r in m.black) if (y >= r.top && y < r.bottom) java.util.Arrays.fill(row, maxOf(0, r.left), minOf(k.width, r.right), BLACK)
+            out.setPixels(row, 0, k.width, 0, y, k.width, 1)
+        }
+        return out
+    }
+
+    private const val BLACK = 0xFF000000.toInt()
 }

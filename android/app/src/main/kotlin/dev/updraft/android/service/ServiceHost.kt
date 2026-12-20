@@ -116,9 +116,27 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     @Volatile private var runActive = false
 
-    /** Running while a task or a label session is on (4.1); the key filter flag follows. */
+    /** A live (realtime) conversation is on. A model may act in it at any moment, so the service is Running for as long as it lasts. */
+    @Volatile private var liveOn = false
+
+    override fun liveState(on: Boolean) {
+        liveOn = on
+        syncState()
+    }
+
+    /**
+     * Whether a touch outside Updraft's windows pauses (4.6 rule 4). In a live conversation that is only while the model's commands are being carried
+     * out: a pause ends the conversation (4.9), and a touch while it merely talks only silences the model.
+     */
+    private fun touchPauses(): Boolean {
+        if (core.state != ServiceState.RUNNING) return false
+        if (runActive || labels.open) return true
+        return activeSession?.agent?.running == true
+    }
+
+    /** Running while a task, a label session or a live conversation is on (4.1); the key filter flag follows. */
     private fun syncState() {
-        val on = runActive || labels.open
+        val on = runActive || labels.open || liveOn
         core.setState(if (on) ServiceState.RUNNING else ServiceState.DORMANT)
         if (on) notifications.postRun() else notifications.cancelRun()
     }
@@ -132,7 +150,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             stopSpeech = { container.voice.cancelSpeech(BargeIn.STOP) },
             closeMic = { container.voice.closeMic() },
             closeLabels = { labels.close(); syncState() },
-            goDormant = { runActive = false; syncState() },
+            goDormant = { runActive = false; liveOn = false; syncState() },
             endHandsFree = { container.handsFree.revoke() },
             forget = ::forgetFollowUp,
             stopRealtime = { container.realtime.stop() },
@@ -141,7 +159,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         ServiceControls(
             kill = kill,
             keys = VolumeKeyDetector(kill),
-            touch = TouchPause(kill, gestures) { core.state == ServiceState.RUNNING },
+            touch = TouchPause(kill, gestures) { touchPauses() },
             gestures = gestures,
             running = { core.state == ServiceState.RUNNING },
             awake = { core.state != ServiceState.DORMANT },
@@ -158,7 +176,11 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     )
 
     /** Pictures of the screen for `DeviceSurface.image` (the model's frame, after its rules) and `userShot` (the person's own command), 4.12. */
-    private val screenshots = AndroidScreenshots(service) { visible -> overlay.setInkVisible(visible) }
+    private val screenshots = AndroidScreenshots(
+        service,
+        hideInk = { visible -> overlay.setInkVisible(visible) },
+        mask = { id -> dev.updraft.core.act.FrameMasks.of(windows.windows(), id, windows.displaySize(), overlay.inkWindowIds(), service.packageName) },
+    )
 
     /**
      * The window of a session to the person: the pills, the Blocked card and the status words, with the Actor told when a confirmation is up. The
@@ -167,7 +189,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     internal fun sessionUi(surface: DeviceSurface, base: AgentUi, speaking: () -> Boolean = { container.voice.speaking() }): AgentUi {
         val confirmations = ConfirmationController(
             sink = overlay, awaiting = { surface.actor.awaitingUser }, speaking = speaking, handsFree = container.handsFree,
-            announcer = Announcer { text -> container.announce(strings().t("n.pill.handsFree", mapOf("what" to text))) }, audit = container.auditLog,
+            // The announcement names the control, and the name is the screen's: it is spoken whole only when the app in front allows `read` (4.8).
+            announcer = Announcer { text -> container.announce(strings().t("n.pill.handsFree", mapOf("what" to Announcer.spoken(text, readAllowed())))) }, audit = container.auditLog,
         )
         activeConfirmations = confirmations
         return surface.ui(PillAgentUi(base, confirmations, overlay, overlay))
@@ -354,6 +377,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         scope.launch { container.worldFeed.load(container.scanner, container.deviceStore) }
         container.handsFree.addListener(handsFreeListener)
         container.host = this
+        if (container.realtime.conversing) liveState(true) // a conversation that began before the service was connected
         container.capture.controller.cleared() // the capture runtime is created now, which empties the capture folder of an earlier process
         scope.launch {
             while (true) {

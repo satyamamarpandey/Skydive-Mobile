@@ -246,6 +246,45 @@ Each has a regression test in `android/core/src/test/.../act/SecurityReviewA8Tes
 - **The file is shared with iOS, byte for byte.** `android/core/.../workflow/WorkflowCodec.kt` and `ios/.../ControllerKit/Workflow/WorkflowCodec.swift` write the same canonical JSON and refuse the same files; `shared/fixtures/workflows/` holds the cases (see its README). A change to either codec changes a fixture first. A step is **one line of the cross-platform subset**: `tap|double|long|focus "Name"`, `type "text"` (the one place `{{key}}` may appear), `open "App"`, `press KEY`, `scroll up|down [PX]`, `wait MS`, `waitfor "text" MS`, `expect "text"`. No `#N`, no coordinates, no `drag`. `app` is a package name (Android), a declared app id (iOS) or `home`; a file of the other platform can be imported, read and edited, and runs only if every app it names is on this phone.
 - **One way to start one.** `WorkflowStart` is to a workflow what `Utterance` is to a run: private constructor, `touched(...)` for the screens of the app (a tap on Run in Updraft's own UI), `fromSpoken(...)` internal to the core and reached only through `WorkflowVoice.match`, which takes an `Utterance` whose source is the person's voice. `Agent.runWorkflow` takes nothing else. An intent, tile, notification action, volume key, opened file, share, schedule or model reply cannot make one (scans in `WorkflowStartTest` and `WorkflowSourceScansTest`). A typed sentence "run x" is an ordinary task. By voice only a workflow **with no inputs that the person made themselves** starts; one with inputs, or an imported one, is opened in Updraft and started by a tap after its steps were shown.
 - **Every step is an ordinary command.** `runWorkflow` calls the same `handle` as the planner loop, one step at a time, so the ported gate, `deviceGate`, the confirmation (every risky step asks every time; a workflow stores no approval; at most 3 confirmations a run), the re-judgement and the token all apply. A step runs only while the app it was recorded in is in front (`workflow:app`); `open` and `press home|recents` are exempt. `{{key}}` is replaced in the argument of the already parsed `type` command, once; the value is never parsed.
-- **Origin.** A workflow acts as the person's own commands (`Origin.USER`), so it works in `play`; a workflow with `imported: true` acts as `Origin.IMPORTED`: it acts in every flavor, but the rules that distrust an author who is not the person (a nameless or hidden control, text that was not said, a URL typed after a cross-app read) apply to it as to the model. The text that counts as "said" for an imported workflow is its name and the values the person typed for it.
+- **Origin.** A workflow acts as the person's own commands (`Origin.USER`), so it works in `play`; a workflow with `imported: true` acts as `Origin.IMPORTED`: it acts in every flavor, but the rules that distrust an author who is not the person (a nameless or hidden control, text that was not said, a URL typed after a cross-app read) apply to it as to the model. The text that counts as "said" for an imported workflow is the values the person typed for it and nothing else: its
+  name is the file's, not the person's (section 16 rule 11).
 - **Save what I just did.** `Agent.ranSteps` is filled only when the Actor reported the hands did the command (`ExecResult.ok`), never by a dry run, a refusal or a model line that did not run; a step with no visible name, a sideways scroll, a drag or a `{{` in typed text refuses the save; only words contained in the person's own task can become inputs.
 - **Follow-up memory** (`FollowUpMemory`): last 6 `(task, done summary, notes)`, 5 minutes after the last finished task, in memory only, shown to the model as data on the first turn of the next task. Cleared by every Stop (`KillSwitch.stop`, which Revoke all calls), by a screen that is off or locked (polled every second by the service host: there is no receiver), and by a provider, model or endpoint change. `Agent.lastRun` (what "save what I just did" reads) is forgotten with it.
+
+## 16. Rules added by the security review of A9 to A15
+
+Each has a regression test in `android/core/src/test/.../review/ReviewA15*Test.kt` or `android/app/src/test/.../review/ReviewA15*Test.kt` (and
+`RealtimeHostTest`). A Swift driver that gains the same abilities follows the same rules.
+
+1. **An utterance that overlapped Updraft's own speech is not the person's.** The discard of section 13 is per utterance, not per instant: once Updraft
+   spoke while a recognition was open, every partial, every stable-text ending and the final result of that recognition are dropped, also when they arrive
+   after the speech and its tail are over or after a barge-in cut it. When the speech is over that recognition is cancelled and a new one starts. Stop
+   and cancel are still honoured throughout (they only end something). Without this the model's `say` text came back as `Utterance.spoken`: a task, an
+   instant command of the person, a workflow start, or a guess at the confirmation number.
+2. **A realtime session has no task.** The provider's "user said" event is a message of the provider's server about a microphone that also hears the
+   model's voice; it is never the person's own words to the gate. `Agent.runToolLines` runs with an empty task: every text a realtime model types is
+   "written by the model", the cross-app rule and the address rule (spec 6.5) apply to all of it, and the pill says so. The transcript is used for two
+   things only: the spoken stop and cancel (they only end something) and to open a new turn for the tool-call count.
+3. **Tool calls.** At most 4 `act` calls a turn and 60 a conversation. A turn is opened by a non-empty transcript or by a touch, not by the provider's
+   "speech started". Each call is at most 14 commands; the three confirmations span the conversation.
+4. **A frame is one window.** Where the OS can only take a picture of the whole display (API 31 to 33), the picture is cut to the window the rules of
+   4.12 were checked for, and every window on the same layer or above that is not that app's own application window is painted black: another app, the
+   keyboard, a heads-up notification, the status bar, a picture-in-picture, Updraft's own pills (`FrameMasks`). The window list is read before and after
+   the capture and both are applied; if the window in front is gone, moved or the picture has another size there is no picture. The same holds for the
+   person's own screenshot. Stated residual: a window the OS does not list, and another app showing through a see-through window of the app in front.
+5. **Follow-up memory carries the cross-app rule.** A run that is shown the follow-up memory starts with the `readFrom` set of the runs before it
+   (`DeviceSurface.newRun(followsUp = true)`); the set is emptied by the first run that is shown no memory (after Stop, a lock, five quiet minutes, a
+   provider change).
+6. **A live conversation is Running.** The service is in the Running state from the start of a realtime session to its end: the volume-key kill switch
+   and the "Stop" notification are there, as for a run. A touch outside Updraft's windows pauses (and so ends the session) while the model's commands
+   are being carried out, and only silences the model otherwise.
+7. **Updraft's own screens drop a touch that came through another app's window** (`FLAG_WINDOW_IS_OBSCURED`), as the pills do: a permission switch, a
+   workflow's Run, Talk live, Record and Download count only when the person could see what they touched.
+8. **The whole press of Allow lies after the arm delay**: a touch that went down before the 700 ms were over is not an answer, however long it is held.
+   The number on the pill comes from `SecureRandom`.
+9. **A hands-free session ends when the phone slept.** The lock rule is measured by a timer that stops with the screen: a gap of more than five minutes
+   between two ticks, or a lock seen more than five minutes before the current tick, ends the session whatever the phone looks like now. What the
+   session announces is the verb alone when the app in front may not be read (4.8).
+10. **An on-device helper gives one command line for a task.** On every later turn of the same task the model is not asked and the task ends; a model
+    that has not passed the evaluation for its exact pack never plans, one line a turn or otherwise.
+11. **The name of an imported workflow is not the person's words** (section 15): only the values the person typed are.

@@ -133,9 +133,10 @@ class InjectionTest {
         val src = File("src/main/kotlin/dev/updraft/core/agent/Agent.kt").readText()
         // `task` is assigned once, from the argument of run(); nothing else (a reply, a result line, a note) can write it.
         val assigns = Regex("""^\s+task\s*=\s*([A-Za-z]+)\s*$""", RegexOption.MULTILINE).findAll(src).map { it.groupValues[1] }.toList()
-        // A14: the realtime `act` tool's `said` is the provider's transcript of the person's microphone, never what the model wrote; the entry is internal.
-        assertEquals(listOf("taskText", "said"), assigns)
-        assertTrue(src.contains("internal suspend fun runToolLines(said: String"))
+        // A14: the realtime `act` tool has no task at all (the provider's transcript is not the person's own words to the gate); the entry is internal.
+        assertEquals(listOf("taskText"), assigns)
+        assertTrue(src.contains("internal suspend fun runToolLines(lines: String"))
+        assertEquals(1, Regex("""^\s+task = ""\s*$""", RegexOption.MULTILINE).findAll(src).count())
         assertTrue(src.contains("suspend fun run(taskText: String"))
         assertFalse(src.contains("fun run(task: String, mode: Mode, intent"))
     }

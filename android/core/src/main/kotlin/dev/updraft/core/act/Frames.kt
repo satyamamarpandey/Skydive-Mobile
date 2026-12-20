@@ -106,3 +106,51 @@ sealed interface UserShot {
     class Taken(val png: ByteArray) : UserShot
     data class Refused(val why: ShotRefusal) : UserShot
 }
+
+/**
+ * What may be kept of a picture of the **whole display** (API 31 to 33, where the OS has no screenshot of one window): [keep] is the window in front,
+ * in display pixels, and [black] are the parts of it, relative to [keep], that another window covers and that are painted over.
+ */
+class FrameMask(val keep: dev.updraft.core.screen.Rect, val black: List<dev.updraft.core.screen.Rect>, val displayWidth: Int, val displayHeight: Int) {
+    /** This mask and [other] (the same window a moment later) as one: everything either paints over. Null when the window in front is not where it was. */
+    fun with(other: FrameMask): FrameMask? =
+        if (other.keep != keep || other.displayWidth != displayWidth || other.displayHeight != displayHeight) null
+        else FrameMask(keep, (black + other.black).distinct(), displayWidth, displayHeight)
+}
+
+/**
+ * A picture of the display holds every window on it, not only the app the rules of 4.12 were checked for: the other half of a split screen, a
+ * heads-up notification, the keyboard, a picture-in-picture, another app's overlay, the status bar and Updraft's own pills (the confirmation pill
+ * shows the number a voice must say). None of that may reach a model or a file because one permitted app is in front. So the picture is cut to the
+ * window in front, and inside it every window that is not that app's own and lies on the same layer or above is painted black
+ * (shared/spec/driver.md section 16 rule 4). A window list in which the window in front cannot be found gives no picture at all.
+ *
+ * What this cannot see is stated: a window the OS does not list (a toast), and another app showing through a see-through window of the app in front.
+ */
+object FrameMasks {
+    fun of(
+        windows: List<dev.updraft.core.screen.UiWindow>,
+        frontId: Int,
+        display: Pair<Int, Int>,
+        ink: Set<Int>,
+        ownPackage: String,
+    ): FrameMask? {
+        val screen = dev.updraft.core.screen.Rect(0, 0, display.first, display.second)
+        val front = windows.firstOrNull { it.id == frontId } ?: return null
+        val pkg = front.pkg ?: return null
+        if (pkg == ownPackage) return null
+        val keep = front.bounds.clip(screen)
+        if (keep.isEmpty) return null
+        val black = ArrayList<dev.updraft.core.screen.Rect>()
+        for (w in windows) {
+            if (w.id == front.id || w.bounds.isEmpty) continue
+            if (InkLayer.isInk(w, ink, ownPackage)) continue // hidden for the moment of the picture
+            if (w.pkg == pkg && w.type == dev.updraft.core.screen.WindowType.APPLICATION) continue // the app's own dialog or pop-up
+            if (w.layer < front.layer) continue // under the window in front
+            val part = w.bounds.clip(keep)
+            if (part.isEmpty) continue
+            black.add(dev.updraft.core.screen.Rect(part.left - keep.left, part.top - keep.top, part.right - keep.left, part.bottom - keep.top))
+        }
+        return FrameMask(keep, black, display.first, display.second)
+    }
+}

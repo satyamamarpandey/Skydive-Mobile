@@ -88,9 +88,13 @@ class DeviceSurface(
     /** The apps whose sensitive content has been in the model's view this run. */
     val readFrom: Set<AppId> get() = readSet.toSet()
 
-    /** A new run: the per-run memory of the cross-app rule starts empty. */
-    fun newRun() {
-        readSet.clear()
+    /**
+     * A new run: the per-run memory of the cross-app rule starts empty, unless the run [followsUp] on earlier ones. A run that is shown the follow-up
+     * memory (the summaries and notes a model wrote about the tasks before it) can carry what was read then into another app now, so the apps that were
+     * read stay remembered for as long as that memory lasts (driver.md section 16 rule 5).
+     */
+    fun newRun(followsUp: Boolean = false) {
+        if (!followsUp) readSet.clear()
         book.clear()
     }
 

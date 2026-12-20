@@ -89,6 +89,7 @@ object RealtimeConsent {
     fun copy(p: RealtimeProviderId): String {
         val host = hostOf(p)
         return "Realtime voice streams your microphone audio and the text of what is on your screen, live, to $host. " +
+            "When the assistant asks to look, one picture of the app in front is sent there too, if you allow screen pictures. " +
             "Anything you say or that is on screen while it is on can be heard and read there. Updraft stores no audio. You can stop at any time."
     }
 }

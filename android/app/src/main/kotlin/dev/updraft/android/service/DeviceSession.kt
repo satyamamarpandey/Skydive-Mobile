@@ -41,7 +41,7 @@ class DeviceSession internal constructor(
     /** Told when a run starts (true) and ends (false): the service is Running while it is, which is what asks the OS for key events (4.6). */
     private val onRunState: (Boolean) -> Unit = {},
     /** The follow-up memory of the process (4.10); null in a session with none. */
-    memory: dev.updraft.core.agent.FollowUpMemory? = null,
+    private val memory: dev.updraft.core.agent.FollowUpMemory? = null,
 ) {
     @Volatile private var mode: Mode = Mode.DRY_RUN
 
@@ -62,7 +62,8 @@ class DeviceSession internal constructor(
     /** Starts a run for what the person said or typed in Updraft's own UI (A14): the type has no other way to be made. */
     suspend fun run(task: Utterance, runMode: Mode, tag: String? = null): RunResult {
         mode = runMode
-        surface.newRun()
+        // While the follow-up memory holds what a model wrote about earlier tasks, the apps read in those tasks still count for the cross-app rule (6.5).
+        surface.newRun(followsUp = memory?.turns()?.isNotEmpty() == true)
         onRunState(true)
         try {
             return agent.run(task, runMode, tag)

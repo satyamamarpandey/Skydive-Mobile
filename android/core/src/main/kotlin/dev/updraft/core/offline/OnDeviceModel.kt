@@ -58,12 +58,21 @@ object OfflineRoles {
     fun settingVisible(runtimeAvailable: Boolean, manifest: PackManifest): Boolean = runtimeAvailable && manifest.ofKind(PackKind.LLM).isNotEmpty()
 }
 
-/** The stream the planner is given for a role. A helper is cut to its first command line; none gives nothing. */
+/**
+ * The stream the planner is given for a role. A helper gives **one command line for a task**: its first reply is cut to its first line, and on every
+ * later turn of the same task (the request then holds a reply of its own) it is not asked at all and the task ends. Without the second half a model
+ * that never passed the evaluation would plan a task one line a turn. None gives nothing.
+ */
 object OfflineStreams {
+    /** What a helper "says" on a later turn: the task is over. Written here, never by the model. */
+    const val HELPER_DONE = "done \"That was the one step I can do without a planner.\"\n"
+
     fun forRole(role: OfflineRole, model: OnDeviceModel): ModelStream = when (role) {
         OfflineRole.NONE -> ModelStream { emptyFlow() }
         OfflineRole.PLANNER -> model
-        OfflineRole.HELPER -> ModelStream { req -> firstLine(model.stream(req)) }
+        OfflineRole.HELPER -> ModelStream { req ->
+            if (req.messages.any { it.role == "assistant" }) kotlinx.coroutines.flow.flowOf(HELPER_DONE) else firstLine(model.stream(req))
+        }
     }
 
     private fun firstLine(src: Flow<String>): Flow<String> = flow {
