@@ -57,6 +57,8 @@ The controller never types on a screen with a passcode, password or payment mark
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/TypingTests.swift::testTextTheUserDidNotClearNeverReachesThePasteboard`
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/TypingTests.swift::testThePasteboardItemIsAlwaysLocalOnlyAndExpiresInTenSeconds`
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/ContainmentTests.swift::testNoBridgeCommandIsProducedOnABlockedScreenForAnyOfTwoThousandCommands`
+- `ios/Packages/GateKit/Tests/GateKitTests/SecurityReviewI16Tests.swift::testACrowdedScreenCannotPushAPasscodeOrPaymentMarkerOutOfTheBlockedScreenCheck`
+- `ios/Packages/ControllerKit/Tests/ControllerKitTests/SecurityReviewI16Tests.swift::testTextThePersonDidNotWriteIsTypedOnlyWhenTheConfirmationShowsAllOfIt`
 
 ## H6
 
@@ -66,3 +68,5 @@ The app never sends a motion or key command while its own confirmation is pendin
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/ContainmentTests.swift::testNoMotionCommandIsProducedWhileAConfirmationIsPendingForAnyOfTwoThousandCommands`
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/ConfirmationTests.swift::testAPayConfirmationIsAnsweredOnlyByTheBoardButton`
 - `ios/Packages/ControllerKit/Tests/ControllerKitTests/WorkflowRunTests.swift::testTheThreeConfirmationsPerRunLimitApplies`
+- `ios/Packages/ControllerKit/Tests/ControllerKitTests/SecurityReviewI16Tests.swift::testAnAnswerByNumberDoesNotCarryOverToAStepThatNowNeedsTheBoardButton`
+- `ios/Packages/ControllerKit/Tests/ControllerKitTests/SecurityReviewI16Tests.swift::testTheCodeIsNeverANumberTheConfirmationItselfSays`

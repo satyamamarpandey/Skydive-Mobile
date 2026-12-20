@@ -189,6 +189,31 @@ public final class PointerTracker {
         return search(f, around: b.position, half: stride, stride: 1) ?? b
     }
 
+    /// The separate pointer-like shapes in the square around `c` (by default the tracking window and half as much again): every place that
+    /// scores at least `keepConfidence`, strongest first, each at least two radii from the ones before it. The tracker itself follows the
+    /// best match; this is for the caller that must know the match was the only one before it clicks (a page can draw a disc).
+    public func candidates(_ f: LumaFrame, around c: PixelPoint, half: Int? = nil) -> [PointerObservation] {
+        let r = Double(template.radius)
+        let h = half ?? Int((1.5 * config.windowRadii * r).rounded(.up))
+        let cx = Int(c.x.rounded()), cy = Int(c.y.rounded())
+        var hits: [Hit] = []
+        var y = max(0, cy - h)
+        while y <= min(f.height - 1, cy + h) {
+            var x = max(0, cx - h)
+            while x <= min(f.width - 1, cx + h) {
+                if let s = score(f, x, y), s >= config.keepConfidence { hits.append(Hit(position: PixelPoint(x: Double(x), y: Double(y)), confidence: s)) }
+                x += 1
+            }
+            y += 1
+        }
+        hits.sort { $0.confidence > $1.confidence }
+        var out: [PointerObservation] = []
+        for hit in hits where !out.contains(where: { $0.position.distance(to: hit.position) < 2 * r }) {
+            out.append(PointerObservation(position: hit.position, confidence: hit.confidence, seq: f.seq))
+        }
+        return out
+    }
+
     func searchWholeFrame(_ f: LumaFrame) -> Hit? {
         let stride = max(1, template.radius / 2)
         return search(f, around: PixelPoint(x: Double(f.width / 2), y: Double(f.height / 2)), half: max(f.width, f.height), stride: stride)

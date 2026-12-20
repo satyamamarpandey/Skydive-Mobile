@@ -11,6 +11,7 @@ public final class FrontAppTracker: HandsObserver, @unchecked Sendable {
     private let registry: @Sendable () -> DeclaredRegistry
     private var lastFrame: ScreenFrame?
     private var unexplained = false
+    private var ownInFront = false
 
     /// Told (once per break) when the belief ended because the screen changed without an Updraft action: the person touched the phone, or
     /// something else took the screen. The session pauses on it (9.4: "Any touch on the screen during a run that the tracker sees as an
@@ -22,7 +23,19 @@ public final class FrontAppTracker: HandsObserver, @unchecked Sendable {
         self.belief = FrontAppBelief(screens: screens)
     }
 
-    public var frontApp: FrontApp { lock.lock(); defer { lock.unlock() }; return belief.frontApp }
+    public var frontApp: FrontApp { lock.lock(); defer { lock.unlock() }; return ownInFront ? .unknown : belief.frontApp }
+
+    /// The one thing about the front app that iOS does tell an app: whether it is the app itself. While Updraft's own screen is in front
+    /// (or under Spotlight, Control Center or an alert: anything but the background) no other app is believed to be, whatever the screen
+    /// reads; its frames prove nothing about another app (Updraft's own steps list says "Open Notes"); and when Updraft comes to the front
+    /// during a belief, the belief ends. So the controller never acts in its own screens under another app's permissions: there, as with
+    /// any unknown app, only `open` and `press home` run (spec 7.2 A3 "Updraft's own windows are protected", AT7).
+    public func setOwnAppInFront(_ inFront: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        if inFront, !ownInFront, belief.opened != nil { belief.ownAppShown() }
+        ownInFront = inFront
+    }
+    public var isOwnAppInFront: Bool { lock.lock(); defer { lock.unlock() }; return ownInFront }
     public var brokenBy: String? { lock.lock(); defer { lock.unlock() }; return belief.brokenBy }
 
     public func reset() { lock.lock(); belief.reset(); lastFrame = nil; unexplained = false; lock.unlock() }
@@ -43,6 +56,7 @@ public final class FrontAppTracker: HandsObserver, @unchecked Sendable {
     @discardableResult
     public func observe(_ frame: ScreenFrame) -> FrontApp {
         lock.lock()
+        if ownInFront { lastFrame = frame; lock.unlock(); return .unknown }
         let had = belief.opened != nil
         let big = lastFrame.map { FrameDiff.changedFraction($0.luma, frame.luma) >= 0.5 } ?? false
         lastFrame = frame

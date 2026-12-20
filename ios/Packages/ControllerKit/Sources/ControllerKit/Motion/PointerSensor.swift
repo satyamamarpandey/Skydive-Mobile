@@ -11,6 +11,12 @@ protocol PointerSensor: AnyObject {
     /// Spec 9.3: "No motion is sent unless a frame newer than 500 ms exists, and none while the pointer tracker is lost (except homing)."
     func motionAllowed(nowMs: Double, homing: Bool) -> Bool
     func reset()
+    /// How many separate pointer-like shapes are near `p` in this frame. More than one means the frame cannot say where a click would land.
+    func lookalikes(_ frame: ScreenFrame, near p: PixelPoint) -> Int
+}
+
+extension PointerSensor {
+    func lookalikes(_ frame: ScreenFrame, near p: PixelPoint) -> Int { 1 }
 }
 
 final class TrackerSensor: PointerSensor {
@@ -22,6 +28,7 @@ final class TrackerSensor: PointerSensor {
     var isTracking: Bool { if case .tracking = tracker.state { return true } else { return false } }
     func motionAllowed(nowMs: Double, homing: Bool) -> Bool { tracker.motionAllowed(nowMs: nowMs, homing: homing) }
     func reset() { tracker.reset() }
+    func lookalikes(_ frame: ScreenFrame, near p: PixelPoint) -> Int { tracker.candidates(frame.luma, around: p).count }
 }
 
 /// The share of pixels that differ between two frames, for "verified by frame change" (9.3). The pointer is a few hundred pixels of a

@@ -22,6 +22,15 @@ public struct MovePlannerConfig: Equatable, Sendable {
     public var interval = 0
     /// Waiting for `queue_empty` beyond the computed duration of a command.
     public var settleSlackMs = 1_000.0
+    /// The pointer must be seen to **follow** a move the board made before a click is allowed on it (security review of I13): a shape drawn
+    /// on the screen looks like the pointer to a template match, but it does not move when the board moves. A move counts when it is at
+    /// least `followMinPx` long and the tracked shape moved as commanded to within `followSlackPx` (or 35% of the move). When the pointer
+    /// was found on the target with no such move, the planner nudges it this far in a direction it draws at random and watches it go.
+    public var followMinPx = 24.0
+    public var followSlackPx = 12.0
+    public var nudgePx = 30.0
+    /// The seed of the nudge directions; nil draws from the system's random numbers (tests give a seed).
+    public var nudgeSeed: UInt64?
     public init() {}
 }
 
@@ -77,10 +86,34 @@ final class MovePlanner {
         await freshFrame(minSeq: lastMoveFrameSeq, notBeforeMs: lastMoveEndMs + config.frameLatencyMs)
     }
 
+    private var nudgeState: UInt64 = 0
+    /// 0 ..< n, unpredictable to anything on the screen (xorshift over a seed from the system unless the config gives one).
+    private func draw(_ n: Int) -> Int {
+        if nudgeState == 0 { nudgeState = config.nudgeSeed ?? UInt64.random(in: 1...UInt64.max); if nudgeState == 0 { nudgeState = 0x9E3779B97F4A7C15 } }
+        nudgeState ^= nudgeState << 13; nudgeState ^= nudgeState >> 7; nudgeState ^= nudgeState << 17
+        return Int((nudgeState >> 33) % UInt64(max(1, n)))
+    }
+
+    /// A nudge of `nudgePx` in one of the directions that keeps the pointer well inside the frame (at the edge the system clamps it, and a
+    /// clamped pointer would look like a shape that does not follow).
+    private func nudge(from p: PixelPoint, in t: OcrTable) -> (dx: Double, dy: Double) {
+        let d = config.nudgePx, room = 2 * config.nudgePx
+        var options: [(Double, Double)] = []
+        if p.x + room <= t.frameWidth { options.append((d, 0)) }
+        if p.x - room >= 0 { options.append((-d, 0)) }
+        if p.y + room <= t.frameHeight { options.append((0, d)) }
+        if p.y - room >= 0 { options.append((0, -d)) }
+        if options.isEmpty { options = [(d, 0), (-d, 0), (0, d), (0, -d)] }
+        return options[draw(options.count)]
+    }
+
     func move(to aim: PixelPoint, tolerance: Double, scope: ActionScope, guardFrame: (ScreenFrame) -> ControllerFailure?) async -> Result<MoveReport, ControllerFailure> {
         var moves = 0, misses = 0
         var homed = false
         var predicted = estimated
+        // What the last move of this call should have done to the shape being tracked: where it was seen before, and how far it was sent.
+        var sent: (from: PixelPoint, dx: Double, dy: Double)?
+        var followed = false, nudged = false
         // Even the first frame must show the pointer where the last motion left it, not in the middle of it.
         var minSeq = lastMoveFrameSeq
         var notBefore = max(clock.nowMs - config.maxFrameAgeMs, lastMoveEndMs + config.frameLatencyMs)
@@ -94,7 +127,7 @@ final class MovePlanner {
                 if !sensor.isTracking {
                     if homed { return .failure(.trackingLost) }
                     if let fail = await home(scope: scope) { return .failure(fail) }
-                    homed = true; predicted = nil; misses = 0
+                    homed = true; predicted = nil; misses = 0; sent = nil
                     minSeq = lastMoveFrameSeq; notBefore = lastMoveEndMs + config.frameLatencyMs
                     continue
                 }
@@ -104,14 +137,28 @@ final class MovePlanner {
             }
             misses = 0
             estimated = o.position
-            let dx = aim.x - o.position.x, dy = aim.y - o.position.y
+            // Did the shape follow the move the board just made? Only a move long enough to tell counts.
+            if let s = sent {
+                let len = (s.dx * s.dx + s.dy * s.dy).squareRoot()
+                let ex = (o.position.x - s.from.x) - s.dx, ey = (o.position.y - s.from.y) - s.dy
+                if len >= config.followMinPx, (ex * ex + ey * ey).squareRoot() <= max(config.followSlackPx, 0.35 * len) { followed = true }
+                sent = nil
+            }
+            var dx = aim.x - o.position.x, dy = aim.y - o.position.y
             let dist = (dx * dx + dy * dy).squareRoot()
             if dist <= tolerance {
-                let report = MoveReport(pointer: o, frame: f, corrections: max(0, moves - 1), moves: moves, homed: homed)
-                lastMove = report
-                return .success(report)
+                if followed {
+                    let report = MoveReport(pointer: o, frame: f, corrections: max(0, moves - 1), moves: moves, homed: homed)
+                    lastMove = report
+                    return .success(report)
+                }
+                // On the target, and nothing in this call showed that what the tracker sees is the pointer the board moves (it was found here
+                // without a move, or only by moves too short to tell). Nudge it once and watch; a drawing stays where it is.
+                if nudged { return .failure(.screenChanged("the pointer on the screen did not move when the board moved it")) }
+                nudged = true
+                (dx, dy) = nudge(from: o.position, in: f.table)
             }
-            if moves >= 1 + config.maxCorrections { return .failure(.notConverged(distancePx: dist)) }
+            if moves >= 1 + config.maxCorrections + (nudged ? 2 : 0) { return .failure(.notConverged(distancePx: dist)) }
             guard sensor.motionAllowed(nowMs: clock.nowMs, homing: false) else { return .failure(sensor.isTracking ? .noFreshFrame : .trackingLost) }
             var c = calibration.counts(forDelta: dx, dy)
             if c.dx == 0 && c.dy == 0 {
@@ -121,6 +168,7 @@ final class MovePlanner {
             if let fail = await sendMove(dx: c.dx, dy: c.dy, scope: scope) { return .failure(fail) }
             moves += 1
             let moved = calibration.pixels(forCounts: c.dx, c.dy)
+            sent = (o.position, moved.dx, moved.dy)
             predicted = PixelPoint(x: o.position.x + moved.dx, y: o.position.y + moved.dy)
             estimated = predicted
             minSeq = lastMoveFrameSeq; notBefore = lastMoveEndMs + config.frameLatencyMs

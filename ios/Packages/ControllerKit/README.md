@@ -113,3 +113,21 @@ The documents are `ios/submission/CONTROLLER-SETUP-GUIDE.md` (the board and Assi
 
 What I16 cannot do: nothing in it has an App Review answer, a board or an iPhone behind it; those are the owner's items (9.7 item 9, the checklist rows C1 to C24 and B1 to B14).
 
+## Rules added by the security review of I10 to I16
+
+Each has a regression test in `Tests/ControllerKitTests/SecurityReviewI16Tests.swift` or GateKit's file of the same name.
+
+| Rule | Where |
+|---|---|
+| The blocked-screen rule reads **every** text of the frame, also the rows past the 120-row cap, the part of a name past 80 characters and boxes the recogniser was not sure of (`OcrTable.unlisted`, `texts`). The model's table stays capped | GateKit `OcrLayout`, `OcrTypes` |
+| A click needs a pointer that was **seen to follow** a move of the board in the same action (at least 24 px, as commanded); found on the target with no such move, it is nudged 30 px in a random direction first. A drawing does not follow | `MovePlanner.move` |
+| No click when a second pointer-like shape is next to the pointer on the verified frame | `PointerTracker.candidates`, `PointerSensor.lookalikes`, `ClickSequence.arrive` |
+| `tap X Y` reaches the Hands as the row (or bare spot) the Actor judged, so text and place are checked like any element | `DriveActor.judge` (`bound`) |
+| While Updraft itself is not in the background no other app is believed to be in front, its frames do not feed the belief, and coming to the front ends a belief | `FrontAppTracker.setOwnAppInFront`, `DriveCoordinator` |
+| After the person answered, a judgement that carries a reason they were not shown, or that the channel they used may not answer (pay, credentials: the board's button), ends the step as "the screen changed" | `DriveActor.covered` |
+| Text the person did not write is typed only up to 120 characters a step (`limit:type-length`, not terminal), and the confirmation and the Live Activity show all of it | `DriveActor.maxShownTypeChars`, `DriveActivityContent` |
+| The confirmation is spoken (never its number). The number is never one that the spoken sentence contains, and hearing such a number is not an answer | `DriveSession.confirmationSpeech`, `ConfirmationBroker.open`, `SpokenNumber.mentioned` |
+| Words of an utterance that were heard before the confirmation opened or while Updraft spoke are dropped from the front of its later reports; the app calls `utteranceEnded` on the recogniser's final result | `ConfirmationBroker.heard` |
+| The model is shown the OCR table only of a believed, declared app that has `read`; otherwise it gets the "not shown" sentence | `DriveSession.mayShowScreen`, `ActPrompt.turn(unreadable:)` |
+
+Left open, with the reason, in the review's report: Spotlight and the front-app belief can still be imitated by an app that draws the right words (9.4: declared, not verified); the text *near* a target is judged at the gate and not hashed again at the click; a paste can be swapped by the app in front between the write and Cmd-V; an oscillating drawing can follow a nudge by luck (about one direction in four, and the timing); a rogue radio that relays the link pairing (protocol section 9 item 8).

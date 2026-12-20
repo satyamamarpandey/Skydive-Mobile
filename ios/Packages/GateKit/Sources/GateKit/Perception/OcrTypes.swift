@@ -57,12 +57,17 @@ public struct OcrTable: Equatable, Sendable {
     public var truncated: Bool
     /// The direction most of the frame's text runs in.
     public var direction: TextDirection
+    /// Text the recogniser read that is **not** in `rows`: rows dropped by the caps, the uncut form of a name that was cut, and boxes that
+    /// were too faint or too small to become a row. The model and the planner never see it; the blocked-screen rule does (`texts`), so a
+    /// screen crowded with text cannot push a passcode, payment or permission marker out of what is checked (security review of I10 to I16).
+    public var unlisted: [String] = []
 
     public var elements: [Element] { rows.map(\.element) }
     public func row(_ id: Int) -> OcrRow? { rows.first { $0.id == id } }
 
-    /// The text of every row, for the blocked-screen rule (spec 9.4).
-    public var texts: [String] { rows.map(\.name) }
+    /// Every text of the frame, for the blocked-screen rule (spec 9.4): the rows, and what the caps and the cleaning left out of them.
+    /// Never the input of a prompt: the model gets `elements`.
+    public var texts: [String] { rows.map(\.name) + unlisted }
 
     /// The text a target is judged by (spec 9.4: "classify runs on the OCR text inside the target box and its line"): its own text, the
     /// rest of its line, and any row within `radius` pixels of its box, in reading order, each once.

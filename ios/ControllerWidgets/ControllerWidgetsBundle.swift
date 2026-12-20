@@ -39,7 +39,15 @@ struct DriveLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) { Image(systemName: symbol(s.status)).font(.title2) }
                 DynamicIslandExpandedRegion(.trailing) { if !s.code.isEmpty { Text(verbatim: s.code).font(.largeTitle.monospacedDigit().bold()) } }
                 DynamicIslandExpandedRegion(.center) { Text(verbatim: s.headline).font(.headline) }
-                DynamicIslandExpandedRegion(.bottom) { DriveStopButton(state: s) }
+                // What is being asked is shown next to the number: a person who is in another app sees only the island, and a number without
+                // its question is not a confirmation (security review of I14).
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !s.detail.isEmpty { Text(verbatim: s.detail).font(.footnote).lineLimit(5) }
+                        if !s.howToAnswer.isEmpty { Text(verbatim: s.howToAnswer).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
+                        DriveStopButton(state: s)
+                    }
+                }
             } compactLeading: {
                 Image(systemName: symbol(s.status))
             } compactTrailing: {
@@ -64,7 +72,7 @@ private struct DriveLockScreenView: View {
                 Text(verbatim: task).font(.subheadline).lineLimit(1)
             }
             Text(verbatim: stale ? state.staleText : state.headline).font(.headline)
-            if !stale, !state.detail.isEmpty { Text(verbatim: state.detail).font(.callout).lineLimit(3) }
+            if !stale, !state.detail.isEmpty { Text(verbatim: state.detail).font(.callout).lineLimit(6) }
             if !stale, !state.code.isEmpty { Text(verbatim: state.code).font(.system(size: 48, weight: .bold, design: .rounded).monospacedDigit()) }
             if !stale, !state.howToAnswer.isEmpty { Text(verbatim: state.howToAnswer).font(.footnote).foregroundStyle(.secondary) }
             DriveStopButton(state: state)

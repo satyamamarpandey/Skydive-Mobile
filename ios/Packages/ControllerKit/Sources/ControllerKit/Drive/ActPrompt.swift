@@ -39,13 +39,16 @@ public enum ActPrompt {
     /// The user message of one turn. A blocked screen (passcode, payment, Settings ...) is never described: the model gets the sentence
     /// that says it may only go home or open an app, and no text of the screen.
     public static func turn(task: String, frame: ScreenFrame, front: FrontApp, registry: DeclaredRegistry, permissions: Permissions?, turn: Int,
-                            results: [String], notes: [String], language: String, blocked: Bool, screens: SensitiveScreens = .shared) -> String {
+                            results: [String], notes: [String], language: String, blocked: Bool, unreadable: Bool = false, screens: SensitiveScreens = .shared) -> String {
         let label: String = {
             if blocked { return "a protected screen" }
             switch front { case .known(let id), .believed(let id): return registry.label(id); case .unknown: return "unknown" }
         }()
-        let info = ScreenInfo(kind: .phone, width: frame.table.frameWidth, height: frame.table.frameHeight, app: label, blocked: blocked,
-                              redacted: frame.table.truncated, elements: blocked ? nil : frame.table.elements)
+        // `unreadable`: no declared app is believed to be in front, or the person did not give it `read`. Like a blocked screen, it is not
+        // described: no text of it reaches the model.
+        let hidden = blocked || unreadable
+        let info = ScreenInfo(kind: .phone, width: frame.table.frameWidth, height: frame.table.frameHeight, app: label, blocked: hidden,
+                              redacted: frame.table.truncated, elements: hidden ? nil : frame.table.elements)
         return Prompts.turnMessage(TurnInput(task: task, screen: info, turn: turn, results: results, notes: notes, language: language,
                                              access: access(registry: registry, permissions: permissions, front: front)))
     }

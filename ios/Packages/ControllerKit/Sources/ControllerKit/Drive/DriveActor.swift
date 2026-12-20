@@ -150,6 +150,8 @@ public final class DriveActor: @unchecked Sendable {
 
     private struct Judgement {
         var verdict: Verdict
+        /// What the action will carry to the Hands: for a click at a point, the row (or the bare spot) this judgement was made on.
+        var bound: Element?
         var target: GateElement?
         var sig: TargetSignature?
         var front: String
@@ -178,8 +180,17 @@ public final class DriveActor: @unchecked Sendable {
             break
         }
 
+        // Text the person did not write is typed only when the confirmation can show all of it (H5, AT2): the Live Activity has room for
+        // `maxShownTypeChars`, and a longer text would be allowed on the strength of its first line. Not terminal: the model can type less.
+        if cmd.verb == .type, isRunOrConfirm(j.verdict), (cmd.args.text ?? "").utf16.count > Self.maxShownTypeChars, !containedIn(cmd.args.text ?? "", task) {
+            return report(.refused(terminal: false), cmd, j, detail: "Updraft types at most \(Self.maxShownTypeChars) characters that you did not write yourself in one step, so that you can read all of it before you allow it.", code: "limit:type-length")
+        }
+
         var confirmed = false
         var approved: TargetSignature?
+        // What the person was shown and how they answered: a later judgement that needs more than that was not approved.
+        var shown: Set<String> = []
+        var answeredBy: ConfirmationChannel?
         if case .confirm(_, let meta) = j.verdict {
             if confirmationsAsked >= Self.maxConfirmsPerRun {
                 return report(.limit, cmd, j, detail: "Updraft already asked you \(Self.maxConfirmsPerRun) times in this task, so it stopped. Start a new task to continue.", code: "limit:confirm")
@@ -190,9 +201,10 @@ public final class DriveActor: @unchecked Sendable {
             let req = ConfirmationRequest(description: describe(GateCommand(cmd), target: j.target), reasons: meta.reasons.map(\.text), channels: channels,
                                           modelWritten: origin == .model && cmd.verb == .type && !containedIn(text, task),
                                           preview: cmd.verb == .type ? UTF16Text.prefix(text, 200) : "")
+            shown = Set(meta.reasons.map(\.code))
             switch await confirm(req) {
-            case .allowed:
-                break
+            case .allowed(let channel):
+                answeredBy = channel
             case .declined(let why): return report(.declined, cmd, j, detail: why, code: "declined")
             case .timedOut: return report(.timedOut, cmd, j, detail: "nobody answered in time", code: "timeout")
             case .cancelled: return report(.cancelled, cmd, j, detail: "stopped while waiting for you", code: "cancelled")
@@ -203,7 +215,7 @@ public final class DriveActor: @unchecked Sendable {
             guard let again = env.frames.newest() else { return report(.noFrame, cmd, j, detail: "there is no picture of the screen", code: "noframe") }
             let j2 = judge(cmd, task: task, mode: mode, origin: origin, frame: again)
             if case .refuse(let r, let c, _, _) = j2.verdict, j2.verdict.isTerminal { return report(.refused(terminal: true), cmd, j2, detail: r, code: c) }
-            if j2.stale || !(j2.sig?.matches(j.sig) ?? (j.sig == nil)) || !isRunOrConfirm(j2.verdict) {
+            if j2.stale || !(j2.sig?.matches(j.sig) ?? (j.sig == nil)) || !isRunOrConfirm(j2.verdict) || !covered(j2.verdict, shown: shown, by: answeredBy) {
                 clearance.revokeAll()
                 return report(.changed, cmd, j2, detail: "the screen changed while you were deciding", code: "changed")
             }
@@ -221,14 +233,18 @@ public final class DriveActor: @unchecked Sendable {
         let ok: Bool
         switch now.verdict {
         case .run: ok = !now.stale
-        case .confirm: ok = confirmed && !now.stale && (now.sig?.matches(approved) ?? (approved == nil))
+        case .confirm: ok = confirmed && !now.stale && (now.sig?.matches(approved) ?? (approved == nil)) && covered(now.verdict, shown: shown, by: answeredBy)
         default: ok = false
         }
         if !ok { clearance.revokeAll(); return report(.changed, cmd, now, detail: "the screen changed before this step could run", code: "changed", confirmed: confirmed) }
 
         // Issue the token now and perform. Nothing else in the controller can make a GatedAction.
         lock.lock(); tokenCounter += 1; let id = tokenCounter; lock.unlock()
-        let action = ActorSupport.gated(cmd, id: id, issuedAtMs: env.clock.nowMs)
+        // A click at a point is handed over as the row (or the bare spot) that was just judged, so the Hands click that text at that place or
+        // nothing: they look at a frame of their own, and what is under the point there may be another control.
+        var doing = cmd
+        if let e = now.bound { doing.args.element = e }
+        let action = ActorSupport.gated(doing, id: id, issuedAtMs: env.clock.nowMs)
         setState(.busy)
         let result = await hands.perform(action)
         setState(.idle)
@@ -242,6 +258,19 @@ public final class DriveActor: @unchecked Sendable {
 
     private func isRunOrConfirm(_ v: Verdict) -> Bool {
         switch v { case .run, .confirm: return true; default: return false }
+    }
+
+    /// The most characters of text the person did not write that one `type` may carry: what the confirmation shows in full.
+    public static let maxShownTypeChars = 120
+
+    /// Is a verdict reached after the person answered still inside what they answered? A confirmation that now carries a reason they were
+    /// not shown (a payment word appeared next to the same button), or that the channel they used may not answer (H6: pay and credentials
+    /// only by the board's button), was never approved: the step ends as "the screen changed".
+    private func covered(_ v: Verdict, shown: Set<String>, by channel: ConfirmationChannel?) -> Bool {
+        guard case .confirm(_, let meta) = v else { return true }
+        guard let channel else { return false }
+        if !OcrDeviceGate.channels(for: v, touchDistinguishable: env.touchDistinguishable()).contains(channel) { return false }
+        return meta.reasons.allSatisfy { shown.contains($0.code) }
     }
 
     /// Opens the confirmation, freezes the boards, waits, thaws. `isPending` is true from the first line to the last (A5, H6).
@@ -271,13 +300,19 @@ public final class DriveActor: @unchecked Sendable {
         var stale = false
         let verb = cmd.verb
         let clicks = verb == .tap || verb == .double || verb == .long || verb == .focus || (verb == .press && cmd.args.element != nil)
+        var bound: Element?
         if let e = cmd.args.element {
             row = Self.findRow(for: e, in: table)
             if let row { target = row.gateElement } else { stale = true }
         } else if clicks, let x = cmd.args.x, let y = cmd.args.y {
             let p = PixelPoint(x: x, y: y)
-            if let r = table.rowAt(p, radius: 0) { row = r; target = r.gateElement }
-            else { target = GateElement(role: "text", name: "", x: x - 12, y: y - 12, w: 24, h: 24) }
+            let inside = x >= 0 && y >= 0 && x <= table.frameWidth && y <= table.frameHeight   // a point off the screen stays a point: the Hands refuse it
+            if let r = table.rowAt(p, radius: 0) { row = r; target = r.gateElement; if inside { bound = r.element } }
+            else {
+                target = GateElement(role: "text", name: "", x: x - 12, y: y - 12, w: 24, h: 24)
+                let box = PixelRect(x: x - TargetResolver.bareHalfSize, y: y - TargetResolver.bareHalfSize, w: 2 * TargetResolver.bareHalfSize, h: 2 * TargetResolver.bareHalfSize)
+                if inside { bound = Element(id: 0, role: "text", name: table.textInBox(box), x: box.x, y: box.y, w: box.w, h: box.h) }
+            }
         }
         let registry = env.registry()
         let front = env.front()
@@ -301,7 +336,7 @@ public final class DriveActor: @unchecked Sendable {
             }
         }
         let sig = target.map { TargetSignature(app: frontId, element: $0, center: PixelPoint(x: ($0.x ?? 0) + ($0.w ?? 0) / 2, y: ($0.y ?? 0) + ($0.h ?? 0) / 2)) }
-        return Judgement(verdict: verdict, target: target, sig: sig, front: frontId, pasted: pasted, stale: stale)
+        return Judgement(verdict: verdict, bound: bound, target: target, sig: sig, front: frontId, pasted: pasted, stale: stale)
     }
 
     /// The row of the newest frame that is the element the model named: the same text, near the same place (the table is made again for

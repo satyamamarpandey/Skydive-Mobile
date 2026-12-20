@@ -26,6 +26,8 @@ struct DriveView: View {
     @EnvironmentObject var drive: DriveCoordinator
     @State private var task = ""
     @State private var mode: DriveMode = .dryRun
+    /// The text in the field was put there by a Shortcut, Siri or an App Intent and has not been edited since.
+    @State private var prefilled = false
     @ObservedObject private var prefill = ControllerPrefill.shared
 
     private var running: Bool { drive.snapshot.phase.isRunning }
@@ -40,7 +42,10 @@ struct DriveView: View {
                     }
                 }
                 Section {
-                    TextField("What should Updraft do?", text: $task).disabled(running)
+                    // More than one line: a task that was filled in from outside must be readable to its end before Run is tapped.
+                    TextField("What should Updraft do?", text: $task, axis: .vertical).lineLimit(1...8).disabled(running)
+                        .onChange(of: task) { _, new in if prefilled, new != filledText { prefilled = false } }
+                    if prefilled { Text(verbatim: "A Shortcut or Siri filled this in. It is not something you typed: read all of it before you tap Run.").font(.footnote).foregroundStyle(.orange) }
                     Picker("Mode", selection: $mode) { Text(verbatim: "Dry run: plan only").tag(DriveMode.dryRun); Text(verbatim: "Drive: act, asking first").tag(DriveMode.drive) }
                         .pickerStyle(.segmented).disabled(running)
                     if let b = (mode == .drive ? drive.blocker : nil) { Text(verbatim: b.message).font(.footnote).foregroundStyle(.secondary) }
@@ -57,10 +62,13 @@ struct DriveView: View {
             }
             .navigationTitle("Drive")
             // an App Intent or a Shortcut can only fill the field; the person taps Run
-            .onChange(of: prefill.revision) { _, _ in if case .task(let t)? = prefill.take()?.kind { task = t } }
-            .onAppear { if case .task(let t)? = prefill.take()?.kind { task = t } }
+            .onChange(of: prefill.revision) { _, _ in if case .task(let t)? = prefill.take()?.kind { fill(t) } }
+            .onAppear { if case .task(let t)? = prefill.take()?.kind { fill(t) } }
         }
     }
+
+    @State private var filledText = ""
+    private func fill(_ t: String) { filledText = t; task = t; prefilled = true }
 
     private var statusText: String {
         switch drive.snapshot.phase {

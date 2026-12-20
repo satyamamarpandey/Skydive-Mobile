@@ -45,6 +45,7 @@ final class DriveCoordinator: ObservableObject {
     private let linkCache = LinkCache()
     private var stacks: [DriveMode: (session: DriveSession, key: String)] = [:]
     private var observers: [DarwinObserver] = []
+    private var appObservers: [NSObjectProtocol] = []
     private var ticker: Task<Void, Never>?
     private var runTask: Task<Void, Never>?
     private var speakingUntil = 0.0
@@ -100,7 +101,20 @@ final class DriveCoordinator: ObservableObject {
         }
         speaker.onFinished = { [weak self] in self?.speakingUntil = Date().timeIntervalSince1970 * 1000 + 600 }
         recognizer.onPartial = { [weak self] t in self?.heard(t) }
-        recognizer.onFinal = { [weak self] t in self?.heard(t); self?.currentSessions().forEach { $0.noteSpeechEnded() } }
+        // The final result ends an utterance: what was heard in it while Updraft spoke, or before a confirmation opened, does not ride along
+        // into the next one (`ConfirmationBroker.utteranceEnded`).
+        recognizer.onFinal = { [weak self] t in self?.heard(t); self?.currentSessions().forEach { $0.noteSpeechEnded(); $0.utteranceEnded() } }
+        // The one front app iOS reports is this one. While Updraft is anything but in the background (in front, or under Spotlight, Control
+        // Center or an alert) no other app is believed to be in front, so the pointer never acts in Updraft's own screens under another
+        // app's permissions (`FrontAppTracker.setOwnAppInFront`). (device): the order of these notices around an app launch.
+        tracker.setOwnAppInFront(UIApplication.shared.applicationState != .background)
+        let t = tracker
+        let center = NotificationCenter.default
+        appObservers = [
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in t.setOwnAppInFront(false) },
+            center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in t.setOwnAppInFront(true) },
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in t.setOwnAppInFront(true) },
+        ]
         refreshBlocker()
     }
 

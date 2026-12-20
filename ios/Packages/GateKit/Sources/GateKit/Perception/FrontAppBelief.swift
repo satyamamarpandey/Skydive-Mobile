@@ -70,6 +70,9 @@ public final class FrontAppBelief {
     /// Updraft did something (a tap, a scroll, a key): a full-screen change right after it is expected.
     public func updraftActed(atMs: Double) { lastActionAtMs = atMs }
 
+    /// The controller's own app came to the front (the one front app iOS does report): whatever was believed is over.
+    public func ownAppShown() { _ = end("Updraft's own screen was shown") }
+
     /// A new session, or the person ending it: nothing is believed.
     public func reset() { opened = nil; headerSeen = false; lastActionAtMs = nil; brokenBy = nil }
 

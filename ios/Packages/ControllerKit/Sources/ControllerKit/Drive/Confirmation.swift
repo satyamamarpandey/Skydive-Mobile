@@ -60,6 +60,10 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
         public var startedMs: Double
         public var deadlineMs: Double
         public var wrongNumbers: Int
+        /// The two-digit numbers that can be read out of what this confirmation shows and says (a target named "Gate 47", a text to type
+        /// with a phone number in it). The code is never one of them, and hearing one of them is not an answer: Updraft's own voice reading
+        /// the confirmation aloud can then neither allow it nor use up the three wrong numbers.
+        public var mentioned: Set<Int> = []
         public var display: ConfirmationDisplay {
             ConfirmationDisplay(description: request.description, reasons: request.reasons, code: String(code), channels: request.channels, modelWritten: request.modelWritten,
                                 preview: request.preview, deadlineMs: deadlineMs)
@@ -73,6 +77,10 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
     private var result: ConfirmationAnswer?
     private var waiter: CheckedContinuation<ConfirmationAnswer, Never>?
     private var lastCode: Int?
+    /// The recogniser's text of the utterance in progress as it was when it could not count: before this confirmation opened, or while
+    /// Updraft was speaking. A recogniser reports one utterance as a growing text, so those words come back in every later report of it;
+    /// they are taken off the front before anything is read as an answer. Cleared by `utteranceEnded`.
+    private var unanswerable = ""
     private var nextRequestId: UInt32
     /// Told whenever a confirmation opens or closes (the Live Activity).
     public var onChange: (@Sendable (Pending?) -> Void)?
@@ -91,11 +99,17 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
     public func open(_ request: ConfirmationRequest) -> Pending? {
         lock.lock()
         guard pending == nil else { lock.unlock(); return nil }
-        let code = codes.next(avoiding: lastCode)
+        let mentioned = SpokenNumber.mentioned(in: ([request.description, request.preview] + request.reasons).joined(separator: " "))
+        var code = codes.next(avoiding: lastCode)
+        var tries = 0
+        while mentioned.contains(code), tries < 400 { code = codes.next(avoiding: code); tries += 1 }
         lastCode = code
         let id = nextRequestId; nextRequestId = nextRequestId &+ 1 == 0 ? 1 : nextRequestId &+ 1
         let now = clock.nowMs
-        let p = Pending(request: request, code: code, boardRequestId: request.channels.contains(.boardButton) ? id : nil, startedMs: now, deadlineMs: now + Self.timeoutMs, wrongNumbers: 0)
+        var request = request
+        // No number is left that the confirmation does not itself say: the number cannot answer this one (the board's button still can).
+        if mentioned.contains(code) { request.channels.remove(.spokenNumber) }
+        let p = Pending(request: request, code: code, boardRequestId: request.channels.contains(.boardButton) ? id : nil, startedMs: now, deadlineMs: now + Self.timeoutMs, wrongNumbers: 0, mentioned: mentioned)
         pending = p; result = nil
         lock.unlock()
         onChange?(p)
@@ -146,11 +160,15 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
 
     /// What the recogniser heard. `duringSpeech`: Updraft was speaking, so the result may be its own voice or a video: discarded (6.4 rule 5).
     public func heard(_ utterance: String, duringSpeech: Bool) {
-        if duringSpeech { return }
         lock.lock()
-        guard var p = pending, result == nil, p.request.channels.contains(.spokenNumber) else { lock.unlock(); return }
+        // Words that cannot count are remembered, because the recogniser repeats them at the front of every later report of this utterance.
+        guard !duringSpeech, var p = pending, result == nil else { unanswerable = utterance; lock.unlock(); return }
+        let stale = unanswerable
         lock.unlock()
-        let numbers = SpokenNumber.numbers(in: utterance).filter { (10...99).contains($0) }   // a number that could be the code
+        guard p.request.channels.contains(.spokenNumber) else { return }
+        let utterance = SpokenNumber.dropping(wordsOf: stale, fromTheFrontOf: utterance)
+        // a number that could be the code, and that the confirmation itself does not say
+        let numbers = SpokenNumber.numbers(in: utterance).filter { (10...99).contains($0) && !p.mentioned.contains($0) }
         if !numbers.isEmpty {
             if numbers == [p.code] { resolve(.allowed(.spokenNumber)); return }
             // a number was said and it is not the one on the screen
@@ -162,6 +180,10 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
         }
         if SpokenNumber.isNo(utterance) { resolve(.declined("you said no")) }
     }
+
+    /// The recogniser finished an utterance (its final result was delivered): the next report starts a new text, and nothing of the old one
+    /// rides along in it.
+    public func utteranceEnded() { lock.lock(); unanswerable = ""; lock.unlock() }
 
     /// The board's `confirm` event. Counts only for the request id this app issued (BridgeKit checks it too).
     public func boardConfirmed(requestId: UInt32) {
@@ -231,6 +253,32 @@ public enum SpokenNumber {
             i += 1
         }
         return out
+    }
+
+    /// Every two-digit number a voice reading `text` aloud could be heard to say: the numbers `numbers(in:)` finds, and every pair of
+    /// neighbouring digits (a phone number is read digit by digit, and "5 5 0 1 4 7" can be heard as 55, 50, 01, 14 or 47). Wide on purpose:
+    /// it only takes codes out of the draw.
+    public static func mentioned(in text: String) -> Set<Int> {
+        var out = Set(numbers(in: text).filter { (10...99).contains($0) })
+        let digits = asciiDigits(MatchText.fold(text)).unicodeScalars.filter { $0.value >= 0x30 && $0.value <= 0x39 }.map { Int($0.value - 0x30) }
+        if digits.count >= 2 { for i in 0..<(digits.count - 1) where digits[i] != 0 { out.insert(digits[i] * 10 + digits[i + 1]) } }
+        // number words next to each other, in every pairing ("five five zero": 55 and 50)
+        let words = MatchText.fold(text).split(whereSeparator: { !$0.isLetter }).map(String.init)
+        var units: [Int?] = words.map { unitWords[$0] }
+        units.append(nil)
+        if units.count >= 2 { for i in 0..<(units.count - 1) { if let a = units[i], let b = units[i + 1], a >= 1 { out.insert(a * 10 + b) } } }
+        return out
+    }
+
+    /// `utterance` without the words it shares, from the front, with `stale` (compared folded, word by word). A recogniser reports an
+    /// utterance as a growing text; what was heard when it could not count is at the front of every later report.
+    public static func dropping(wordsOf stale: String, fromTheFrontOf utterance: String) -> String {
+        let old = stale.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map { MatchText.fold(String($0)) }
+        if old.isEmpty { return utterance }
+        let new = utterance.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
+        var i = 0
+        while i < old.count, i < new.count, MatchText.fold(String(new[i])) == old[i] { i += 1 }
+        return new.dropFirst(i).joined(separator: " ")
     }
 
     private static let unitWords: [String: Int] = ["zero": 0, "oh": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9]

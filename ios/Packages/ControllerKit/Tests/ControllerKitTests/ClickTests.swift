@@ -125,7 +125,11 @@ final class ClickTests: XCTestCase {
         let before = r.board.sent.count
         _ = await r.run("tap 60 70")
         let after = r.board.sent.dropFirst(before)
-        XCTAssertTrue(after.allSatisfy { if case .move = $0 { return false } else { return true } } || after.count <= 2, "the pointer was already there: at most a nudge and the click")
+        // Security review of I13: a pointer found on the target with no move could be a drawing of one, so the planner nudges it, watches it
+        // follow, and brings it back. The old rule here ("at most a nudge and the click") was the hole.
+        let moves = after.filter { if case .move = $0 { return true } else { return false } }.count
+        XCTAssertGreaterThanOrEqual(moves, 2, "the nudge that shows the pointer follows, and the way back")
+        XCTAssertLessThanOrEqual(moves, 4, "and no more than that and a correction or two")
         XCTAssertEqual(r.phone.clicks.count, 2)
     }
 

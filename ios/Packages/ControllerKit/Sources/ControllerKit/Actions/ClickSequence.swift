@@ -91,7 +91,13 @@ final class ClickSequence {
         if clock.nowMs - f.atMs > planner.config.maxFrameAgeMs { return .failure(.noFreshFrame) }
         let re = RecheckFrame(seq: f.seq, pointer: report.pointer.position, textInBox: f.table.textInBox(token.box), blockedMarker: blocked(f))
         switch VisualRecheck.verify(token: token, lastMoveFrameSeq: planner.lastMoveFrameSeq, frame: re, nowMs: clock.nowMs) {
-        case .click: return .success(report)
+        case .click:
+            // The frame must show one pointer, not two: with a second pointer-like shape next to it, "the pointer is inside the box" may be
+            // true of a drawing while the real pointer is on the control beside it (security review of I13).
+            if planner.sensor.lookalikes(f, near: report.pointer.position) > 1 {
+                return .failure(.screenChanged("more than one pointer-like shape is at the target, so Updraft cannot tell where the click would land"))
+            }
+            return .success(report)
         case .abort(let why): return .failure(.screenChanged(why))
         }
     }

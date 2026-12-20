@@ -150,6 +150,11 @@ final class SessionTests: XCTestCase {
         let t = r.answer { b, p in
             r.session.heard("confirm \(p.code)", whileSpeaking: true)
             XCTAssertTrue(b.isPending)
+            // Security review of I14: the recogniser repeats the words of an utterance in every later report of it, so the same text again
+            // is still the words heard while Updraft spoke. Said again as a new utterance, they count.
+            r.session.heard("confirm \(p.code)", whileSpeaking: false)
+            XCTAssertTrue(b.isPending, "the same utterance, reported again after the speech ended, is not an answer")
+            r.session.utteranceEnded()
             r.session.heard("confirm \(p.code)", whileSpeaking: false)
         }
         let res = await r.session.run(task: "x", mode: .drive)
@@ -165,7 +170,10 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(res.ok)
         XCTAssertEqual(res.summary, "cancelled: you declined a step")
         XCTAssertTrue(r.phone.clicks.isEmpty)
-        XCTAssertEqual(r.ui.spoken, ["Okay, I did not do that."])
+        // the confirmation is read aloud first (spec 9.4, security review of I14), then the answer to three wrong numbers
+        XCTAssertEqual(r.ui.spoken.count, 2)
+        XCTAssertTrue(r.ui.spoken.first?.hasPrefix("Allow this?") ?? false)
+        XCTAssertEqual(r.ui.spoken.last, "Okay, I did not do that.")
     }
 
     func testNobodyAnsweringEndsTheRunAsCancelledNeverAsAllowed() async throws {

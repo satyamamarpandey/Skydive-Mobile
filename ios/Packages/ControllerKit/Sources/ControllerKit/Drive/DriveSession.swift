@@ -128,7 +128,35 @@ public final class DriveSession: @unchecked Sendable {
     func confirmationChanged(_ p: ConfirmationBroker.Pending?) {
         publish {
             $0.confirmation = p?.display
+            // A pause that arrived while the confirmation was opening stays a pause on the screen (the Resume button depends on it).
+            if case .paused = $0.phase { return }
             if p != nil { $0.phase = .awaitingConfirmation } else if $0.phase == .awaitingConfirmation { $0.phase = .working }
+        }
+        // Spec 9.4: "shown on the Live Activity and spoken". During a run the person is in another app, and all the Dynamic Island shows
+        // there is the number: without the sentence they would be allowing something they were never told.
+        if let p { ui?.speak(Self.confirmationSpeech(p.display)) }
+    }
+
+    /// What is said when a confirmation opens: what would be done (a text to type in full), why it asks, and how to answer. Never the number:
+    /// it is on the screen only, and the broker draws one that this sentence does not contain (`Pending.mentioned`).
+    static func confirmationSpeech(_ c: ConfirmationDisplay) -> String {
+        var parts = ["Allow this?"]
+        parts.append(c.preview.isEmpty ? c.description : "Type: \(c.preview)")
+        if c.modelWritten { parts.append("The text was written by the model.") }
+        if c.boardButtonOnly { parts.append("Press the button on the board once. Nothing else can allow this.") }
+        else if c.channels.contains(.spokenNumber) { parts.append("Say the number on the screen, or press the board's button once. Say no to cancel.") }
+        else { parts.append("Press the board's button once. Say no to cancel.") }
+        return UTF16Text.prefix(parts.map { MatchText.displayText($0) }.joined(separator: " "), 600)
+    }
+
+    /// May the model be shown the text of the screen in front? Only when Updraft believes a declared app is in front and the person gave that
+    /// app `read` (spec 6.1, driver.md section 3 rule 4). With an unknown app in front the screen could be anything on the phone: the model gets
+    /// the sentence that it may only open an app or go home, and none of the text.
+    static func mayShowScreen(front: FrontApp, registry: DeclaredRegistry, permissions: Permissions?) -> Bool {
+        guard let p = permissions else { return false }
+        switch front {
+        case .known(let id), .believed(let id): return p.can(registry, id, .read)
+        case .unknown: return false
         }
     }
 
@@ -204,6 +232,9 @@ public final class DriveSession: @unchecked Sendable {
         if StopWords.matches(text) { stop(.spokenStop); return }
         broker.heard(text, duringSpeech: whileSpeaking)
     }
+
+    /// The recogniser delivered the final result of an utterance: the next thing heard is a new one (`ConfirmationBroker.utteranceEnded`).
+    public func utteranceEnded() { broker.utteranceEnded() }
 
     public func boardEvent(_ e: BoardEvent) {
         switch e {
@@ -326,13 +357,14 @@ public final class DriveSession: @unchecked Sendable {
             guard let frame = env.frames.newest() else { result.ok = false; result.summary = "there is no picture of the screen"; return }
             let t = frame.table
             let isBlocked = screens.blocked(ocrText: t.texts) != nil
+            let unreadable = !Self.mayShowScreen(front: env.front(), registry: env.registry(), permissions: env.permissions())
             let cfg = config()
             publish { $0.phase = .thinking }
             for i in history.indices where history[i].role == "user" { history[i].content = Prompts.omitElementTable(history[i].content) }
             history.append(ChatMessage(role: "user", content: ActPrompt.turn(task: task, frame: frame, front: env.front(), registry: env.registry(), permissions: env.permissions(), turn: turnNo,
-                                                                         results: results, notes: notes, language: cfg.language, blocked: isBlocked)))
+                                                                         results: results, notes: notes, language: cfg.language, blocked: isBlocked, unreadable: unreadable)))
             let req = ModelRequest(system: ActPrompt.system(mode: runMode), messages: history, image: nil, maxTokens: 700)
-            let parser = LineParser(ParseOptions(elements: isBlocked ? nil : t.elements, bounds: Bounds(width: t.frameWidth, height: t.frameHeight), native: true))
+            let parser = LineParser(ParseOptions(elements: isBlocked || unreadable ? nil : t.elements, bounds: Bounds(width: t.frameWidth, height: t.frameHeight), native: true))
             let turn = TurnState()
             let reply = ReplyBox()
             let stream = model.stream(req)

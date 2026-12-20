@@ -19,12 +19,13 @@ final class WorkflowRunTests: XCTestCase {
     }
     /// Answers every confirmation with the board's button until told to stop.
     func autoAnswer(_ r: DriveRig) -> (stop: @Sendable () -> Void, asked: @Sendable () -> Int) {
-        final class Box: @unchecked Sendable { var stop = false; var n = 0; let l = NSLock() }
+        final class Box: @unchecked Sendable { var stop = false; var seen = Set<UInt32>(); var n: Int { seen.count }; let l = NSLock() }
         let b = Box(); let broker = r.broker
         Task {
             while true {
                 b.l.lock(); let s = b.stop; b.l.unlock(); if s { return }
-                if let p = broker.current { b.l.lock(); b.n += 1; b.l.unlock(); DriveRig.boardButton(broker, p) }
+                // a confirmation stays "current" for a moment after it was answered: count each one once
+                if let p = broker.current { b.l.lock(); b.seen.insert(p.boardRequestId ?? 0); b.l.unlock(); DriveRig.boardButton(broker, p) }
                 try? await Task.sleep(nanoseconds: 300_000)
             }
         }

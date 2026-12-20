@@ -71,7 +71,10 @@ final class OcrLayoutTests: XCTestCase {
 
     func testWeakEmptyAndTinyBoxesAreDropped() {
         let t = build([box("ok", 20, 100, 40), box("weak", 20, 140, 40, c: 0.2), box("  \u{200B} ", 20, 180, 40), box("tiny", 20, 220, 3, 3), box("flat", 20, 260, 40, 0)])
-        XCTAssertEqual(t.texts, ["ok"])
+        XCTAssertEqual(t.rows.map(\.name), ["ok"])
+        // Security review of I10 to I16: what was read and did not become a row is still text on the screen for the blocked-screen rule.
+        XCTAssertEqual(t.unlisted, ["weak", "tiny", "flat"])
+        XCTAssertEqual(t.texts, ["ok", "weak", "tiny", "flat"])
     }
 
     func testTextGoesThroughDisplayTextSoNothingHiddenReachesTheModel() {

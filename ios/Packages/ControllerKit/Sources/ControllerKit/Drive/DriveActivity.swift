@@ -39,6 +39,8 @@ public enum DriveActivityContent {
     /// ActivityKit refuses static attributes plus state above 4,096 bytes. Stay under 3,000.
     public static let maxEncodedBytes = 3_000
     public static let detailMax = 160
+    /// Room for a whole text to type (120 characters), its quotes and "written by the model".
+    public static let typeDetailMax = 200
     public static let headlineMax = 80
 
     /// The state for a snapshot. `nil` while idle (no activity).
@@ -61,7 +63,10 @@ public enum DriveActivityContent {
             }
             let sentence = boardOnly ? how.joined() : (how.isEmpty ? "" : how.joined(separator: ", or ").prefix(1).uppercased() + how.joined(separator: ", or ").dropFirst() + ". Say no to cancel.")
             let why = c.modelWritten ? " The text was written by the model." : ""
-            return DriveActivityState(status: .confirming, headline: boardOnly ? "Allow this? Board button only" : "Allow this?", detail: cut(c.description + why, detailMax),
+            // A text to type is shown whole (the Actor refuses to ask for more than `DriveActor.maxShownTypeChars` characters the person did
+            // not write): `describe` cuts it at 40, and allowing a text on its first 40 characters is not allowing the text.
+            let what = c.preview.isEmpty || c.description.contains(c.preview) ? c.description : "Type \"\(c.preview)\""
+            return DriveActivityState(status: .confirming, headline: boardOnly ? "Allow this? Board button only" : "Allow this?", detail: cut(what + why, typeDetailMax),
                                       code: boardOnly || !c.channels.contains(.spokenNumber) ? "" : c.code, howToAnswer: cut(sentence, 120), stepNumber: s.step, modeText: mode)
         case .paused(let why): return DriveActivityState(status: .paused, headline: "Paused", detail: cut(why, detailMax), howToAnswer: "Open Updraft and tap Resume, or Stop.", stepNumber: s.step, modeText: mode)
         case .done: return DriveActivityState(status: .done, headline: "Done", stepNumber: s.step, modeText: mode)

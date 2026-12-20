@@ -36,12 +36,15 @@ public enum OcrLayout {
         // 1. clean
         struct Item { var text: String; var rect: PixelRect; var conf: Double }
         var items: [Item] = []
+        var unlisted: [String] = []
         for b in boxes {
-            guard b.confidence >= options.minConfidence, b.rect.w.isFinite, b.rect.h.isFinite, b.rect.x.isFinite, b.rect.y.isFinite else { continue }
             let t = TextNorm.displayText(b.text)
             if t.isEmpty { continue }
+            // A box that is too faint, too small or has no usable position is no row, but its text was on the screen: the blocked-screen
+            // rule still reads it (`OcrTable.unlisted`). A doubtful reading can only add a block.
+            guard b.confidence >= options.minConfidence, b.rect.w.isFinite, b.rect.h.isFinite, b.rect.x.isFinite, b.rect.y.isFinite else { unlisted.append(t); continue }
             let clipped = PixelRect(x: max(0, b.rect.x), y: max(0, b.rect.y), w: min(b.rect.maxX, frame.maxX) - max(0, b.rect.x), h: min(b.rect.maxY, frame.maxY) - max(0, b.rect.y))
-            if clipped.w < options.minBoxSize || clipped.h < options.minBoxSize { continue }
+            if clipped.w < options.minBoxSize || clipped.h < options.minBoxSize { unlisted.append(t); continue }
             items.append(Item(text: t, rect: clipped, conf: b.confidence))
         }
         let frameDirection: TextDirection = {
@@ -130,15 +133,19 @@ public enum OcrLayout {
         var chars = 0
         var truncated = false
         for var r in named {
+            let full = r.name
             r.name = UTF16Text.prefix(r.name, options.maxNameChars)
             if r.name.isEmpty { continue }
-            if out.count >= options.maxRows || chars + r.name.utf16.count > options.maxTotalChars { truncated = true; break }
+            // The caps are for the model's table. What they leave out stays readable for the blocked-screen rule: every row after the cap,
+            // and the whole of a name that was cut.
+            if truncated || out.count >= options.maxRows || chars + r.name.utf16.count > options.maxTotalChars { truncated = true; unlisted.append(full); continue }
+            if r.name != full { unlisted.append(full) }
             chars += r.name.utf16.count
             r.id = out.count + 1
             out.append(r)
         }
         // 7. tappable hints
-        var table = OcrTable(rows: out, frameWidth: frameWidth, frameHeight: frameHeight, truncated: truncated, direction: frameDirection)
+        var table = OcrTable(rows: out, frameWidth: frameWidth, frameHeight: frameHeight, truncated: truncated, direction: frameDirection, unlisted: unlisted)
         for i in table.rows.indices {
             var t = Tappability.hint(table.rows[i], in: table)
             if chevronOnLine[table.rows[i].line] == true || trailing.contains(table.rows[i].line) {

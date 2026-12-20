@@ -148,3 +148,12 @@ Board: `________`  Firmware build hash: `________`  Profile: `________`  Tester:
 ### Findings
 
 List every **fail** with the board, the row and what happened. Firmware fixes go through `firmware/hid-bridge` as a new build hash; repeat B1 to B14 on the new build.
+
+### iPhone controller: items from the security review
+
+- [ ] App lifecycle order (`didEnterBackground` / `willEnterForeground` / `didBecomeActive`) around Spotlight and app launches; `applicationState != .background` under Spotlight and Control Center. Updraft's own screen must never be believed to be another app.
+- [ ] No app can intercept Cmd-Space (Spotlight).
+- [ ] Cost of pointer look-alike counting at 720 px and the rate of false "two pointers" aborts on real screens; how often the 30 px nudge fires.
+- [ ] Spoken confirmations: echo tail, the recogniser's final result arriving, and a 120-character prompt fitting inside the 24 s.
+- [ ] Dynamic Island and Lock Screen layouts with the full confirmation text.
+- [ ] During pairing, the app connects only to the board the user picked (see the open item on peripheral selection).
