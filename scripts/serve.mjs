@@ -4,7 +4,7 @@
 // same security headers a real host should (see _headers).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,8 +14,11 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
+import { createHash } from 'node:crypto';
 import { shipFiles } from './shiplist.mjs';
-import { SECURITY_HEADERS } from './headers.mjs';
+import { SECURITY_HEADERS, cspFor, withMetaCsp } from './headers.mjs';
+import { swWithManifest } from './integrity.mjs';
+import { accountConfigSource, loadWebAccounts } from './build.mjs';
 
 const DEFAULT_HEADERS = Object.fromEntries(Object.entries(SECURITY_HEADERS).map(([k, v]) => [k.toLowerCase(), v]));
 export const CSP = SECURITY_HEADERS['Content-Security-Policy'];
@@ -48,13 +51,46 @@ export function resolvePath(rawPath, root = ROOT, overrides = {}) {
   return file;
 }
 
-export function createServer({ root = ROOT, overrides = {} } = {}) {
-  const HEADERS = headersFor(root);
+const sri = (buf) => `sha256-${createHash('sha256').update(buf).digest('base64')}`;
+
+/**
+ * Accounts in the development server (docs/ACCOUNTS-SPEC.md 6.3). `accounts` is a web projection (scripts/build.mjs
+ * loadWebAccounts) or null. With one, a SOURCE tree is served with
+ *   js/account-config.js   the real configuration, from memory (the file on disk stays `null`),
+ *   index.html             its <meta> policy and the response header with the two sign-in hosts added to connect-src,
+ *   sw.js                  its SHELL manifest recomputed over the bytes served, so the worker still installs.
+ * A built tree (dist/, which has its own _headers) already carries all of that and is served as it is.
+ */
+function accountParts(root, accounts) {
+  const bytes = (rel, mem) => (mem.has(rel) ? Buffer.from(mem.get(rel)) : readFileSync(join(root, rel)));
+  const mem = new Map([
+    ['js/account-config.js', accountConfigSource(accounts)],
+    ['index.html', withMetaCsp(readFileSync(join(root, 'index.html'), 'utf8'), cspFor({ meta: true, accounts: true }))],
+  ]);
+  const manifest = {};
+  for (const f of shipFiles(root)) if (f !== 'sw.js' && !f.startsWith('.well-known/')) manifest[f] = sri(bytes(f, mem));
+  mem.set('sw.js', swWithManifest(root, manifest));
+  return mem;
+}
+
+export function createServer({ root = ROOT, overrides = {}, accounts = null } = {}) {
+  let HEADERS = headersFor(root);
+  const source = !existsSync(join(root, 'release.json')); // a built tree (dist/) has release.json and its own _headers
+  if (accounts && source) HEADERS = { ...HEADERS, 'content-security-policy': cspFor({ accounts: true }) };
   return http.createServer(async (req, res) => {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, HEADERS).end(); return; }
       const url = new URL(req.url, 'http://x');
       const file = resolvePath(url.pathname, root, overrides);
+      if (file && accounts && source && !Object.hasOwn(overrides, url.pathname)) {
+        const rel = relative(root, file).split(sep).join('/');
+        const mem = ['js/account-config.js', 'index.html', 'sw.js'].includes(rel) ? accountParts(root, accounts) : new Map(); // read each time: the source files change while developing
+        if (mem.has(rel)) {
+          res.writeHead(200, { ...HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+          res.end(req.method === 'HEAD' ? undefined : mem.get(rel));
+          return;
+        }
+      }
       if (!file) { res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
       const st = await stat(file).catch(() => null);
       if (!st || !st.isFile()) { res.writeHead(404, { ...HEADERS, 'content-type': 'text/plain' }).end('not found'); return; }
@@ -68,5 +104,7 @@ export function createServer({ root = ROOT, overrides = {} } = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2] || process.env.PORT || 8080);
-  createServer().listen(port, '127.0.0.1', () => console.log(`Updraft on http://localhost:${port}/`));
+  let accounts = null;
+  try { accounts = await loadWebAccounts(); } catch (e) { console.error(e.message); process.exit(1); }
+  createServer({ accounts }).listen(port, '127.0.0.1', () => console.log(`Updraft on http://localhost:${port}/${accounts ? ' (accounts on: config/accounts.json)' : ''}`));
 }

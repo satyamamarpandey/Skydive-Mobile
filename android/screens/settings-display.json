@@ -67,6 +67,7 @@
       "c": "android.widget.SeekBar",
       "id": "com.android.settings:id/brightness_slider",
       "d": "Brightness level",
+      "r": [0,255,100],
       "b": [
        60,
        340,

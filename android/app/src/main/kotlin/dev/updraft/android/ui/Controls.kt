@@ -18,7 +18,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -149,12 +152,15 @@ fun UTextField(
     hint: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     enabled: Boolean = true,
+    /** The autofill hint of a field the system's password manager may fill (ACCOUNTS-SPEC 10.3): an address, never a key. */
+    autofill: ContentType? = null,
 ) {
     requireLabel(label, "a text field")
     val support: (@Composable () -> Unit)? = (error ?: hint)?.let { msg -> { Text(msg) } }
     val m = modifier.fillMaxWidth().semantics {
         contentDescription = label
         if (secret) password()
+        if (autofill != null) contentType = autofill
     }
     if (secret) {
         // A key: masked, no suggestions, no reveal button (a Material one would carry an English label of its own).
@@ -179,6 +185,53 @@ fun UTextField(
             isError = error != null, supportingText = support,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
         )
+    }
+}
+
+/**
+ * A password field with its show/hide control (ACCOUNTS-SPEC 3.1, 10.3). The system's password manager may fill it (autofill hint [autofill]); this app has
+ * no clipboard code of its own, never speaks the value and never puts it in a label. [shown] is the screen's own state: false masks the text.
+ */
+@Composable
+fun UPasswordField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    shown: Boolean,
+    onToggleShown: () -> Unit,
+    showLabel: String,
+    hideLabel: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    hint: String? = null,
+    autofill: ContentType = ContentType.Password,
+    enabled: Boolean = true,
+) {
+    requireLabel(label, "a password field")
+    val support: (@Composable () -> Unit)? = (error ?: hint)?.let { msg -> { Text(msg) } }
+    val state = rememberTextFieldState(value)
+    LaunchedEffect(state) {
+        var last = value
+        snapshotFlow { state.text.toString() }.collect { now ->
+            if (now != last) {
+                last = now
+                onValueChange(now)
+            }
+        }
+    }
+    Column(modifier.fillMaxWidth()) {
+        OutlinedSecureTextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth().semantics {
+                contentDescription = label
+                if (!shown) password()
+                contentType = autofill
+            },
+            enabled = enabled, label = { Text(label) }, isError = error != null, supportingText = support, trailingIcon = null,
+            textObfuscationMode = if (shown) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+        )
+        UButton(if (shown) hideLabel else showLabel, onClick = onToggleShown, kind = ButtonKind.TEXT)
     }
 }
 

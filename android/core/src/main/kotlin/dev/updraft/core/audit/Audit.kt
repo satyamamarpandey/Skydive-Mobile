@@ -100,6 +100,11 @@ fun auditDescribe(verb: String?, args: CommandArgs?, target: Element? = null): S
         "note" -> "Note"
         "answer" -> "Answer"
         "done" -> "Done"
+        "device" -> a.device?.audit ?: "Device action"
+        // Fixed words only: the text of a `scrollto`, the words of a `read` and the length of an `edit` are never written to the log.
+        "edit" -> "Edit text"
+        "scrollto" -> "Scroll to a place"
+        "read" -> "Read aloud"
         null, "" -> ""
         else -> verb.take(1).uppercase(Locale.ROOT) + verb.drop(1)
     }

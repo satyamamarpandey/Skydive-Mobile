@@ -210,3 +210,25 @@ test('migrate3to4 is idempotent, and load() never keeps a non-local address', ()
   assert.equal(t.consented.custom, undefined);
   assert.equal(t.keys.custom, undefined);
 });
+
+test('VW1: the streaming settings default to on, round-trip, and anything but false counts as on', () => {
+  assert.equal(DEFAULTS.stream, true);
+  assert.equal(DEFAULTS.earlyOpen, true);
+  const st = memoryStorage({});
+  const s = load(st);
+  assert.equal(s.stream, true);
+  assert.equal(s.earlyOpen, true);
+  s.stream = false;
+  s.earlyOpen = false;
+  save(s, st);
+  const again = load(st);
+  assert.equal(again.stream, false);
+  assert.equal(again.earlyOpen, false);
+  for (const junk of [undefined, null, 'no', 0, {}]) {
+    const blob = { schema: SCHEMA, stream: junk, earlyOpen: junk };
+    const t = memoryStorage({ 'updraft.settings.v2': JSON.stringify(blob) });
+    const r = load(t);
+    assert.equal(r.stream, true, `stream ${String(junk)}`);
+    assert.equal(r.earlyOpen, true, `earlyOpen ${String(junk)}`);
+  }
+});

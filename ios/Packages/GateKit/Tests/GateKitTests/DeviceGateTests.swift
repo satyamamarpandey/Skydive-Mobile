@@ -134,6 +134,7 @@ final class DeviceGateTests: XCTestCase {
             "settings": ["Settings", "Airplane Mode", "Wi-Fi"],
             "bank-payment": ["Online banking", "Account balance"],
             "app-store-purchase": ["App Store", "Confirm Purchase"],
+            "account-sign-in": ["Choose an account", "to continue to Updraft"],
         ]
         XCTAssertEqual(Set(samples.keys), Set(SensitiveScreens.shared.screenIds), "every blocked screen of the file has a test")
         for (id, text) in samples {

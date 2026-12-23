@@ -102,14 +102,15 @@ class SourceScansTest {
         val reading = listOf("intent", "getIntent", "onNewIntent", "getStringExtra", "getExtras", "extras", "getData(", "intent.data", "handleIntent", "getAction")
         val bad = sources.flatMap { f ->
             val c = code(f)
-            // Outgoing intents (the two system screens) are built in data/System.kt; reading one is the rule.
-            reading.filter { w -> Regex("""(?<![A-Za-z_])${Regex.escape(w)}""").containsMatchIn(c) && !(rel(f).endsWith("data/System.kt") && (w == "getAction")) && !killIntentFile(f, w) }.map { "${rel(f)}: $it" }
+            // Outgoing intents (the two system screens) are built in data/System.kt, and the hand-off catalogue's in service/DeviceActuators.kt; reading one is the rule.
+            reading.filter { w -> Regex("""(?<![A-Za-z_])${Regex.escape(w)}""").containsMatchIn(c) && !(rel(f).endsWith("data/System.kt") && (w == "getAction")) && !killIntentFile(f, w) && !(rel(f).endsWith("service/DeviceActuators.kt") && w == "intent") }.map { "${rel(f)}: $it" }
         }
         assertEquals(emptyList<String>(), bad)
     }
 
     @Test fun theShellDeclaresNoIntentFilterBeyondTheLauncherAndTheTwoSystemOnes() {
-        val manifest = File("src/main/AndroidManifest.xml").readText()
+        // `<queries>` (phase C4) lists intents for the package manager to resolve; it declares no component and no filter, and ManifestSurfaceTest lists it
+        val manifest = File("src/main/AndroidManifest.xml").readText().replace(Regex("(?s)<queries>.*?</queries>"), "")
         assertEquals(3, Regex("<intent-filter>").findAll(manifest).count())
         assertTrue(!manifest.contains("<data"))
     }

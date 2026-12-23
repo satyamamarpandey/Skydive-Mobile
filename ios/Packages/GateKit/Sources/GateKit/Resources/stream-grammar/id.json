@@ -1,0 +1,75 @@
+{
+  "lang": "id",
+  "order": "vo",
+  "seq": [
+    "lalu",
+    "kemudian",
+    "setelah itu",
+    "habis itu",
+    "abis itu"
+  ],
+  "and": [
+    "dan",
+    "serta"
+  ],
+  "starters": [
+    "ketuk",
+    "klik",
+    "kirim",
+    "telepon",
+    "telpon",
+    "cari",
+    "nyalakan",
+    "matikan",
+    "putar",
+    "tampilkan",
+    "bagikan",
+    "tutup",
+    "pilih",
+    "baca",
+    "hubungi",
+    "aktifkan",
+    "nonaktifkan"
+  ],
+  "neg": [
+    "jangan",
+    "tidak",
+    "bukan",
+    "tak",
+    "gak",
+    "nggak"
+  ],
+  "retract": [
+    "tidak tunggu",
+    "tunggu",
+    "sebentar",
+    "tunggu sebentar",
+    "sebenarnya",
+    "eh tunggu",
+    "maksudku"
+  ],
+  "refer": [
+    "yang lain",
+    "bukan yang itu",
+    "maksudku yang lain",
+    "bukan itu"
+  ],
+  "undo": [
+    "batalkan itu",
+    "urungkan",
+    "urungkan itu",
+    "kembalikan",
+    "undo"
+  ],
+  "amountTail": [
+    "banyak",
+    "sedikit",
+    "dua kali",
+    "jauh"
+  ],
+  "control": {
+    "stop": ["berhenti","stop","hentikan","berhenti sekarang","cukup","berhenti updraft"],
+    "cancel": ["batal","batalkan","tidak","jangan","lupakan","nggak jadi"],
+    "fill": ["tolong","updraft"]
+  }
+}

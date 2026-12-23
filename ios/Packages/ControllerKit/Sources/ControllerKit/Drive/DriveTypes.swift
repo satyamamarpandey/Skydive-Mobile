@@ -35,6 +35,8 @@ public enum StopReason: String, Sendable, Equatable, CaseIterable {
     case killSwitch
     /// The person said "stop".
     case spokenStop
+    /// An account screen or a Google or Apple sign-in sheet opened (ACCOUNTS-SPEC 5, AC8): the run is stopped before the latch is granted.
+    case accountScreen
 
     public var message: String {
         switch self {
@@ -47,6 +49,7 @@ public enum StopReason: String, Sendable, Equatable, CaseIterable {
         case .selfTestFailed: return "the safety check failed on this device"
         case .killSwitch: return "the kill switch is on"
         case .spokenStop: return "you said stop"
+        case .accountScreen: return "an account screen opened"
         }
     }
 

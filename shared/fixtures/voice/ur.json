@@ -1,0 +1,497 @@
+{
+  "format": 1,
+  "file": "ur",
+  "note": "Cases in language \"ur\". The lists behind them are a machine draft: not reviewed by a native speaker.",
+  "cases": [
+    {
+      "id": "ur-parity-scroll",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-parity-open",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"e":"commit","id":1,"text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","kind":"open","line":"open \"\u0645\u06cc\u0644\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-parity-open-off",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"e":"commit","id":1,"text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","kind":"open","line":"open \"\u0645\u06cc\u0644\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-two-strong",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631"},
+        {"t":1300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":1550,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"\u0648\u0627\u067e\u0633","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-open-first-early",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631"},
+        {"t":1050,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2"},
+        {"t":1300,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","kind":"open","line":"open \"\u0645\u06cc\u0644\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-open-first-late",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631"},
+        {"t":1050,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2"},
+        {"t":1300,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u067e\u06be\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"e":"commit","id":1,"text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","kind":"open","line":"open \"\u0645\u06cc\u0644\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2700,"e":"done","id":1,"ok":true},
+        {"t":2700,"e":"commit","id":2,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2950,"e":"done","id":2,"ok":true},
+        {"t":2950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-weak-pending",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":800,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631"},
+        {"t":1050,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631 \u0646\u06cc\u0686\u06d2"},
+        {"t":1300,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648","kind":"open","line":"open \"\u0645\u06cc\u0644\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0627\u0648\u0631 \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-three-tail-full",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631"},
+        {"t":1300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":1550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631"},
+        {"t":1800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc"},
+        {"t":2050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc"},
+        {"t":2300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624"},
+        {"t":2550,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"\u0648\u0627\u067e\u0633","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624"},
+        {"t":2550,"e":"tail","task":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624","prelude":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "ur-three-tail-play",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631"},
+        {"t":1300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":1550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631"},
+        {"t":1800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc"},
+        {"t":2050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc"},
+        {"t":2300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624"},
+        {"t":2550,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"\u0648\u0627\u067e\u0633","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633 \u067e\u06be\u0631 \u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624"},
+        {"t":2550,"e":"notUnderstood","text":"\u0648\u0627\u0626\u06cc \u0641\u0627\u0626\u06cc \u0686\u0644\u0627\u0624","done":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-revise-before",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["back","home"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0648\u0627\u067e\u0633"},
+        {"t":400,"k":"partial","text":"\u06c1\u0648\u0645"},
+        {"t":650,"k":"final","text":"\u06c1\u0648\u0645","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u06c1\u0648\u0645","kind":"home","line":"press home","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":650,"e":"final","text":"\u06c1\u0648\u0645"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-revise-after",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":550,"k":"partial","text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":800,"k":"final","text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":550,"e":"done","id":1,"ok":true},
+        {"t":550,"e":"state","s":"HEARING"},
+        {"t":550,"e":"revisedAfterRun","id":1},
+        {"t":800,"e":"final","text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":800,"e":"commit","id":2,"text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":2,"ok":true},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-retract-before",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0645\u06cc\u0644"},
+        {"t":550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c"},
+        {"t":800,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c"},
+        {"t":1050,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0646\u06cc\u0686\u06d2"},
+        {"t":1300,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1550,"k":"partial","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"k":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"commit","id":3,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"done","id":3,"ok":true},
+        {"t":1550,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"\u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-retract-after",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c"},
+        {"t":1300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0627\u0648\u067e\u0631"},
+        {"t":1550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":2050,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"commit","id":3,"text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"done","id":3,"ok":true},
+        {"t":1800,"e":"state","s":"HEARING"},
+        {"t":2050,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0679\u06be\u06c1\u0631\u0648\u060c \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":2050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "ur-stop-last-clause",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":950,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0631\u06a9\u0648"},
+        {"t":1200,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648\u060c \u0631\u06a9\u0648","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":950,"e":"control","c":"stop"},
+        {"t":950,"e":"state","s":"LISTENING"},
+        {"t":1200,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "ur-type-connective",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u06c1\u06cc\u0644\u0648"},
+        {"t":550,"k":"partial","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631"},
+        {"t":800,"k":"partial","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631"},
+        {"t":1050,"k":"partial","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644"},
+        {"t":1300,"k":"partial","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648"},
+        {"t":1550,"k":"partial","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0644\u06a9\u06be\u0648"},
+        {"t":1800,"k":"final","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0644\u06a9\u06be\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0644\u06a9\u06be\u0648"},
+        {"t":1800,"e":"tail","task":"\u06c1\u06cc\u0644\u0648 \u0627\u0648\u0631 \u067e\u06be\u0631 \u0645\u06cc\u0644 \u06a9\u06be\u0648\u0644\u0648 \u0644\u06a9\u06be\u0648","prelude":[]},
+        {"t":1800,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "ur-negation",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A verb-last language says the negation after the verb: the scroll is complete (and tier A-now) before the negation is heard, so it runs; the negation then revises the clause. Accepted for the reversible kinds (5.3, K3).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u0645\u062a"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u0645\u062a \u06a9\u0631\u0648"},
+        {"t":1300,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u0645\u062a \u06a9\u0631\u0648","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"revisedAfterRun","id":1},
+        {"t":1300,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u0645\u062a \u06a9\u0631\u0648"},
+        {"t":1300,"e":"tail","task":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u0645\u062a \u06a9\u0631\u0648","prelude":["scroll 180 400 0 360"]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "ur-verb-final-chain",
+      "lang": "ur",
+      "langs": ["ur"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2"},
+        {"t":550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":1050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631"},
+        {"t":1300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631"},
+        {"t":1550,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644"},
+        {"t":1800,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648"},
+        {"t":2050,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631"},
+        {"t":2300,"k":"partial","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":2550,"k":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"commit","id":2,"text":"\u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"done","id":2,"ok":true},
+        {"t":1800,"e":"state","s":"HEARING"},
+        {"t":2450,"e":"commit","id":3,"text":"\u0648\u0627\u067e\u0633","kind":"back","line":"press back","phase":"partial"},
+        {"t":2450,"e":"state","s":"ACTING"},
+        {"t":2550,"e":"final","text":"\u0646\u06cc\u0686\u06d2 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0627\u0648\u067e\u0631 \u0627\u0633\u06a9\u0631\u0648\u0644 \u06a9\u0631\u0648 \u067e\u06be\u0631 \u0648\u0627\u067e\u0633"},
+        {"t":2750,"e":"done","id":3,"ok":true},
+        {"t":2750,"e":"state","s":"LISTENING"}
+      ]
+    }
+  ]
+}

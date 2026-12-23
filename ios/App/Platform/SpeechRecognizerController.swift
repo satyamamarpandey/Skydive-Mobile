@@ -11,6 +11,11 @@ final class SpeechRecognizerController {
     var onPartial: ((String) -> Void)?
     var onFinal: ((String) -> Void)?
     var onListening: ((Bool) -> Void)?
+    /// Every result with the number of the recognition it belongs to (text, isFinal, generation). A result of a recognition that has ended is
+    /// never delivered, by this or by `onPartial` and `onFinal` (docs/REALTIME-VOICE-SPEC.md R10).
+    var onResult: ((String, Bool, Int) -> Void)?
+    /// The number of the current recognition: a new one starts with every `beginTask` (after each final, and on `restartRecognition`).
+    private(set) var generation = 0
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -75,12 +80,12 @@ final class SpeechRecognizerController {
         { buffer, _ in box.request?.append(buffer) }
     }
 
-    private nonisolated static func resultHandler(_ owner: SpeechRecognizerController?) -> @Sendable (SFSpeechRecognitionResult?, Error?) -> Void {
+    private nonisolated static func resultHandler(_ owner: SpeechRecognizerController?, _ gen: Int) -> @Sendable (SFSpeechRecognitionResult?, Error?) -> Void {
         { [weak owner] result, error in
             let text = result?.bestTranscription.formattedString ?? ""
             let isFinal = result?.isFinal ?? false
             let failed = error != nil
-            Task { @MainActor in owner?.handle(text: text, isFinal: isFinal, failed: failed) }
+            Task { @MainActor in owner?.handle(text: text, isFinal: isFinal, failed: failed, generation: gen) }
         }
     }
 
@@ -91,14 +96,29 @@ final class SpeechRecognizerController {
         req.requiresOnDeviceRecognition = wantsOnDevice
         req.taskHint = .dictation
         request = req; requestBox.request = req; lastPartial = ""
-        task = recognizer.recognitionTask(with: req, resultHandler: Self.resultHandler(self))
+        generation += 1
+        task = recognizer.recognitionTask(with: req, resultHandler: Self.resultHandler(self, generation))
     }
 
-    private func handle(text: String, isFinal: Bool, failed: Bool) {
-        guard running else { return }
+    /// Ends the current recognition without waiting for its final and starts a new one (R10): used when the app has decided that the sentence is
+    /// over (the voice layer's end of utterance, a stop), or that what was heard so far must not count (the guide spoke). Whatever the old
+    /// recognition still delivers is dropped. Returns the number of the new recognition.
+    @discardableResult
+    func restartRecognition() -> Int {
+        guard running else { return generation }
+        silenceTimer?.cancel(); silenceTimer = nil
+        task?.cancel(); task = nil
+        request?.endAudio()
+        try? beginTask()
+        return generation
+    }
+
+    private func handle(text: String, isFinal: Bool, failed: Bool, generation gen: Int) {
+        guard running, gen == generation else { return } // a result of a recognition that ended: nothing reads it
         if !text.isEmpty, text != lastPartial {
             lastPartial = text
             onPartial?(text)
+            onResult?(text, false, gen)
             silenceTimer?.cancel()
             silenceTimer = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(1_200))
@@ -108,7 +128,7 @@ final class SpeechRecognizerController {
         }
         if isFinal || failed {
             silenceTimer?.cancel(); silenceTimer = nil
-            if isFinal, !text.isEmpty { onFinal?(text) }
+            if isFinal, !text.isEmpty { onFinal?(text); onResult?(text, true, gen) }
             task = nil
             try? beginTask()                   // ready for the next utterance
         }

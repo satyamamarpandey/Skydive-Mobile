@@ -1,0 +1,20 @@
+app: Camera (com.android.camera2)
+size: 1080x2400
+flags:
+rows: 8
+#1 button "Flash" @ 40,160 160x120
+    idName="flash_toggle" windowId=1
+#2 button "Settings" @ 880,160 160x120
+    idName="settings" windowId=1
+#3 button "Photo" @ 300,1800 240x100
+    idName="mode_photo" windowId=1
+#4 button "Video" @ 560,1800 240x100
+    idName="mode_video" windowId=1
+#5 button "Take photo" @ 440,2000 200x200
+    idName="shutter_button" windowId=1
+#6 button "Last photo" @ 100,2020 160x160
+    idName="thumbnail" windowId=1
+#7 button "Switch to front camera" @ 800,2020 160x160
+    idName="camera_switch" windowId=1
+#8 text "Viewfinder" @ 0,300 1080x1400
+    sens windowId=1

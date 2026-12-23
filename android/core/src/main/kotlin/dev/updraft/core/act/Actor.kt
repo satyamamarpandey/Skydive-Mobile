@@ -26,6 +26,9 @@ enum class ActorState { IDLE, BUSY, AWAITING_USER }
 class Actor(private val hands: Hands) : ActorBase() {
     private val lock = Mutex()
 
+    /** ACCOUNTS-SPEC AC8: while it is held (a sign-in or account screen is open) every command is refused, before everything else. Set by the surface that owns this Actor. */
+    @Volatile var hold: ActionHold = ActionHold.NONE
+
     @Volatile var state: ActorState = ActorState.IDLE
         private set
 
@@ -41,8 +44,11 @@ class Actor(private val hands: Hands) : ActorBase() {
     }
 
     suspend fun execute(cmd: Command, token: GateToken): ExecResult {
+        // ACCOUNTS-SPEC AC8: the first check of all. While a sign-in or account screen is open nothing is dispatched, whatever the token says.
+        if (hold.held()) throw IllegalStateException(HELD)
         if (awaitingUser) throw IllegalStateException("A confirmation is pending: nothing can be dispatched")
         return lock.withLock {
+            if (hold.held()) throw IllegalStateException(HELD)
             if (awaitingUser) throw IllegalStateException("A confirmation is pending: nothing can be dispatched")
             state = ActorState.BUSY
             try {
@@ -55,6 +61,11 @@ class Actor(private val hands: Hands) : ActorBase() {
     }
 
     fun stop() = hands.stop()
+
+    companion object {
+        /** Why a command is refused while the account's sign-in latch is held (ACCOUNTS-SPEC section 5). */
+        const val HELD: String = "blocked: sign-in open"
+    }
 }
 
 /**

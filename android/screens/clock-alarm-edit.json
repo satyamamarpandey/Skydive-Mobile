@@ -1,0 +1,94 @@
+{
+ "id": "clock-alarm-edit",
+ "desc": "Clock, one alarm open for editing: a Delete button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.deskclock",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.deskclock:id/title",
+        "t": "Alarm",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "7:00 AM",
+      "b": [
+       60,
+       340,
+       1020,
+       460
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.deskclock:id/delete",
+      "t": "Delete",
+      "b": [
+       60,
+       1800,
+       500,
+       1960
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

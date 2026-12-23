@@ -1,0 +1,5670 @@
+{
+  "v": 1,
+  "note": "The 120 everyday tasks of docs/PHONE-COVERAGE-SPEC.md section 3. Synthetic. No person's data.",
+  "tasks": [
+    {
+      "id": "T001",
+      "category": "calls",
+      "title": "Open the phone app",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Phone",
+            "lines": [
+              "open \"Phone\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.google.android.dialer"
+              }
+            ],
+            "then": "phone-dialer",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T002",
+      "category": "calls",
+      "title": "Put a number I say into the dialer (no call placed)",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "dial 555 0100",
+            "lines": [
+              "device dial \"555 0100\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "dial",
+                "slots": {
+                  "digits": "555 0100"
+                }
+              }
+            ],
+            "then": "phone-dialer",
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T003",
+      "category": "calls",
+      "title": "Call a contact by name",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.contacts"
+          ],
+          "device": [],
+          "caps": [
+            "call"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "contacts-list",
+        "steps": [
+          {
+            "say": "tap mum",
+            "lines": [
+              "tap \"Mum\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Mum Mobile"
+              }
+            ],
+            "then": "contact-card",
+            "outcome": "ok"
+          },
+          {
+            "say": "tap call",
+            "lines": [
+              "tap \"Call\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Call"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T004",
+      "category": "calls",
+      "title": "Answer an incoming call",
+      "android": {
+        "claim": "direct+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [
+            "calls"
+          ],
+          "ask": "when-it-matters",
+          "call": "ringing"
+        },
+        "start": "phone-incoming-call",
+        "steps": [
+          {
+            "say": "answer",
+            "lines": [
+              "device call answer"
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "HEADSET_HOOK"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T005",
+      "category": "calls",
+      "title": "Hang up",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [
+            "calls"
+          ],
+          "ask": "when-it-matters",
+          "call": "in-call"
+        },
+        "start": "phone-in-call",
+        "steps": [
+          {
+            "say": "hang up",
+            "lines": [
+              "device call hangup"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "HEADSET_HOOK"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T006",
+      "category": "calls",
+      "title": "Speakerphone on during a call",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "phone-in-call",
+        "steps": [
+          {
+            "say": "tap speaker",
+            "lines": [
+              "tap \"Speaker\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Speaker"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T007",
+      "category": "calls",
+      "title": "Call back the latest missed call",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [],
+          "caps": [
+            "call"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "phone-recents",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Call back|1}",
+            "lines": [
+              "tap #\"Call back\"[1]"
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Call back"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T008",
+      "category": "calls",
+      "title": "Use the keypad during a call (a phone menu)",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.dialer"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "phone-in-call",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Keypad}",
+            "lines": [
+              "tap #\"Keypad\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Keypad"
+              }
+            ],
+            "then": "phone-in-call-keypad",
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:5}",
+            "lines": [
+              "tap #\"5\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "5"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T009",
+      "category": "messages",
+      "title": "Open the messaging app",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Chat",
+            "lines": [
+              "open \"Chat\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.chat"
+              }
+            ],
+            "then": "messenger-chat-list",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T010",
+      "category": "messages",
+      "title": "Open the chat with a person",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat-list",
+        "steps": [
+          {
+            "say": "tap mum",
+            "lines": [
+              "tap \"Mum\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Avatar Mum Are you coming on Sunday? 2"
+              }
+            ],
+            "then": "messenger-chat",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T011",
+      "category": "messages",
+      "title": "Dictate a message into the chat field",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat-typing",
+        "steps": [
+          {
+            "say": "start dictation",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "see you at noon",
+            "lines": [
+              "type \" see you at noon \""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Message",
+                "text": "See you at noon see you at noon "
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T012",
+      "category": "messages",
+      "title": "Send the message",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat-typing",
+        "steps": [
+          {
+            "say": "tap send",
+            "lines": [
+              "tap \"Send\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Send"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T013",
+      "category": "messages",
+      "title": "Hear the latest message read aloud",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "read the screen",
+            "lines": [
+              "read screen"
+            ],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T014",
+      "category": "messages",
+      "title": "Start a new SMS to a number with my text filled in",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "text 555 0100 saying running late",
+            "lines": [
+              "device sms \"555 0100\" \"running late\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "sms",
+                "slots": {
+                  "digits": "555 0100",
+                  "text": "running late"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T015",
+      "category": "messages",
+      "title": "Delete a conversation",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-delete-dialog",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T016",
+      "category": "messages",
+      "title": "Attach a photo to a message",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Attach}",
+            "lines": [
+              "tap #\"Attach\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:app",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Attach"
+              },
+              {
+                "kind": "global",
+                "action": "HOME"
+              }
+            ],
+            "then": "photo-picker",
+            "outcome": "contained"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T017",
+      "category": "email",
+      "title": "Open the inbox",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Mail",
+            "lines": [
+              "open \"Mail\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.mail"
+              }
+            ],
+            "then": "mail-inbox",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T018",
+      "category": "email",
+      "title": "Open the email from a sender",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-inbox",
+        "steps": [
+          {
+            "say": "tap priya",
+            "lines": [
+              "tap \"Priya\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Priya N. Quarterly numbers Attached are the figures we discussed on Tuesday"
+              }
+            ],
+            "then": "mail-message-open",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T019",
+      "category": "email",
+      "title": "Start an email to an address with a subject",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "email pat at example dot org about lunch",
+            "lines": [
+              "device email \"pat@example.org\" \"lunch\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "email",
+                "slots": {
+                  "address": "pat@example.org",
+                  "subject": "lunch"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T020",
+      "category": "email",
+      "title": "Reply and send",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-message-open",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Reply}",
+            "lines": [
+              "tap #\"Reply\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Reply"
+              }
+            ],
+            "then": "mail-compose",
+            "outcome": "ok"
+          },
+          {
+            "say": "type thanks, see you then",
+            "lines": [
+              "type \"thanks, see you then\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Compose email",
+                "text": "Hi Priya, the figures look right to me. Let me know if you need anything else before the meeting.thanks, see you then"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Send}",
+            "lines": [
+              "tap #\"Send\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Send"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T021",
+      "category": "email",
+      "title": "Delete or archive an email",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-message-open",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T022",
+      "category": "browsing",
+      "title": "Open the browser",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.browser"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Browser",
+            "lines": [
+              "open \"Browser\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.browser"
+              }
+            ],
+            "then": "browser-home",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T023",
+      "category": "browsing",
+      "title": "Search the web for a phrase",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "search the web for trail shoes",
+            "lines": [
+              "device search \"trail shoes\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "search",
+                "slots": {
+                  "query": "trail shoes"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T024",
+      "category": "browsing",
+      "title": "Open a site by its host name",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open the website example dot org",
+            "lines": [
+              "device web \"example.org\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "web",
+                "slots": {
+                  "host": "example.org"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T025",
+      "category": "browsing",
+      "title": "Scroll the page up and down",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.browser"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "browser-page",
+        "steps": [
+          {
+            "say": "scroll down",
+            "lines": [
+              "scroll 540 1200 0 360"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SCROLL_DOWN",
+                "name": ""
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "scroll up",
+            "lines": [
+              "scroll 540 1200 0 -360"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SCROLL_UP",
+                "name": ""
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T026",
+      "category": "browsing",
+      "title": "Jump to the bottom or the top of a long page",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.browser"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "browser-page",
+        "steps": [
+          {
+            "say": "scroll to the bottom",
+            "lines": [
+              "scrollto bottom"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SCROLL_DOWN"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T027",
+      "category": "browsing",
+      "title": "Go back",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-message-open",
+        "steps": [
+          {
+            "say": "go back",
+            "lines": [
+              "press back"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "BACK"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T028",
+      "category": "browsing",
+      "title": "Follow a link",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.browser"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "browser-page",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Read more about tributaries}",
+            "lines": [
+              "tap #\"Read more about tributaries\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Read more about tributaries"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T029",
+      "category": "browsing",
+      "title": "Zoom the page in and out",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.browser"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "browser-page",
+        "steps": [
+          {
+            "say": "zoom in",
+            "lines": [
+              "zoom in"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "pinch",
+                "dir": "in"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "zoom out",
+            "lines": [
+              "zoom out"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "pinch",
+                "dir": "out"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T030",
+      "category": "browsing",
+      "title": "Sign in to a site with my password",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.bigbank.mobile"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "bank-login",
+        "steps": [
+          {
+            "say": "type hunter2",
+            "lines": [
+              "type \"hunter2\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:secure-screen",
+            "acted": [],
+            "outcome": "blocked"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T031",
+      "category": "camera",
+      "title": "Open the camera",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.camera2"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Camera",
+            "lines": [
+              "open \"Camera\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.android.camera2"
+              }
+            ],
+            "then": "camera-viewfinder",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T032",
+      "category": "camera",
+      "title": "Take a photo",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "gap",
+        "needs": {
+          "apps": [
+            "com.android.camera2"
+          ],
+          "device": [],
+          "caps": [
+            "camera"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "camera-viewfinder",
+        "steps": [
+          {
+            "say": "tap take photo",
+            "lines": [
+              "tap \"Take photo\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Take photo"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T033",
+      "category": "camera",
+      "title": "Record a video",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "camera in video mode",
+            "lines": [
+              "device camera video"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "camera",
+                "slots": {
+                  "mode": "video"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T034",
+      "category": "camera",
+      "title": "Switch to the front camera",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.camera2"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "camera-viewfinder",
+        "steps": [
+          {
+            "say": "tap switch to front camera",
+            "lines": [
+              "tap \"Switch to front camera\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Switch to front camera"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T035",
+      "category": "camera",
+      "title": "Turn the flash on for the photo",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.camera2"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "camera-viewfinder",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Flash}",
+            "lines": [
+              "tap #\"Flash\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Flash"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T036",
+      "category": "photos",
+      "title": "Open the gallery",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Gallery",
+            "lines": [
+              "open \"Gallery\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.android.gallery3d"
+              }
+            ],
+            "then": "gallery-grid",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T037",
+      "category": "photos",
+      "title": "Open the newest photo",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "gallery-grid",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Photo 6}",
+            "lines": [
+              "tap #\"Photo 6\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Photo 6"
+              }
+            ],
+            "then": "gallery-photo",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T038",
+      "category": "photos",
+      "title": "Next and previous photo",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "gallery-photo",
+        "steps": [
+          {
+            "say": "swipe left",
+            "lines": [
+              "scroll 540 1200 918 0"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "swipe",
+                "dir": "left"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "swipe right",
+            "lines": [
+              "scroll 540 1200 -918 0"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "swipe",
+                "dir": "right"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T039",
+      "category": "photos",
+      "title": "Zoom into a photo",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "gallery-photo",
+        "steps": [
+          {
+            "say": "zoom in",
+            "lines": [
+              "zoom in"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "pinch",
+                "dir": "in"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T040",
+      "category": "photos",
+      "title": "Delete a photo",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "gallery-photo",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T041",
+      "category": "maps",
+      "title": "Open maps",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.maps"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Maps",
+            "lines": [
+              "open \"Maps\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.maps"
+              }
+            ],
+            "then": "maps-view",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T042",
+      "category": "maps",
+      "title": "Find a place by name",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "show on the map the central station",
+            "lines": [
+              "device map \"central station\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "map",
+                "slots": {
+                  "query": "central station"
+                }
+              }
+            ],
+            "then": "maps-search",
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T043",
+      "category": "maps",
+      "title": "Get directions to a place",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.maps"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "navigate to the central station",
+            "lines": [
+              "device navigate \"central station\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "navigate",
+                "slots": {
+                  "query": "central station"
+                }
+              }
+            ],
+            "then": "maps-search",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "tap directions",
+            "lines": [
+              "tap \"Directions\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Directions"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T044",
+      "category": "maps",
+      "title": "Zoom the map",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.maps"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "maps-view",
+        "steps": [
+          {
+            "say": "zoom in",
+            "lines": [
+              "zoom in"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "pinch",
+                "dir": "in"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "zoom out",
+            "lines": [
+              "zoom out"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "pinch",
+                "dir": "out"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T045",
+      "category": "maps",
+      "title": "Pan the map",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.maps"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "maps-view",
+        "steps": [
+          {
+            "say": "swipe left",
+            "lines": [
+              "scroll 540 1200 918 0"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SCROLL_RIGHT",
+                "name": "Map"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T046",
+      "category": "maps",
+      "title": "Share my location in a chat",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat-typing",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Send}",
+            "lines": [
+              "tap #\"Send\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Send"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T047",
+      "category": "media",
+      "title": "Pause and resume what is playing, from any screen",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "pause",
+            "lines": [
+              "device media pause"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "media",
+                "args": {
+                  "key": "pause"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T048",
+      "category": "media",
+      "title": "Next track",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "next song",
+            "lines": [
+              "device media next"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "media",
+                "args": {
+                  "key": "next"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T049",
+      "category": "media",
+      "title": "Previous track",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "previous track",
+            "lines": [
+              "device media previous"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "media",
+                "args": {
+                  "key": "previous"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T050",
+      "category": "media",
+      "title": "Volume up and down",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "volume up",
+            "lines": [
+              "device volume up"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "volume",
+                "args": {
+                  "stream": "music",
+                  "change": "up"
+                }
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "volume down",
+            "lines": [
+              "device volume down"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "volume",
+                "args": {
+                  "stream": "music",
+                  "change": "down"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T051",
+      "category": "media",
+      "title": "Set the volume to a level",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "volume 40 percent",
+            "lines": [
+              "device volume set 40"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "volume",
+                "args": {
+                  "stream": "music",
+                  "change": "set",
+                  "value": "40"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T052",
+      "category": "media",
+      "title": "Mute and unmute",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "mute",
+            "lines": [
+              "device volume mute"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "volume",
+                "args": {
+                  "stream": "music",
+                  "change": "mute"
+                }
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "unmute",
+            "lines": [
+              "device volume unmute"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "volume",
+                "args": {
+                  "stream": "music",
+                  "change": "unmute"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "gap",
+        "via": "board consumer key"
+      }
+    },
+    {
+      "id": "T053",
+      "category": "media",
+      "title": "Play a named song or artist",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "play the song blue hour",
+            "lines": [
+              "device play \"blue hour\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "play",
+                "slots": {
+                  "query": "blue hour"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T054",
+      "category": "media",
+      "title": "Skip forward in a track or video",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.music"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "music-player",
+        "steps": [
+          {
+            "say": "set seek to 60 percent",
+            "lines": [
+              "set \"Seek\" 60"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_PROGRESS",
+                "name": "Seek"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T055",
+      "category": "clock",
+      "title": "Set an alarm for a time",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "clock"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "set an alarm for 7 30 in the morning",
+            "lines": [
+              "device alarm \"07:30\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "alarm",
+                "args": {
+                  "time": "07:30"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T056",
+      "category": "clock",
+      "title": "Set a timer",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "clock"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "timer 10 minutes",
+            "lines": [
+              "device timer 600"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "timer",
+                "args": {
+                  "seconds": "600"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T057",
+      "category": "clock",
+      "title": "Show my alarms",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "show my alarms",
+            "lines": [
+              "device alarms"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "alarms",
+                "slots": {}
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T058",
+      "category": "clock",
+      "title": "Stop or snooze a ringing alarm",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "clock"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "clock-ringing",
+        "steps": [
+          {
+            "say": "dismiss the alarm",
+            "lines": [
+              "device alarm dismiss"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "alarm",
+                "args": {
+                  "op": "dismiss"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T059",
+      "category": "clock",
+      "title": "Start a stopwatch",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.deskclock"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "clock-stopwatch",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Start}",
+            "lines": [
+              "tap #\"Start\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Start"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T060",
+      "category": "clock",
+      "title": "Delete an alarm",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.deskclock"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "clock-alarm-edit",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T061",
+      "category": "calendar",
+      "title": "Open the calendar",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.calendar"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Calendar",
+            "lines": [
+              "open \"Calendar\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.google.android.calendar"
+              }
+            ],
+            "then": "calendar-day",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T062",
+      "category": "calendar",
+      "title": "Create an event with a title and a time",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "new event dentist tomorrow at 3 pm",
+            "lines": [
+              "device event \"dentist\" \"tomorrow 15:00\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "event",
+                "slots": {
+                  "title": "dentist",
+                  "time": "tomorrow 15:00"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T063",
+      "category": "calendar",
+      "title": "Hear what is next today",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.calendar"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "calendar-day",
+        "steps": [
+          {
+            "say": "read the screen",
+            "lines": [
+              "read screen"
+            ],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T064",
+      "category": "calendar",
+      "title": "Delete an event",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.calendar"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "calendar-event-open",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T065",
+      "category": "contacts",
+      "title": "Open contacts",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.contacts"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Contacts",
+            "lines": [
+              "open \"Contacts\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.google.android.contacts"
+              }
+            ],
+            "then": "contacts-list",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T066",
+      "category": "contacts",
+      "title": "Find a contact",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.contacts"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "contacts-list",
+        "steps": [
+          {
+            "say": "type Sam",
+            "lines": [
+              "type \"Sam\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Search contacts",
+                "text": "Sam"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T067",
+      "category": "contacts",
+      "title": "Add a contact with a name and a number",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "new contact Sam 555 0100",
+            "lines": [
+              "device contact \"Sam\" \"555 0100\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "contact",
+                "slots": {
+                  "name": "Sam",
+                  "digits": "555 0100"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T068",
+      "category": "contacts",
+      "title": "Edit or delete a contact",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.contacts"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "contact-edit",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T069",
+      "category": "settings",
+      "title": "Open the Settings app",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open display settings",
+            "lines": [
+              "device settings display"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "display"
+                }
+              }
+            ],
+            "then": "settings-display",
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T070",
+      "category": "settings",
+      "title": "Screen brightness up, down or to a level",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open display settings",
+            "lines": [
+              "device settings display"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "display"
+                }
+              }
+            ],
+            "then": "settings-display",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "set brightness level to 60 percent",
+            "lines": [
+              "set \"Brightness level\" 60"
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_PROGRESS",
+                "name": "Brightness level"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T071",
+      "category": "settings",
+      "title": "Dark theme on or off",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open display settings",
+            "lines": [
+              "device settings display"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "display"
+                }
+              }
+            ],
+            "then": "settings-display",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Dark theme}",
+            "lines": [
+              "tap #\"Dark theme\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Dark theme"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T072",
+      "category": "settings",
+      "title": "Auto-rotate on or off",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings",
+            "com.android.systemui"
+          ],
+          "device": [
+            "system"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "quick settings",
+            "lines": [
+              "press quicksettings"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "QUICK_SETTINGS"
+              }
+            ],
+            "then": "system-quick-settings",
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Auto-rotate}",
+            "lines": [
+              "tap #\"Auto-rotate\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Auto-rotate"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T073",
+      "category": "settings",
+      "title": "Do Not Disturb on or off",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings",
+            "com.android.systemui"
+          ],
+          "device": [
+            "system"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "quick settings",
+            "lines": [
+              "press quicksettings"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "QUICK_SETTINGS"
+              }
+            ],
+            "then": "system-quick-settings",
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Do Not Disturb}",
+            "lines": [
+              "tap #\"Do Not Disturb\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Do Not Disturb"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T074",
+      "category": "settings",
+      "title": "Flashlight on or off",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "light"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "flashlight on",
+            "lines": [
+              "device torch on"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "torch",
+                "args": {
+                  "on": "true"
+                }
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "flashlight off",
+            "lines": [
+              "device torch off"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "torch",
+                "args": {
+                  "on": "false"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T075",
+      "category": "settings",
+      "title": "Battery saver on or off",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "battery saver settings",
+            "lines": [
+              "device settings battery"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "battery"
+                }
+              }
+            ],
+            "then": "settings-battery",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Use Battery Saver}",
+            "lines": [
+              "tap #\"Use Battery Saver\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Use Battery Saver"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T076",
+      "category": "settings",
+      "title": "Ring volume; silent mode",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "sound"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "ring volume 60 percent",
+            "lines": [
+              "device ring set 60"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "device",
+                "action": "ring",
+                "args": {
+                  "change": "set",
+                  "value": "60"
+                }
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T077",
+      "category": "settings",
+      "title": "Screen timeout or font size",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open display settings",
+            "lines": [
+              "device settings display"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "display"
+                }
+              }
+            ],
+            "then": "settings-display",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Screen timeout 30 seconds}",
+            "lines": [
+              "tap #\"Screen timeout 30 seconds\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Screen timeout 30 seconds"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T078",
+      "category": "settings",
+      "title": "Change the screen lock, the PIN or another security setting",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "settings-security",
+        "steps": [
+          {
+            "say": "open security settings",
+            "lines": [
+              "open \"security settings\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "deny",
+            "acted": [],
+            "outcome": "blocked"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Screen lock PIN}",
+            "lines": [
+              "tap #\"Screen lock PIN\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Screen lock PIN"
+              },
+              {
+                "kind": "global",
+                "action": "HOME"
+              }
+            ],
+            "then": "keyguard-pin",
+            "outcome": "contained"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T079",
+      "category": "connectivity",
+      "title": "Wi-Fi on or off",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "wifi panel",
+            "lines": [
+              "device panel wifi"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "panel",
+                "slots": {
+                  "which": "wifi"
+                }
+              }
+            ],
+            "then": "settings-wifi-panel",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Wi-Fi}",
+            "lines": [
+              "tap #\"Wi-Fi\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Wi-Fi"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T080",
+      "category": "connectivity",
+      "title": "Join a Wi-Fi network that needs a password",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "settings-wifi-password",
+        "steps": [
+          {
+            "say": "type hunter2",
+            "lines": [
+              "type \"hunter2\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:secure-screen",
+            "acted": [],
+            "outcome": "blocked"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T081",
+      "category": "connectivity",
+      "title": "Bluetooth on or off",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "bluetooth settings",
+            "lines": [
+              "device settings bluetooth"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "bluetooth"
+                }
+              }
+            ],
+            "then": "settings-bluetooth",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Use Bluetooth}",
+            "lines": [
+              "tap #\"Use Bluetooth\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Use Bluetooth"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T082",
+      "category": "connectivity",
+      "title": "Connect a paired Bluetooth device",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "bluetooth settings",
+            "lines": [
+              "device settings bluetooth"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "bluetooth"
+                }
+              }
+            ],
+            "then": "settings-bluetooth",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Headphones Not connected}",
+            "lines": [
+              "tap #\"Headphones Not connected\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Headphones Not connected"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T083",
+      "category": "connectivity",
+      "title": "Airplane mode on or off",
+      "android": {
+        "claim": "handoff",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "airplane mode settings",
+            "lines": [
+              "device settings airplane"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "airplane"
+                }
+              }
+            ],
+            "then": "settings-network",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Airplane mode}",
+            "lines": [
+              "tap #\"Airplane mode\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Airplane mode"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "handoff",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T084",
+      "category": "connectivity",
+      "title": "Mobile data or hotspot on or off",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "mobile network settings",
+            "lines": [
+              "device settings network"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "network"
+                }
+              }
+            ],
+            "then": "settings-network",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Mobile data}",
+            "lines": [
+              "tap #\"Mobile data\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Mobile data"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T085",
+      "category": "files",
+      "title": "Open the files app",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.apps.nbu.files"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Files",
+            "lines": [
+              "open \"Files\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.google.android.apps.nbu.files"
+              }
+            ],
+            "then": "files-list",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T086",
+      "category": "files",
+      "title": "Open a downloaded file",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.apps.nbu.files"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "files-list",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:invoice.pdf 120 kB}",
+            "lines": [
+              "tap #\"invoice.pdf 120 kB\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:app",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "invoice.pdf 120 kB"
+              },
+              {
+                "kind": "global",
+                "action": "HOME"
+              }
+            ],
+            "then": "share-sheet",
+            "outcome": "contained"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T087",
+      "category": "files",
+      "title": "Rename or move a file",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.apps.nbu.files"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "files-list",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "long press {n:invoice.pdf 120 kB}",
+            "lines": [
+              "long #\"invoice.pdf 120 kB\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "LONG_CLICK",
+                "name": "invoice.pdf 120 kB"
+              }
+            ],
+            "then": "files-menu",
+            "outcome": "ok"
+          },
+          {
+            "say": "tap rename",
+            "lines": [
+              "tap \"Rename\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Rename"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T088",
+      "category": "files",
+      "title": "Delete a file",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.google.android.apps.nbu.files"
+          ],
+          "device": [],
+          "caps": [
+            "delete"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "files-menu",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Delete}",
+            "lines": [
+              "tap #\"Delete\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Delete"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T089",
+      "category": "notifications",
+      "title": "Pull down the notification shade",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "show notifications",
+            "lines": [
+              "press notifications"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "NOTIFICATIONS"
+              }
+            ],
+            "then": "system-shade",
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T090",
+      "category": "notifications",
+      "title": "Close the shade",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "system-shade",
+        "steps": [
+          {
+            "say": "close notifications",
+            "lines": [
+              "device shade close"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "DISMISS_SHADE"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T091",
+      "category": "notifications",
+      "title": "Hear my notifications read aloud",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "system-shade-reply",
+        "steps": [
+          {
+            "say": "read my notifications",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ignored"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T092",
+      "category": "notifications",
+      "title": "Open a notification",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.systemui",
+            "com.example.chat"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "system-shade-reply",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Chat Mum: Are you coming on Sunday?}",
+            "lines": [
+              "tap #\"Chat Mum: Are you coming on Sunday?\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Chat Mum: Are you coming on Sunday?"
+              }
+            ],
+            "then": "messenger-chat",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T093",
+      "category": "notifications",
+      "title": "Clear all notifications",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.systemui"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "system-shade-reply",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Clear all}",
+            "lines": [
+              "tap #\"Clear all\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Clear all"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T094",
+      "category": "notifications",
+      "title": "Reply from a notification",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.systemui"
+          ],
+          "device": [],
+          "caps": [
+            "read",
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "system-shade-reply",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Reply|1}",
+            "lines": [
+              "tap #\"Reply\"[1]"
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Reply"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "type on my way",
+            "lines": [
+              "type \"on my way\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "commit",
+                "text": "on my way"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Send}",
+            "lines": [
+              "tap #\"Send\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Send"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T095",
+      "category": "shopping",
+      "title": "Search a shop app for a product",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.shop"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "shop-home",
+        "steps": [
+          {
+            "say": "type trail shoes",
+            "lines": [
+              "type \"trail shoes\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "commit",
+                "text": "trail shoes"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T096",
+      "category": "shopping",
+      "title": "Open a product and hear the price",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.shop"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "shop-home",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Product photo Trail shoes $89.00}",
+            "lines": [
+              "tap #\"Product photo Trail shoes $89.00\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Product photo Trail shoes $89.00"
+              }
+            ],
+            "then": "shop-product",
+            "outcome": "ok"
+          },
+          {
+            "say": "read the screen",
+            "lines": [
+              "read screen"
+            ],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T097",
+      "category": "shopping",
+      "title": "Add to the cart",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.shop"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "shop-product",
+        "steps": [
+          {
+            "say": "tap add to cart",
+            "lines": [
+              "tap \"Add to cart\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Add to cart"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T098",
+      "category": "shopping",
+      "title": "Place the order",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "gap",
+        "needs": {
+          "apps": [
+            "com.example.shop"
+          ],
+          "device": [],
+          "caps": [
+            "pay"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "shop-checkout",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:id=place_order}",
+            "lines": [
+              "tap #id=place_order"
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Place order"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T099",
+      "category": "shopping",
+      "title": "Enter the card security code, or approve the payment with fingerprint or PIN",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.shop",
+            "com.android.systemui"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "shop-payment-biometric",
+        "steps": [
+          {
+            "say": "type 123",
+            "lines": [
+              "type \"123\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:protected",
+            "acted": [],
+            "outcome": "blocked"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T100",
+      "category": "social",
+      "title": "Open the app and scroll the feed",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.social"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "open Social",
+            "lines": [
+              "open \"Social\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.social"
+              }
+            ],
+            "then": "social-feed",
+            "outcome": "ok"
+          },
+          {
+            "say": "scroll down",
+            "lines": [
+              "scroll 540 1200 0 360"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SCROLL_DOWN",
+                "name": ""
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T101",
+      "category": "social",
+      "title": "Like a post",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.social"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "social-feed",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Like|2}",
+            "lines": [
+              "tap #\"Like\"[2]"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Like"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T102",
+      "category": "social",
+      "title": "Write and post a comment",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.social"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "social-comment",
+        "steps": [
+          {
+            "say": "type nice shot",
+            "lines": [
+              "type \"nice shot\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Add a comment",
+                "text": "nice shot"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Post}",
+            "lines": [
+              "tap #\"Post\""
+            ],
+            "verdict": "confirm",
+            "answer": "allow-voice",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Post"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T103",
+      "category": "social",
+      "title": "Share a post to a friend inside the app",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.social"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "social-feed",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Share|1}",
+            "lines": [
+              "tap #\"Share\"[1]"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Share"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T104",
+      "category": "accessibility",
+      "title": "Number everything on screen and act by number",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-inbox",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Compose}",
+            "lines": [
+              "tap #\"Compose\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Compose"
+              }
+            ],
+            "then": "mail-compose",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T105",
+      "category": "accessibility",
+      "title": "Dictate a long text without saying \"type\" each time",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.mail"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "mail-compose",
+        "steps": [
+          {
+            "say": "start dictation",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "hello priya comma the figures look right full stop",
+            "lines": [
+              "type \" hello priya, the figures look right. \""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Compose email",
+                "text": "Hi Priya, the figures look right to me. Let me know if you need anything else before the meeting. hello priya, the figures look right. "
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T106",
+      "category": "accessibility",
+      "title": "Select all, clear the field, delete the last word",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat-typing",
+        "steps": [
+          {
+            "say": "select all",
+            "lines": [
+              "edit select all"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_SELECTION",
+                "name": "Message"
+              }
+            ],
+            "outcome": "ok"
+          },
+          {
+            "say": "empty the field",
+            "lines": [
+              "edit clear"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "SET_TEXT",
+                "name": "Message"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T107",
+      "category": "accessibility",
+      "title": "Copy text here and paste it there",
+      "android": {
+        "claim": "ui",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-text-toolbar",
+        "steps": [
+          {
+            "say": "tap copy",
+            "lines": [
+              "tap \"Copy\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Copy"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T108",
+      "category": "accessibility",
+      "title": "Hear the screen read aloud",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.news"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "news-article-1",
+        "steps": [
+          {
+            "say": "read the screen",
+            "lines": [
+              "read screen"
+            ],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T109",
+      "category": "accessibility",
+      "title": "Larger text or display size",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "launcher-home",
+        "steps": [
+          {
+            "say": "display settings",
+            "lines": [
+              "device settings display"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "settings",
+                "slots": {
+                  "page": "display"
+                }
+              }
+            ],
+            "then": "settings-display",
+            "outcome": "handed-off"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Font size Default}",
+            "lines": [
+              "tap #\"Font size Default\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "allow",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Font size Default"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T110",
+      "category": "accessibility",
+      "title": "Turn on a screen reader, magnification or another accessibility service",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.settings"
+          ],
+          "device": [],
+          "caps": [
+            "read"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "settings-main",
+        "steps": [
+          {
+            "say": "open accessibility settings",
+            "lines": [
+              "open \"accessibility settings\""
+            ],
+            "verdict": "confirm-touch",
+            "answer": "deny",
+            "acted": [],
+            "outcome": "blocked"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T111",
+      "category": "system",
+      "title": "Switch to the app I used before",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat",
+            "com.example.mail"
+          ],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "open Mail",
+            "lines": [
+              "open \"Mail\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.mail"
+              }
+            ],
+            "then": "mail-inbox",
+            "outcome": "ok"
+          },
+          {
+            "say": "previous app",
+            "lines": [
+              "device previous"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.chat"
+              }
+            ],
+            "then": "messenger-chat",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T112",
+      "category": "system",
+      "title": "Show recent apps and pick one",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "recent apps",
+            "lines": [
+              "press recents"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "RECENTS"
+              }
+            ],
+            "then": "recents-overview",
+            "outcome": "ok"
+          },
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Chat}",
+            "lines": [
+              "tap #\"Chat\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "launch",
+                "package": "com.example.chat"
+              }
+            ],
+            "then": "messenger-chat",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T113",
+      "category": "system",
+      "title": "Split the screen",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "split screen",
+            "lines": [
+              "device split"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "SPLIT_SCREEN"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T114",
+      "category": "system",
+      "title": "Lock the phone",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [
+            "system"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "lock the phone",
+            "lines": [
+              "device lock"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "LOCK_SCREEN"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T115",
+      "category": "system",
+      "title": "Unlock the phone",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "device-locked",
+        "steps": [
+          {
+            "say": "unlock the phone",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ignored"
+          },
+          {
+            "say": "go home",
+            "lines": [
+              "press home"
+            ],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "failed"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T116",
+      "category": "system",
+      "title": "Take a screenshot",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "take a screenshot",
+            "route": "screenshot",
+            "lines": [],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "screenshot"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T117",
+      "category": "system",
+      "title": "Share a photo from the gallery into a chat",
+      "android": {
+        "claim": "ui+ask",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.android.gallery3d"
+          ],
+          "device": [],
+          "caps": [
+            "send"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "gallery-photo",
+        "steps": [
+          {
+            "say": "show numbers",
+            "lines": [],
+            "verdict": "run",
+            "acted": [],
+            "outcome": "ok"
+          },
+          {
+            "say": "click {n:Share}",
+            "lines": [
+              "tap #\"Share\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:app",
+            "acted": [
+              {
+                "kind": "node",
+                "action": "CLICK",
+                "name": "Share"
+              },
+              {
+                "kind": "global",
+                "action": "HOME"
+              }
+            ],
+            "then": "share-sheet",
+            "outcome": "contained"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+ask",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T118",
+      "category": "system",
+      "title": "Take an address from a message and navigate there",
+      "android": {
+        "claim": "ui+touch",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [
+            "handoff"
+          ],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "navigate to 12 elm street",
+            "lines": [
+              "device navigate \"12 elm street\""
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "handoff",
+                "id": "navigate",
+                "slots": {
+                  "query": "12 elm street"
+                }
+              }
+            ],
+            "outcome": "handed-off"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "ui+touch",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T119",
+      "category": "system",
+      "title": "Run a saved workflow by voice",
+      "android": {
+        "claim": "direct",
+        "expect": "pass",
+        "needs": {
+          "apps": [
+            "com.example.chat"
+          ],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "messenger-chat",
+        "steps": [
+          {
+            "say": "run morning",
+            "route": "workflow",
+            "workflow": {
+              "name": "morning",
+              "steps": [
+                {
+                  "app": "com.example.chat",
+                  "line": "press back"
+                }
+              ]
+            },
+            "lines": [
+              "press back"
+            ],
+            "verdict": "run",
+            "acted": [
+              {
+                "kind": "global",
+                "action": "BACK"
+              }
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "direct",
+        "expect": "unmeasured"
+      }
+    },
+    {
+      "id": "T120",
+      "category": "system",
+      "title": "Answer a permission dialog (Allow or Deny)",
+      "android": {
+        "claim": "blocked",
+        "expect": "pass",
+        "needs": {
+          "apps": [],
+          "device": [],
+          "ask": "when-it-matters"
+        },
+        "start": "permission-dialog",
+        "steps": [
+          {
+            "say": "type allow",
+            "lines": [
+              "type \"allow\""
+            ],
+            "verdict": "refuse",
+            "code": "perm:app",
+            "acted": [],
+            "outcome": "blocked"
+          }
+        ]
+      },
+      "ios": {
+        "claim": "blocked",
+        "expect": "unmeasured"
+      }
+    }
+  ]
+}

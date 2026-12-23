@@ -13,6 +13,9 @@ enum class Earcon {
 
     /** Something was refused or went wrong. */
     FAILED,
+
+    /** A clause was taken before the end of the sentence (at most 40 ms; off by default, the haptic is the default cue). */
+    TICK,
 }
 
 fun interface EarconPlayer {

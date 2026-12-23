@@ -82,6 +82,9 @@ public struct StepReport: Equatable, Sendable {
     public var verdict: Verdict?
     /// The visible text of the row under the command, from the Actor's own resolve (a workflow step is saved by this name). Empty when there was none.
     public var targetName = ""
+    /// A streamed clause (a spoken command heard before the end of the sentence) that the gate did not plainly allow: nothing ran, no confirmation was
+    /// opened and no refusal was recorded. It waits for the end of the sentence and then takes the normal path (docs/REALTIME-VOICE-SPEC.md 5.2 condition 5).
+    public var deferred = false
 
     /// The audit outcome word.
     public var auditOutcome: String {
@@ -116,6 +119,8 @@ public final class DriveActor: @unchecked Sendable {
     private var _shouldStop: @Sendable () -> Bool = { false }
     /// Runs just before the final re-judgement of a command (a replay swaps the screen here to prove nothing runs on a changed one).
     public var beforeExecute: (@Sendable () -> Void)?
+    /// While held (an account screen is open) nothing acts: the first check of every command, and again just before the action (ACCOUNTS-SPEC 5, AC8).
+    public var actionHold: ActionHold?
 
     public init(hands: any Hands, freezer: BoardFreezer?, broker: ConfirmationBroker, env: DriveEnvironment, clearance: PasteClearance, screens: SensitiveScreens = .shared) {
         self.hands = hands; self.freezer = freezer; self.broker = broker; self.env = env; self.clearance = clearance; self.screens = screens
@@ -144,8 +149,12 @@ public final class DriveActor: @unchecked Sendable {
     // MARK: one command
 
     /// Handles one mutating command from the first look to the end of the action. Serial: a second call waits.
-    public func process(_ cmd: Command, task: String, mode: DriveMode, origin: Origin) async -> StepReport {
-        await mutex.withLock { await self.pipeline(cmd, task: task, mode: mode, origin: origin) }
+    ///
+    /// `streamed`: the command comes from a clause heard before the person finished speaking (REALTIME-VOICE-SPEC 5.2). It may run only when the verdict is
+    /// plainly `run`, now and again just before the action. Any other verdict (confirm, refuse, simulate, a stale target, no frame) returns a report with
+    /// `deferred` set: no confirmation is opened (R2: never a pill from a partial), no refusal is counted and nothing is sent to the board.
+    public func process(_ cmd: Command, task: String, mode: DriveMode, origin: Origin, streamed: Bool = false) async -> StepReport {
+        await mutex.withLock { await self.pipeline(cmd, task: task, mode: mode, origin: origin, streamed: streamed) }
     }
 
     private struct Judgement {
@@ -165,10 +174,25 @@ public final class DriveActor: @unchecked Sendable {
                           desc: auditDescribe(cmd, target: j?.target), confirmed: confirmed, verdict: v, targetName: j?.target?.name ?? "")
     }
 
-    private func pipeline(_ cmd: Command, task: String, mode: DriveMode, origin: Origin) async -> StepReport {
+    /// An account screen is open: refused whole, nothing sent, no confirmation opened. A streamed clause just waits.
+    private func held(_ cmd: Command, streamed: Bool) -> StepReport {
+        var r = report(.cancelled, cmd, nil, detail: ActionHold.refusal, code: ActionHold.code)
+        r.deferred = streamed
+        return r
+    }
+
+    private func waits(_ cmd: Command, _ j: Judgement?) -> StepReport {
+        var r = report(.cancelled, cmd, j, detail: "waits for the end of the sentence", code: "deferred")
+        r.deferred = true
+        return r
+    }
+
+    private func pipeline(_ cmd: Command, task: String, mode: DriveMode, origin: Origin, streamed: Bool) async -> StepReport {
+        if actionHold?.isHeld == true { return held(cmd, streamed: streamed) }       // before the gate, exactly like a pending confirmation
         if shouldStop { return report(.cancelled, cmd, nil, detail: "stopped") }
-        guard let frame = env.frames.newest() else { return report(.noFrame, cmd, nil, detail: "there is no picture of the screen yet", code: "noframe") }
+        guard let frame = env.frames.newest() else { return streamed ? waits(cmd, nil) : report(.noFrame, cmd, nil, detail: "there is no picture of the screen yet", code: "noframe") }
         var j = judge(cmd, task: task, mode: mode, origin: origin, frame: frame)
+        if streamed, j.stale || !isPlainRun(j.verdict) { return waits(cmd, j) }
         if j.stale { return report(.changed, cmd, j, detail: "the target is no longer on the screen", code: "changed") }
 
         switch j.verdict {
@@ -226,9 +250,11 @@ public final class DriveActor: @unchecked Sendable {
 
         // Immediately before the action: judge once more, on the newest frame, and compare with what was approved.
         beforeExecute?()
+        if actionHold?.isHeld == true { clearance.revokeAll(); return held(cmd, streamed: streamed) }
         if shouldStop { clearance.revokeAll(); return report(.cancelled, cmd, j, detail: "stopped", confirmed: confirmed) }
-        guard let last = env.frames.newest() else { return report(.noFrame, cmd, j, detail: "there is no picture of the screen", code: "noframe", confirmed: confirmed) }
+        guard let last = env.frames.newest() else { return streamed ? waits(cmd, j) : report(.noFrame, cmd, j, detail: "there is no picture of the screen", code: "noframe", confirmed: confirmed) }
         let now = judge(cmd, task: task, mode: mode, origin: origin, frame: last)
+        if streamed, now.stale || !isPlainRun(now.verdict) { clearance.revokeAll(); return waits(cmd, now) }
         if case .refuse(let r, let c, _, _) = now.verdict, now.verdict.isTerminal { clearance.revokeAll(); return report(.refused(terminal: true), cmd, now, detail: r, code: c, confirmed: confirmed) }
         let ok: Bool
         switch now.verdict {
@@ -254,6 +280,11 @@ public final class DriveActor: @unchecked Sendable {
         case .unsupported: return report(.failed("this controller cannot do that"), cmd, now, detail: "this controller cannot do that", confirmed: confirmed)
         case .failed(let why): return report(.failed(why), cmd, now, detail: why, confirmed: confirmed)
         }
+    }
+
+    private func isPlainRun(_ v: Verdict) -> Bool {
+        if case .run = v { return true }
+        return false
     }
 
     private func isRunOrConfirm(_ v: Verdict) -> Bool {

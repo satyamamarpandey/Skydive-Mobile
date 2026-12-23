@@ -9,3 +9,8 @@ Recorded node trees (JSON) for the recorded-screen harness (docs/NATIVE-APPS-SPE
 The set is synthetic, written by hand from the public layouts of AOSP apps; nobody's private data is recorded here. Texts that look
 like a person's (names, an IBAN, an address) are invented. A debug-only "Record this screen" action (phase A16, the owner's phone)
 will add real ones after review, with every text replaced by same-length placeholder text of the same script.
+
+The screens added for the phone coverage test (`shared/fixtures/coverage/`, docs/PHONE-COVERAGE-SPEC.md 8.4) follow the same rules: the Phone, Contacts, Camera,
+Gallery, Calendar, Files and Social apps (a call in progress, an incoming-call heads-up window that stays out of the table, a text toolbar pop-up of the same package, the
+system share sheet and photo picker of packages that cannot be switched on, the shade with a reply field, quick settings, four Settings pages, the clock timer, stopwatch and
+ringing alarm, a payment sheet with the fingerprint prompt over it, the recents overview, a three-screen article, a map). `context.json` lists their apps as installed and switched on.

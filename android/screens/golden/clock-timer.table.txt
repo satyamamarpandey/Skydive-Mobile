@@ -1,0 +1,34 @@
+app: Clock (com.google.android.deskclock)
+size: 1080x2400
+flags:
+rows: 15
+#1 button "Alarm" @ 0,120 360x168
+    windowId=1
+#2 button "Clock" @ 360,120 360x168
+    windowId=1
+#3 button "Timer" @ 720,120 360x168
+    idName="tab" windowId=1
+#4 button "1" @ 60,700 280x150
+    windowId=1
+#5 button "2" @ 400,700 280x150
+    windowId=1
+#6 button "3" @ 740,700 280x150
+    windowId=1
+#7 button "4" @ 60,870 280x150
+    windowId=1
+#8 button "5" @ 400,870 280x150
+    windowId=1
+#9 button "6" @ 740,870 280x150
+    windowId=1
+#10 button "7" @ 60,1040 280x150
+    windowId=1
+#11 button "8" @ 400,1040 280x150
+    windowId=1
+#12 button "9" @ 740,1040 280x150
+    windowId=1
+#13 button "0" @ 60,1210 280x150
+    windowId=1
+#14 button "Start" @ 880,2180 160x160
+    idName="fab" windowId=1
+#15 text "00h 05m 00s" @ 60,340 960x140
+    sens windowId=1

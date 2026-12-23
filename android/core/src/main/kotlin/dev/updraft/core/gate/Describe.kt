@@ -73,6 +73,22 @@ fun describeParts(cmd: Command, target: Element? = null): List<Part> {
         Verb.WAITFOR -> listOf(text("Wait for \""), name(a.text), text("\" (up to ${jsNum(a.ms)} ms)"))
         Verb.EXPECT -> listOf(text("Expect \""), name(a.text), text("\""))
         Verb.LOOK -> listOf(text("Look at the screen"))
+        Verb.DEVICE -> listOf(text(a.device?.plain ?: "Device action"))
+        Verb.EDIT -> listOf(text(a.edit?.plain ?: "Edit the text"))
+        Verb.ZOOM -> listOf(text(if (a.zoom == dev.updraft.core.commands.ZoomDir.OUT) "Zoom out" else "Zoom in"))
+        Verb.SCROLLTO -> when (val g = a.scrollTo) {
+            dev.updraft.core.commands.ScrollGoal.Top -> listOf(text("Scroll to the top"))
+            dev.updraft.core.commands.ScrollGoal.Bottom -> listOf(text("Scroll to the bottom"))
+            is dev.updraft.core.commands.ScrollGoal.Text -> listOf(text("Scroll to \""), name(g.text, 40), text("\""))
+            null -> listOf(text("Scroll"))
+        }
+        Verb.SET ->
+            (if (a.target != null) listOf(text("Set \""), name(a.target), text("\"")) else listOf(text("Set ")) + what) + listOf(text(" to ${a.value ?: 0} percent"))
+        Verb.READ ->
+            if (a.read == dev.updraft.core.commands.ReadWhat.MORE) listOf(text("Read on"))
+            else if (a.target != null) listOf(text("Read \""), name(a.target), text("\""))
+            else if (el != null) listOf(text("Read ")) + what
+            else listOf(text("Read the screen aloud"))
         else ->
             listOf(text(cmd.verb.word.take(1).uppercase(Locale.ROOT) + cmd.verb.word.drop(1) + if (a.element != null) " " else "")) +
                 (if (a.element != null) what else emptyList()) +

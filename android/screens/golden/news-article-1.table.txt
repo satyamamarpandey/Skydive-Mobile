@@ -1,0 +1,16 @@
+app: News (com.example.news)
+size: 1080x2400
+flags:
+rows: 6
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 other "" @ 0,300 1080x2000
+    scrollable windowId=1
+#3 text "Council approves new tram line" @ 168,168 592x72
+    idName="title" sens windowId=1
+#4 text "The council voted on Tuesday night to approve the new tram line." @ 40,320 1000x240
+    sens windowId=1
+#5 text "Work is due to start in spring and last about two years." @ 40,580 1000x240
+    sens windowId=1
+#6 text "Residents may see changes to bus routes in the meantime." @ 40,840 1000x240
+    sens windowId=1

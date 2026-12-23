@@ -1,0 +1,101 @@
+{
+ "id": "settings-wifi-panel",
+ "desc": "The Wi-Fi panel a hand-off opens: a sheet with one Wi-Fi switch and the nearby networks.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.settings",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "id": "com.android.settings:id/panel_title",
+      "t": "Internet",
+      "b": [
+       60,
+       1200,
+       1020,
+       1300
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "id": "com.android.settings:id/wifi_toggle",
+      "t": "Wi-Fi",
+      "b": [
+       60,
+       1340,
+       1020,
+       1480
+      ],
+      "f": [
+       "clickable",
+       "checkable",
+       "checked"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "HomeNet Connected",
+      "b": [
+       60,
+       1500,
+       1020,
+       1640
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Guest 5G",
+      "b": [
+       60,
+       1660,
+       1020,
+       1800
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "See all",
+      "b": [
+       60,
+       1840,
+       1020,
+       1960
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

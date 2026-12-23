@@ -1,0 +1,171 @@
+{
+ "schema": 1,
+ "name": "web-google-brokered",
+ "description": "The web flow of 9.3: createAuthUri, the browser at Google (world), then signInWithIdp with the callback URL and the sessionId. Includes a replay and a callback with the wrong sessionId.",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {
+   "platform": "web"
+  }
+ },
+ "steps": [
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "providerId": "google.com",
+     "continueUri": "https://app.updraft-fake.test/",
+     "sessionId": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+     "authFlowType": "CODE_FLOW",
+     "customParameter": {
+      "prompt": "select_account"
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#CreateAuthUriResponse",
+     "authUri": "https://accounts.google.com/o/oauth2/auth?client_id=100000000001-webclientfake1.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fapp.updraft-fake.test%2F&response_type=code&scope=openid+email&state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&prompt=select_account",
+     "providerId": "google.com",
+     "registered": false,
+     "forExistingProvider": false,
+     "sessionId": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "googleVisit",
+   "authUri": "https://accounts.google.com/o/oauth2/auth?client_id=100000000001-webclientfake1.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Fapp.updraft-fake.test%2F&response_type=code&scope=openid+email&state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&prompt=select_account",
+   "account": {
+    "sub": "g-web",
+    "email": "web.user@gmail.com"
+   },
+   "result": "https://app.updraft-fake.test/?state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&code=4%2F0fake-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&scope=email+openid+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email&authuser=0&prompt=consent"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "https://app.updraft-fake.test/?state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&code=4%2F0fake-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&scope=email+openid+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email&authuser=0&prompt=consent",
+     "sessionId": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "INVALID_SESSION_ID",
+      "errors": [
+       {
+        "message": "INVALID_SESSION_ID",
+        "domain": "global",
+        "reason": "invalid"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "https://app.updraft-fake.test/?state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&code=4%2F0fake-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&scope=email+openid+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email&authuser=0&prompt=consent",
+     "sessionId": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "web.user@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoid2ViLnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbIndlYi51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctd2ViIl19LCJzaWduX2luX3Byb3ZpZGVyIjoiZ29vZ2xlLmNvbSJ9fQ.ry93A38jccwCFztfZTH5SnjB_tniyFtTc2aQloTIsPQ",
+     "refreshToken": "AMf-fake-rt-1-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF",
+     "expiresIn": "3600",
+     "federatedId": "g-web",
+     "providerId": "google.com",
+     "emailVerified": true,
+     "isNewUser": true,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"web.user@gmail.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"g-web\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "https://app.updraft-fake.test/?state=fakestate-59_2xfXguIXWn_mPjnCJSUr0&code=4%2F0fake-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&scope=email+openid+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email&authuser=0&prompt=consent",
+     "sessionId": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "INVALID_SESSION_ID",
+      "errors": [
+       {
+        "message": "INVALID_SESSION_ID",
+        "domain": "global",
+        "reason": "invalid"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

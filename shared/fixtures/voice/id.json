@@ -1,0 +1,476 @@
+{
+  "format": 1,
+  "file": "id",
+  "note": "Cases in language \"id\". The lists behind them are a machine draft: not reviewed by a native speaker.",
+  "cases": [
+    {
+      "id": "id-parity-scroll",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah"},
+        {"t":1050,"k":"final","text":"gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"gulir ke bawah"},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-parity-open",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail"},
+        {"t":800,"k":"final","text":"buka mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"buka mail"},
+        {"t":800,"e":"commit","id":1,"text":"buka mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-parity-open-off",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail"},
+        {"t":800,"k":"final","text":"buka mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"buka mail"},
+        {"t":800,"e":"commit","id":1,"text":"buka mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-two-strong",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah"},
+        {"t":1050,"k":"partial","text":"gulir ke bawah lalu"},
+        {"t":1300,"k":"partial","text":"gulir ke bawah lalu kembali"},
+        {"t":1550,"k":"final","text":"gulir ke bawah lalu kembali","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"kembali","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"gulir ke bawah lalu kembali"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-open-first-early",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail"},
+        {"t":800,"k":"partial","text":"buka mail lalu"},
+        {"t":1050,"k":"partial","text":"buka mail lalu gulir"},
+        {"t":1300,"k":"partial","text":"buka mail lalu gulir ke"},
+        {"t":1550,"k":"partial","text":"buka mail lalu gulir ke bawah"},
+        {"t":1800,"k":"final","text":"buka mail lalu gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"buka mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1800,"e":"final","text":"buka mail lalu gulir ke bawah"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-open-first-late",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail"},
+        {"t":800,"k":"partial","text":"buka mail lalu"},
+        {"t":1050,"k":"partial","text":"buka mail lalu gulir"},
+        {"t":1300,"k":"partial","text":"buka mail lalu gulir ke"},
+        {"t":1550,"k":"partial","text":"buka mail lalu gulir ke bawah"},
+        {"t":1800,"k":"final","text":"buka mail lalu gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"buka mail lalu gulir ke bawah"},
+        {"t":1800,"e":"commit","id":1,"text":"buka mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2700,"e":"done","id":1,"ok":true},
+        {"t":2700,"e":"commit","id":2,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2950,"e":"done","id":2,"ok":true},
+        {"t":2950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-weak-pending",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail"},
+        {"t":800,"k":"partial","text":"buka mail dan"},
+        {"t":1050,"k":"partial","text":"buka mail dan gulir"},
+        {"t":1300,"k":"partial","text":"buka mail dan gulir ke"},
+        {"t":1550,"k":"partial","text":"buka mail dan gulir ke bawah"},
+        {"t":1800,"k":"final","text":"buka mail dan gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":1,"text":"buka mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"final","text":"buka mail dan gulir ke bawah"},
+        {"t":1950,"e":"done","id":1,"ok":true},
+        {"t":1950,"e":"commit","id":2,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2200,"e":"done","id":2,"ok":true},
+        {"t":2200,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-three-tail-full",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah"},
+        {"t":1050,"k":"partial","text":"gulir ke bawah lalu"},
+        {"t":1300,"k":"partial","text":"gulir ke bawah lalu kembali"},
+        {"t":1550,"k":"partial","text":"gulir ke bawah lalu kembali lalu"},
+        {"t":1800,"k":"partial","text":"gulir ke bawah lalu kembali lalu nyalakan"},
+        {"t":2050,"k":"partial","text":"gulir ke bawah lalu kembali lalu nyalakan wifi"},
+        {"t":2300,"k":"final","text":"gulir ke bawah lalu kembali lalu nyalakan wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"kembali","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2300,"e":"final","text":"gulir ke bawah lalu kembali lalu nyalakan wifi"},
+        {"t":2300,"e":"tail","task":"gulir ke bawah lalu kembali lalu nyalakan wifi","prelude":["scroll 180 400 0 360","press back"]},
+        {"t":2300,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "id-three-tail-play",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah"},
+        {"t":1050,"k":"partial","text":"gulir ke bawah lalu"},
+        {"t":1300,"k":"partial","text":"gulir ke bawah lalu kembali"},
+        {"t":1550,"k":"partial","text":"gulir ke bawah lalu kembali lalu"},
+        {"t":1800,"k":"partial","text":"gulir ke bawah lalu kembali lalu nyalakan"},
+        {"t":2050,"k":"partial","text":"gulir ke bawah lalu kembali lalu nyalakan wifi"},
+        {"t":2300,"k":"final","text":"gulir ke bawah lalu kembali lalu nyalakan wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"kembali","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2300,"e":"final","text":"gulir ke bawah lalu kembali lalu nyalakan wifi"},
+        {"t":2300,"e":"notUnderstood","text":"nyalakan wifi","done":["scroll 180 400 0 360","press back"]},
+        {"t":2300,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-revise-before",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["back","home"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"kembali"},
+        {"t":400,"k":"partial","text":"beranda"},
+        {"t":650,"k":"final","text":"beranda","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"beranda","kind":"home","line":"press home","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":650,"e":"final","text":"beranda"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-revise-after",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir ke bawah"},
+        {"t":550,"k":"partial","text":"gulir ke atas"},
+        {"t":800,"k":"final","text":"gulir ke atas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":550,"e":"done","id":1,"ok":true},
+        {"t":550,"e":"state","s":"HEARING"},
+        {"t":550,"e":"revisedAfterRun","id":1},
+        {"t":800,"e":"final","text":"gulir ke atas"},
+        {"t":800,"e":"commit","id":2,"text":"gulir ke atas","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":2,"ok":true},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-retract-before",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"buka"},
+        {"t":550,"k":"partial","text":"buka mail,"},
+        {"t":800,"k":"partial","text":"buka mail, tunggu,"},
+        {"t":1050,"k":"partial","text":"buka mail, tunggu, gulir"},
+        {"t":1300,"k":"partial","text":"buka mail, tunggu, gulir ke"},
+        {"t":1550,"k":"partial","text":"buka mail, tunggu, gulir ke bawah"},
+        {"t":1800,"k":"final","text":"buka mail, tunggu, gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"commit","id":3,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"done","id":3,"ok":true},
+        {"t":1800,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"buka mail, tunggu, gulir ke bawah"},
+        {"t":1800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-retract-after",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah,"},
+        {"t":1050,"k":"partial","text":"gulir ke bawah, tunggu,"},
+        {"t":1300,"k":"partial","text":"gulir ke bawah, tunggu, gulir"},
+        {"t":1550,"k":"partial","text":"gulir ke bawah, tunggu, gulir ke"},
+        {"t":1800,"k":"partial","text":"gulir ke bawah, tunggu, gulir ke atas"},
+        {"t":2050,"k":"final","text":"gulir ke bawah, tunggu, gulir ke atas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":900,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":900,"e":"state","s":"ACTING"},
+        {"t":1150,"e":"done","id":1,"ok":true},
+        {"t":1150,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"commit","id":3,"text":"gulir ke atas","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2050,"e":"done","id":3,"ok":true},
+        {"t":2050,"e":"state","s":"HEARING"},
+        {"t":2050,"e":"final","text":"gulir ke bawah, tunggu, gulir ke atas"},
+        {"t":2050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-stop-last-clause",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"gulir"},
+        {"t":550,"k":"partial","text":"gulir ke"},
+        {"t":800,"k":"partial","text":"gulir ke bawah"},
+        {"t":950,"k":"partial","text":"gulir ke bawah, berhenti"},
+        {"t":1200,"k":"final","text":"gulir ke bawah, berhenti","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"gulir ke bawah","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":950,"e":"control","c":"stop"},
+        {"t":950,"e":"state","s":"LISTENING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1200,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "id-type-connective",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": ["type"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ketik"},
+        {"t":550,"k":"partial","text":"ketik halo"},
+        {"t":800,"k":"partial","text":"ketik halo dan"},
+        {"t":1050,"k":"partial","text":"ketik halo dan lalu"},
+        {"t":1300,"k":"partial","text":"ketik halo dan lalu buka"},
+        {"t":1550,"k":"partial","text":"ketik halo dan lalu buka mail"},
+        {"t":1800,"k":"final","text":"ketik halo dan lalu buka mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"ketik halo dan lalu buka mail"},
+        {"t":1800,"e":"commit","id":1,"text":"ketik halo dan lalu buka mail","kind":"type","line":"type \"halo dan lalu buka mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2100,"e":"done","id":1,"ok":true},
+        {"t":2100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "id-negation",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"jangan"},
+        {"t":550,"k":"partial","text":"jangan gulir"},
+        {"t":800,"k":"partial","text":"jangan gulir ke"},
+        {"t":1050,"k":"partial","text":"jangan gulir ke bawah"},
+        {"t":1300,"k":"final","text":"jangan gulir ke bawah","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"control","c":"cancel"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"jangan gulir ke bawah"},
+        {"t":1300,"e":"tail","task":"jangan gulir ke bawah","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "id-noun-list",
+      "lang": "id",
+      "langs": ["id"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"cari"},
+        {"t":550,"k":"partial","text":"cari kucing"},
+        {"t":800,"k":"partial","text":"cari kucing dan"},
+        {"t":1050,"k":"partial","text":"cari kucing dan anjing"},
+        {"t":1300,"k":"final","text":"cari kucing dan anjing","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"cari kucing dan anjing"},
+        {"t":1300,"e":"tail","task":"cari kucing dan anjing","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    }
+  ]
+}

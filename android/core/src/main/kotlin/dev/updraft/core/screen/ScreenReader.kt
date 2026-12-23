@@ -151,9 +151,23 @@ class ScreenReader(
         }.map { it.bounds }
         val walk = Walk(root, pkg, display, started)
         walk.run()
+        // A pop-up window of the same app that is on top of it, such as the text toolbar (Cut, Copy, Paste) that appears over a field with text selected, is
+        // part of the app's screen (docs/PHONE-COVERAGE-SPEC.md 5.7, phase C6b). Only a window that is an application window, whose root the OS says is this
+        // package, above the active one, not secure and not a protected surface; nodes of any other package inside it are skipped like everywhere. A window of
+        // another package stays geometry only, whatever title it claims. Its rows carry their own `windowId`, and a token made for one window does not act in the other.
+        val extras = if (win == null || appId == HOME) emptyList() else all.filter { o ->
+            o.id != win.id && !o.active && o.type == WindowType.APPLICATION && o.pkg == pkg && o.layer > win.layer && !o.bounds.isEmpty && !o.secure &&
+                o.root != null && o.root?.pkg == pkg && !InkLayer.isInk(o, ink, own) && ProtectedSurfaces.reason(o, o.root, w) == null
+        }.sortedBy { it.layer }.take(MAX_SUBWINDOWS)
+        val extraWalks = extras.map { o -> Walk(o.root!!, pkg, display, started).also { it.run() } }
+        val aboveByWindow = HashMap<Int, List<Rect>>()
+        aboveByWindow[root.windowId] = above
+        for (o in extras) aboveByWindow[o.root!!.windowId] = all.filter { x ->
+            x.id != o.id && x.layer >= o.layer && x.type != WindowType.SPLIT_SCREEN_DIVIDER && !x.bounds.isEmpty && !InkLayer.isInk(x, ink, own)
+        }.map { it.bounds }
         val secureWindow = win?.secure == true
-        val credential = appId != HOME && (walk.sawPassword || secureWindow)
-        val rows = if (appId == HOME) launcherRows(walk.cands, w) else walk.cands
+        val credential = appId != HOME && (walk.sawPassword || secureWindow || extraWalks.any { it.sawPassword })
+        val rows = if (appId == HOME) launcherRows(walk.cands, w) else walk.cands + extraWalks.flatMap { it.cands }
         // The title of a dialog is text of the app. It rides on every row inside the dialog, also on a plain "OK" that keeps its name when
         // reading is off, so without `read` it is withheld from the table altogether (its risk words are already in the row's `risk`).
         val readable = appId == HOME || w.canRead(appId)
@@ -165,7 +179,7 @@ class ScreenReader(
         for (c in ordered) {
             if (elements.size >= budget.maxRows) { capped = true; break }
             val id = elements.size + 1
-            val el = element(id, c, appId, credential, above, readable)
+            val el = element(id, c, appId, credential, aboveByWindow[c.node.windowId] ?: above, readable)
             val len = formatElements(listOf(el)).length + 1
             if (chars + len > budget.maxChars) { capped = true; break }
             chars += len
@@ -174,7 +188,7 @@ class ScreenReader(
         }
         val screen = Screen(
             ScreenKind.PHONE, dw.toDouble(), dh.toDouble(), label, appId, elements,
-            credential = credential, truncated = walk.truncated || capped,
+            credential = credential, truncated = walk.truncated || capped || extraWalks.any { it.truncated },
         )
         return ReaderSnapshot(screen, nodes, root.windowId, pkg, at, w, gen, walk.visited)
     }
@@ -439,6 +453,7 @@ class ScreenReader(
             if (c.labels.sens) put("sens", true)
             if (c.merged) put("merged", true)
             if (c.node.flags.listItem) put("listItem", true)
+            if (c.role == "textfield" && NodeLabeller.isMultiLine(c.node.inputType)) put("multiline", true)
             if (c.web) put("web", true)
             if (c.idName.isNotEmpty()) put("idName", c.idName)
             put("windowId", c.node.windowId)
@@ -475,7 +490,9 @@ class ScreenReader(
         // could still find it the answer (ran, or "not matched") would tell a plan whether a hidden text is on the screen.
         val appId = snap.screen.appId
         val readable = appId == HOME || snap.world?.canRead(appId) == true
-        val candidates = rows.filter { it.role != "text" && it.json["hidden"] == null && (readable || !it.json["sens"].isTruthy()) }
+        // `read "Name"` names a line of text, so text rows may be found by it; no other command can point at one (they are not controls).
+        val textOk = cmd.verb == dev.updraft.core.commands.Verb.READ
+        val candidates = rows.filter { (textOk || it.role != "text") && it.json["hidden"] == null && (readable || !it.json["sens"].isTruthy()) }
         return (NameResolver.resolve(name, candidates) as? NameMatch.Found)?.element
     }
 
@@ -517,6 +534,9 @@ class ScreenReader(
     companion object {
         /** What a hidden row's name is (the same marker the model view uses when reading is off). */
         const val HIDDEN = "[hidden]"
+
+        /** At most this many pop-up windows of the app in front are added to its table. */
+        const val MAX_SUBWINDOWS = 3
     }
 }
 

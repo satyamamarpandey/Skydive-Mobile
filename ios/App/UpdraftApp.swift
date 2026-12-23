@@ -22,7 +22,8 @@ struct UpdraftApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     // iOS may suspend the app when voice is off: tell the session so the Live Activity can say "Open Updraft to continue"
                     app.coordinator.setSuspended(phase == .background && !app.settings.value.voiceOn)
-                    if phase == .active { app.coordinator.purgeDeadFrames(); app.pendingFromIntent = app.consumePending() }
+                    if phase == .active { app.coordinator.purgeDeadFrames(); app.pendingFromIntent = app.consumePending(); app.account?.appBecameActive() }
+                    if phase == .background { app.account?.appEnteredBackground() }
                 }
         }
     }

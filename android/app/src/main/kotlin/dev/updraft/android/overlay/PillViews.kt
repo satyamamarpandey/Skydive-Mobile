@@ -161,6 +161,53 @@ class StatusPillView(context: Context, private val strings: I18n, private val on
     }
 }
 
+/**
+ * The live caption of a sentence that is being spoken and acted on (docs/REALTIME-VOICE-SPEC.md 8): the state in words, then one line per clause with how it
+ * stands (waiting, being judged, running, done, failed, struck through). It is the person's own words, drawn in a window that takes no touch, never kept
+ * and never logged; the text goes in through [plain] like every other text of the overlay, and the marks are glyphs and paint flags, never spans.
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+class CaptionPillView(context: Context, private val strings: I18n) : LinearLayout(context) {
+    init {
+        orientation = VERTICAL
+        layoutDirection = if (strings.isRtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
+    }
+
+    /** [textShown] false keeps the words off the screen (the state alone is shown): the caption of a run on an app that may not be read. */
+    fun bind(view: dev.updraft.core.voice.stream.CaptionView?, state: String, textShown: Boolean, note: String? = null) {
+        removeAllViews()
+        val c = card(context, strings.isRtl)
+        val key = "n.voice.state.$state"
+        c.addView(label(context, if (strings.has(key)) strings.t(key) else state, 12f, WARN, true))
+        if (view != null) {
+            for (cl in view.clauses) {
+                if (cl.status == dev.updraft.core.voice.stream.CaptionStatus.STRUCK && !textShown) continue
+                val raw = view.text.substring(cl.start.coerceIn(0, view.text.length), cl.end.coerceIn(0, view.text.length))
+                val shown = if (textShown) raw else strings.t("n.voice.hidden")
+                val (glyph, color) = when (cl.status) {
+                    dev.updraft.core.voice.stream.CaptionStatus.DONE -> "\u2713 " to Color.rgb(0x7E, 0xD9, 0x8B)
+                    dev.updraft.core.voice.stream.CaptionStatus.RUNNING -> "\u25B6 " to PRIMARY
+                    dev.updraft.core.voice.stream.CaptionStatus.FAILED -> "\u2717 " to DANGER
+                    dev.updraft.core.voice.stream.CaptionStatus.STRUCK -> "\u2013 " to Color.GRAY
+                    dev.updraft.core.voice.stream.CaptionStatus.LISTENING -> "\u2026 " to Color.WHITE
+                    dev.updraft.core.voice.stream.CaptionStatus.QUEUED -> "\u00B7 " to Color.LTGRAY
+                }
+                val row = label(context, glyph + shown, 16f, color, cl.status == dev.updraft.core.voice.stream.CaptionStatus.RUNNING)
+                if (cl.status == dev.updraft.core.voice.stream.CaptionStatus.STRUCK) row.paintFlags = row.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                if (cl.status == dev.updraft.core.voice.stream.CaptionStatus.LISTENING) row.paintFlags = row.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                c.addView(row)
+            }
+        }
+        if (note != null) c.addView(label(context, note, 14f, WARN))
+        addView(c, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).also { it.setMargins(context.dp(8), 0, context.dp(8), context.dp(8)) })
+    }
+
+    /** The glyph and paint of each line, for the tests: one entry per row after the state line. */
+    internal fun rows(): List<String> = ((getChildAt(0) as? LinearLayout)?.let { card -> (1 until card.childCount).map { (card.getChildAt(it) as TextView).text.toString() } }) ?: emptyList()
+
+    internal fun stateLine(): String = ((getChildAt(0) as? LinearLayout)?.getChildAt(0) as? TextView)?.text?.toString().orEmpty()
+}
+
 /** The Blocked card: one sentence, the way to the panel, and a way to close it. It grants nothing (D5, D6). */
 @android.annotation.SuppressLint("ViewConstructor")
 class BlockedCardView(context: Context, private val strings: I18n, private val onOpen: () -> Unit, private val onDismiss: () -> Unit) : LinearLayout(context) {

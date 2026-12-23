@@ -1,0 +1,83 @@
+{
+ "id": "clock-ringing",
+ "desc": "Clock, an alarm is ringing: Snooze and Dismiss.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.deskclock",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "7:00 AM",
+      "b": [
+       60,
+       400,
+       1020,
+       560
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Alarm",
+      "b": [
+       60,
+       570,
+       1020,
+       650
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.deskclock:id/snooze",
+      "t": "Snooze",
+      "b": [
+       60,
+       1800,
+       500,
+       1960
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.deskclock:id/dismiss",
+      "t": "Dismiss",
+      "b": [
+       580,
+       1800,
+       1020,
+       1960
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

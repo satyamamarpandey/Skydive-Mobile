@@ -57,6 +57,8 @@ public final class DriveSession: @unchecked Sendable {
         var failed: String?
         var lastRefusal = ""
         var declined = false
+        /// A streamed clause that waits for the end of the sentence (nothing ran).
+        var deferred = false
     }
 
     let actor: DriveActor
@@ -93,6 +95,12 @@ public final class DriveSession: @unchecked Sendable {
     public private(set) var ranSteps: [RanStep] = []
     /// Where the timings of 9.6 go (local only, `PerfLog`). Optional: nothing is timed without it.
     public var perf: PerfSink?
+    /// "An account screen is open" (ACCOUNTS-SPEC 5). Set by the app from the account latch; it can only refuse, and it is given to the Actor and the broker.
+    public var actionHold: ActionHold? { didSet { actor.actionHold = actionHold; broker.actionHold = actionHold } }
+    /// The screen changed without Updraft (a touch outside its windows): the voice layer clears its queue (REALTIME-VOICE-SPEC 7.5).
+    public var onUnexpectedTouch: (@Sendable () -> Void)?
+    /// The command lines that an utterance's clauses already ran before this (tail) run: told to the model, with no authority (REALTIME-VOICE-SPEC 6.3).
+    var pendingPrelude: [String] = []
     /// When the person's speech ended (the app calls `noteSpeechEnded` on the recogniser's final result); consumed by the first acting command.
     var speechEndedAtMs: Double?
 
@@ -105,7 +113,7 @@ public final class DriveSession: @unchecked Sendable {
         self.instant = InstantMatcher(now: { clock.nowMs })
         actor.setShouldStop { [weak self] in self?.shouldStop ?? true }
         broker.onChange = { [weak self] p in self?.confirmationChanged(p) }
-        tracker.onUnexpectedChange = { [weak self] in self?.pause("the screen changed without Updraft") }
+        tracker.onUnexpectedChange = { [weak self] in self?.pause("the screen changed without Updraft"); self?.onUnexpectedTouch?() }
         kill?.onEngage { [weak self] in self?.stop(.killSwitch) }
     }
 
@@ -226,10 +234,20 @@ public final class DriveSession: @unchecked Sendable {
 
     // MARK: inputs from outside
 
-    /// What the recogniser heard. "Stop" always counts (also while Updraft speaks); a confirmation number does not count while it speaks.
+    /// What the recogniser heard (a partial or a final). "Stop" always counts (also while Updraft speaks); a confirmation number does not count
+    /// while it speaks. Stop and cancel are also read as the last clause of a longer sentence ("scroll down, stop"): only when Updraft is not
+    /// speaking (its own sentence may end in such a word, REALTIME-VOICE-SPEC 7.1). A cancel word answers a confirmation that is up with no,
+    /// else it stops the run. Both can only end something, and neither needs the model or the network (R5).
     public func heard(_ text: String, whileSpeaking: Bool) {
         guard isActive else { return }
         if StopWords.matches(text) { stop(.spokenStop); return }
+        switch SpokenControls.parse(text, langs: config().langs, lastClause: !whileSpeaking) {
+        case .stop?: stop(.spokenStop); return
+        case .cancel?:
+            if broker.isPending { broker.decline() } else { stop(.spokenStop) }
+            return
+        case nil: break
+        }
         broker.heard(text, duringSpeech: whileSpeaking)
     }
 
@@ -275,19 +293,45 @@ public final class DriveSession: @unchecked Sendable {
         await runCore(task: taskText, mode: runMode) { result in try await self.loop(&result) }
     }
 
+    /// The tail of a spoken utterance (REALTIME-VOICE-SPEC 6.2): one model run for the whole final transcript, told which command lines the
+    /// utterance's earlier clauses already ran ("Already done for this request"). The lines carry no authority: they are never run again and
+    /// loosen nothing in the gate. `sameUtterance` keeps the three confirmations of the clauses that came first (one utterance is one task).
+    public func run(task taskText: String, mode runMode: DriveMode, prelude: [String], sameUtterance: Bool) async -> DriveResult {
+        setPrelude(Self.cleanPrelude(prelude))
+        defer { setPrelude([]) }
+        return await runCore(task: taskText, mode: runMode, fresh: !sameUtterance) { result in try await self.loop(&result) }
+    }
+
+    private func setPrelude(_ lines: [String]) { lock.lock(); pendingPrelude = lines; lock.unlock() }
+    func takePrelude() -> [String] { lock.lock(); defer { lock.unlock() }; return pendingPrelude }
+
+    /// At most six lines of at most 120 characters, readable text only.
+    static func cleanPrelude(_ lines: [String]) -> [String] {
+        lines.suffix(6).map { UTF16Text.prefix(MatchText.displayText($0), 120) }.filter { !$0.isEmpty }
+    }
+
     /// The part every run shares (a model run and a workflow run, `WorkflowRun.swift`): one run at a time, the preflight, the stop paths and the end.
-    func runCore(task taskText: String, mode runMode: DriveMode, body: (inout DriveResult) async throws -> Void) async -> DriveResult {
+    func runCore(task taskText: String, mode runMode: DriveMode, fresh: Bool = true, body: (inout DriveResult) async throws -> Void) async -> DriveResult {
         lock.lock()
         if running { lock.unlock(); var r = DriveResult(); r.ok = false; r.summary = "a task is already running"; return r }
         running = true; stopReason = nil; paused = false; discard = false; mode = runMode; task = taskText
-        commandsDone = 0; blocked = nil; notes = []; executed = []; ranSteps = []
+        commandsDone = 0; blocked = nil; notes = []
+        if fresh { executed = []; ranSteps = [] }
         lock.unlock()
         defer { lock.lock(); running = false; turnTask = nil; speechEndedAtMs = nil; lock.unlock() }
-        actor.beginRun()
+        if fresh { actor.beginRun() }
         tracker.reset()
         publish { $0 = DriveSnapshot(); $0.mode = runMode; $0.task = taskText; $0.phase = .thinking }
 
         var result = DriveResult()
+        if actionHold?.isHeld == true {
+            // an account screen is open: nothing starts (the first check, before the preflight)
+            record(entry(kind: "run", outcome: "refused", code: ActionHold.code, desc: "Run not started"))
+            result.ok = false; result.summary = ActionHold.refusal
+            result.blocked = DriveBlock(app: "", code: ActionHold.code, reason: ActionHold.refusal)
+            publish { $0.phase = .blocked }
+            return result
+        }
         if let b = DrivePreflight.check(mode: runMode, readiness()) {
             record(entry(kind: "run", outcome: "refused", code: b.code, desc: "Run not started"))
             result.ok = false; result.summary = "blocked: \(b.message)"
@@ -347,6 +391,8 @@ public final class DriveSession: @unchecked Sendable {
             }
         }
 
+        let done = takePrelude()
+        if !done.isEmpty { notes.append("Already done for this request: \(done.joined(separator: "; ")). Do not do these again.") }
         var history: [ChatMessage] = []
         var results: [String] = []
         var turnNo = 0
@@ -453,7 +499,7 @@ public final class DriveSession: @unchecked Sendable {
         turn.done = "blocked: \(reason)"
     }
 
-    func handle(_ parsed: ParsedLine, more: Bool, origin: Origin, turn: TurnState) async throws {
+    func handle(_ parsed: ParsedLine, more: Bool, origin: Origin, turn: TurnState, streamed: Bool = false) async throws {
         try checkStop()
         try await whenResumed()
         if discardPeek() { return }
@@ -493,8 +539,9 @@ public final class DriveSession: @unchecked Sendable {
         guard cmd.verb.mutates else { step("ok"); return }
 
         publish { $0.phase = .working }
-        let r = await actor.process(cmd, task: task, mode: mode, origin: origin)
+        let r = await actor.process(cmd, task: task, mode: mode, origin: origin, streamed: streamed)
         try checkStop()
+        if r.deferred { turn.deferred = true; commandsDone -= 1; return } // nothing ran, nothing is recorded: the clause waits for the end of the sentence
         record(entry(app: r.app, verb: cmd.verb.rawValue, risk: r.risk, outcome: r.auditOutcome, confirmed: r.confirmed, code: r.code, desc: r.desc))
         noteFirstAction(r)
         switch r.outcome {

@@ -1,0 +1,143 @@
+{
+ "id": "camera-viewfinder",
+ "desc": "Camera viewfinder: shutter, camera switch, flash, mode tabs and the last-photo thumbnail.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.camera2",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.view.TextureView",
+      "d": "Viewfinder",
+      "b": [
+       0,
+       300,
+       1080,
+       1700
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.camera2:id/flash_toggle",
+      "d": "Flash",
+      "b": [
+       40,
+       160,
+       200,
+       280
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.camera2:id/settings",
+      "d": "Settings",
+      "b": [
+       880,
+       160,
+       1040,
+       280
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.camera2:id/mode_photo",
+      "t": "Photo",
+      "b": [
+       300,
+       1800,
+       540,
+       1900
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.camera2:id/mode_video",
+      "t": "Video",
+      "b": [
+       560,
+       1800,
+       800,
+       1900
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.camera2:id/shutter_button",
+      "d": "Take photo",
+      "b": [
+       440,
+       2000,
+       640,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.camera2:id/camera_switch",
+      "d": "Switch to front camera",
+      "b": [
+       800,
+       2020,
+       960,
+       2180
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.camera2:id/thumbnail",
+      "d": "Last photo",
+      "b": [
+       100,
+       2020,
+       260,
+       2180
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

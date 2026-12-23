@@ -84,6 +84,8 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
     private var nextRequestId: UInt32
     /// Told whenever a confirmation opens or closes (the Live Activity).
     public var onChange: (@Sendable (Pending?) -> Void)?
+    /// While an account screen is open no confirmation can be answered "allow" (ACCOUNTS-SPEC 5, AC8): it is cancelled instead. Declining stays possible.
+    public var actionHold: ActionHold?
 
     public init(clock: ControllerClock, codes: ConfirmationCodes = RandomConfirmationCodes(), firstRequestId: UInt32 = 1) {
         self.clock = clock; self.codes = codes; self.nextRequestId = firstRequestId
@@ -141,6 +143,8 @@ public final class ConfirmationBroker: ConfirmationState, @unchecked Sendable {
     private func resolve(_ a: ConfirmationAnswer) {
         lock.lock()
         guard pending != nil, result == nil else { lock.unlock(); return }
+        var a = a
+        if case .allowed = a, actionHold?.isHeld == true { a = .cancelled }
         result = a
         let w = waiter; waiter = nil
         lock.unlock()

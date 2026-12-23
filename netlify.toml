@@ -2,5 +2,8 @@
   command = "node scripts/build.mjs --bundle=auto"
   publish = "dist"
 
+# Sign-in (docs/ACCOUNTS-SPEC.md 6): off unless the build finds a configuration. config/accounts.json is git-ignored, so a hosted
+# build takes the same JSON (public values only: project id, web API key, redirect URI) from the site's environment variable
+# UPDRAFT_ACCOUNTS_CONFIG_JSON. Unset: the site has no account code, no account UI and a CSP without the sign-in hosts.
 [build.environment]
   NODE_VERSION = "22"

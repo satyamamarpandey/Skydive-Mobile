@@ -1,0 +1,36 @@
+{
+  "note": "Hand-kept native data, never produced by export-shared.mjs: the companion of risk-words.json for docs/PHONE-COVERAGE-SPEC.md 5.7. The words a control that moves the clipboard is called (Paste, Copy, Cut), in the 14 languages. Each is compared after fold; a name matches when it is one of these or begins with one of them and has at most four words (\"Paste as plain text\"). A language written without spaces (ja, zh) matches when the name is short and holds the word. Not reviewed by a native speaker: a wrong entry can only make Updraft ask when it need not.",
+  "noSpace": ["ja", "zh"],
+  "paste": {
+    "en": ["paste"],
+    "es": ["pegar"],
+    "pt": ["colar"],
+    "fr": ["coller"],
+    "de": ["einfugen", "einfügen"],
+    "id": ["tempel", "tempelkan"],
+    "tr": ["yapistir", "yapıştır"],
+    "ru": ["вставить", "вставка"],
+    "ar": ["لصق", "الصق"],
+    "hi": ["पेस्ट", "चिपकाएं", "चिपकाएँ"],
+    "bn": ["পেস্ট", "পেস্ট করুন"],
+    "ur": ["پیسٹ", "چسپاں کریں"],
+    "ja": ["貼り付け", "ペースト"],
+    "zh": ["粘贴", "貼上"]
+  },
+  "copy": {
+    "en": ["copy", "cut"],
+    "es": ["copiar", "cortar"],
+    "pt": ["copiar", "cortar", "recortar"],
+    "fr": ["copier", "couper"],
+    "de": ["kopieren", "ausschneiden"],
+    "id": ["salin", "potong", "kopi"],
+    "tr": ["kopyala", "kes"],
+    "ru": ["копировать", "вырезать", "копия"],
+    "ar": ["نسخ", "انسخ", "قص", "اقص"],
+    "hi": ["कॉपी", "कट", "नकल करें"],
+    "bn": ["কপি", "কাট", "কপি করুন"],
+    "ur": ["کاپی", "کٹ", "نقل کریں"],
+    "ja": ["コピー", "切り取り", "カット"],
+    "zh": ["复制", "剪切", "複製", "剪下"]
+  }
+}

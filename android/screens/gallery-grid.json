@@ -1,0 +1,150 @@
+{
+ "id": "gallery-grid",
+ "desc": "Gallery: a grid of six photos, newest first.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.gallery3d",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.gallery3d:id/title",
+        "t": "Photos",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2300
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 6",
+        "b": [
+         20,
+         320,
+         360,
+         660
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 5",
+        "b": [
+         370,
+         320,
+         710,
+         660
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 4",
+        "b": [
+         720,
+         320,
+         1060,
+         660
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 3",
+        "b": [
+         20,
+         680,
+         360,
+         1020
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 2",
+        "b": [
+         370,
+         680,
+         710,
+         1020
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Photo 1",
+        "b": [
+         720,
+         680,
+         1060,
+         1020
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

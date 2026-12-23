@@ -1,0 +1,77 @@
+{
+  "lang": "es",
+  "order": "vo",
+  "seq": [
+    "luego",
+    "despues",
+    "entonces",
+    "y luego",
+    "y despues",
+    "a continuacion",
+    "y entonces"
+  ],
+  "and": [
+    "y",
+    "e"
+  ],
+  "starters": [
+    "toca",
+    "haz",
+    "envia",
+    "manda",
+    "llama",
+    "busca",
+    "enciende",
+    "apaga",
+    "pon",
+    "reproduce",
+    "muestra",
+    "activa",
+    "desactiva",
+    "comparte",
+    "cierra",
+    "selecciona",
+    "lee",
+    "di"
+  ],
+  "neg": [
+    "no",
+    "nunca",
+    "jamas",
+    "tampoco"
+  ],
+  "retract": [
+    "no espera",
+    "espera",
+    "un momento",
+    "espera un momento",
+    "en realidad",
+    "mejor no"
+  ],
+  "refer": [
+    "el otro",
+    "no ese",
+    "no ese no",
+    "me refiero al otro",
+    "quiero decir el otro"
+  ],
+  "undo": [
+    "deshaz",
+    "deshacer",
+    "deshaz eso",
+    "deshacer eso"
+  ],
+  "amountTail": [
+    "mucho",
+    "un poco",
+    "mas",
+    "dos veces",
+    "bastante",
+    "un poquito"
+  ],
+  "control": {
+    "stop": ["para","parar","detente","detener","alto","basta","para ya","detente ya","para updraft"],
+    "cancel": ["cancela","cancelar","cancela eso","no","olvidalo","mejor no"],
+    "fill": ["por favor","oye","updraft"]
+  }
+}

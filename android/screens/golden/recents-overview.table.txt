@@ -1,0 +1,10 @@
+app: Home (home)
+size: 1080x2400
+flags:
+rows: 3
+#1 button "Chat" @ 60,500 300x800
+    opens="com.example.chat" windowId=1
+#2 button "Mail" @ 390,500 300x800
+    opens="com.example.mail" windowId=1
+#3 button "Browser" @ 720,500 300x800
+    opens="com.example.browser" windowId=1

@@ -46,6 +46,8 @@ export const DEFAULTS = {
   passkey: null,
   consented: {}, // { [provider]: '<host the user agreed to>' }
   voiceNoticeSeen: false,
+  stream: true, // REALTIME-VOICE-SPEC V1: act on a spoken command clause by clause on the practice phone while the person is still speaking
+  earlyOpen: true, // tier B (owner decision 1): `open` of a permitted app before the final, with every condition of 5.2
   onboarded: false,
   permsOnboarded: false,
   pace: 'normal',
@@ -154,6 +156,8 @@ function sanitize(input) {
   out.routines = sanitizeRoutines(v.routines);
   out.lessonsDone = Array.isArray(v.lessonsDone) ? [...new Set(v.lessonsDone.filter((x) => typeof x === 'string' && LESSON_ID.test(x)))].slice(0, 10) : [];
   out.notifyDone = v.notifyDone === true;
+  out.stream = v.stream !== false;
+  out.earlyOpen = v.earlyOpen !== false;
   out.passkey = cleanPasskey(v.passkey);
   // No downgrade (P3-8): under a passkey lock only a passkey-sealed blob (v 2) is ever opened, and a v 2 blob whose
   // passkey record is gone can never be opened. Either mismatch means the stored blob is not ours: drop it.

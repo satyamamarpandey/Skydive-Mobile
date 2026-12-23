@@ -45,7 +45,7 @@ class DevicePolicy(val registry: DeviceRegistry) {
             val caps = Cap.entries.associate { it.id to (g.enabled && g.caps[it.id] == true) }
             apps[pkg] = AppGrant(g.enabled, caps, g.isNew && !g.enabled)
         }
-        return Permissions(read.rev, read.scannedAt?.take(40), apps, emptyMap(), read.device, false)
+        return Permissions(read.rev, read.scannedAt?.take(40), apps, emptyMap(), read.device, false, read.controls)
     }
 
     // ---------- mutators ----------
@@ -103,12 +103,22 @@ class DevicePolicy(val registry: DeviceRegistry) {
         return p.copy(device = next, rev = p.rev + 1)
     }
 
+    /**
+     * A device-action group on or off (spec 5.2). Changes `rev`, so every token issued before it is dead at the hands (NATIVE 6.6 rule 3). Touch
+     * only, like every switch here (D6, D7): nothing a run, a model or a file says reaches it.
+     */
+    fun setControl(p: Permissions, cap: DeviceCap, on: Boolean): Permissions {
+        if (p.controls.has(cap) == on) return p
+        return p.copy(controls = p.controls.with(cap, on), rev = p.rev + 1)
+    }
+
     /** "Revoke all": every app, every capability and every device switch off. Nothing is deleted from the list. */
     fun revokeAll(p: Permissions): Permissions = p.copy(
         apps = p.apps.mapValues { (_, g) -> AppGrant(false, g.caps.mapValues { false }, false) },
         real = emptyMap(),
         device = DeviceSwitches(microphone = false, camera = false, liveCamera = false, screenCapture = false),
         allowUnlisted = false,
+        controls = DeviceControls(),
         rev = p.rev + 1,
     )
 

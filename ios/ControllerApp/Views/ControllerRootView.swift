@@ -8,8 +8,9 @@ import SwiftUI
 struct ControllerRootView: View {
     var body: some View {
         TabView {
-            DriveView().tabItem { Label("Drive", systemImage: "hand.point.up.left") }
-            WorkflowsView().tabItem { Label("Workflows", systemImage: "list.number") }
+            // with `requireSignIn` and no sign-in, the wall takes the place of the task input (docs/ACCOUNTS-SPEC 7.1); a screen, never a check in a run path
+            WalledTab { DriveView() }.tabItem { Label("Drive", systemImage: "hand.point.up.left") }
+            WalledTab { WorkflowsView() }.tabItem { Label("Workflows", systemImage: "list.number") }
             BoardTab().tabItem { Label("Board", systemImage: "cable.connector") }
             SetupView().tabItem { Label("Setup", systemImage: "checklist") }
             SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
@@ -51,7 +52,12 @@ struct DriveView: View {
                     if let b = (mode == .drive ? drive.blocker : nil) { Text(verbatim: b.message).font(.footnote).foregroundStyle(.secondary) }
                     if running { Button("Stop", role: .destructive) { drive.stopAll(.appStop) } }
                     else { Button(mode == .drive ? "Run" : "Plan") { drive.start(task: task, mode: mode) } }
+                    // The microphone opens only on this touch. What is said is cut into steps; the early ones run while you are still speaking
+                    // if the controller is set to act without asking each time, and otherwise wait for the end of the sentence.
+                    if drive.listeningForCommand { Button("Stop listening") { drive.stopListeningForCommand() } }
+                    else if !running { Button("Speak") { drive.listenForCommand(mode: mode) } }
                 }
+                if drive.listeningForCommand || !drive.caption.text.isEmpty { CaptionView(caption: drive.caption) }
                 if let c = drive.snapshot.confirmation { ConfirmationCard(c: c) }
                 if case .paused = drive.snapshot.phase { Section { Button("Resume") { drive.resume() } } }
                 Section {
@@ -82,6 +88,26 @@ struct DriveView: View {
         case .blocked: return "Stopped for safety."
         case .error(let m): return "Stopped: \(m)"
         }
+    }
+}
+
+/// The words being said and what each step of the sentence is doing. Shown here only; nothing of it is written anywhere.
+private struct CaptionView: View {
+    let caption: StreamCaption
+
+    var body: some View {
+        Section {
+            if !caption.stateText.isEmpty { Text(verbatim: caption.stateText).font(.footnote).foregroundStyle(.secondary) }
+            if !caption.text.isEmpty { Text(verbatim: caption.text).font(.body).strikethrough(caption.struck) }
+            ForEach(caption.clauses, id: \.id) { c in
+                Text(verbatim: "\(mark(c.status)) \(c.text)").font(.footnote)
+            }
+            if let n = caption.note { Text(verbatim: n.text).font(.footnote).foregroundStyle(.orange) }
+        } header: { Text(verbatim: "Hearing") }
+    }
+
+    private func mark(_ s: CaptionClause.Status) -> String {
+        switch s { case .running: return "..."; case .done: return "done:"; case .failed: return "failed:"; case .waiting: return "waits:" }
     }
 }
 
@@ -151,6 +177,11 @@ struct SetupView: View {
                         TextField("Shortcut that opens \(a.name)", text: Binding(get: { drive.shortcutBindings.shortcut(for: a.id) ?? "" }, set: { v in if v.isEmpty { drive.shortcutBindings.unbind(appId: a.id) } else { _ = drive.shortcutBindings.bind(appId: a.id, shortcut: v) }; revision += 1 }))
                     }
                 } header: { Text(verbatim: "Fast path: your Shortcuts") } footer: { Text(verbatim: "Optional. Opening an app by a Shortcut you made is faster than Spotlight. It is used only after the open was allowed, and only if the screen shows the app afterwards.") }
+                Section {
+                    Toggle("Cut what I say into steps", isOn: Binding(get: { s.settings.streamVoice }, set: { v in s.update { $0.streamVoice = v }; revision += 1 }))
+                    Toggle("Open an app as soon as I have named it", isOn: Binding(get: { s.settings.earlyOpen }, set: { v in s.update { $0.earlyOpen = v }; revision += 1 }))
+                    Text(verbatim: "Speaking is started with the Speak button, never by itself. Steps that need your confirmation always wait for the end of the sentence, and every step still goes through the same checks. With Open an app off, an open waits for the end of the sentence too. Sentences are cut into steps in English only for now; in other languages a sentence is one task at the end.").font(.footnote)
+                } header: { Text(verbatim: "Speaking") }
                 Section {
                     Toggle("Keep a timing log", isOn: Binding(get: { drive.perf.isEnabled }, set: { drive.perf.setEnabled($0); revision += 1 }))
                     ForEach(drive.perf.summary(), id: \.stage) { p in Text(verbatim: "\(p.stage.rawValue): \(p.count) runs, median \(p.medianMs) ms, 90% under \(p.p90Ms) ms, target \(p.stage.budgetMs) ms, over target \(p.overBudget)").font(.footnote) }

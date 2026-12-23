@@ -1,4 +1,4 @@
-// Copies the shared data that the Swift packages GuideCore and GateKit read at run time from shared/data into
+// Copies the shared data that the Swift packages GuideCore, GateKit and AccountKit read at run time from shared/data into
 // ios/Packages/GuideCore/Sources/GuideCore/Resources and ios/Packages/GateKit/Sources/GateKit/Resources
 // (docs/NATIVE-APPS-SPEC.md N3: data is never copied by hand).
 //
@@ -15,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = path.join(ROOT, 'shared/data');
 const DST = path.join(ROOT, 'ios/Packages/GuideCore/Sources/GuideCore/Resources');
 const DST_GATE = path.join(ROOT, 'ios/Packages/GateKit/Sources/GateKit/Resources');
+const DST_ACCOUNT = path.join(ROOT, 'ios/Packages/AccountKit/Sources/AccountKit/Resources');
 
 // What the package needs: Unicode class tables, confusables (for the I10 text functions that share them), the two
 // prompts, and the 14 locale catalogs.
@@ -30,7 +31,7 @@ export async function plan() {
 }
 
 // GateKit (phase I10): the risk words, the back-out words, the practice registry (for the parity tests), the 14 instant-command
-// grammars and the hand-kept list of blocked iPhone screens. The Unicode tables and the confusables come from GuideCore.
+// grammars, the 14 stream grammars and the hand-kept list of blocked iPhone screens. The Unicode tables and the confusables come from GuideCore.
 export const GATE_FILES = ['risk-words.json', 'back-words.json', 'practice-apps.json', 'sensitive-screens-ios.json'];
 
 // The on-device self-test (docs/NATIVE-APPS-SPEC.md 2.5): 300 cases from the golden corpus that cover every text function and the gate,
@@ -70,6 +71,19 @@ export async function planGateKit() {
   for (const f of (await readdir(path.join(SRC, 'instant-grammar'))).filter((n) => n.endsWith('.json')).sort()) {
     out.set(`instant-grammar/${f}`, await readFile(path.join(SRC, 'instant-grammar', f)));
   }
+  // the word lists of the real-time voice layer (docs/REALTIME-VOICE-SPEC.md 4.1), one per instant grammar
+  for (const f of (await readdir(path.join(SRC, 'stream-grammar'))).filter((n) => n.endsWith('.json')).sort()) {
+    out.set(`stream-grammar/${f}`, await readFile(path.join(SRC, 'stream-grammar', f)));
+  }
+  return out;
+}
+
+// AccountKit (docs/ACCOUNTS-SPEC.md 3.10, 11.1): the one data file it reads, the 200 common passwords the local password check refuses. No network, hand-kept in shared/data.
+export const ACCOUNT_FILES = ['common-passwords.json'];
+
+export async function planAccountKit() {
+  const out = new Map();
+  for (const f of ACCOUNT_FILES) out.set(f, await readFile(path.join(SRC, f)));
   return out;
 }
 
@@ -92,7 +106,7 @@ async function checkOne(want, dst, subdirs) {
 }
 
 export async function check() {
-  return [...(await checkOne(await plan(), DST, ['locales'])), ...(await checkOne(await planGateKit(), DST_GATE, ['instant-grammar']))];
+  return [...(await checkOne(await plan(), DST, ['locales'])), ...(await checkOne(await planGateKit(), DST_GATE, ['instant-grammar', 'stream-grammar'])), ...(await checkOne(await planAccountKit(), DST_ACCOUNT, []))];
 }
 
 async function main() {
@@ -105,7 +119,7 @@ async function main() {
     console.log('ios resources are current');
     return;
   }
-  for (const [dst, files] of [[DST, await plan()], [DST_GATE, await planGateKit()]]) {
+  for (const [dst, files] of [[DST, await plan()], [DST_GATE, await planGateKit()], [DST_ACCOUNT, await planAccountKit()]]) {
     await rm(dst, { recursive: true, force: true });
     for (const [rel, bytes] of files) {
       await mkdir(path.dirname(path.join(dst, rel)), { recursive: true });

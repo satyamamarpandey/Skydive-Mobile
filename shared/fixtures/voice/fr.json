@@ -1,0 +1,477 @@
+{
+  "format": 1,
+  "file": "fr",
+  "note": "Cases in language \"fr\". The lists behind them are a machine draft: not reviewed by a native speaker.",
+  "cases": [
+    {
+      "id": "fr-parity-scroll",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":1050,"k":"final","text":"d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"d\u00e9file en bas"},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-parity-open",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail"},
+        {"t":800,"k":"final","text":"ouvre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"ouvre mail"},
+        {"t":800,"e":"commit","id":1,"text":"ouvre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-parity-open-off",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail"},
+        {"t":800,"k":"final","text":"ouvre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"ouvre mail"},
+        {"t":800,"e":"commit","id":1,"text":"ouvre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-two-strong",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":1050,"k":"partial","text":"d\u00e9file en bas puis"},
+        {"t":1300,"k":"partial","text":"d\u00e9file en bas puis retour"},
+        {"t":1550,"k":"final","text":"d\u00e9file en bas puis retour","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"retour","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"d\u00e9file en bas puis retour"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-open-first-early",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail"},
+        {"t":800,"k":"partial","text":"ouvre mail puis"},
+        {"t":1050,"k":"partial","text":"ouvre mail puis d\u00e9file"},
+        {"t":1300,"k":"partial","text":"ouvre mail puis d\u00e9file en"},
+        {"t":1550,"k":"partial","text":"ouvre mail puis d\u00e9file en bas"},
+        {"t":1800,"k":"final","text":"ouvre mail puis d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"ouvre mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1800,"e":"final","text":"ouvre mail puis d\u00e9file en bas"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-open-first-late",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail"},
+        {"t":800,"k":"partial","text":"ouvre mail puis"},
+        {"t":1050,"k":"partial","text":"ouvre mail puis d\u00e9file"},
+        {"t":1300,"k":"partial","text":"ouvre mail puis d\u00e9file en"},
+        {"t":1550,"k":"partial","text":"ouvre mail puis d\u00e9file en bas"},
+        {"t":1800,"k":"final","text":"ouvre mail puis d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"ouvre mail puis d\u00e9file en bas"},
+        {"t":1800,"e":"commit","id":1,"text":"ouvre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2700,"e":"done","id":1,"ok":true},
+        {"t":2700,"e":"commit","id":2,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2950,"e":"done","id":2,"ok":true},
+        {"t":2950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-weak-pending",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail"},
+        {"t":800,"k":"partial","text":"ouvre mail et"},
+        {"t":1050,"k":"partial","text":"ouvre mail et d\u00e9file"},
+        {"t":1300,"k":"partial","text":"ouvre mail et d\u00e9file en"},
+        {"t":1550,"k":"partial","text":"ouvre mail et d\u00e9file en bas"},
+        {"t":1800,"k":"final","text":"ouvre mail et d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":1,"text":"ouvre mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"final","text":"ouvre mail et d\u00e9file en bas"},
+        {"t":1950,"e":"done","id":1,"ok":true},
+        {"t":1950,"e":"commit","id":2,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2200,"e":"done","id":2,"ok":true},
+        {"t":2200,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-three-tail-full",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":1050,"k":"partial","text":"d\u00e9file en bas puis"},
+        {"t":1300,"k":"partial","text":"d\u00e9file en bas puis retour"},
+        {"t":1550,"k":"partial","text":"d\u00e9file en bas puis retour puis"},
+        {"t":1800,"k":"partial","text":"d\u00e9file en bas puis retour puis allume"},
+        {"t":2050,"k":"partial","text":"d\u00e9file en bas puis retour puis allume le"},
+        {"t":2300,"k":"partial","text":"d\u00e9file en bas puis retour puis allume le wifi"},
+        {"t":2550,"k":"final","text":"d\u00e9file en bas puis retour puis allume le wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"retour","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"d\u00e9file en bas puis retour puis allume le wifi"},
+        {"t":2550,"e":"tail","task":"d\u00e9file en bas puis retour puis allume le wifi","prelude":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "fr-three-tail-play",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":1050,"k":"partial","text":"d\u00e9file en bas puis"},
+        {"t":1300,"k":"partial","text":"d\u00e9file en bas puis retour"},
+        {"t":1550,"k":"partial","text":"d\u00e9file en bas puis retour puis"},
+        {"t":1800,"k":"partial","text":"d\u00e9file en bas puis retour puis allume"},
+        {"t":2050,"k":"partial","text":"d\u00e9file en bas puis retour puis allume le"},
+        {"t":2300,"k":"partial","text":"d\u00e9file en bas puis retour puis allume le wifi"},
+        {"t":2550,"k":"final","text":"d\u00e9file en bas puis retour puis allume le wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"retour","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"d\u00e9file en bas puis retour puis allume le wifi"},
+        {"t":2550,"e":"notUnderstood","text":"allume le wifi","done":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-revise-before",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["back","home"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"retour"},
+        {"t":400,"k":"partial","text":"accueil"},
+        {"t":650,"k":"final","text":"accueil","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"accueil","kind":"home","line":"press home","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":650,"e":"final","text":"accueil"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-revise-after",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":550,"k":"partial","text":"d\u00e9file en haut"},
+        {"t":800,"k":"final","text":"d\u00e9file en haut","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":550,"e":"done","id":1,"ok":true},
+        {"t":550,"e":"state","s":"HEARING"},
+        {"t":550,"e":"revisedAfterRun","id":1},
+        {"t":800,"e":"final","text":"d\u00e9file en haut"},
+        {"t":800,"e":"commit","id":2,"text":"d\u00e9file en haut","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":2,"ok":true},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-retract-before",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"ouvre"},
+        {"t":550,"k":"partial","text":"ouvre mail,"},
+        {"t":800,"k":"partial","text":"ouvre mail, attends,"},
+        {"t":1050,"k":"partial","text":"ouvre mail, attends, d\u00e9file"},
+        {"t":1300,"k":"partial","text":"ouvre mail, attends, d\u00e9file en"},
+        {"t":1550,"k":"partial","text":"ouvre mail, attends, d\u00e9file en bas"},
+        {"t":1800,"k":"final","text":"ouvre mail, attends, d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"commit","id":3,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"done","id":3,"ok":true},
+        {"t":1800,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"ouvre mail, attends, d\u00e9file en bas"},
+        {"t":1800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-retract-after",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas,"},
+        {"t":1050,"k":"partial","text":"d\u00e9file en bas, attends,"},
+        {"t":1300,"k":"partial","text":"d\u00e9file en bas, attends, d\u00e9file"},
+        {"t":1550,"k":"partial","text":"d\u00e9file en bas, attends, d\u00e9file en"},
+        {"t":1800,"k":"partial","text":"d\u00e9file en bas, attends, d\u00e9file en haut"},
+        {"t":2050,"k":"final","text":"d\u00e9file en bas, attends, d\u00e9file en haut","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":900,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":900,"e":"state","s":"ACTING"},
+        {"t":1150,"e":"done","id":1,"ok":true},
+        {"t":1150,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"commit","id":3,"text":"d\u00e9file en haut","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2050,"e":"done","id":3,"ok":true},
+        {"t":2050,"e":"state","s":"HEARING"},
+        {"t":2050,"e":"final","text":"d\u00e9file en bas, attends, d\u00e9file en haut"},
+        {"t":2050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-stop-last-clause",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"d\u00e9file"},
+        {"t":550,"k":"partial","text":"d\u00e9file en"},
+        {"t":800,"k":"partial","text":"d\u00e9file en bas"},
+        {"t":950,"k":"partial","text":"d\u00e9file en bas, stop"},
+        {"t":1200,"k":"final","text":"d\u00e9file en bas, stop","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"d\u00e9file en bas","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":950,"e":"control","c":"stop"},
+        {"t":950,"e":"state","s":"LISTENING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1200,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "fr-type-connective",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": ["type"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"\u00e9cris"},
+        {"t":550,"k":"partial","text":"\u00e9cris bonjour"},
+        {"t":800,"k":"partial","text":"\u00e9cris bonjour et"},
+        {"t":1050,"k":"partial","text":"\u00e9cris bonjour et puis"},
+        {"t":1300,"k":"partial","text":"\u00e9cris bonjour et puis ouvre"},
+        {"t":1550,"k":"partial","text":"\u00e9cris bonjour et puis ouvre mail"},
+        {"t":1800,"k":"final","text":"\u00e9cris bonjour et puis ouvre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"\u00e9cris bonjour et puis ouvre mail"},
+        {"t":1800,"e":"commit","id":1,"text":"\u00e9cris bonjour et puis ouvre mail","kind":"type","line":"type \"bonjour et puis ouvre mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2100,"e":"done","id":1,"ok":true},
+        {"t":2100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "fr-negation",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"jamais"},
+        {"t":550,"k":"partial","text":"jamais d\u00e9file"},
+        {"t":800,"k":"partial","text":"jamais d\u00e9file en"},
+        {"t":1050,"k":"partial","text":"jamais d\u00e9file en bas"},
+        {"t":1300,"k":"final","text":"jamais d\u00e9file en bas","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"jamais d\u00e9file en bas"},
+        {"t":1300,"e":"tail","task":"jamais d\u00e9file en bas","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "fr-noun-list",
+      "lang": "fr",
+      "langs": ["fr"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"cherche"},
+        {"t":550,"k":"partial","text":"cherche chats"},
+        {"t":800,"k":"partial","text":"cherche chats et"},
+        {"t":1050,"k":"partial","text":"cherche chats et chiens"},
+        {"t":1300,"k":"final","text":"cherche chats et chiens","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"cherche chats et chiens"},
+        {"t":1300,"e":"tail","task":"cherche chats et chiens","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    }
+  ]
+}

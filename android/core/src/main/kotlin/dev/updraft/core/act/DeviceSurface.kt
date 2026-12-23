@@ -1,6 +1,7 @@
 package dev.updraft.core.act
 
 import dev.updraft.core.commands.Command
+import kotlinx.serialization.json.intOrNull
 import dev.updraft.core.driver.DeviceGate
 import dev.updraft.core.driver.ExecOpts
 import dev.updraft.core.driver.ExecResult
@@ -44,7 +45,7 @@ class DeviceSurface(
     private val windows: UiWindows,
     private val world: () -> DeviceWorld?,
     private val state: ScreenState,
-    actuators: Actuators,
+    private val actuators: Actuators,
     ask: () -> AskLevel,
     modelMayAct: Boolean,
     private val shots: ScreenshotSource = ScreenshotSource.None,
@@ -55,6 +56,8 @@ class DeviceSurface(
     private val limiter: ShotLimiter = ShotLimiter(clock),
     /** A13: the answer of the on-device safety self-test (spec 2.5). While it is false, no acting command runs. */
     safetyOk: () -> Boolean = { true },
+    /** ACCOUNTS-SPEC AC8: while it is held (a sign-in or account screen is open) the Actor and the hands refuse every command. */
+    private val actionHold: ActionHold = ActionHold.NONE,
 ) : Surface {
     private val book = ResolutionBook()
     private val actorRef = java.util.concurrent.atomic.AtomicReference<Actor?>()
@@ -64,15 +67,27 @@ class DeviceSurface(
 
     @Volatile private var lastProtected = false
 
+    @Volatile private var lastUnreadable = false
+
+    /** Why a dictation must end though nothing was said (5.6): "call" while the phone rings or is in a call (G11), "held" while the account's `ActionHold` is held, else null. */
+    fun busy(): String? = when {
+        actionHold.held() -> "held"
+        actuators.device.callState() != dev.updraft.core.device.CallState.NONE -> "call"
+        else -> null
+    }
+
+    /** The apps that were in front earlier in this listening session, for `device previous` (spec 5.3). It belongs to the actuators, so a new surface for a new run keeps it. */
+    val history: dev.updraft.core.device.FrontHistory get() = actuators.history
+
     private val liveRegistry: AppRegistry = LiveRegistry { world()?.registry }
 
     internal val hands = AccessibilityHands(
         reader, windows, world, state, { world()?.permissions?.rev }, actuators, book,
-        pending = { actorRef.get()?.awaitingUser == true }, clock = clock, inkWindows = inkWindows,
+        pending = { actorRef.get()?.awaitingUser == true || actionHold.held() }, clock = clock, inkWindows = inkWindows, history = actuators.history,
     )
 
     /** The one Actor of this surface: the only caller of the hands. */
-    val actor: Actor = Actor(hands).also { actorRef.set(it) }
+    val actor: Actor = Actor(hands).also { it.hold = actionHold; actorRef.set(it) }
 
     override val gateSurface: GateSurface? get() = null
     override val fidelity: Fidelity get() = Fidelity.TREE
@@ -82,10 +97,14 @@ class DeviceSurface(
         object : ScreenFacts {
             override fun credential(): Boolean = lastCredential
             override fun protectedSurface(): Boolean = lastProtected
+            override fun unreadable(): Boolean = lastUnreadable
         },
         modelMayAct,
         canRead = { app -> world()?.canRead(app) == true },
         safetyOk = safetyOk,
+        deviceOn = { cap -> world()?.permissions?.controls?.has(cap) == true },
+        callState = { actuators.device.callState() },
+        handOffTarget = { call -> actuators.device.resolve(call) },
     )
 
     /** The apps whose sensitive content has been in the model's view this run. */
@@ -107,6 +126,7 @@ class DeviceSurface(
     private fun note(snap: ReaderSnapshot): ReaderSnapshot {
         lastCredential = snap.screen.credential
         lastProtected = snap.unread == Unread.PROTECTED
+        lastUnreadable = snap.unread == Unread.ASLEEP || snap.unread == Unread.NO_WINDOW || snap.unread == Unread.NO_WORLD
         return snap
     }
 
@@ -120,13 +140,21 @@ class DeviceSurface(
         return raw
     }
 
-    override fun currentApp(): FrontApp = reader.frontApp()
+    override fun currentApp(): FrontApp {
+        val f = reader.frontApp()
+        // Only an app the person switched on is remembered for "previous app": nothing else could be launched back to.
+        val w = world()
+        if (f is dev.updraft.core.driver.FrontApp.Known && f.id.isNotEmpty() && f.id != HOME && w != null && w.permitted(f.id)) history.note(f.id)
+        return f
+    }
 
     override fun resolve(cmd: Command): Target? {
         val snap = note(reader.read())
         val el = Targets.resolve(reader, snap, cmd)
         val focus = reader.focusedIn(snap)
-        book.put(Resolution(cmd, snap.pkg, snap.windowId, snap.screen.appId, Targets.rectOf(el), Targets.full(el), Targets.full(focus), Targets.rectOf(focus), clock()))
+        // A hand-off also records who would handle it now: the hands start it only for that package.
+        val full = (cmd.args.device as? dev.updraft.core.device.LaunchCall)?.let { AccessibilityHands.handOffKey(actuators.device.resolve(it)) } ?: Targets.full(el)
+        book.put(Resolution(cmd, snap.pkg, snap.windowId, snap.screen.appId, Targets.rectOf(el), full, Targets.full(focus), Targets.rectOf(focus), clock(), (el?.json?.get("windowId") as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull))
         return el
     }
 

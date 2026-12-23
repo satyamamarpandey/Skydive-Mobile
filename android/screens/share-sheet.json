@@ -1,0 +1,89 @@
+{
+ "id": "share-sheet",
+ "desc": "The system share sheet over the gallery: it belongs to the intent resolver package, which is not a launcher app and cannot be switched on.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.intentresolver",
+   "layer": 1,
+   "bounds": [
+    0,
+    1200,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     1200,
+     1080,
+     2400
+    ],
+    "pkg": "com.android.intentresolver",
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Share",
+      "b": [
+       60,
+       1300,
+       1020,
+       1400
+      ],
+      "pkg": "com.android.intentresolver"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Chat",
+      "b": [
+       60,
+       1500,
+       300,
+       1740
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.android.intentresolver"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Mail",
+      "b": [
+       340,
+       1500,
+       580,
+       1740
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.android.intentresolver"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Copy to clipboard",
+      "b": [
+       620,
+       1500,
+       1020,
+       1740
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.android.intentresolver"
+     }
+    ]
+   }
+  }
+ ]
+}

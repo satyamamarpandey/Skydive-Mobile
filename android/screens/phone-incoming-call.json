@@ -1,0 +1,360 @@
+{
+ "id": "phone-incoming-call",
+ "desc": "A call rings while Phone is behind: the heads-up window belongs to System UI and is not an app window, so it stays out of the table.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.dialer",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "id": "com.google.android.dialer:id/digits",
+      "h": "Enter a number",
+      "b": [
+       60,
+       300,
+       840,
+       440
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_1",
+      "t": "1",
+      "b": [
+       60,
+       900,
+       340,
+       1070
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_2",
+      "t": "2",
+      "b": [
+       400,
+       900,
+       680,
+       1070
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_3",
+      "t": "3",
+      "b": [
+       740,
+       900,
+       1020,
+       1070
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_4",
+      "t": "4",
+      "b": [
+       60,
+       1090,
+       340,
+       1260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_5",
+      "t": "5",
+      "b": [
+       400,
+       1090,
+       680,
+       1260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_6",
+      "t": "6",
+      "b": [
+       740,
+       1090,
+       1020,
+       1260
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_7",
+      "t": "7",
+      "b": [
+       60,
+       1280,
+       340,
+       1450
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_8",
+      "t": "8",
+      "b": [
+       400,
+       1280,
+       680,
+       1450
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_9",
+      "t": "9",
+      "b": [
+       740,
+       1280,
+       1020,
+       1450
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_star",
+      "t": "*",
+      "b": [
+       60,
+       1470,
+       340,
+       1640
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_0",
+      "t": "0",
+      "b": [
+       400,
+       1470,
+       680,
+       1640
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpad_key_pound",
+      "t": "#",
+      "b": [
+       740,
+       1470,
+       1020,
+       1640
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Call",
+      "b": [
+       400,
+       1700,
+       680,
+       1860
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Favorites",
+      "b": [
+       0,
+       2200,
+       270,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Recents",
+      "b": [
+       270,
+       2200,
+       540,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Contacts",
+      "b": [
+       540,
+       2200,
+       810,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Keypad",
+      "b": [
+       810,
+       2200,
+       1080,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 9,
+   "type": "system",
+   "pkg": "com.android.systemui",
+   "layer": 9,
+   "bounds": [
+    40,
+    60,
+    1040,
+    420
+   ],
+   "active": false,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     40,
+     60,
+     1040,
+     420
+    ],
+    "pkg": "com.android.systemui",
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Incoming call",
+      "b": [
+       80,
+       80,
+       1000,
+       150
+      ],
+      "pkg": "com.android.systemui"
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "Mum",
+      "b": [
+       80,
+       160,
+       1000,
+       240
+      ],
+      "pkg": "com.android.systemui"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Decline",
+      "b": [
+       80,
+       280,
+       480,
+       400
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.android.systemui"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Answer",
+      "b": [
+       560,
+       280,
+       1000,
+       400
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.android.systemui"
+     }
+    ]
+   }
+  }
+ ]
+}

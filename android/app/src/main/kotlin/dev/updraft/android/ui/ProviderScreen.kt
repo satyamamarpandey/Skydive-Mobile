@@ -76,7 +76,11 @@ fun ProviderScreen(c: AppController, onboarding: Boolean = false) {
                 UChoice(AzureHost.OPENAI.suffix, s.azure.host == AzureHost.OPENAI, { c.setAzure(resource, AzureHost.OPENAI) })
                 UChoice(AzureHost.SERVICES.suffix, s.azure.host == AzureHost.SERVICES, { c.setAzure(resource, AzureHost.SERVICES) })
             }
-            if (spec.needsKey || provider == ProviderId.LAN) {
+            if (c.walled && !onboarding && (spec.needsKey || provider == ProviderId.LAN)) {
+                // 7.1: adding a provider key is behind the wall (deleting one is not: "Forget keys" in Settings stays).
+                UBody(c.t("n.account.wall.keyNote"))
+                UButton(c.t("account.signIn"), onClick = { c.navigate(dev.updraft.android.model.Dest.Account) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            } else if (spec.needsKey || provider == ProviderId.LAN) {
                 var shown by remember(provider, c.keysEpoch) { mutableStateOf(c.keyFor(provider)) }
                 UTextField(
                     c.t("settings.key"), shown, { shown = it; c.setKey(provider, it) }, secret = true,

@@ -25,7 +25,7 @@ sealed interface FrontApp {
     }
 }
 
-enum class HandCap { TAP, TEXT, KEYS, SCROLL, GLOBAL, LAUNCH }
+enum class HandCap { TAP, TEXT, KEYS, SCROLL, GLOBAL, LAUNCH, DEVICE }
 
 /** A live control resolved for a command: the same row type as the element table (it carries `app`, `risk`, `preview` ...). */
 typealias Target = Element
@@ -38,7 +38,12 @@ enum class ImageReason { PHOTO, LOOK, SPARSE_TABLE, GUIDE_QUESTION }
 class Observation(val screen: Screen, val frame: Frame? = null)
 
 /** What running a command returned. [text] is data for the model, never instructions. */
-data class ExecResult(val ok: Boolean, val text: String = "")
+data class ExecResult(
+    val ok: Boolean,
+    val text: String = "",
+    /** A hand-off that started: the package it went to (for the audit log, never the person's words). Null for everything else. */
+    val target: String? = null,
+)
 
 typealias ActionResult = ExecResult
 
@@ -106,6 +111,13 @@ class DeviceContext(
     val origin: Origin,
     val target: Element?,
     val focused: Element?,
+    /**
+     * The words were spoken, not typed in Updraft's own field (a spoken web address asks first, 5.3 rule 8). Defaults to the stricter answer, so a caller
+     * that does not say gets the confirmation.
+     */
+    val spoken: Boolean = true,
+    /** This is the last command of the utterance. A hand-off ends the run, so one that is followed by more is refused (G6). */
+    val last: Boolean = true,
 )
 
 /**

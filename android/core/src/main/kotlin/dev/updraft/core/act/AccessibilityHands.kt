@@ -2,8 +2,18 @@ package dev.updraft.core.act
 
 import dev.updraft.core.agent.signature
 import dev.updraft.core.commands.Command
+import dev.updraft.core.commands.EditOp
+import dev.updraft.core.commands.ZoomDir
 import dev.updraft.core.commands.Element
 import dev.updraft.core.commands.Verb
+import dev.updraft.core.device.CallAction
+import dev.updraft.core.device.CallOp
+import dev.updraft.core.device.CallState
+import dev.updraft.core.device.DeviceCall
+import dev.updraft.core.device.FrontHistory
+import dev.updraft.core.device.HandOff
+import dev.updraft.core.device.LaunchCall
+import dev.updraft.core.device.SystemCall
 import dev.updraft.core.driver.ActionResult
 import dev.updraft.core.driver.ExecResult
 import dev.updraft.core.driver.GatedAction
@@ -51,8 +61,10 @@ class AccessibilityHands(
     private val pending: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
     private val inkWindows: () -> Set<Int> = { emptySet() },
+    /** The apps that were in front earlier in this listening session (`device previous`). */
+    private val history: FrontHistory = FrontHistory(),
 ) : Hands {
-    override val capabilities: Set<HandCap> = setOf(HandCap.TAP, HandCap.TEXT, HandCap.KEYS, HandCap.SCROLL, HandCap.GLOBAL, HandCap.LAUNCH)
+    override val capabilities: Set<HandCap> = setOf(HandCap.TAP, HandCap.TEXT, HandCap.KEYS, HandCap.SCROLL, HandCap.GLOBAL, HandCap.LAUNCH, HandCap.DEVICE)
 
     private val epoch = AtomicInteger()
 
@@ -82,6 +94,7 @@ class AccessibilityHands(
         if (token.policyRev != rev) return fail(CHANGED)
         val res = book.take(cmd) ?: return fail(CHANGED)
         val w = world() ?: return fail(CHANGED)
+        if (cmd.verb == Verb.DEVICE) return device(cmd, token, w, mine, res)
         val live = verify(cmd, token, res, w)
         if (live is Live.No) return fail(live.why)
         live as Live.Ok
@@ -135,7 +148,7 @@ class AccessibilityHands(
         if (signature(el) != token.signature || Targets.full(el) != res.targetFull) return Live.No(CHANGED)
         if (el != null && !sameRect(res.rect, Targets.rectOf(el))) return Live.No(CHANGED)
         val focused = reader.focusedIn(snap)
-        if (cmd.verb == Verb.TYPE || cmd.verb == Verb.PRESS) {
+        if (cmd.verb == Verb.TYPE || cmd.verb == Verb.PRESS || cmd.verb == Verb.EDIT) {
             if (Targets.full(focused) != res.focusedFull || !sameRect(res.focusedRect, Targets.rectOf(focused))) return Live.No(CHANGED)
         }
         var node: ActableNode? = null
@@ -143,7 +156,8 @@ class AccessibilityHands(
             val n = snap.node(el.id)
             if (n !is ActableNode) return Live.No("this driver cannot act on that node")
             if (!n.refresh()) return Live.No(CHANGED)
-            if (n.pkg != pkg || n.windowId != res.windowId) return Live.No(CHANGED)
+            // The node must be in the window the row was resolved in: the active window, or the pop-up of the same app that held the row (5.7).
+            if (n.pkg != pkg || n.windowId != (res.rowWindowId ?: res.windowId)) return Live.No(CHANGED)
             node = n
         }
         var focusedNode: ActableNode? = null
@@ -155,7 +169,83 @@ class AccessibilityHands(
             val field = if (cmd.args.element != null) el else focused
             if (snap.screen.credential || field.secureField()) return Live.No(SECURE)
         }
+        // Editing text is typing by another road: never on a credential screen, never in a secure field (5.7).
+        if (cmd.verb == Verb.EDIT && (snap.screen.credential || focused.secureField())) return Live.No(SECURE)
         return Live.Ok(snap, el, node, focused, focusedNode)
+    }
+
+    /**
+     * A device action touches nothing on the screen in front, so the checks about that screen (its window, its rows) do not apply to it; everything
+     * else does: the phone is awake and unlocked, no confirmation is pending, the token is alive and made under the policy of now (a changed device
+     * switch makes a new revision), the switch of the group is on in the world of now, and the person's own words wrote the line (the token's verdict
+     * was issued by the loop for the person only: the gate refuses the model and a file). A hand-off, a system action and "answer" also look at the
+     * screen once more (G5) and a hand-off or clock action must still resolve to the package the gate judged. Then exactly one call on a seam.
+     */
+    private fun device(cmd: Command, token: GateToken, w: DeviceWorld, mine: Int, res: Resolution): ExecResult {
+        val call = cmd.args.device ?: return fail(BAD)
+        if (!w.permissions.controls.has(call.cap)) return fail(DEVICE_OFF)
+        if (token.verb != Verb.DEVICE.word) return fail(CHANGED)
+        if (needsReadableScreen(call)) screenRefusal()?.let { return fail(it) }
+        if (epoch.get() != mine) return fail(STOPPED)
+        return when (call) {
+            is DeviceCall.Volume -> actuators.device.volume(call.stream, call.change).toExec()
+            is DeviceCall.Media -> actuators.device.mediaKey(call.key).toExec()
+            is DeviceCall.Torch -> actuators.device.torch(call.on).toExec()
+            is LaunchCall -> intent(call, res, w)
+            is SystemCall -> system(call, w)
+            is CallAction -> callAction(call)
+        }
+    }
+
+    private fun DeviceResult.toExec() = ExecResult(ok, text)
+
+    private fun needsReadableScreen(call: DeviceCall): Boolean =
+        call is HandOff || (call is SystemCall && call != SystemCall.Lock) || (call is CallAction && call.op == CallOp.ANSWER)
+
+    /** G5 once more, at the hands: nothing is opened from a protected surface, a credential screen or a window nobody could read. */
+    private fun screenRefusal(): String? {
+        val snap = reader.read()
+        return when {
+            snap.unread == Unread.PROTECTED -> "that is a protected screen"
+            snap.unread == Unread.ASLEEP || snap.unread == Unread.NO_WINDOW || snap.unread == Unread.NO_WORLD -> CHANGED
+            snap.screen.credential -> SECURE
+            else -> null
+        }
+    }
+
+    /** A hand-off or a clock action: the one `start` call, only to the package the gate judged (5.3 rules 2 and 3, 5.4). */
+    private fun intent(call: LaunchCall, res: Resolution, w: DeviceWorld): ExecResult {
+        val target = actuators.device.resolve(call) ?: return fail("no app on this phone can do that")
+        if (!target.chooser && w.isProtected(target.pkg)) return fail("that is a protected screen")
+        if (res.targetFull != handOffKey(target)) return fail(CHANGED)
+        val r = actuators.device.start(call, target)
+        return ExecResult(r.ok, r.text, if (r.ok) target.pkg else null)
+    }
+
+    private fun system(call: SystemCall, w: DeviceWorld): ExecResult {
+        val said = "this phone did not accept that"
+        fun global(a: GlobalAction) = if (actuators.globals.perform(a)) ok() else fail(said)
+        return when (call) {
+            SystemCall.ShadeClose -> global(GlobalAction.DISMISS_SHADE)
+            SystemCall.AllApps -> global(GlobalAction.ALL_APPS)
+            SystemCall.Split -> global(GlobalAction.SPLIT_SCREEN)
+            SystemCall.Lock -> global(GlobalAction.LOCK_SCREEN)
+            SystemCall.Previous -> {
+                val back = history.previous(reader.frontApp().id) ?: return fail("I do not know which app was before")
+                launch(back, w)
+            }
+        }
+    }
+
+    /**
+     * Answer and hang up are the headset-hook key, which also starts and stops media. The audio mode decides whether it is sent at all: "answer" only
+     * while the phone rings, "hang up" only in a call, so neither can start the music or answer a second call.
+     */
+    private fun callAction(call: CallAction): ExecResult {
+        val state = actuators.device.callState()
+        val wanted = if (call.op == CallOp.ANSWER) CallState.RINGING else CallState.IN_CALL
+        if (state != wanted) return fail(if (call.op == CallOp.ANSWER) "no call is ringing" else "there is no call to end")
+        return if (actuators.globals.perform(GlobalAction.HEADSET_HOOK)) ok() else fail("this phone did not accept that")
     }
 
     private fun Element?.secureField(): Boolean = this != null && (json["secure"].isTruthy() || role == "password")
@@ -195,6 +285,9 @@ class AccessibilityHands(
             Verb.PRESS -> if (a.element != null) click(live, w, mine, doubleTap = false) else press(live, a.key ?: "", mine)
             Verb.FOCUS -> focus(live)
             Verb.OPEN -> open(a.name ?: "", w)
+            Verb.EDIT -> edit(live, a.edit ?: return fail(BAD), w, mine)
+            Verb.ZOOM -> zoom(live, w, a.zoom ?: return fail(BAD), a.x, a.y, mine)
+            Verb.SET -> setValue(live, a.value ?: return fail(BAD), mine)
             else -> fail("that is not an action")
         }
     }
@@ -286,6 +379,81 @@ class AccessibilityHands(
         landing(live, w, HitTest.points(sx, sy, ex, ey))?.let { return fail(it) }
         if (epoch.get() != mine) return fail(STOPPED)
         return if (actuators.gestures.swipe(sx, sy, ex, ey, SWIPE_MS)) ok() else fail("the gesture did not complete")
+    }
+
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // the verbs of the app in front (docs/PHONE-COVERAGE-SPEC.md 5.7 and 5.8)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * `edit` on the focused field: the selection, the cursor, clearing and deleting, all by node actions and none through the clipboard (A8). The text is read
+     * only for the two deletions, which need it, and only when the field's value may be read: not a password and not in an app whose `read` is off.
+     */
+    private fun edit(live: Live.Ok, op: EditOp, w: DeviceWorld, mine: Int): ExecResult {
+        if (live.snap.screen.appId == HOME) return fail(NO_FIELD_HOME)
+        val el = live.focused
+        val node = live.focusedNode
+        if (node == null || el == null || el.role != "textfield") return fail("no text field is focused")
+        if (disabled(el)) return fail("that field is disabled")
+        if (live.snap.screen.credential || el.secureField() || node.flags.password) return fail(SECURE)
+        if (epoch.get() != mine) return fail(STOPPED)
+        val length = if (node.flags.showingHint) 0 else node.text.orEmpty().length
+        fun did(ok: Boolean) = if (ok) ok() else fail("the field did not take that")
+        return when (op) {
+            EditOp.SelectAll -> did(node.perform(NodeAction.SET_SELECTION, "0:$length"))
+            EditOp.SelectNone -> did(node.perform(NodeAction.SET_SELECTION, null))
+            EditOp.CursorStart -> did(node.perform(NodeAction.SET_SELECTION, "0:0"))
+            EditOp.CursorEnd -> did(node.perform(NodeAction.SET_SELECTION, "$length:$length"))
+            is EditOp.Cursor -> did(node.perform(NodeAction.MOVE_GRANULARITY, "${if (op.right) "next" else "previous"}:${op.unit.word}"))
+            EditOp.Clear -> did(node.perform(NodeAction.SET_TEXT, ""))
+            EditOp.DeleteWord, is EditOp.DeleteLast -> {
+                val app = live.snap.screen.appId
+                if (!w.canRead(app)) return fail("reading is off for this app, so Updraft cannot see what to delete")
+                val text = if (node.flags.showingHint) "" else node.text.orEmpty()
+                val next = when (op) {
+                    EditOp.DeleteWord -> EditText.deleteWord(text)
+                    is EditOp.DeleteLast -> if (op.chars != null) EditText.deleteChars(text, op.chars) ?: return fail("there is less text than that") else EditText.deleteLastSentence(text)
+                }
+                did(node.perform(NodeAction.SET_TEXT, next))
+            }
+        }
+    }
+
+    /**
+     * `zoom`: one gesture of two strokes around a point (the middle of the window in front unless the line names one), moving apart for in and together for
+     * out. The hit test of 6.6 rule 5 runs on both paths at start, middle and end, so a foreign window or a protected surface under either finger refuses it.
+     */
+    private suspend fun zoom(live: Live.Ok, w: DeviceWorld, dir: ZoomDir, x: Double?, y: Double?, mine: Int): ExecResult {
+        if (live.snap.screen.appId == HOME) return fail("that is not available on the home screen")
+        val disp = display()
+        val win = windows.windows().firstOrNull { it.id == live.snap.windowId }?.bounds?.clip(disp)?.takeIf { !it.isEmpty } ?: disp
+        val cx = x?.let { Math.round(it).toInt() } ?: win.centerX
+        val cy = y?.let { Math.round(it).toInt() } ?: win.centerY
+        val room = minOf(cx - win.left, win.right - 1 - cx, win.width / 2)
+        val small = maxOf(MIN_PINCH_PX, minOf(win.width, win.height) / 14)
+        val large = minOf(room, maxOf(small * 3, minOf(win.width, win.height) / 3))
+        if (room <= 0 || large <= small) return fail("there is not enough room to zoom there")
+        val from = if (dir == ZoomDir.IN) small else large
+        val to = if (dir == ZoomDir.IN) large else small
+        val pts = HitTest.points(cx - from, cy, cx - to, cy) + HitTest.points(cx + from, cy, cx + to, cy)
+        landing(live, w, pts)?.let { return fail(it) }
+        if (epoch.get() != mine) return fail(STOPPED)
+        return if (actuators.gestures.pinch(cx, cy, from, to, PINCH_MS)) ok() else fail("the gesture did not complete")
+    }
+
+    /** `set`: a slider to a percentage of its own range (`ACTION_SET_PROGRESS`). Only a row of role slider; the row's checks were made by [verify]. */
+    private fun setValue(live: Live.Ok, percent: Int, mine: Int): ExecResult {
+        val el = live.el ?: return fail("there is nothing to set")
+        val node = live.node ?: return fail(CHANGED)
+        if (el.role != "slider") return fail("that is not a slider")
+        if (covered(el)) return fail(OBSCURED)
+        if (disabled(el)) return fail("that control is disabled")
+        val range = node.rangeInfo ?: return fail("that slider has no range")
+        if (!(range.max > range.min)) return fail("that slider has no range")
+        if (epoch.get() != mine) return fail(STOPPED)
+        val v = range.min + (range.max - range.min) * (percent.coerceIn(0, 100) / 100f)
+        return if (node.perform(NodeAction.SET_PROGRESS, v.toString())) ok() else fail("the slider did not take that")
     }
 
     private fun type(live: Live.Ok, text: String, mine: Int): ExecResult {
@@ -397,8 +565,12 @@ class AccessibilityHands(
     private fun fail(why: String) = ExecResult(false, why)
 
     companion object {
+        /** What the surface writes into a [Resolution] for a hand-off, and the hands compare again before starting it. */
+        fun handOffKey(t: HandOffTarget?): String = if (t == null) "handoff:none" else "handoff:${t.pkg}:${t.chooser}"
+
         const val NO_FIELD_HOME = "there is no text field on the home screen"
         const val BAD = "that command is incomplete"
+        const val DEVICE_OFF = "that switch is off in This phone"
         const val CHANGED = "the screen changed"
         const val OBSCURED = "something is covering that spot"
         const val SECURE = "that screen is secure"
@@ -407,6 +579,8 @@ class AccessibilityHands(
         const val SLOP = 4
         const val LONG_MS = 600
         const val SWIPE_MS = 250
+        const val PINCH_MS = 300
+        const val MIN_PINCH_PX = 40
         private val INPUT_KEYS = setOf("backspace", "tab", "escape", "space", "up", "down", "left", "right")
     }
 }

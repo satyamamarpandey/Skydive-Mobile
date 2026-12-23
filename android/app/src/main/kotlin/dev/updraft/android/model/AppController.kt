@@ -35,6 +35,7 @@ import dev.updraft.core.i18n.I18n
 import dev.updraft.core.i18n.NativeStrings
 import dev.updraft.core.policy.AppCategory
 import dev.updraft.core.policy.Cap
+import dev.updraft.core.policy.DeviceCap
 import dev.updraft.core.policy.Caps
 import dev.updraft.core.policy.DevicePolicy
 import dev.updraft.core.policy.DeviceRegistry
@@ -59,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The version of the prominent disclosure text (spec 7.7). A test ties it to the text, so a changed text must change this. */
-const val DISCLOSURE_VERSION: Int = 1
+const val DISCLOSURE_VERSION: Int = 2
 
 /** What the controller needs from the outside: storage, the OS, the vault. All of it is replaceable by a fake. */
 class Env(
@@ -112,6 +113,8 @@ class Env(
     val realtime: RealtimePort? = null,
     /** The on-device model and its packs (A15); null in a build or a test that has none. */
     val offline: OfflinePort? = null,
+    /** The account screens (docs/ACCOUNTS-SPEC.md): null in a build with no configuration (AC4), and then nothing of accounts exists. */
+    val account: AccountController? = null,
 )
 
 /**
@@ -133,6 +136,12 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     val workflows: WorkflowsModel = WorkflowsModel(
         env.workflows, env.lastRun, env.workflowFiles, env.startWorkflow, ::navigate, { back() },
     ) { key, params -> strings.t(key, params) }
+
+    // ----- accounts (docs/ACCOUNTS-SPEC.md): null in a build with no configuration -----
+    val account: AccountController? get() = env.account
+
+    /** The wall of 7.1 is up: the task input, Talk live, a workflow's Run and the key field are replaced by a sign-in screen. It is a screen, never a check in a run path. */
+    val walled: Boolean get() = env.account?.wallActive == true
 
     // ----- permissions -----
     private var policyState: DevicePolicy by mutableStateOf(DevicePolicy(DeviceRegistry(emptyList(), env.rules, env.ownPackage)))
@@ -239,6 +248,9 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun setScreenToModel(on: Boolean) = commitSettings(settings.copy(screenToModel = on))
 
     fun setNetworkRecognizer(on: Boolean) = commitSettings(settings.copy(networkRecognizer = on))
+    fun setStreamVoice(on: Boolean) = commitSettings(settings.copy(streamVoice = on))
+    fun setEarlyOpen(on: Boolean) = commitSettings(settings.copy(earlyOpen = on))
+    fun setStreamTone(on: Boolean) = commitSettings(settings.copy(streamTone = on))
 
     // ----- the wake word (A11): the setting exists only when a verified model and an engine are present -----
 
@@ -287,12 +299,14 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         val d = dest as? Dest.Onboarding ?: return
         when (d.step) {
             OnboardStep.WELCOME -> dest = Dest.Onboarding(OnboardStep.DISCLOSURE)
-            OnboardStep.DISCLOSURE -> dest = Dest.Onboarding(OnboardStep.PROVIDER)
+            // With `requireSignIn` the sign-in step comes before the provider step, so that the wall does not hide the key field; otherwise it is the last step (7).
+            OnboardStep.DISCLOSURE -> dest = Dest.Onboarding(if (account?.let { it.requireSignIn && it.wallActive } == true) OnboardStep.ACCOUNT else OnboardStep.PROVIDER)
             OnboardStep.PROVIDER -> {
                 dest = Dest.Onboarding(OnboardStep.APPS)
                 if (permissions.scannedAt == null) scan(silent = true)
             }
-            OnboardStep.APPS -> finishOnboarding()
+            OnboardStep.APPS -> if (account?.let { !it.requireSignIn && it.choiceOffered } == true) dest = Dest.Onboarding(OnboardStep.ACCOUNT) else finishOnboarding()
+            OnboardStep.ACCOUNT -> if (account?.requireSignIn == true) dest = Dest.Onboarding(OnboardStep.PROVIDER) else finishOnboarding()
         }
     }
 
@@ -303,7 +317,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     /** The panel's "Done". The first close ends onboarding (docs/ARCHITECTURE.md 6.3 step 4). */
     fun closeApps() {
-        if (!settings.onboarded) finishOnboarding() else if (!back()) goRoot(Dest.Home)
+        if (!settings.onboarded) { if (dest == Dest.Onboarding(OnboardStep.APPS)) onboardingNext() else finishOnboarding() } else if (!back()) goRoot(Dest.Home)
     }
 
     // =========================================================================================================
@@ -346,6 +360,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     /** Called when the app comes back to the front: re-read what the OS says, and notice a refused (greyed-out) permission (spec 7.6). */
     fun onResume() {
+        env.account?.onForeground()
         refreshHandsFree()
         accessibilityOn = env.system.accessibilityEnabled()
         if (accessibilityOn) {
@@ -636,6 +651,19 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         if (next === permissions) return
         saveDevice(next)
         val label = t("device.$which.label")
+        log("", on, t("apps.log.appState", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
+        announce(t("apps.announce.app", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
+    }
+
+    /**
+     * A switch of "This phone" (docs/PHONE-COVERAGE-SPEC.md 5.2): a group of device actions, off until the person turns it on here by touch. A change makes
+     * a new revision of the permissions, so a token issued before it is dead at the hands. Nothing but this screen calls it.
+     */
+    fun toggleControl(cap: DeviceCap, on: Boolean) {
+        val next = policy.setControl(permissions, cap, on)
+        if (next === permissions) return
+        saveDevice(next)
+        val label = t("n.controls.${cap.id}.label")
         log("", on, t("apps.log.appState", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
         announce(t("apps.announce.app", "name" to label, "state" to t(if (on) "apps.state.on" else "apps.state.off")))
     }

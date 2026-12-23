@@ -16,6 +16,18 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>UpdraftAccountProjectId</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_PROJECT_ID)</string>
+	<key>UpdraftAccountApiKey</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_API_KEY)</string>
+	<key>UpdraftAccountGoogleClientId</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_GOOGLE_CLIENT_ID)</string>
+	<key>UpdraftAccountApple</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_APPLE)</string>
+	<key>UpdraftAccountRequireSignIn</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_REQUIRE_SIGN_IN)</string>
+	<key>UpdraftAccountKeychainGroup</key>
+	<string>$(UPDRAFT_ACCOUNT_CONTROLLER_KEYCHAIN_GROUP)</string>
 	<key>UpdraftAppGroup</key>
 	<string>group.$(UPDRAFT_BUNDLE_ID).controller</string>
 	<key>UpdraftKeychainGroup</key>

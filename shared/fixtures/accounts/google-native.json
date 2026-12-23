@@ -1,0 +1,350 @@
+{
+ "schema": 1,
+ "name": "google-native",
+ "description": "Google sign-in on Android and iOS: the app holds a Google ID token and sends it with providerId google.com. New user, same user again, linking to a signed-in account, removing name and photo, unlinking (2.2, 3.4, 3.5).",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-1",
+    "email": "new.user@gmail.com",
+    "name": "New User",
+    "picture": "https://example.com/p.png",
+    "nonce": "nonce-0123456789abcdef"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im5ldy51c2VyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMCwibm9uY2UiOiJub25jZS0wMTIzNDU2Nzg5YWJjZGVmIiwibmFtZSI6Ik5ldyBVc2VyIiwicGljdHVyZSI6Imh0dHBzOi8vZXhhbXBsZS5jb20vcC5wbmcifQ.NIltmwx2tZxx0oWS36f2tuaeSLtCfK9gJ68oM67_rSw"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im5ldy51c2VyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMCwibm9uY2UiOiJub25jZS0wMTIzNDU2Nzg5YWJjZGVmIiwibmFtZSI6Ik5ldyBVc2VyIiwicGljdHVyZSI6Imh0dHBzOi8vZXhhbXBsZS5jb20vcC5wbmcifQ.NIltmwx2tZxx0oWS36f2tuaeSLtCfK9gJ68oM67_rSw&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "new.user@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoibmV3LnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbIm5ldy51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctMSJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0._zLyCRqkEtfO94FH7U3X5DtP3qkQnARELTaEdfDCrZ4",
+     "refreshToken": "AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4",
+     "expiresIn": "3600",
+     "federatedId": "g-1",
+     "providerId": "google.com",
+     "emailVerified": true,
+     "isNewUser": true,
+     "displayName": "New User",
+     "fullName": "New User",
+     "photoUrl": "https://example.com/p.png",
+     "rawUserInfo": "{\"email\":\"new.user@gmail.com\",\"name\":\"New User\",\"picture\":\"https://example.com/p.png\",\"id\":\"g-1\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:update?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoibmV3LnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbIm5ldy51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctMSJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0._zLyCRqkEtfO94FH7U3X5DtP3qkQnARELTaEdfDCrZ4",
+     "deleteAttribute": [
+      "DISPLAY_NAME",
+      "PHOTO_URL"
+     ]
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SetAccountInfoResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "new.user@gmail.com",
+     "providerUserInfo": [
+      {
+       "providerId": "google.com",
+       "federatedId": "g-1",
+       "rawId": "g-1",
+       "email": "new.user@gmail.com"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoibmV3LnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbIm5ldy51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctMSJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0._zLyCRqkEtfO94FH7U3X5DtP3qkQnARELTaEdfDCrZ4"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetAccountInfoResponse",
+     "users": [
+      {
+       "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+       "email": "new.user@gmail.com",
+       "emailVerified": true,
+       "providerUserInfo": [
+        {
+         "providerId": "google.com",
+         "federatedId": "g-1",
+         "rawId": "g-1",
+         "email": "new.user@gmail.com"
+        }
+       ],
+       "validSince": "1798016400",
+       "lastLoginAt": "1798016400000",
+       "createdAt": "1798016400000",
+       "lastRefreshAt": "2026-12-23T09:00:00.000Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-1",
+    "email": "new.user@gmail.com"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im5ldy51c2VyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.l-0OFOCHL5koyB2FyZiaGx8QJf86K36lGX9n4V1pdyo"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im5ldy51c2VyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.l-0OFOCHL5koyB2FyZiaGx8QJf86K36lGX9n4V1pdyo&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "new.user@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoibmV3LnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbIm5ldy51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctMSJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0._zLyCRqkEtfO94FH7U3X5DtP3qkQnARELTaEdfDCrZ4",
+     "refreshToken": "AMf-fake-rt-2-hnaywilwrVH74fo9WySwADgl7yz_T5Mb",
+     "expiresIn": "3600",
+     "federatedId": "g-1",
+     "providerId": "google.com",
+     "emailVerified": true,
+     "isNewUser": false,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"new.user@gmail.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"g-1\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "email": "pw.user@example.com",
+     "password": "correct horse battery staple 1",
+     "returnSecureToken": true
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SignupNewUserResponse",
+     "localId": "oNrlcLDx3jkJJn9ddTsWR1PvD1bn",
+     "email": "pw.user@example.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6Im9OcmxjTER4M2prSkpuOWRkVHNXUjFQdkQxYm4iLCJzdWIiOiJvTnJsY0xEeDNqa0pKbjlkZFRzV1IxUHZEMWJuIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoicHcudXNlckBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsicHcudXNlckBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.q9qez6CJ5g1b3Uh4d3g1ofrezdQiN-CQY5MVD9FC1mw",
+     "refreshToken": "AMf-fake-rt-3-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF",
+     "expiresIn": "3600"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-2",
+    "email": "pw.user@example.com"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTIiLCJlbWFpbCI6InB3LnVzZXJAZXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDB9.DIYw2VBAOg2m4eJl_H2X1GOL5fzNI6gt_L_lVr2aK6M"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTIiLCJlbWFpbCI6InB3LnVzZXJAZXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDB9.DIYw2VBAOg2m4eJl_H2X1GOL5fzNI6gt_L_lVr2aK6M&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false,
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6Im9OcmxjTER4M2prSkpuOWRkVHNXUjFQdkQxYm4iLCJzdWIiOiJvTnJsY0xEeDNqa0pKbjlkZFRzV1IxUHZEMWJuIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoicHcudXNlckBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsicHcudXNlckBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.q9qez6CJ5g1b3Uh4d3g1ofrezdQiN-CQY5MVD9FC1mw"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "oNrlcLDx3jkJJn9ddTsWR1PvD1bn",
+     "email": "pw.user@example.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6Im9OcmxjTER4M2prSkpuOWRkVHNXUjFQdkQxYm4iLCJzdWIiOiJvTnJsY0xEeDNqa0pKbjlkZFRzV1IxUHZEMWJuIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoicHcudXNlckBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsicHcudXNlckBleGFtcGxlLmNvbSJdLCJnb29nbGUuY29tIjpbImctMiJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0.xzh1bW3zSXRGqDhZlwIKLTdToHC5xKw-AefM8GakfV8",
+     "refreshToken": "AMf-fake-rt-4-t5EOqj6zAwt9x16XNkrnSgYce7DRthb6",
+     "expiresIn": "3600",
+     "federatedId": "g-2",
+     "providerId": "google.com",
+     "emailVerified": false,
+     "isNewUser": false,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"pw.user@example.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"g-2\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:update?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6Im9OcmxjTER4M2prSkpuOWRkVHNXUjFQdkQxYm4iLCJzdWIiOiJvTnJsY0xEeDNqa0pKbjlkZFRzV1IxUHZEMWJuIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoicHcudXNlckBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsicHcudXNlckBleGFtcGxlLmNvbSJdLCJnb29nbGUuY29tIjpbImctMiJdfSwic2lnbl9pbl9wcm92aWRlciI6Imdvb2dsZS5jb20ifX0.xzh1bW3zSXRGqDhZlwIKLTdToHC5xKw-AefM8GakfV8",
+     "deleteProvider": [
+      "google.com"
+     ]
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SetAccountInfoResponse",
+     "localId": "oNrlcLDx3jkJJn9ddTsWR1PvD1bn",
+     "email": "pw.user@example.com",
+     "providerUserInfo": [
+      {
+       "providerId": "password",
+       "federatedId": "pw.user@example.com",
+       "rawId": "pw.user@example.com",
+       "email": "pw.user@example.com"
+      }
+     ],
+     "passwordHash": "fake-hash"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-1",
+    "email": "other@gmail.com"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im90aGVyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.L7nyBXpdhnmxYvuaz8jWsZDOTChF0rBS5XXmmAt6P_4"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLTEiLCJlbWFpbCI6Im90aGVyQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.L7nyBXpdhnmxYvuaz8jWsZDOTChF0rBS5XXmmAt6P_4&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false,
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6Im9OcmxjTER4M2prSkpuOWRkVHNXUjFQdkQxYm4iLCJzdWIiOiJvTnJsY0xEeDNqa0pKbjlkZFRzV1IxUHZEMWJuIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoicHcudXNlckBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsicHcudXNlckBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.q9qez6CJ5g1b3Uh4d3g1ofrezdQiN-CQY5MVD9FC1mw"
+    }
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "FEDERATED_USER_ID_ALREADY_LINKED",
+      "errors": [
+       {
+        "message": "FEDERATED_USER_ID_ALREADY_LINKED",
+        "domain": "global",
+        "reason": "invalid"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

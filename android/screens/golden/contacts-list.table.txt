@@ -1,0 +1,18 @@
+app: Contacts (com.google.android.contacts)
+size: 1080x2400
+flags:
+rows: 7
+#1 textfield "Search contacts" @ 40,300 1000x120 focused
+    idName="search_view" windowId=1
+#2 list "" @ 0,440 1080x1560
+    scrollable windowId=1
+#3 button "Dentist Mobile" @ 0,440 1080x200
+    listItem merged sens windowId=1
+#4 button "Mum Mobile" @ 0,640 1080x200
+    listItem merged sens windowId=1
+#5 button "Sam Mobile" @ 0,840 1080x200
+    listItem merged sens windowId=1
+#6 button "Create new contact" @ 880,2180 160x160
+    idName="floating_action_button" windowId=1
+#7 text "Contacts" @ 168,168 592x72
+    idName="title" sens windowId=1

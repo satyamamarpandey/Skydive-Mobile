@@ -1,0 +1,96 @@
+{
+  "lang": "de",
+  "order": "vo",
+  "seq": [
+    "dann",
+    "danach",
+    "und dann",
+    "anschließend",
+    "als nächstes",
+    "und danach"
+  ],
+  "and": [
+    "und"
+  ],
+  "starters": [
+    "sende",
+    "schick",
+    "schicke",
+    "ruf",
+    "rufe",
+    "such",
+    "suche",
+    "schalte",
+    "spiele",
+    "spiel",
+    "zeige",
+    "zeig",
+    "teile",
+    "schließe",
+    "wähle",
+    "lies",
+    "sag",
+    "sage",
+    "aktiviere",
+    "deaktiviere",
+    "mach",
+    "mache"
+  ],
+  "neg": [
+    "nicht",
+    "nie",
+    "niemals",
+    "kein",
+    "keine"
+  ],
+  "retract": [
+    "nein warte",
+    "warte",
+    "moment",
+    "einen moment",
+    "warte mal",
+    "eigentlich"
+  ],
+  "refer": [
+    "das andere",
+    "nicht das",
+    "nicht das da",
+    "ich meine das andere",
+    "nein das andere"
+  ],
+  "undo": [
+    "rückgängig",
+    "mach das rückgängig",
+    "mach rückgängig",
+    "nimm das zurück"
+  ],
+  "amountTail": [
+    "viel",
+    "ein bisschen",
+    "mehr",
+    "zweimal",
+    "etwas",
+    "ein wenig",
+    "weit"
+  ],
+  "frameFill": [
+    "mal",
+    "bitte",
+    "doch",
+    "schnell",
+    "einfach"
+  ],
+  "frames": [
+    {"kind":"open","parts":["mach","auf"]},
+    {"kind":"open","parts":["mache","auf"]},
+    {"kind":"open","parts":["ruf","auf"]},
+    {"kind":"open","parts":["rufe","auf"]},
+    {"kind":"back","parts":["geh","zurück"]},
+    {"kind":"back","parts":["gehe","zurück"]}
+  ],
+  "control": {
+    "stop": ["stopp","stop","halt","anhalten","hor auf","aufhoren","stopp jetzt","stoppen"],
+    "cancel": ["abbrechen","abbruch","brich ab","storniere","nein","vergiss es","lass es"],
+    "fill": ["bitte","hey","updraft"]
+  }
+}

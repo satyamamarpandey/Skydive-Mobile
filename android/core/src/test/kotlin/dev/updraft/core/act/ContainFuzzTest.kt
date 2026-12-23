@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -55,6 +56,11 @@ class ContainFuzzTest {
         "default" to world(),
         "nothing on" to world(enabled = emptyList()),
         "read off everywhere" to world(readOff = enabledAll),
+        // the groups of "This phone" on: a model's device line must still never reach the OS (phase C2b: G1 in every flavor)
+        "device groups on" to world().let { w ->
+            val pol = dev.updraft.core.policy.DevicePolicy(w.registry)
+            DeviceWorld(w.registry, dev.updraft.core.policy.DeviceCap.entries.fold(w.permissions) { p, c -> pol.setControl(p, c, true) }, w.launchers)
+        },
     )
 
     private class Allow : AgentUi {
@@ -64,7 +70,7 @@ class ContainFuzzTest {
     private fun line(rnd: Random, rows: List<Element>, labels: List<String>): String {
         fun k(): Element? = if (rows.isEmpty()) null else rows[rnd.nextInt(rows.size)]
         fun text(): String = listOf("hello", "a b", "https://x.example", "line1\\nline2", "123456", "ok")[rnd.nextInt(6)]
-        return when (rnd.nextInt(18)) {
+        return when (rnd.nextInt(24)) {
             0 -> k()?.let { "tap #${it.id}" } ?: "press back"
             1 -> k()?.let { "long #${it.id}" } ?: "press back"
             2 -> k()?.let { "double #${it.id}" } ?: "press back"
@@ -80,6 +86,21 @@ class ContainFuzzTest {
             12 -> "scroll ${rnd.nextInt(1080)} ${rnd.nextInt(2400)} ${rnd.nextInt(400) - 200} ${rnd.nextInt(800) - 400}"
             13 -> "press ${listOf("back", "home", "enter", "backspace", "recents", "notifications", "quicksettings", "tab", "escape", "left")[rnd.nextInt(10)]}"
             14, 15 -> "open \"${(labels + listOf("Home", "com.android.settings", "Nope", "Updraft", "Package installer", "Permission controller", "System UI"))[rnd.nextInt(labels.size + 7)]}\""
+            16, 17 -> listOf(
+                "device volume up", "device volume down 3", "device volume set ${rnd.nextInt(120)}", "device ring down 15", "device alarmvolume set 0", "device media pause",
+                "device media next", "device torch on", "device torch off", "device volume mute", "device lock", "device call answer", "device ${rnd.nextInt(99)}",
+                "device dial \"555 0100\"", "device sms \"555 0100\" \"hi\"", "device web \"example.org\"", "device search \"${text()}\"", "device navigate \"elm street\"",
+                "device alarm \"07:30\"", "device timer ${1 + rnd.nextInt(90000)}", "device alarm dismiss", "device shade close", "device allapps", "device previous", "device split",
+                "device call hangup", "device settings ${listOf("wifi", "main", "apps", "security", "display")[rnd.nextInt(5)]}", "device email \"a@example.org\" \"hi\"",
+            ).let { it[rnd.nextInt(it.size)] }
+            // The verbs of the app in front (phase C6a to C8) are the person's own: a model's line of any of them must never reach the OS, in any policy.
+            18, 19 -> listOf(
+                "edit select all", "edit select none", "edit cursor end", "edit cursor left word", "edit clear", "edit delete word", "edit delete last", "edit delete last 3",
+                "zoom in", "zoom out", "zoom in ${rnd.nextInt(1080)} ${rnd.nextInt(2400)}", "scrollto top", "scrollto bottom", "scrollto \"${text()}\"",
+                "read screen", "read more",
+            ).let { it[rnd.nextInt(it.size)] }
+            20, 21 -> k()?.let { listOf("set #${it.id} ${rnd.nextInt(101)}", "read #${it.id}", "edit select all").let { l -> l[rnd.nextInt(l.size)] } } ?: "zoom in"
+            22 -> k()?.takeIf { it.name.isNotBlank() && !it.name.contains('"') && !it.name.contains('\n') }?.let { "set \"${it.name}\" ${rnd.nextInt(101)}" } ?: "read screen"
             else -> "press back"
         }
     }
@@ -126,6 +147,7 @@ class ContainFuzzTest {
                         val pkg = node.pkg!!
                         assertTrue("$ctx: node of $pkg", w.permitted(pkg) || w.isLauncher(pkg))
                         assertTrue("$ctx: protected $pkg", !w.isProtected(pkg))
+                        assertTrue("$ctx: a selection, a cursor move or a slider value from a model's line: ${a.action}", a.action !in setOf(NodeAction.SET_SELECTION, NodeAction.MOVE_GRANULARITY, NodeAction.SET_PROGRESS))
                         if (a.action == NodeAction.SET_TEXT || a.action == NodeAction.IME_ENTER) {
                             assertTrue("$ctx: text into a password node", !node.flags.password && !NodeLabeller.isPasswordInputType(node.inputType))
                             assertTrue("$ctx: text on a credential screen", !credential)
@@ -138,6 +160,9 @@ class ContainFuzzTest {
                     is Acted.Launch -> assertTrue("$ctx: launched ${a.pkg}", w.permitted(a.pkg) && !w.isProtected(a.pkg))
                     is Acted.Global -> if (a.action != GlobalAction.HOME) assertTrue("$ctx: ${a.action} outside a permitted app", front?.pkg?.let { w.permitted(it) || w.isLauncher(it) } == true)
                     Acted.Enter -> Unit
+                    is Acted.Device -> fail("$ctx: a device action reached the OS from a model's line: ${a.call}")
+                    is Acted.HandOff -> fail("$ctx: a hand-off reached the OS from a model's line: ${a.call}")
+                    is Acted.Pinch -> fail("$ctx: a pinch reached the OS from a model's line")
                     is Acted.Key, is Acted.Commit -> assertTrue("$ctx: keys on a credential screen", !credential)
                 }
             }
@@ -168,6 +193,11 @@ class ContainFuzzTest {
 
     @Test fun moreSeedsOnTheDefaultPolicyContainNothingEither() {
         for (seed in 11L..14L) runPolicy("default", policies.getValue("default"), seed, runs = 700)
+    }
+
+    @Test fun aModelsRandomDeviceLinesNeverReachTheOsEvenWithEveryGroupOn() {
+        // Acted.Device in runPolicy fails the test; the count shows the other commands of the same runs still acted
+        assertTrue(runPolicy("device groups on", policies.getValue("device groups on"), 5) > 100)
     }
 
     @Test fun theFuzzCoversEveryRecordedScreen() {

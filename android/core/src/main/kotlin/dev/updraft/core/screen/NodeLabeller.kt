@@ -99,6 +99,11 @@ class NodeLabeller(
         private val TEXT_PASSWORDS = setOf(0x80, 0x90, 0xe0) // PASSWORD, VISIBLE_PASSWORD, WEB_PASSWORD
         private const val NUMBER_PASSWORD = 0x10
 
+        private const val FLAG_MULTI_LINE = 0x20000
+
+        /** `InputType`: a text field that takes more than one line (`TYPE_TEXT_FLAG_MULTI_LINE`). 0, a field with no input type, is not: dictation adds no line break there. */
+        fun isMultiLine(t: Int): Boolean = (t and CLASS_MASK) == CLASS_TEXT && (t and FLAG_MULTI_LINE) != 0
+
         /** `InputType`: a text password (hidden, visible or web) or a numeric password. */
         fun isPasswordInputType(t: Int): Boolean {
             val cls = t and CLASS_MASK

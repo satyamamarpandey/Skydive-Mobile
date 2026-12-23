@@ -74,7 +74,8 @@ final class AppSourceRulesTests: XCTestCase {
         for f in uiFiles + Self.swiftFiles("ios/Shared") {
             let c = Self.code(f.text)
             if !f.path.hasSuffix("KeychainSecretStore.swift") { XCTAssertFalse(c.contains("SecItem"), "\(f.path) touches the Keychain") }
-            if !f.path.hasSuffix("URLSessionTransport.swift") { XCTAssertTrue(matches(#"\bURLSession\b"#, in: c).isEmpty, "\(f.path) opens a connection") }
+            // two doors only: the model providers' (URLSessionTransport) and the optional account's, to its three fixed hosts (URLSessionAuthTransport, ACCOUNTS-SPEC AC5)
+            if !f.path.hasSuffix("URLSessionTransport.swift") && !f.path.hasSuffix("URLSessionAuthTransport.swift") { XCTAssertTrue(matches(#"\bURLSession\b"#, in: c).isEmpty, "\(f.path) opens a connection") }
             if !f.path.hasSuffix("UserDefaultsStore.swift") { XCTAssertTrue(matches(#"\bUserDefaults\b"#, in: c).isEmpty, "\(f.path) uses UserDefaults directly") }
         }
     }

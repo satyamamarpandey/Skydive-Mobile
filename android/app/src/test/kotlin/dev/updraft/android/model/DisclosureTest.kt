@@ -158,6 +158,10 @@ class DisclosureTest {
     }
 
     private companion object {
-        val RECORDED = mapOf(1 to "b1919dc1288d90a6b2c2cb15a25207f12c8c0fa4547e82cbe7e45906d8b9a7b7")
+        val RECORDED = mapOf(
+            1 to "b1919dc1288d90a6b2c2cb15a25207f12c8c0fa4547e82cbe7e45906d8b9a7b7",
+            // version 2 (phase C3): one sentence naming the controls of This phone (docs/PHONE-COVERAGE-SPEC.md 5.2 rule 4)
+            2 to "1f84b845b0bf818d8da948f0164a91db5ddebe9dda214e29c16dbc0235314a71",
+        )
     }
 }

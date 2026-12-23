@@ -1,0 +1,12 @@
+app: Social (com.example.social)
+size: 1080x2400
+flags:
+rows: 4
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 textfield "Add a comment" @ 40,2080 760x120 focused
+    enterRisk="send" idName="comment_entry" windowId=1
+#3 button "Post" @ 840,2080 200x120
+    idName="post" risk="send" windowId=1
+#4 text "Comments" @ 168,168 592x72
+    idName="title" sens windowId=1

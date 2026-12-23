@@ -1,0 +1,208 @@
+{
+ "id": "contacts-list",
+ "desc": "Contacts: search field, an add button and three contacts.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.contacts",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.contacts:id/title",
+        "t": "Contacts",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.google.android.contacts:id/search_view",
+      "h": "Search contacts",
+      "b": [
+       40,
+       300,
+       1040,
+       420
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "focused"
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       440,
+       1080,
+       2000
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         440,
+         1080,
+         640
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Dentist",
+          "b": [
+           60,
+           460,
+           900,
+           520
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mobile",
+          "b": [
+           60,
+           530,
+           900,
+           590
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         640,
+         1080,
+         840
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Mum",
+          "b": [
+           60,
+           660,
+           900,
+           720
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mobile",
+          "b": [
+           60,
+           730,
+           900,
+           790
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         840,
+         1080,
+         1040
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Sam",
+          "b": [
+           60,
+           860,
+           900,
+           920
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Mobile",
+          "b": [
+           60,
+           930,
+           900,
+           990
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.google.android.contacts:id/floating_action_button",
+      "d": "Create new contact",
+      "b": [
+       880,
+       2180,
+       1040,
+       2340
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

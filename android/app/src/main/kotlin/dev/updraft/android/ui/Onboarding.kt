@@ -51,5 +51,6 @@ fun OnboardingScreen(c: AppController, step: OnboardStep) {
         OnboardStep.DISCLOSURE -> DisclosureScreen(c)
         OnboardStep.PROVIDER -> ProviderScreen(c, onboarding = true)
         OnboardStep.APPS -> AppsPanel(c, firstRun = true)
+        OnboardStep.ACCOUNT -> AccountOnboardingScreen(c)
     }
 }

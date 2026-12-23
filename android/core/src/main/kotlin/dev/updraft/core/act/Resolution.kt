@@ -25,6 +25,8 @@ class Resolution(
     val focusedFull: String,
     val focusedRect: Rect?,
     val atMs: Long,
+    /** The window the target row is in: the active window's, or that of a pop-up of the same app (phase C6b). Null when the command names no row. */
+    val rowWindowId: Int? = null,
 )
 
 /** The newest [Resolution]. One slot, single use: a command that was not resolved just before it runs does not run. */

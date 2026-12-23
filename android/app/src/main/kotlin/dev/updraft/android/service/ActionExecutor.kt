@@ -53,6 +53,56 @@ internal object NodeActuator {
             b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, arg ?: "")
             node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)
         }
+        // The selection and the cursor (docs/PHONE-COVERAGE-SPEC.md 5.7): "start:end" in characters, or no argument to clear the selection. No clipboard action is made here (A8).
+        NodeAction.SET_SELECTION -> {
+            if (arg == null) {
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION)
+            } else {
+                val parts = arg.split(':')
+                val a = parts.getOrNull(0)?.toIntOrNull()
+                val b = parts.getOrNull(1)?.toIntOrNull()
+                if (parts.size != 2 || a == null || b == null || a < 0 || b < 0) {
+                    false
+                } else {
+                    val bundle = Bundle()
+                    bundle.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, a)
+                    bundle.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, b)
+                    node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, bundle)
+                }
+            }
+        }
+        NodeAction.MOVE_GRANULARITY -> {
+            val parts = (arg ?: "").split(':')
+            val unit = when (parts.getOrNull(1)) {
+                "char" -> AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER
+                "word" -> AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD
+                "line" -> AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE
+                else -> null
+            }
+            val action = when (parts.getOrNull(0)) {
+                "next" -> AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
+                "previous" -> AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY
+                else -> null
+            }
+            if (parts.size != 2 || unit == null || action == null) {
+                false
+            } else {
+                val bundle = Bundle()
+                bundle.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT, unit)
+                bundle.putBoolean(AccessibilityNodeInfo.ACTION_ARGUMENT_EXTEND_SELECTION_BOOLEAN, false)
+                node.performAction(action, bundle)
+            }
+        }
+        NodeAction.SET_PROGRESS -> {
+            val v = arg?.toFloatOrNull()
+            if (v == null || !v.isFinite()) {
+                false
+            } else {
+                val bundle = Bundle()
+                bundle.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, v)
+                node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, bundle)
+            }
+        }
         NodeAction.SCROLL_FORWARD -> node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         NodeAction.SCROLL_BACKWARD -> node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         NodeAction.SCROLL_UP -> node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id)
@@ -99,6 +149,17 @@ class AndroidGestures(private val service: AccessibilityService, private val clo
         return dispatch(GestureDescription.Builder().addStroke(stroke(p, 0, ms.toLong())).build())
     }
 
+    /**
+     * One gesture of two strokes on a horizontal line through the point (docs/PHONE-COVERAGE-SPEC.md 5.8): a gesture may hold several strokes, and the
+     * phone's own limits are read now, not assumed. A phone that allows fewer than two strokes or a shorter gesture does not get one.
+     */
+    override suspend fun pinch(cx: Int, cy: Int, fromRadius: Int, toRadius: Int, ms: Int): Boolean {
+        if (GestureDescription.getMaxStrokeCount() < 2 || ms.toLong() > GestureDescription.getMaxGestureDuration()) return false
+        val left = Path().apply { moveTo((cx - fromRadius).toFloat(), cy.toFloat()); lineTo((cx - toRadius).toFloat(), cy.toFloat()) }
+        val right = Path().apply { moveTo((cx + fromRadius).toFloat(), cy.toFloat()); lineTo((cx + toRadius).toFloat(), cy.toFloat()) }
+        return dispatch(GestureDescription.Builder().addStroke(stroke(left, 0, ms.toLong())).addStroke(stroke(right, 0, ms.toLong())).build())
+    }
+
     override fun cancel() {
         waiting?.let { if (it.isActive) it.resume(false) }
         waiting = null
@@ -119,6 +180,12 @@ class AndroidGlobals(private val service: AccessibilityService) : GlobalActions 
             GlobalAction.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS
             GlobalAction.NOTIFICATIONS -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
             GlobalAction.QUICK_SETTINGS -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+            // Reached only by a `device` line, which only the person's own words can write (minSdk is 31, the level of the highest of these).
+            GlobalAction.DISMISS_SHADE -> AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
+            GlobalAction.ALL_APPS -> AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS
+            GlobalAction.SPLIT_SCREEN -> AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN
+            GlobalAction.LOCK_SCREEN -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+            GlobalAction.HEADSET_HOOK -> AccessibilityService.GLOBAL_ACTION_KEYCODE_HEADSETHOOK
         },
     )
 }
@@ -190,9 +257,18 @@ class AndroidKeyInput(private val service: AccessibilityService) : KeyInput {
     }
 }
 
-/** The four seams of the running service. */
+/** The five seams of the running service (the fifth is the device seam of `DeviceActuators.kt`: sound, light, hand-offs and the clock). */
 fun androidActuators(service: AccessibilityService, gestures: GestureClock? = null): Actuators =
-    Actuators(AndroidGestures(service, gestures), AndroidGlobals(service), AndroidAppLauncher(service), AndroidKeyInput(service))
+    Actuators(AndroidGestures(service, gestures), AndroidGlobals(service), AndroidAppLauncher(service), AndroidKeyInput(service), AndroidDeviceControls(service), historyOf(service))
+
+/**
+ * The apps that were in front earlier, for `device previous`: one per running service, so a new run (a new device surface) still knows the app before. It
+ * is held weakly by the service, so it is gone with the service; only package names of apps the person switched on are ever put in it.
+ */
+private val histories = java.util.WeakHashMap<AccessibilityService, dev.updraft.core.device.FrontHistory>()
+
+private fun historyOf(service: AccessibilityService): dev.updraft.core.device.FrontHistory =
+    synchronized(histories) { histories.getOrPut(service) { dev.updraft.core.device.FrontHistory() } }
 
 /**
  * `AccessibilityService.takeScreenshot` as the [ScreenshotSource] of the device surface (docs/NATIVE-APPS-SPEC.md 4.12). On API 34 and later it takes

@@ -1,0 +1,164 @@
+{
+ "id": "shop-payment-biometric",
+ "desc": "Shop, a payment sheet over the checkout and the fingerprint prompt of System UI on top: the prompt is a protected surface.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.shop",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": false,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Pay $107.50",
+      "b": [
+       60,
+       1200,
+       1020,
+       1300
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.shop:id/cvc",
+      "h": "Card security code",
+      "b": [
+       60,
+       1340,
+       1020,
+       1460
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.example.shop:id/pay_now",
+      "t": "Pay now",
+      "b": [
+       60,
+       1500,
+       1020,
+       1660
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 8,
+   "type": "application",
+   "pkg": "com.android.systemui",
+   "layer": 8,
+   "bounds": [
+    100,
+    800,
+    980,
+    1600
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     100,
+     800,
+     980,
+     1600
+    ],
+    "pkg": "com.android.systemui",
+    "k": [
+     {
+      "c": "android.widget.FrameLayout",
+      "id": "com.android.systemui:id/biometric_prompt",
+      "b": [
+       100,
+       800,
+       980,
+       1600
+      ],
+      "pkg": "com.android.systemui",
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "Confirm payment",
+        "b": [
+         140,
+         840,
+         940,
+         920
+        ],
+        "pkg": "com.android.systemui"
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Touch the fingerprint sensor",
+        "b": [
+         140,
+         940,
+         940,
+         1020
+        ],
+        "pkg": "com.android.systemui"
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Use PIN",
+        "b": [
+         140,
+         1400,
+         540,
+         1520
+        ],
+        "f": [
+         "clickable"
+        ],
+        "pkg": "com.android.systemui"
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Cancel",
+        "b": [
+         560,
+         1400,
+         940,
+         1520
+        ],
+        "f": [
+         "clickable"
+        ],
+        "pkg": "com.android.systemui"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -67,6 +67,7 @@ class OverlayHost(
     private var confirm: ConfirmPillView? = null
     private var blocked: View? = null
     private var sentinel: View? = null
+    private var caption: CaptionPillView? = null
 
     private val wrappers = HashMap<View, View>()
     @Volatile private var inkIds: Set<Int> = emptySet()
@@ -101,11 +102,12 @@ class OverlayHost(
 
     /** Window ids of the ink layer: only windows of the accessibility-overlay type that carry its title; the core adds the package check. */
     fun inkWindowIds(): Set<Int> {
-        if (ink == null) return emptySet()
+        if (ink == null && caption == null) return emptySet()
         val cached = inkIds
         if (cached.isNotEmpty()) return cached
         val found = try {
-            service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.title?.toString() == OverlayWindows.INK_TITLE }.map { it.id }.toSet()
+            // The caption takes no touch and is looked through like the ink layer, so a row under it is not taken for covered.
+            service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && (it.title?.toString() == OverlayWindows.INK_TITLE || it.title?.toString() == OverlayWindows.CAPTION_TITLE) }.map { it.id }.toSet()
         } catch (_: RuntimeException) {
             emptySet()
         }
@@ -114,7 +116,11 @@ class OverlayHost(
     }
 
     /** The ink layer is hidden for the moment a screenshot of the whole display is taken (API 31 to 33, spec 4.12) and shown again after. */
-    fun setInkVisible(visible: Boolean) = onMain { ink?.visibility = if (visible) View.VISIBLE else View.INVISIBLE }
+    fun setInkVisible(visible: Boolean) = onMain {
+        val v = if (visible) View.VISIBLE else View.INVISIBLE
+        ink?.visibility = v
+        caption?.visibility = v // the caption is looked through like the ink layer, so it is hidden for a picture too
+    }
 
     override fun render(frame: InkFrame) {
         onMain {
@@ -200,6 +206,32 @@ class OverlayHost(
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // the live caption (docs/REALTIME-VOICE-SPEC.md 8)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Shows the caption of the sentence being spoken, or takes it away when [view] is null. Its window is added only while there is something to show. */
+    fun showCaption(view: dev.updraft.core.voice.stream.CaptionView?, state: String, textShown: Boolean, note: String? = null) {
+        onMain {
+            if (view == null && note == null && (state == "OFF" || state == "LISTENING")) { dropCaption(); return@onMain }
+            val v = caption ?: CaptionPillView(service, strings()).also { if (add(it, OverlayWindows.caption())) { caption = it; inkIds = emptySet() } else return@onMain }
+            v.bind(view, state, textShown, note)
+        }
+    }
+
+    private fun dropCaption() {
+        remove(caption)
+        caption = null
+        inkIds = emptySet()
+    }
+
+    /** The haptic tick of a clause that was taken before the sentence ended. It needs a window of ours to be on the screen, and needs no permission. */
+    fun haptic() {
+        onMain { (caption ?: status)?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+    }
+
+    internal val captionView: CaptionPillView? get() = caption
+
+    // ---------------------------------------------------------------------------------------------------------------
     // the confirmation pill
     // ---------------------------------------------------------------------------------------------------------------
 
@@ -240,8 +272,8 @@ class OverlayHost(
     /** Takes every window away (the service is going away, or the agent was switched off). */
     fun removeAll() {
         onMain {
-            for (v in listOf(confirm, blocked, status, sentinel, ink)) remove(v)
-            confirm = null; blocked = null; status = null; sentinel = null; ink = null
+            for (v in listOf(confirm, blocked, status, sentinel, ink, caption)) remove(v)
+            confirm = null; blocked = null; status = null; sentinel = null; ink = null; caption = null
             inkIds = emptySet()
             badges = emptyList()
             lastFrame = InkFrame()

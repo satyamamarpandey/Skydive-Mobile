@@ -69,6 +69,15 @@ data class Settings(
     val theme: String = "auto",
     val speechRate: Double = 1.0,
     val stableMs: Int = STABLE_MS,
+    /**
+     * The real-time voice layer (docs/REALTIME-VOICE-SPEC.md): a sentence is cut into clauses, the safe ones run while it is still being spoken and the
+     * rest waits for its end. Off is exactly the earlier behaviour (a whole early command, or the whole sentence at its end).
+     */
+    val streamVoice: Boolean = true,
+    /** Tier B (owner decision): an `open` of a permitted, non-sensitive app that is named by exactly one app may run before the sentence ends, behind every condition of the spec. */
+    val earlyOpen: Boolean = true,
+    /** The optional 40 ms tone when a clause was taken before the sentence ended. Off by default: the haptic tick is the default cue. */
+    val streamTone: Boolean = false,
     val speakReplies: Boolean = false,
     val screenToModel: Boolean = true,
     val networkRecognizer: Boolean = false,
@@ -121,6 +130,9 @@ data class Settings(
         put("theme", theme)
         put("speechRate", speechRate)
         put("stableMs", stableMs)
+        put("streamVoice", streamVoice)
+        put("earlyOpen", earlyOpen)
+        put("streamTone", streamTone)
         put("speakReplies", speakReplies)
         put("screenToModel", screenToModel)
         put("networkRecognizer", networkRecognizer)
@@ -189,6 +201,9 @@ object SettingsSanitizer {
             speechLang = validSpeechLang(o["speechLang"].str()),
             theme = o["theme"].str()?.takeIf { it in THEMES } ?: "auto",
             speechRate = rate, stableMs = stable,
+            streamVoice = o["streamVoice"].bool() ?: true,
+            earlyOpen = o["earlyOpen"].bool() ?: true,
+            streamTone = o["streamTone"].bool() == true,
             speakReplies = o["speakReplies"].bool() == true,
             screenToModel = o["screenToModel"].bool() ?: true,
             networkRecognizer = o["networkRecognizer"].bool() == true,

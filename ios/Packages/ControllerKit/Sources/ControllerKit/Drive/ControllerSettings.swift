@@ -23,7 +23,30 @@ public struct ControllerSettings: Codable, Equatable, Sendable {
     /// A finger can be told from the pointer in Updraft's own UI (9.7 item 7). Default no: the touch channel is then not offered.
     public var touchDistinguishable = false
     public var disclosureAccepted = false
+    /// Spoken sentences are cut into clauses and the early ones run before the sentence ends (docs/REALTIME-VOICE-SPEC.md). Off: a sentence is
+    /// one task at the end, as before. Changed only by a touch in Updraft's own screen.
+    public var streamVoice = true
+    /// `open` of a declared, enabled, non-sensitive app may run when its clause is complete, before the sentence ends (owner decision: on).
+    public var earlyOpen = true
     public init() {}
+
+    // A stored record from before these two settings has no key for them: decoding must keep everything else.
+    private enum CodingKeys: String, CodingKey {
+        case apps, permissions, allowPayWithBoardButton, shiftVerified, pasteboardVerified, touchDistinguishable, disclosureAccepted, streamVoice, earlyOpen
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        apps = try c.decodeIfPresent([AppRecord].self, forKey: .apps) ?? []
+        permissions = try c.decodeIfPresent(String.self, forKey: .permissions) ?? ""
+        allowPayWithBoardButton = try c.decodeIfPresent(Bool.self, forKey: .allowPayWithBoardButton) ?? false
+        shiftVerified = try c.decodeIfPresent(Bool.self, forKey: .shiftVerified) ?? false
+        pasteboardVerified = try c.decodeIfPresent(Bool.self, forKey: .pasteboardVerified) ?? false
+        touchDistinguishable = try c.decodeIfPresent(Bool.self, forKey: .touchDistinguishable) ?? false
+        disclosureAccepted = try c.decodeIfPresent(Bool.self, forKey: .disclosureAccepted) ?? false
+        streamVoice = try c.decodeIfPresent(Bool.self, forKey: .streamVoice) ?? true
+        earlyOpen = try c.decodeIfPresent(Bool.self, forKey: .earlyOpen) ?? true
+    }
 }
 
 public final class ControllerSettingsStore: @unchecked Sendable {

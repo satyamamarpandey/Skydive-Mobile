@@ -16,6 +16,7 @@
 //   7 workflows  every workflow in .github/workflows passes a strict YAML check (the rules GitHub's parser enforces, such as no unquoted ": " in a plain scalar) and has the structure GitHub requires
 
 import { readFile, access } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseYaml, lintYamlStrict } from './lib/mini-yaml.mjs';
@@ -24,6 +25,24 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const IOS = path.join(ROOT, 'ios');
 
 const exists = (p) => access(p).then(() => true, () => false);
+
+// The committed defaults of the account build settings (docs/ACCOUNTS-SPEC 6.3): project.yml names the entitlements files through them, so that a build
+// configured for Sign in with Apple can point at a generated copy while the committed files stay free of the entitlement. Read here the way Xcode would with no
+// Accounts.xcconfig present.
+export function xcconfigDefaults(file = path.join(IOS, 'Config/Accounts.default.xcconfig')) {
+  const vars = {};
+  let text = '';
+  try { text = readFileSync(file, 'utf8'); } catch { return vars; }
+  for (const line of text.split('\n')) {
+    const m = /^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line.replace(/\/\/.*$/, ''));
+    if (m) vars[m[1]] = m[2];
+  }
+  return vars;
+}
+/** `$(NAME)` replaced by the committed default; anything else is returned as it is. */
+export function resolveSetting(value, vars = xcconfigDefaults()) {
+  return typeof value === 'string' ? value.replace(/\$\((\w+)\)/g, (m, k) => (k in vars ? vars[k] : m)) : value;
+}
 const read = (p) => readFile(p, 'utf8');
 
 // A property list as a flat view: the text between <key>NAME</key> and the next element, enough for the checks below.
@@ -48,7 +67,7 @@ export function referencedPaths(project) {
   for (const [name, t] of Object.entries(project.targets ?? {})) {
     for (const s of t.sources ?? []) out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
     const b = t.settings?.base ?? {};
-    for (const k of ['INFOPLIST_FILE', 'CODE_SIGN_ENTITLEMENTS']) if (b[k]) out.push({ what: `${name} ${k}`, rel: b[k] });
+    for (const k of ['INFOPLIST_FILE', 'CODE_SIGN_ENTITLEMENTS']) if (b[k]) out.push({ what: `${name} ${k}`, rel: resolveSetting(b[k]) });
   }
   return out;
 }
@@ -111,7 +130,8 @@ export async function check3(project) {
   for (const name of shipped) {
     const b = project.targets?.[name]?.settings?.base ?? {};
     if (!String(b.PRODUCT_BUNDLE_IDENTIFIER ?? '').startsWith(idVar)) problems.push(`${name}: PRODUCT_BUNDLE_IDENTIFIER must start with ${idVar}`);
-    const ent = b.CODE_SIGN_ENTITLEMENTS && (await exists(path.join(IOS, b.CODE_SIGN_ENTITLEMENTS))) ? await read(path.join(IOS, b.CODE_SIGN_ENTITLEMENTS)) : null;
+    const entRel = resolveSetting(b.CODE_SIGN_ENTITLEMENTS);
+    const ent = entRel && (await exists(path.join(IOS, entRel))) ? await read(path.join(IOS, entRel)) : null;
     if (ent === null) { problems.push(`${name}: no entitlements file`); continue; }
     const groups = plistStrings(ent, 'com.apple.security.application-groups');
     if (!groups || groups.length !== 1 || groups[0] !== group) problems.push(`${name}: the App Group must be exactly ${group}, found ${JSON.stringify(groups)}`);
@@ -221,10 +241,171 @@ export async function swiftImports(dir) {
   return out;
 }
 
+/**
+ * The real-time voice layer (docs/REALTIME-VOICE-SPEC.md, phases I-S1 to I-S3), as source rules that need no Mac:
+ *   * GateKit's Stream code is pure: it names no Surface, Hands, ActionExecutor, GateToken or GatedAction, imports Foundation and GuideCore only
+ *     and has no clock, timer, network or file access (R1);
+ *   * ControllerKit's Voice code makes no GatedAction and no command line, and never touches the Hands (R1, R11);
+ *   * nothing but the controller's own coordinator and its root view names the driver, the stream or the clause door, and the root view starts
+ *     listening only from a Button: the microphone opens by a touch in Updraft's own screen, never from an intent, widget, share or notification (R6).
+ * `files` are { file, text } relative to ios/.
+ */
+export function voiceLayerProblems(files) {
+  const problems = [];
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const bad = /\b(Surface|Hands|ActionExecutor|GateToken|GatedAction|URLSession|Timer|UserDefaults|FileManager|DispatchQueue)\b|Date\(\)|Date\.now|random|print\(/;
+  for (const f of files) {
+    const norm = f.file.split(path.sep).join('/');
+    const text = strip(f.text);
+    if (norm.startsWith('Packages/GateKit/Sources/GateKit/Stream/')) {
+      const m = bad.exec(text);
+      if (m) problems.push(`${norm} mentions ${m[0]}: the clause stream is pure (no screen, no hands, no clock, no I/O)`);
+      if (/\bUtterance\b/.test(text)) problems.push(`${norm} names Utterance: the driver is the one door, the stream makes none`);
+      for (const imp of text.match(/^\s*(@\w+\s+)?import\s+\w+/gm) ?? []) if (!/import\s+(Foundation|GuideCore)$/.test(imp.trim())) problems.push(`${norm}: ${imp.trim()}: the clause stream imports Foundation and GuideCore only`);
+    }
+    if (norm.startsWith('Packages/ControllerKit/Sources/ControllerKit/Voice/')) {
+      const m = /\b(GatedAction|GateToken|Hands|ActorSupport|LineParser|InstantMatcher)\b|hands\.perform|@_spi/.exec(text);
+      if (m) problems.push(`${norm} mentions ${m[0]}: the voice driver acts only through the clause door of the drive session`);
+    }
+    if (norm.startsWith('Packages/') || norm.endsWith('Tests.swift') || /^[A-Za-z]*Tests\//.test(norm)) continue;
+    if (/\b(listenForCommand|ClauseDriver|runClause|ClauseStream|StreamCaption)\b/.test(text) && !['ControllerApp/DriveCoordinator.swift', 'ControllerApp/Views/ControllerRootView.swift'].includes(norm)) {
+      problems.push(`${norm} names the voice layer: only the controller's coordinator and its root view may (listening opens by a touch in Updraft's own screen)`);
+    }
+    if (norm === 'ControllerApp/Views/ControllerRootView.swift') {
+      for (const line of text.split('\n')) if (/listenForCommand\(/.test(line) && !/Button\(/.test(line)) problems.push(`${norm}: listenForCommand is called outside a Button: ${line.trim().slice(0, 80)}`);
+    }
+  }
+  return problems;
+}
+
+async function voiceLayer() {
+  const files = [];
+  for (const d of ['App', 'Shared', 'Broadcast', 'Share', 'Widgets', 'Controller', 'ControllerApp', 'ControllerShared', 'ControllerBroadcast', 'ControllerWidgets']) files.push(...(await swiftImports(path.join(IOS, d))));
+  files.push(...(await swiftImports(path.join(IOS, 'Packages/GateKit/Sources/GateKit/Stream'))));
+  files.push(...(await swiftImports(path.join(IOS, 'Packages/ControllerKit/Sources/ControllerKit/Voice'))));
+  return voiceLayerProblems(files);
+}
+
+// ---------- the optional account layer (docs/ACCOUNTS-SPEC.md, phases IA1 to IA4) ----------
+
+/** The files that may import AccountKit or the AuthenticationServices framework: the account's own platform and view files, and the tests. */
+export const ACCOUNT_FILES = new Set([
+  'App/Platform/AccountEnvironment.swift', 'App/Platform/AccountKeychainStore.swift', 'App/Platform/URLSessionAuthTransport.swift', 'App/Platform/GoogleWebAuth.swift',
+  'App/Platform/AppleSignIn.swift', 'App/Views/AccountView.swift', 'App/Views/AccountSignedInPanel.swift', 'App/Views/AccountWallView.swift',
+]);
+/** The wiring files that may name the app's account types (they hold no AccountKit import): the environments, the roots, the settings and onboarding screens, the controller's coordinator. */
+export const ACCOUNT_WIRING = new Set([
+  'App/AppEnvironment.swift', 'App/UpdraftApp.swift', 'App/Views/RootView.swift', 'App/Views/SettingsView.swift', 'App/Views/OnboardingView.swift',
+  'ControllerApp/ControllerEnvironment.swift', 'ControllerApp/DriveCoordinator.swift', 'ControllerApp/UpdraftControllerApp.swift', 'ControllerApp/Views/ControllerRootView.swift',
+]);
+// The names of AccountKit itself: only the account's own files may use them. The names of the app's own account classes and views: the wiring files may too.
+const ACCOUNT_KIT_NAMES = /\b(AccountKit|AccountSession|AuthLatch|AccountState|AccountConfig|AccountOutcome|AccountResult|AuthError|AuthAPI|AuthTransport|TokenStore|FederatedPurpose)\b/;
+const ACCOUNT_APP_NAMES = /\b(AccountEnvironment|AccountView|AccountWallView|AccountSignedInPanel|WalledTab|AccountSettingsRow|AccountOnboardingChoices|AccountFinishLabel|AccountKeychainStore|AccountDefaultsStore|GoogleWebAuth|AppleSignIn\w*|URLSessionAuthTransport)\b/;
+
+/**
+ * Source rules for the account layer that need no Mac (T-INERT, T-ABSENT, T-LATCH scans, IA3):
+ *   * AC1: nothing that acts, looks or listens names an account type: the packages GuideCore, GateKit, BridgeKit and ControllerKit, the Controller/ folder, the
+ *     extensions, the shared files, the intents, the workflows, the frame provider. Only the wiring files (the environments, the roots, settings, onboarding and the
+ *     controller's coordinator) name the app's account class, and only the account files import AccountKit;
+ *   * only GoogleWebAuth.swift and AppleSignIn.swift import AuthenticationServices;
+ *   * no open-URL handler, user-activity handler or URL scheme exists for a sign-in callback: the code arrives only in the session's completion handler (11.2 step 3);
+ *   * every Swift file of the account's own views opens no link and shows nothing as Markdown (the guide's UI rules hold: the Swift tests check them too).
+ * `files` are { file, text } relative to ios/.
+ */
+export function accountLayerProblems(files) {
+  const problems = [];
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  for (const f of files) {
+    const norm = f.file.split(path.sep).join('/');
+    const text = strip(f.text);
+    const isTest = /^(AppTests|ControllerAppTests)\//.test(norm) || /\/Tests\//.test(norm);
+    if (isTest) continue;
+    const inPackageSources = /^Packages\/(GuideCore|GateKit|BridgeKit|ControllerKit)\/Sources\//.test(norm);
+    if (/^Packages\//.test(norm) && !inPackageSources && !/^Packages\/AccountKit\/Sources\//.test(norm)) continue;
+    if (/^Packages\/AccountKit\/Sources\//.test(norm)) {
+      for (const imp of text.match(/^\s*(@\w+\s+)?import\s+\w+/gm) ?? []) if (!/import\s+Foundation$/.test(imp.trim())) problems.push(`${norm}: ${imp.trim()}: AccountKit imports Foundation only`);
+      continue;
+    }
+    const importsAccountKit = /^\s*(@\w+\s+)?import\s+AccountKit\b/m.test(text);
+    const namesKit = ACCOUNT_KIT_NAMES.exec(text);
+    const namesAccount = ACCOUNT_APP_NAMES.exec(text);
+    if (importsAccountKit && !ACCOUNT_FILES.has(norm)) problems.push(`${norm} imports AccountKit: only the account's own platform and view files may (AC1)`);
+    if (namesKit && !ACCOUNT_FILES.has(norm)) problems.push(`${norm} names ${namesKit[0]}: only the account's own files may use AccountKit's types (AC1)`);
+    if (namesAccount && !ACCOUNT_FILES.has(norm) && !ACCOUNT_WIRING.has(norm)) problems.push(`${norm} names ${namesAccount[0]}: nothing that acts, looks or listens may know about accounts (AC1)`);
+    if (/^\s*(@\w+\s+)?import\s+AuthenticationServices\b/m.test(text) && !['App/Platform/GoogleWebAuth.swift', 'App/Platform/AppleSignIn.swift'].includes(norm)) {
+      problems.push(`${norm} imports AuthenticationServices: only GoogleWebAuth.swift and AppleSignIn.swift may (11.1)`);
+    }
+    if (/\b(onOpenURL|onContinueUserActivity|application\s*\(\s*_[^)]*open\s+url|scene\s*\([^)]*openURLContexts|openURLContexts|NSUserActivityTypes|handleOpenURL)\b/.test(text)) {
+      problems.push(`${norm} handles an opened URL or a user activity: no sign-in callback may arrive that way (11.2 step 3, AC8)`);
+    }
+    if (/UIApplication\.shared\.open|\bopenURL\b|WKWebView|SFSafariViewController/.test(text) && ACCOUNT_FILES.has(norm)) problems.push(`${norm} opens a link or an embedded browser (Google refuses embedded user agents, K13)`);
+  }
+  return problems;
+}
+
+/** The committed build files carry no account value and no account entitlement; the Info.plists carry the keys as build settings and nothing else (T-ABSENT, 6.3). */
+export function accountBuildProblems({ xcconfig, plists, entitlements, project }) {
+  const problems = [];
+  const assigned = {};
+  for (const line of xcconfig.split('\n')) {
+    const m = /^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line.replace(/\/\/.*$/, ''));
+    if (m) assigned[m[1]] = m[2];
+  }
+  for (const k of Object.keys(assigned).filter((x) => x.startsWith('UPDRAFT_ACCOUNT_'))) if (assigned[k] !== '') problems.push(`Accounts.default.xcconfig: ${k} must be empty in the committed file`);
+  const want = ['PROJECT_ID', 'API_KEY', 'REQUIRE_SIGN_IN', 'GOOGLE_CLIENT_ID', 'APPLE', 'KEYCHAIN_GROUP'].flatMap((k) => [`GUIDE_${k}`, `CONTROLLER_${k}`]);
+  for (const k of want) if (!(`UPDRAFT_ACCOUNT_${k}` in assigned)) problems.push(`Accounts.default.xcconfig does not define UPDRAFT_ACCOUNT_${k}`);
+  if (assigned.UPDRAFT_APP_ENTITLEMENTS !== 'Config/App.entitlements') problems.push('Accounts.default.xcconfig: UPDRAFT_APP_ENTITLEMENTS must be the committed Config/App.entitlements');
+  if (assigned.UPDRAFT_CONTROLLER_ENTITLEMENTS !== 'Config/Controller.entitlements') problems.push('Accounts.default.xcconfig: UPDRAFT_CONTROLLER_ENTITLEMENTS must be the committed Config/Controller.entitlements');
+  if (!/^#include\?\s+"Accounts\.xcconfig"\s*$/m.test(xcconfig)) problems.push('Accounts.default.xcconfig must end by including Accounts.xcconfig optionally (#include?)');
+  for (const [name, text] of Object.entries(plists)) {
+    const has = ['UpdraftAccountProjectId', 'UpdraftAccountApiKey', 'UpdraftAccountGoogleClientId', 'UpdraftAccountApple', 'UpdraftAccountRequireSignIn', 'UpdraftAccountKeychainGroup'].filter((k) => hasKey(text, k));
+    const isApp = name === 'App.Info.plist' || name === 'Controller.Info.plist';
+    if (!isApp && has.length) problems.push(`${name}: only the two apps carry account keys, found ${has.join(', ')} (the extensions have no account code)`);
+    if (isApp) {
+      if (has.length !== 6) problems.push(`${name}: the account keys must all be present (${has.length} of 6)`);
+      for (const k of has) {
+        const v = plistString(text, k);
+        if (!/^\$\(UPDRAFT_ACCOUNT_[A-Z_]+\)$/.test(v ?? '')) problems.push(`${name}: ${k} must be a build setting ($(UPDRAFT_ACCOUNT_...)), never a value in the committed file`);
+      }
+    }
+    if (hasKey(text, 'CFBundleURLTypes') || hasKey(text, 'LSApplicationQueriesSchemes')) problems.push(`${name}: no URL scheme: a sign-in callback has no entry point but the session's completion handler (11.2 step 3)`);
+  }
+  for (const [name, text] of Object.entries(entitlements)) {
+    if (/com\.apple\.developer\.applesignin/.test(text)) problems.push(`${name}: the committed entitlements must not carry Sign in with Apple; the account script adds it to a generated copy (6.3)`);
+    if (/Config\/Generated/.test(text)) problems.push(`${name} refers to a generated file`);
+  }
+  const g = entitlements['App.entitlements'] ?? '';
+  const groups = plistStrings(g, 'keychain-access-groups') ?? [];
+  if (groups.length !== 1) problems.push(`App.entitlements: the committed guide entitlements keep exactly the shared Keychain group, found ${JSON.stringify(groups)}`);
+  const accountKitLinked = Object.entries(project.targets ?? {}).filter(([, t]) => (t.dependencies ?? []).some((d) => d.package === 'AccountKit')).map(([n]) => n).sort();
+  const wantLinked = ['Updraft', 'UpdraftController', 'UpdraftTests'];
+  if (JSON.stringify(accountKitLinked) !== JSON.stringify(wantLinked)) problems.push(`AccountKit is linked by exactly ${wantLinked.join(', ')} (never an extension); found ${accountKitLinked.join(', ')}`);
+  const cf = project.configFiles ?? {};
+  if (cf.Debug !== 'Config/Accounts.default.xcconfig' || cf.Release !== 'Config/Accounts.default.xcconfig') problems.push('project.yml configFiles must point both configurations at Config/Accounts.default.xcconfig');
+  return problems;
+}
+
+async function accountLayer(project) {
+  const files = [];
+  for (const d of ['App', 'Shared', 'Broadcast', 'Share', 'Widgets', 'Controller', 'ControllerApp', 'ControllerShared', 'ControllerBroadcast', 'ControllerWidgets']) files.push(...(await swiftImports(path.join(IOS, d))));
+  for (const p of ['GuideCore', 'GateKit', 'BridgeKit', 'ControllerKit', 'AccountKit']) files.push(...(await swiftImports(path.join(IOS, 'Packages', p, 'Sources'))));
+  const problems = accountLayerProblems(files);
+  const plists = {}, entitlements = {};
+  const { readdir } = await import('node:fs/promises');
+  for (const n of (await readdir(path.join(IOS, 'Config')))) {
+    if (n.endsWith('.Info.plist')) plists[n] = await read(path.join(IOS, 'Config', n));
+    if (n.endsWith('.entitlements')) entitlements[n] = await read(path.join(IOS, 'Config', n));
+  }
+  const xcconfig = await read(path.join(IOS, 'Config/Accounts.default.xcconfig')).catch(() => '');
+  if (!xcconfig) problems.push('ios/Config/Accounts.default.xcconfig is missing');
+  else problems.push(...accountBuildProblems({ xcconfig, plists, entitlements, project }));
+  return problems;
+}
+
 export function controllerLeakProblems(project, files, yml, plists = []) {
   const problems = [];
   for (const p of Object.keys(project.packages ?? {})) {
-    if (p !== 'GuideCore' && !CONTROLLER_PACKAGES.has(p)) problems.push(`package ${p} is not part of the guide app (only GuideCore, and the controller packages linked by the test target, are allowed)`);
+    if (p !== 'GuideCore' && p !== 'AccountKit' && !CONTROLLER_PACKAGES.has(p)) problems.push(`package ${p} is not part of the guide app (only GuideCore, AccountKit, and the controller packages linked by the test target, are allowed)`);
   }
   for (const [name, t] of Object.entries(project.targets ?? {})) {
     const shipped = SHIPPED_TARGETS.includes(name);
@@ -283,7 +464,7 @@ export async function controllerAppProblems(project, consentCopy, files = null) 
     const b = t.settings?.base ?? {};
     const suffix = { UpdraftController: '.controller', UpdraftControllerBroadcast: '.controller.broadcast', UpdraftControllerWidgets: '.controller.widgets' }[name];
     if (b.PRODUCT_BUNDLE_IDENTIFIER !== `${idVar}${suffix}`) problems.push(`${name}: PRODUCT_BUNDLE_IDENTIFIER must be ${idVar}${suffix}`);
-    const info = await get(b.INFOPLIST_FILE ?? `${base}.Info.plist`), ent = await get(b.CODE_SIGN_ENTITLEMENTS ?? `${base}.entitlements`);
+    const info = await get(b.INFOPLIST_FILE ?? `${base}.Info.plist`), ent = await get(resolveSetting(b.CODE_SIGN_ENTITLEMENTS) ?? `${base}.entitlements`);
     if (info === null || ent === null) { problems.push(`${name}: Info.plist or entitlements missing`); continue; }
     const groups = plistStrings(ent, 'com.apple.security.application-groups');
     if (!groups || groups.length !== 1 || groups[0] !== group) problems.push(`${name}: the App Group must be exactly ${group}, found ${JSON.stringify(groups)} (the controller does not share frames with the guide app)`);
@@ -348,6 +529,8 @@ export async function check6(project) {
   const want = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftTests', 'UpdraftWidgets', ...CONTROLLER_TARGETS].sort();
   if (JSON.stringify(targets) !== JSON.stringify(want)) problems.push(`the project has exactly these targets ${want.join(', ')}; found ${targets.join(', ')}`);
   problems.push(...(await controllerLeaks(project)));
+  problems.push(...(await voiceLayer()));
+  problems.push(...(await accountLayer(project)));
   problems.push(...(await controllerAppProblems(project, text['CONSENT-COPY.md'] ?? '')));
   const dev = await read(path.join(ROOT, 'docs/DEVICE-TEST-CHECKLIST.md')).catch(() => '');
   if (!/^## iOS guide app/m.test(dev) || (dev.match(/^\| G\d+ \|/gm) ?? []).length < 20) problems.push('docs/DEVICE-TEST-CHECKLIST.md needs the "iOS guide app" section with at least 20 G rows');

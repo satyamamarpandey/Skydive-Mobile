@@ -165,6 +165,18 @@ test('instant grammars and locales are exported whole: 14 grammars, 14 catalogs,
   }
 });
 
+test('stream grammars (real-time voice, docs/REALTIME-VOICE-SPEC.md 4.1) are exported whole: 14 files, one per instant grammar, plain data', async () => {
+  const langs = ['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'id', 'ja', 'pt', 'ru', 'tr', 'ur', 'zh'];
+  for (const l of langs) {
+    const g = (await import(`../../js/stream-grammar/${l}.js`)).default;
+    assert.equal(g.lang, l);
+    assert.deepEqual(JSON.parse(await read(`shared/data/stream-grammar/${l}.json`)), JSON.parse(JSON.stringify(g)), l);
+    assert.ok(Object.keys(JSON.parse(await read(`shared/data/instant-grammar/${l}.json`))).length > 5);
+  }
+  const { files } = await buildShared();
+  assert.deepEqual([...files.keys()].filter((k) => k.startsWith('stream-grammar/')).sort(), langs.map((l) => `stream-grammar/${l}.json`));
+});
+
 test('canonical JSON: undefined, NaN, -0, Set, Map, sorted keys; functions and instances are refused', () => {
   assert.deepEqual(canon({ b: 1, a: undefined }), { a: { $u: 1 }, b: 1 });
   assert.deepEqual(canon([NaN, -0, Infinity, -Infinity, 0]), [{ $n: 'NaN' }, { $n: '-0' }, { $n: 'Infinity' }, { $n: '-Infinity' }, 0]);

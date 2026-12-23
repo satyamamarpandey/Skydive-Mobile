@@ -27,6 +27,35 @@ class ActScansTest {
         assertEquals(setOf("AccessibilityHands.kt"), filesWith(*calls))
     }
 
+    @Test fun onlyTheHandsCallTheDeviceSeamThatActsAndTheGateAndSurfaceOnlyReadTheCallState() {
+        assertEquals(setOf("AccessibilityHands.kt"), filesWith("actuators.device.volume(", "actuators.device.mediaKey(", "actuators.device.torch(", "actuators.device.start("))
+        // reading only: the audio mode (the gate and the hands) and who would handle a hand-off (the gate's judgement, the surface's resolution, the hands' last look)
+        assertEquals(setOf("DeviceSurface.kt", "AccessibilityHands.kt"), filesWith("actuators.device.callState("))
+        assertEquals(setOf("DeviceSurface.kt", "AccessibilityHands.kt"), filesWith("actuators.device.resolve("))
+    }
+
+    @Test fun theDeviceCatalogueHasNoIntentNoUriAndNoAndroidClass() {
+        val sources = main.filter { it.invariantSeparatorsPath.contains("/core/device/") || it.name == "DeviceControls.kt" }
+        assertTrue(sources.size >= 2)
+        for (f in sources) {
+            val c = code(f.readText())
+            for (w in listOf("Intent", "Uri", "android.", "Settings.", "PackageManager", "ComponentName")) assertTrue("${f.name} mentions $w", !c.contains(w))
+        }
+    }
+
+    @Test fun theProductionGateIsGivenTheSwitchesAndTheCallState() {
+        val c = code(File("src/main/kotlin/dev/updraft/core/act/DeviceSurface.kt").readText())
+        assertTrue(c.contains("deviceOn = { cap -> world()?.permissions?.controls?.has(cap) == true }"))
+        assertTrue(c.contains("callState = { actuators.device.callState() }"))
+    }
+
+    @Test fun aDeviceLineIsRefusedForAnyoneButThePersonInTheGateSource() {
+        val c = code(File("src/main/kotlin/dev/updraft/core/act/DeviceGates.kt").readText())
+        assertTrue(c.contains("if (ctx.origin != Origin.USER) return refuse("))
+        // the check comes before anything can run it and before the switch is even read
+        assertTrue(c.indexOf("if (ctx.origin != Origin.USER) return refuse(") < c.indexOf("deviceOn(call.cap)"))
+    }
+
     @Test fun onlyTheHandsPerformNodeActions() {
         assertEquals(setOf("AccessibilityHands.kt"), filesWith(".perform(NodeAction.", "perform(NodeAction."))
     }

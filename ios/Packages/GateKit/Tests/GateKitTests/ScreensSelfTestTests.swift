@@ -5,9 +5,42 @@ import GuideCore
 final class SensitiveScreensTests: XCTestCase {
     let s = SensitiveScreens.shared
 
-    func testTheHandKeptFileNamesTheNineScreensOfTheSpec() {
-        XCTAssertEqual(s.screenIds, ["passcode", "apple-account", "face-id", "wallet-pay", "trust-computer", "permission-alert", "settings", "bank-payment", "app-store-purchase"])
+    func testTheHandKeptFileNamesTheNineScreensOfTheSpecAndTheAccountScreens() {
+        XCTAssertEqual(s.screenIds, ["passcode", "apple-account", "face-id", "wallet-pay", "trust-computer", "permission-alert", "settings", "bank-payment", "app-store-purchase", "account-sign-in"])
         XCTAssertGreaterThan(s.phraseCount, 250)
+    }
+
+    /// ACCOUNTS-SPEC section 5, iOS controller row: Google's account sheet, Apple's sheet and Updraft's own account screens are blocked screens even with no latch,
+    /// in every shipped language (every language is active at once). The non-English phrases still need a native reviewer (VERIFY-ON-MAC.md).
+    func testTheAccountSignInScreensAreBlockedInEveryLanguageAndNoLatchIsNeeded() {
+        let screens: [(String, [String])] = [
+            ("en", ["Sign in with Google", "Choose an account", "to continue to Updraft", "accounts.google.com", "Sign in with Apple"]),
+            ("es", ["Iniciar sesión con Google", "Elige una cuenta", "para continuar en Updraft", "Iniciar sesión con Apple"]),
+            ("fr", ["Se connecter avec Google", "Choisissez un compte", "pour continuer vers Updraft", "Se connecter avec Apple"]),
+            ("de", ["Mit Google anmelden", "Konto auswählen", "weiter zu Updraft", "Mit Apple anmelden"]),
+            ("pt-BR", ["Fazer login com o Google", "Escolha uma conta", "para continuar em Updraft", "Fazer login com a Apple"]),
+            ("id", ["Login dengan Google", "Pilih akun", "untuk melanjutkan ke Updraft", "Login dengan Apple"]),
+            ("tr", ["Google ile oturum aç", "Bir hesap seçin", "devam etmek için", "Apple ile giriş yap"]),
+            ("ru", ["Войти через Google", "Выберите аккаунт", "для продолжения в Updraft", "Войти с Apple"]),
+            ("ar", ["تسجيل الدخول باستخدام Google", "اختيار حساب", "للمتابعة إلى Updraft", "تسجيل الدخول باستخدام Apple"]),
+            ("hi", ["Google से साइन इन करें", "कोई खाता चुनें", "जारी रखने के लिए", "Apple के साथ साइन इन करें"]),
+            ("bn", ["Google দিয়ে সাইন ইন করুন", "একটি অ্যাকাউন্ট বেছে নিন", "চালিয়ে যেতে", "Apple দিয়ে সাইন ইন করুন"]),
+            ("ur", ["Google کے ساتھ سائن ان کریں", "ایک اکاؤنٹ منتخب کریں", "جاری رکھنے کے لیے", "Apple کے ساتھ سائن ان کریں"]),
+            ("zh-Hans", ["使用 Google 账号登录", "选择账号", "以继续使用 Updraft", "通过 Apple 登录"]),
+            ("ja", ["Google でログイン", "アカウントを選択", "Apple でサインイン"]),
+        ]
+        XCTAssertEqual(screens.count, 14, "every shipped language")
+        // blocked by this rule, or by an older one that already covers the same words (the Apple Account and password screens): never open
+        let covering: Set<String?> = ["account-sign-in", "apple-account", "passcode"]
+        for (lang, texts) in screens { for t in texts { XCTAssertTrue(covering.contains(s.blocked(ocrText: ["Some heading", t, "more text"])?.id), "\(lang): \(t)") } }
+        XCTAssertEqual(s.blocked(ocrText: ["Choisissez un compte"])?.id, "account-sign-in")
+        // Updraft's own account screens (English, as the screens are)
+        for t in ["Check your email", "Sign in to start", "Delete my account", "This account already existed", "Forgot your password?", "Send reset link", "I have verified", "Continue without an account", "Start fresh"] {
+            XCTAssertTrue(covering.contains(s.blocked(ocrText: [t])?.id), t)
+        }
+        // an ordinary screen, and the generic words alone, are not blocked by this rule
+        XCTAssertNil(s.blocked(ocrText: ["Notes", "Sign in", "Account", "Choose", "Continue"]))
+        XCTAssertNil(s.blocked(ocrText: ["Groceries", "Milk", "Bread"]))
     }
 
     func testTheFileIsNotGeneratedByTheExporter() throws {

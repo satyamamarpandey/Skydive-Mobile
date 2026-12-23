@@ -575,3 +575,33 @@ dialog label.check span, .check { min-width: 0; }
 #answer-save { margin-top: 6px; }
 #s-diag-list { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5; }
 #s-diag summary { min-height: 44px; }
+
+/* ---------- accounts (docs/ACCOUNTS-SPEC.md; only present in the page when sign-in is configured) ---------- */
+.account-section { margin: 14px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.account-h { margin: 0 0 4px; font-size: 15px; }
+.account-pw { display: grid; gap: 0; }
+.account-pw .link-btn { justify-self: start; }
+.account-err { color: var(--bad); min-height: 1.2em; }
+.account-unverified { color: var(--muted); }
+.account-methods { margin: 4px 0 8px; padding-inline-start: 20px; }
+dialog.account-sheet input[type='email'] { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); padding: 8px 12px; color: var(--text); font-size: 16px; }
+.account-wall-mount { margin: 8px 0; }
+.account-wall { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--bg2); }
+.account-wall h2 { margin: 0 0 4px; font-size: 16px; }
+.account-notice { border: 1px solid var(--line); border-inline-start: 4px solid var(--warn, var(--bad)); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; background: var(--bg2); }
+.account-notice h3 { margin: 0 0 4px; font-size: 14px; }
+.walled #ask-form, .walled #chips, html.account-wait #ask-form, html.account-wait #chips { display: none !important; }
+/* ---------- live caption of the streaming voice layer (docs/REALTIME-VOICE-SPEC.md 8) ---------- */
+.voice-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); font-size: 14px; }
+.vc-state { font-weight: 600; }
+.vc-text { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; }
+.vc-note { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+.vc-note:empty { display: none; }
+.vc-judged { text-decoration: underline; text-underline-offset: 3px; }
+.vc-running { font-weight: 600; background: var(--warn-bg); border-radius: 4px; padding: 0 2px; }
+.vc-done::after { content: ' \2713'; color: var(--good, #22c55e); }
+.vc-failed { color: var(--bad); }
+.vc-failed::after { content: ' \2717'; }
+.vc-struck { text-decoration: line-through; opacity: 0.65; }
+.vc-tail { font-style: italic; }
+@media (prefers-reduced-motion: no-preference) { .voice-caption { transition: background-color 120ms; } }

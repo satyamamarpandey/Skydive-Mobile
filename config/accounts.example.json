@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "projectId": "example-project-id",
+  "requireSignIn": false,
+  "secondFactor": "off",
+  "web": {
+    "apiKey": "AIza...",
+    "redirectUri": "https://app.example.org/",
+    "google": true
+  },
+  "android": {
+    "apiKey": "AIza...",
+    "googleServerClientId": "1234567890-abc.apps.googleusercontent.com"
+  },
+  "ios": {
+    "apiKey": "AIza...",
+    "guide":      { "googleClientId": "1234567890-def.apps.googleusercontent.com", "apple": true },
+    "controller": { "googleClientId": "1234567890-ghi.apps.googleusercontent.com", "apple": true }
+  }
+}

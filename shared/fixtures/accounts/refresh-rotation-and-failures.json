@@ -1,0 +1,238 @@
+{
+ "schema": 1,
+ "name": "refresh-rotation-and-failures",
+ "description": "Refresh rotates the refresh token (the old one stops working); a 503 and a network error are transient, the token is kept; USER_DISABLED and USER_NOT_FOUND are definitive (3.7, 3.12).",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "email": "a@example.com",
+     "password": "correct horse battery staple 1",
+     "returnSecureToken": true
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SignupNewUserResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "a@example.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoiYUBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsiYUBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.li-ZanvcDLAK12azF3sPzJw0NhawkwtiQ2xBnpqmfa4",
+     "refreshToken": "AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4",
+     "expiresIn": "3600"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "advance",
+   "ms": 1800000
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4"
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "access_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE4MjAwLCJleHAiOjE3OTgwMjE4MDAsImVtYWlsIjoiYUBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsiYUBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.vv5ULataI9G9JhIjmMb5d6CW1KTuAOAeTVKMyrqMe6Q",
+     "expires_in": "3600",
+     "token_type": "Bearer",
+     "refresh_token": "AMf-fake-rt-2-hnaywilwrVH74fo9WySwADgl7yz_T5Mb",
+     "id_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE4MjAwLCJleHAiOjE3OTgwMjE4MDAsImVtYWlsIjoiYUBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsiYUBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.vv5ULataI9G9JhIjmMb5d6CW1KTuAOAeTVKMyrqMe6Q",
+     "user_id": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "project_id": "000000000000"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4"
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "INVALID_REFRESH_TOKEN",
+      "status": "INVALID_ARGUMENT"
+     }
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "inject",
+   "match": "token",
+   "spec": {
+    "status": 503
+   },
+   "times": 2
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-2-hnaywilwrVH74fo9WySwADgl7yz_T5Mb"
+   },
+   "response": {
+    "status": 503,
+    "body": {
+     "error": {
+      "code": 503,
+      "message": "Internal error encountered.",
+      "status": "INTERNAL"
+     }
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-2-hnaywilwrVH74fo9WySwADgl7yz_T5Mb"
+   },
+   "response": {
+    "status": 503,
+    "body": {
+     "error": {
+      "code": 503,
+      "message": "Internal error encountered.",
+      "status": "INTERNAL"
+     }
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-2-hnaywilwrVH74fo9WySwADgl7yz_T5Mb"
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "access_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE4MjAwLCJleHAiOjE3OTgwMjE4MDAsImVtYWlsIjoiYUBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsiYUBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.vv5ULataI9G9JhIjmMb5d6CW1KTuAOAeTVKMyrqMe6Q",
+     "expires_in": "3600",
+     "token_type": "Bearer",
+     "refresh_token": "AMf-fake-rt-3-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF",
+     "id_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE4MjAwLCJleHAiOjE3OTgwMjE4MDAsImVtYWlsIjoiYUBleGFtcGxlLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsiYUBleGFtcGxlLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.vv5ULataI9G9JhIjmMb5d6CW1KTuAOAeTVKMyrqMe6Q",
+     "user_id": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "project_id": "000000000000"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "disable",
+   "email": "a@example.com"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-3-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF"
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "USER_DISABLED",
+      "status": "INVALID_ARGUMENT"
+     }
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "enable",
+   "email": "a@example.com"
+  },
+  {
+   "type": "world",
+   "event": "remove",
+   "email": "a@example.com"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-3-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF"
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "USER_NOT_FOUND",
+      "status": "INVALID_ARGUMENT"
+     }
+    }
+   }
+  }
+ ]
+}

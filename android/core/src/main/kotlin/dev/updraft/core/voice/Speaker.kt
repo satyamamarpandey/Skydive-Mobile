@@ -1,14 +1,26 @@
 package dev.updraft.core.voice
 
-/** What may be spoken (spec 4.8): the `say` text of a run (600 characters) and fixed catalog strings. There is no other way to make one. */
+/**
+ * What may be spoken (spec 4.8): the `say` text of a run (600 characters), fixed catalog strings, and the screen read aloud at the person's own request
+ * (`read`, docs/PHONE-COVERAGE-SPEC.md 5.9: 1,200 characters). There is no other way to make one.
+ */
 class SpokenText private constructor(val text: String, val fromScreenTable: Boolean) {
     override fun toString(): String = "SpokenText(${text.length})"
 
     companion object {
         const val SAY_MAX = 600
 
+        /** One part of a screen read aloud (`read`). */
+        const val SCREEN_MAX = 1200
+
         /** The `say` text of the agent. It may repeat things the model read from the screen, so it is spoken only when the app in front allows `read`. */
         fun say(text: String): SpokenText = SpokenText(text.take(SAY_MAX), true)
+
+        /**
+         * Text of the screen in front that the person asked to hear (the `read` command): spoken only when the app in front allows `read`, like [say]. The third maker
+         * (5.9, an amendment of 4.8): called from the `read` path of the app only, and a source scan checks that.
+         */
+        fun screen(text: String): SpokenText = SpokenText(text.take(SCREEN_MAX), true)
 
         /** A catalog string of the app (a prompt, a status word). It holds nothing from the screen. */
         fun catalog(text: String): SpokenText = SpokenText(text.take(SAY_MAX), false)

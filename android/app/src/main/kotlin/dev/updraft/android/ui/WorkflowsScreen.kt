@@ -130,8 +130,14 @@ fun WorkflowEditorScreen(c: AppController) {
             for (input in saved.inputs) {
                 UTextField(input.label, w.values[input.key].orEmpty(), { w.setValue(input.key, it) })
             }
-            UButton(c.t("n.wf.run"), onClick = { w.start(WorkflowStart.touched(saved, w.values), dryRun = false) }, modifier = Modifier.fillMaxWidth())
-            UButton(c.t("n.wf.dryRun"), onClick = { w.start(WorkflowStart.touched(saved, w.values), dryRun = true) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            // 7.1: a workflow's Run is behind the wall; view, export and delete are not.
+            if (c.walled) {
+                UBody(c.t("n.account.wall.settingsNote"))
+                UButton(c.t("account.signIn"), onClick = { c.navigate(dev.updraft.android.model.Dest.Account) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            } else {
+                UButton(c.t("n.wf.run"), onClick = { w.start(WorkflowStart.touched(saved, w.values), dryRun = false) }, modifier = Modifier.fillMaxWidth())
+                UButton(c.t("n.wf.dryRun"), onClick = { w.start(WorkflowStart.touched(saved, w.values), dryRun = true) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+            }
             if (w.filesAvailable) UButton(c.t("n.wf.export"), onClick = { w.export(saved.id) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
             UButton(c.t("n.wf.delete"), onClick = { w.delete(saved.id) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TEXT)
         }

@@ -16,6 +16,11 @@ enum class Verb(val word: String) {
     OPEN("open"), WAIT("wait"), SAY("say"), NOTE("note"), DONE("done"), POINT("point"), BOX("box"), CIRCLE("circle"),
     ARROW("arrow"), STEP("step"), LABEL("label"), ANSWER("answer"), CLEAR("clear"), MOVE("move"),
     WAITFOR("waitfor"), EXPECT("expect"), LOOK("look"),
+    /** Native only (docs/PHONE-COVERAGE-SPEC.md 5.1): one member of the closed catalogue of device actions, the person's own words only. */
+    DEVICE("device"),
+
+    /** Native only (docs/PHONE-COVERAGE-SPEC.md 5.6 to 5.9): work inside the app in front for the person's own words. `read` changes nothing; it speaks. */
+    EDIT("edit"), READ("read"), ZOOM("zoom"), SCROLLTO("scrollto"), SET("set"),
     ;
 
     companion object {
@@ -90,6 +95,18 @@ data class CommandArgs(
     val keep: Boolean? = null,
     /** Native grammar: the visible name of the target in `tap "Name"`, `long "Name"`, `focus "Name"`. */
     val target: String? = null,
+    /** Native grammar, `device ...`: the typed catalogue entry. Never built from text the grammar did not validate. */
+    val device: dev.updraft.core.device.DeviceCall? = null,
+    /** `edit ...`: the typed operation on the focused field. */
+    val edit: EditOp? = null,
+    /** `zoom in|out [X Y]`: the point is [x] and [y] when given. */
+    val zoom: ZoomDir? = null,
+    /** `scrollto top|bottom|"text"`. */
+    val scrollTo: ScrollGoal? = null,
+    /** `set #N 60`, `set "Name" 60`: a percentage of the slider's range, 0 to 100. */
+    val value: Int? = null,
+    /** `read screen|more`, `read #N`, `read "Name"` (the target is [element] or [target]). */
+    val read: ReadWhat? = null,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         element?.let { put("element", it.json) }
@@ -110,6 +127,12 @@ data class CommandArgs(
         label?.let { put("label", it) }
         keep?.let { put("keep", it) }
         target?.let { put("target", it) }
+        device?.let { put("device", it.line) }
+        edit?.let { put("edit", it.line) }
+        zoom?.let { put("zoom", it.word) }
+        scrollTo?.let { put("scrollto", scrollGoalLine(it)) }
+        value?.let { put("value", it) }
+        read?.let { put("read", it.word) }
     }
 
     private fun num(d: Double): JsonElement = when {

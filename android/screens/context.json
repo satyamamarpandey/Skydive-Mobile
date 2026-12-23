@@ -24,12 +24,21 @@
     { "pkg": "com.google.android.permissioncontroller", "label": "Permission controller", "category": "undefined" },
     { "pkg": "com.android.packageinstaller", "label": "Package installer", "category": "undefined" },
     { "pkg": "com.example.video", "label": "Video", "category": "video" },
-    { "pkg": "dev.updraft.android", "label": "Updraft", "category": "undefined" }
+    { "pkg": "dev.updraft.android", "label": "Updraft", "category": "undefined" },
+    { "pkg": "com.google.android.dialer", "label": "Phone", "category": "undefined" },
+    { "pkg": "com.google.android.contacts", "label": "Contacts", "category": "productivity" },
+    { "pkg": "com.android.camera2", "label": "Camera", "category": "image" },
+    { "pkg": "com.android.gallery3d", "label": "Gallery", "category": "image" },
+    { "pkg": "com.google.android.calendar", "label": "Calendar", "category": "productivity" },
+    { "pkg": "com.google.android.apps.nbu.files", "label": "Files", "category": "productivity" },
+    { "pkg": "com.example.social", "label": "Social", "category": "social" }
   ],
   "enabled": [
     "com.example.chat", "com.example.mail", "com.example.shop", "com.example.browser", "com.example.music", "com.example.maps",
     "com.example.notes", "com.example.news", "com.google.android.deskclock", "com.google.android.calculator", "com.example.arabicchat",
-    "com.example.hebrew", "com.example.cjk", "com.bigbank.mobile", "com.android.settings", "com.android.systemui"
+    "com.example.hebrew", "com.example.cjk", "com.bigbank.mobile", "com.android.settings", "com.android.systemui",
+    "com.google.android.dialer", "com.google.android.contacts", "com.android.camera2", "com.android.gallery3d", "com.google.android.calendar",
+    "com.google.android.apps.nbu.files", "com.example.social"
   ],
   "readOff": []
 }

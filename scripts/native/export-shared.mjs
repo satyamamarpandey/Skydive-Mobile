@@ -135,6 +135,15 @@ export async function buildShared() {
   const langs = grammarFiles.map((f) => f.replace(/\.js$/, ''));
   if (langs.length !== 14) throw new Error(`expected 14 instant grammars, found ${langs.length}`);
 
+  // stream grammars (docs/REALTIME-VOICE-SPEC.md 4.1): the word lists of the streaming layer, one per instant grammar
+  const streamFiles = (await readdir(path.join(ROOT, 'js/stream-grammar'))).filter((f) => f.endsWith('.js')).sort();
+  for (const f of streamFiles) {
+    const g = (await js(`js/stream-grammar/${f}`)).default;
+    if (JSON.stringify(JSON.parse(JSON.stringify(g))) !== JSON.stringify(g)) throw new Error(`stream-grammar/${f} is not plain JSON data`);
+    files.set(`stream-grammar/${f.replace(/\.js$/, '.json')}`, file(g, 2));
+  }
+  if (JSON.stringify(streamFiles.map((f) => f.replace(/\.js$/, ''))) !== JSON.stringify(langs)) throw new Error(`stream grammars ${streamFiles} do not match the instant grammars ${langs}`);
+
   // locales: en from js/locale-en.js, the rest copied (parsed and rewritten in the same format)
   const en = (await js('js/locale-en.js')).default;
   files.set('locales/en.json', file(en, 1));

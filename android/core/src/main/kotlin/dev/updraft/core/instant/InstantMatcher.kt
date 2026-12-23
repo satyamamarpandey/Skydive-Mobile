@@ -164,6 +164,19 @@ class InstantMatcher(private val now: () -> Long = System::currentTimeMillis) {
         return r?.kind
     }
 
+    /**
+     * A peek with a memory of the last scroll that the caller owns (the clause stream threads one through the clauses of an utterance as if each
+     * had run): the match, and the memory after it. The matcher's own memory is not changed.
+     */
+    fun peekWith(phrase: String?, screen: ScreenSize, langs: List<String>?, memory: LastScroll?): Pair<InstantMatch?, LastScroll?> {
+        val keep = lastScroll
+        lastScroll = memory
+        val r = run(phrase, screen, langs, false)
+        val after = lastScroll
+        lastScroll = keep
+        return r to after
+    }
+
     private fun run(phrase: String?, screen: ScreenSize, langs: List<String>?, earlyOnly: Boolean): InstantMatch? {
         val raw = (phrase ?: "").jsTrimmed()
         if (raw.isEmpty()) return null

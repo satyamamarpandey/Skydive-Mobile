@@ -45,6 +45,8 @@ data class Permissions(
     val real: Map<String, RealApp> = emptyMap(),
     val device: DeviceSwitches = DeviceSwitches(),
     val allowUnlisted: Boolean = false,
+    /** The device-action groups (docs/PHONE-COVERAGE-SPEC.md 5.2). Native only: the JSON has a `controls` key only while one is on. */
+    val controls: DeviceControls = DeviceControls(),
 ) {
     /** `appEnabled`. */
     fun appEnabled(id: String): Boolean = apps[id]?.enabled == true
@@ -118,6 +120,7 @@ data class Permissions(
             },
         )
         put("allowUnlisted", allowUnlisted)
+        if (controls.any) put("controls", controls.toJson())
     }
 
     companion object {
@@ -160,6 +163,7 @@ data class Permissions(
                     screenCapture = d?.get("screenCapture").isTrue(),
                 ),
                 allowUnlisted = raw["allowUnlisted"].isTrue(),
+                controls = DeviceControls.fromJson(raw["controls"]),
             )
         }
     }

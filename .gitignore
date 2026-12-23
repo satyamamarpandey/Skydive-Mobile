@@ -18,3 +18,7 @@ android/**/.cxx/
 *.jks
 # the golden recorder's scratch probe (scripts/native, tests/unit/native-fresh.test.mjs)
 tests/fixtures/.native-hook-probe.mjs
+
+# Accounts (docs/ACCOUNTS-SPEC.md 6): the owner's project configuration, public values but never committed
+config/accounts.json
+ios/Config/Accounts.xcconfig

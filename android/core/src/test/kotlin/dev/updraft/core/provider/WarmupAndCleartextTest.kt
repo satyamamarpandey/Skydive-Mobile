@@ -124,7 +124,8 @@ class WarmupAndCleartextTest {
     }
 
     @Test fun onlyTheHostedHttpFileBuildsAnOkHttpClient() {
-        val offenders = File("src/main").walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Hosted.kt" }
+        // the account's REST client has a client of its own (docs/ACCOUNTS-SPEC.md 10.1: no cache, no cookies, two fixed hosts); nothing else may build one
+        val offenders = File("src/main").walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Hosted.kt" && !(it.name == "AuthApi.kt" && it.path.contains("/account/")) }
             .filter { Regex("""OkHttpClient(\.Builder)?\(""").containsMatchIn(it.readText()) }.map { it.name }.toList()
         assertEquals(emptyList<String>(), offenders)
     }

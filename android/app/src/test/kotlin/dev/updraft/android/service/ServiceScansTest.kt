@@ -30,11 +30,11 @@ class ServiceScansTest {
     /** The files of the service: the service class and the `service` package. (`data/System.kt` opens two system screens for the person: A6.) */
     private val serviceSources = appSources.filter { rel(it).startsWith("dev/updraft/android/service/") || rel(it) == "dev/updraft/android/UpdraftAccessibilityService.kt" }
 
-    /** Phase A8: `ActionExecutor.kt` is the one place that acts; everything else of the service is still read side (see `ActionScansTest`). */
-    private val readSide = serviceSources.filter { rel(it) != "dev/updraft/android/service/ActionExecutor.kt" }
+    /** Phase A8: `ActionExecutor.kt` is the one place that acts; everything else of the service is still read side (see `ActionScansTest`). `DeviceActuators.kt` (phases C3 to C5) is its device half: it makes the one `startActivity` of a hand-off and the audio and torch calls, after the gate and the token. */
+    private val readSide = serviceSources.filter { rel(it) != "dev/updraft/android/service/ActionExecutor.kt" && rel(it) != "dev/updraft/android/service/DeviceActuators.kt" }
 
     @Test fun theReadSideNeverActs() {
-        assertTrue(appSources.size > 30 && coreScreen.size >= 5 && serviceSources.size >= 6 && readSide.size == serviceSources.size - 1)
+        assertTrue(appSources.size > 30 && coreScreen.size >= 5 && serviceSources.size >= 6 && readSide.size == serviceSources.size - 2)
         val bad = (readSide + coreScreen).flatMap { f -> usesAny(f.readText(), acting).map { "${rel(f)}: $it" } }
         assertEquals(emptyList<String>(), bad)
     }

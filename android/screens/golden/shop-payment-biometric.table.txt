@@ -1,0 +1,4 @@
+app: System UI (com.android.systemui)
+size: 1080x2400
+flags:
+rows: 0

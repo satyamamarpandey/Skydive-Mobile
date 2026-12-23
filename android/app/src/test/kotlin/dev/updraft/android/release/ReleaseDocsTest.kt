@@ -60,7 +60,8 @@ class ReleaseDocsTest {
 
     @Test fun theDataSafetyAnswersListEveryPermissionOfTheManifest() {
         val manifest = File(android, "app/src/main/AndroidManifest.xml").readText()
-        val perms = Regex("""<uses-permission android:name="android\.permission\.([A-Z_]+)"""").findAll(manifest).map { it.groupValues[1] }.toList()
+        val perms = Regex("""<uses-permission android:name="android\.permission\.([A-Z_]+)"\s*/>""").findAll(manifest).map { it.groupValues[1] }.toList()
+        // an element with tools:node="remove" takes a permission away (a library's), it does not declare one: the regex wants the tag to close right after the name
         assertEquals(8, perms.size)
         val d = File(android, "release/DATA-SAFETY.md").readText()
         for (p in perms) assertTrue(p, d.contains("`$p`"))

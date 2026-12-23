@@ -1,0 +1,1513 @@
+{
+ "lang": "en",
+ "v": 1,
+ "note": "Hand-kept native data, never produced by export-shared.mjs. docs/PHONE-COVERAGE-SPEC.md 5.1: the whole utterance, after the polite words, must equal one phrase. {n} is a whole number 0 to 100, {text} stands only at the end and is taken from the words as spoken. No phrase, and no word-boundary prefix of one, may be a complete early command or a stop or cancel word (a test enumerates them).",
+ "polite": [
+  "please",
+  "can you",
+  "could you",
+  "would you",
+  "will you",
+  "hey updraft",
+  "ok updraft",
+  "updraft"
+ ],
+ "politeEnd": [
+  "please",
+  "for me",
+  "now",
+  "updraft"
+ ],
+ "numberWords": {
+  "zero": 0,
+  "one": 1,
+  "two": 2,
+  "three": 3,
+  "four": 4,
+  "five": 5,
+  "six": 6,
+  "seven": 7,
+  "eight": 8,
+  "nine": 9,
+  "ten": 10,
+  "eleven": 11,
+  "twelve": 12,
+  "thirteen": 13,
+  "fourteen": 14,
+  "fifteen": 15,
+  "sixteen": 16,
+  "seventeen": 17,
+  "eighteen": 18,
+  "nineteen": 19,
+  "twenty": 20,
+  "thirty": 30,
+  "forty": 40,
+  "fifty": 50,
+  "sixty": 60,
+  "seventy": 70,
+  "eighty": 80,
+  "ninety": 90
+ },
+ "articles": [
+  "the",
+  "a",
+  "an",
+  "on",
+  "that",
+  "this"
+ ],
+ "roleWords": [
+  "button",
+  "icon",
+  "link",
+  "tab",
+  "option",
+  "slider",
+  "bar"
+ ],
+ "joiners": [
+  "and",
+  "then",
+  "after",
+  "before",
+  "until",
+  "so",
+  "because",
+  "which",
+  "if",
+  "that"
+ ],
+ "entries": [
+  {
+   "id": "tap.name",
+   "say": [
+    "tap {text}",
+    "click {text}",
+    "press {text}",
+    "touch {text}",
+    "hit {text}",
+    "select {text}",
+    "choose {text}",
+    "tap on {text}",
+    "click on {text}"
+   ],
+   "name": "tap"
+  },
+  {
+   "id": "long.name",
+   "say": [
+    "long press {text}",
+    "long click {text}",
+    "long tap {text}",
+    "press and hold {text}",
+    "touch and hold {text}"
+   ],
+   "name": "long"
+  },
+  {
+   "id": "long.number",
+   "say": [
+    "long press {n}",
+    "long click {n}",
+    "long tap {n}",
+    "press and hold {n}",
+    "touch and hold {n}",
+    "long press number {n}"
+   ],
+   "number": "long"
+  },
+  {
+   "id": "double.number",
+   "say": [
+    "double tap {n}",
+    "double click {n}",
+    "double tap number {n}",
+    "double press {n}"
+   ],
+   "number": "double"
+  },
+  {
+   "id": "swipe.left",
+   "say": [
+    "swipe left",
+    "swipe to the left",
+    "next page",
+    "page forward",
+    "swipe forward",
+    "next screen"
+   ],
+   "swipe": "left"
+  },
+  {
+   "id": "swipe.right",
+   "say": [
+    "swipe right",
+    "swipe to the right",
+    "previous page",
+    "page back",
+    "swipe backward",
+    "swipe back",
+    "previous screen"
+   ],
+   "swipe": "right"
+  },
+  {
+   "id": "press.recents",
+   "say": [
+    "recent apps",
+    "show recent apps",
+    "show the recent apps",
+    "recents",
+    "show recents",
+    "app switcher",
+    "show the app switcher"
+   ],
+   "line": "press recents"
+  },
+  {
+   "id": "press.notifications",
+   "say": [
+    "show notifications",
+    "show the notifications",
+    "notifications",
+    "pull down the notifications",
+    "pull down notifications",
+    "pull down the notification shade",
+    "notification shade",
+    "show the notification shade"
+   ],
+   "line": "press notifications"
+  },
+  {
+   "id": "press.quicksettings",
+   "say": [
+    "quick settings",
+    "show quick settings",
+    "show the quick settings",
+    "pull down quick settings",
+    "pull down the quick settings"
+   ],
+   "line": "press quicksettings"
+  },
+  {
+   "id": "volume.up",
+   "say": [
+    "volume up",
+    "turn the volume up",
+    "turn it up",
+    "louder",
+    "raise the volume",
+    "increase the volume",
+    "turn up the volume",
+    "make it louder",
+    "volume higher"
+   ],
+   "line": "device volume up"
+  },
+  {
+   "id": "volume.down",
+   "say": [
+    "volume down",
+    "turn the volume down",
+    "turn it down",
+    "quieter",
+    "lower the volume",
+    "decrease the volume",
+    "turn down the volume",
+    "make it quieter",
+    "softer",
+    "volume lower"
+   ],
+   "line": "device volume down"
+  },
+  {
+   "id": "volume.upn",
+   "say": [
+    "volume up {n}",
+    "turn the volume up {n}",
+    "turn the volume up by {n}",
+    "volume up by {n}",
+    "raise the volume by {n}",
+    "increase the volume by {n}",
+    "louder by {n}"
+   ],
+   "line": "device volume up {n}"
+  },
+  {
+   "id": "volume.downn",
+   "say": [
+    "volume down {n}",
+    "turn the volume down {n}",
+    "turn the volume down by {n}",
+    "volume down by {n}",
+    "lower the volume by {n}",
+    "decrease the volume by {n}",
+    "quieter by {n}"
+   ],
+   "line": "device volume down {n}"
+  },
+  {
+   "id": "volume.set",
+   "say": [
+    "volume {n} percent",
+    "volume {n}",
+    "set the volume to {n} percent",
+    "set the volume to {n}",
+    "set volume to {n} percent",
+    "set volume to {n}",
+    "volume to {n} percent",
+    "volume to {n}",
+    "turn the volume to {n} percent"
+   ],
+   "line": "device volume set {n}"
+  },
+  {
+   "id": "volume.half",
+   "say": [
+    "volume to half",
+    "set the volume to half",
+    "half volume",
+    "volume half"
+   ],
+   "line": "device volume set 50"
+  },
+  {
+   "id": "volume.max",
+   "say": [
+    "volume to maximum",
+    "set the volume to maximum",
+    "maximum volume",
+    "full volume",
+    "volume to max",
+    "volume max"
+   ],
+   "line": "device volume set 100"
+  },
+  {
+   "id": "volume.mute",
+   "say": [
+    "mute",
+    "mute the sound",
+    "mute the volume",
+    "mute the media",
+    "mute the music"
+   ],
+   "line": "device volume mute"
+  },
+  {
+   "id": "volume.unmute",
+   "say": [
+    "unmute",
+    "unmute the sound",
+    "unmute the volume",
+    "unmute the media",
+    "unmute the music"
+   ],
+   "line": "device volume unmute"
+  },
+  {
+   "id": "ring.up",
+   "say": [
+    "ringer up",
+    "turn the ringer up",
+    "raise the ringer",
+    "turn up the ringer",
+    "ring volume up",
+    "turn the ring volume up",
+    "raise the ring volume",
+    "turn up the ring volume",
+    "ringer volume up",
+    "turn the ringer volume up",
+    "raise the ringer volume",
+    "turn up the ringer volume"
+   ],
+   "line": "device ring up"
+  },
+  {
+   "id": "ring.down",
+   "say": [
+    "ringer down",
+    "turn the ringer down",
+    "lower the ringer",
+    "turn down the ringer",
+    "ring volume down",
+    "turn the ring volume down",
+    "lower the ring volume",
+    "turn down the ring volume",
+    "ringer volume down",
+    "turn the ringer volume down",
+    "lower the ringer volume",
+    "turn down the ringer volume"
+   ],
+   "line": "device ring down"
+  },
+  {
+   "id": "ring.set",
+   "say": [
+    "ringer {n} percent",
+    "ringer to {n} percent",
+    "set the ringer to {n} percent",
+    "set the ringer to {n}",
+    "ring volume {n} percent",
+    "ring volume to {n} percent",
+    "set the ring volume to {n} percent",
+    "set the ring volume to {n}",
+    "ringer volume {n} percent",
+    "ringer volume to {n} percent",
+    "set the ringer volume to {n} percent",
+    "set the ringer volume to {n}"
+   ],
+   "line": "device ring set {n}"
+  },
+  {
+   "id": "alarmvolume.up",
+   "say": [
+    "alarm volume up",
+    "turn the alarm volume up",
+    "raise the alarm volume",
+    "turn up the alarm volume"
+   ],
+   "line": "device alarmvolume up"
+  },
+  {
+   "id": "alarmvolume.down",
+   "say": [
+    "alarm volume down",
+    "turn the alarm volume down",
+    "lower the alarm volume",
+    "turn down the alarm volume"
+   ],
+   "line": "device alarmvolume down"
+  },
+  {
+   "id": "alarmvolume.set",
+   "say": [
+    "alarm volume {n} percent",
+    "alarm volume to {n} percent",
+    "set the alarm volume to {n} percent",
+    "set the alarm volume to {n}"
+   ],
+   "line": "device alarmvolume set {n}"
+  },
+  {
+   "id": "media.pause",
+   "say": [
+    "pause",
+    "pause the music",
+    "pause the song",
+    "pause the video",
+    "pause playback",
+    "pause the podcast",
+    "pause it"
+   ],
+   "line": "device media pause"
+  },
+  {
+   "id": "media.play",
+   "say": [
+    "resume",
+    "resume the music",
+    "resume playback",
+    "resume the video",
+    "play the music",
+    "unpause",
+    "continue playing",
+    "keep playing",
+    "resume playing"
+   ],
+   "line": "device media play"
+  },
+  {
+   "id": "media.toggle",
+   "say": [
+    "play pause",
+    "toggle playback",
+    "play or pause"
+   ],
+   "line": "device media toggle"
+  },
+  {
+   "id": "media.next",
+   "say": [
+    "next song",
+    "next track",
+    "skip song",
+    "skip track",
+    "skip this song",
+    "skip this track",
+    "play the next song",
+    "play the next track",
+    "go to the next song",
+    "go to the next track"
+   ],
+   "line": "device media next"
+  },
+  {
+   "id": "media.previous",
+   "say": [
+    "previous song",
+    "previous track",
+    "last song",
+    "last track",
+    "play the previous song",
+    "play the previous track",
+    "go to the previous song",
+    "go to the previous track"
+   ],
+   "line": "device media previous"
+  },
+  {
+   "id": "torch.on",
+   "say": [
+    "flashlight on",
+    "torch on",
+    "turn on the flashlight",
+    "turn on the torch",
+    "turn the flashlight on",
+    "turn the torch on",
+    "switch on the flashlight",
+    "switch on the torch"
+   ],
+   "line": "device torch on"
+  },
+  {
+   "id": "torch.off",
+   "say": [
+    "flashlight off",
+    "torch off",
+    "turn off the flashlight",
+    "turn off the torch",
+    "turn the flashlight off",
+    "turn the torch off",
+    "switch off the flashlight",
+    "switch off the torch"
+   ],
+   "line": "device torch off"
+  },
+  {
+   "id": "dial",
+   "line": "device dial {digits}",
+   "say": [
+    "dial {digits}",
+    "dial the number {digits}",
+    "dial number {digits}",
+    "put {digits} in the dialer",
+    "put {digits} into the dialer",
+    "open the dialer with {digits}",
+    "open the dialer for {digits}"
+   ]
+  },
+  {
+   "id": "map",
+   "line": "device map {place}",
+   "say": [
+    "map of {place}",
+    "show map of {place}",
+    "show on the map {place}",
+    "show me on the map {place}",
+    "find on the map {place}",
+    "search the map for {place}",
+    "look up on the map {place}"
+   ]
+  },
+  {
+   "id": "navigate",
+   "line": "device navigate {place}",
+   "say": [
+    "navigate to {place}",
+    "directions to {place}",
+    "get directions to {place}",
+    "give me directions to {place}",
+    "route to {place}",
+    "take me to {place}"
+   ]
+  },
+  {
+   "id": "search",
+   "line": "device search {text}",
+   "say": [
+    "search the web for {text}",
+    "web search {text}",
+    "search online for {text}",
+    "look up on the web {text}"
+   ]
+  },
+  {
+   "id": "web",
+   "line": "device web {host}",
+   "say": [
+    "open the website {host}",
+    "open website {host}",
+    "open the site {host}",
+    "go to the website {host}",
+    "browse to {host}"
+   ]
+  },
+  {
+   "id": "play",
+   "line": "device play {text}",
+   "say": [
+    "play the song {text}",
+    "play song {text}",
+    "play the artist {text}",
+    "play the album {text}",
+    "play the track {text}",
+    "play music by {text}"
+   ]
+  },
+  {
+   "id": "camera.photo",
+   "line": "device camera photo",
+   "say": [
+    "open the camera",
+    "open camera",
+    "launch the camera",
+    "start the camera",
+    "camera in photo mode",
+    "open the camera in photo mode"
+   ]
+  },
+  {
+   "id": "camera.video",
+   "line": "device camera video",
+   "say": [
+    "camera in video mode",
+    "open the camera in video mode",
+    "open the video camera",
+    "video camera",
+    "start the video camera"
+   ]
+  },
+  {
+   "id": "alarms",
+   "line": "device alarms",
+   "say": [
+    "show my alarms",
+    "show alarms",
+    "show the alarms",
+    "open my alarms",
+    "my alarms"
+   ]
+  },
+  {
+   "id": "timers",
+   "line": "device timers",
+   "say": [
+    "show my timers",
+    "show timers",
+    "show the timers",
+    "open my timers",
+    "my timers"
+   ]
+  },
+  {
+   "id": "settings.wifi",
+   "line": "device settings wifi",
+   "say": [
+    "wifi settings",
+    "open wifi settings",
+    "show wifi settings",
+    "open the wifi settings",
+    "wi fi settings",
+    "open wi fi settings",
+    "show wi fi settings",
+    "open the wi fi settings",
+    "wi-fi settings",
+    "open wi-fi settings",
+    "show wi-fi settings",
+    "open the wi-fi settings"
+   ]
+  },
+  {
+   "id": "settings.bluetooth",
+   "line": "device settings bluetooth",
+   "say": [
+    "bluetooth settings",
+    "open bluetooth settings",
+    "show bluetooth settings",
+    "open the bluetooth settings"
+   ]
+  },
+  {
+   "id": "settings.display",
+   "line": "device settings display",
+   "say": [
+    "display settings",
+    "open display settings",
+    "show display settings",
+    "open the display settings",
+    "screen settings",
+    "open screen settings",
+    "show screen settings",
+    "open the screen settings"
+   ]
+  },
+  {
+   "id": "settings.sound",
+   "line": "device settings sound",
+   "say": [
+    "sound settings",
+    "open sound settings",
+    "show sound settings",
+    "open the sound settings"
+   ]
+  },
+  {
+   "id": "settings.airplane",
+   "line": "device settings airplane",
+   "say": [
+    "airplane mode settings",
+    "open airplane mode settings",
+    "show airplane mode settings",
+    "open the airplane mode settings",
+    "airplane settings",
+    "open airplane settings",
+    "show airplane settings",
+    "open the airplane settings",
+    "flight mode settings",
+    "open flight mode settings",
+    "show flight mode settings",
+    "open the flight mode settings"
+   ]
+  },
+  {
+   "id": "settings.battery",
+   "line": "device settings battery",
+   "say": [
+    "battery saver settings",
+    "open battery saver settings",
+    "show battery saver settings",
+    "open the battery saver settings",
+    "battery settings",
+    "open battery settings",
+    "show battery settings",
+    "open the battery settings"
+   ]
+  },
+  {
+   "id": "settings.location",
+   "line": "device settings location",
+   "say": [
+    "location settings",
+    "open location settings",
+    "show location settings",
+    "open the location settings"
+   ]
+  },
+  {
+   "id": "settings.network",
+   "line": "device settings network",
+   "say": [
+    "mobile network settings",
+    "open mobile network settings",
+    "show mobile network settings",
+    "open the mobile network settings",
+    "network settings",
+    "open network settings",
+    "show network settings",
+    "open the network settings"
+   ]
+  },
+  {
+   "id": "settings.data",
+   "line": "device settings data",
+   "say": [
+    "data usage settings",
+    "open data usage settings",
+    "show data usage settings",
+    "open the data usage settings",
+    "mobile data settings",
+    "open mobile data settings",
+    "show mobile data settings",
+    "open the mobile data settings"
+   ]
+  },
+  {
+   "id": "settings.nfc",
+   "line": "device settings nfc",
+   "say": [
+    "nfc settings",
+    "open nfc settings",
+    "show nfc settings",
+    "open the nfc settings"
+   ]
+  },
+  {
+   "id": "settings.date",
+   "line": "device settings date",
+   "say": [
+    "date and time settings",
+    "open date and time settings",
+    "show date and time settings",
+    "open the date and time settings",
+    "date settings",
+    "open date settings",
+    "show date settings",
+    "open the date settings"
+   ]
+  },
+  {
+   "id": "settings.language",
+   "line": "device settings language",
+   "say": [
+    "language settings",
+    "open language settings",
+    "show language settings",
+    "open the language settings"
+   ]
+  },
+  {
+   "id": "settings.storage",
+   "line": "device settings storage",
+   "say": [
+    "storage settings",
+    "open storage settings",
+    "show storage settings",
+    "open the storage settings"
+   ]
+  },
+  {
+   "id": "settings.nightlight",
+   "line": "device settings nightlight",
+   "say": [
+    "night light settings",
+    "open night light settings",
+    "show night light settings",
+    "open the night light settings"
+   ]
+  },
+  {
+   "id": "settings.cast",
+   "line": "device settings cast",
+   "say": [
+    "cast settings",
+    "open cast settings",
+    "show cast settings",
+    "open the cast settings"
+   ]
+  },
+  {
+   "id": "settings.dnd",
+   "line": "device settings dnd",
+   "say": [
+    "open do not disturb settings",
+    "show do not disturb settings",
+    "open the do not disturb settings"
+   ]
+  },
+  {
+   "id": "panel.internet",
+   "line": "device panel internet",
+   "say": [
+    "internet panel",
+    "open the internet panel",
+    "show the internet panel",
+    "show internet panel"
+   ]
+  },
+  {
+   "id": "panel.wifi",
+   "line": "device panel wifi",
+   "say": [
+    "wifi panel",
+    "open the wifi panel",
+    "show the wifi panel",
+    "show wifi panel",
+    "wi fi panel",
+    "open the wi fi panel",
+    "show the wi fi panel",
+    "show wi fi panel",
+    "wi-fi panel",
+    "open the wi-fi panel",
+    "show the wi-fi panel",
+    "show wi-fi panel"
+   ]
+  },
+  {
+   "id": "panel.volume",
+   "line": "device panel volume",
+   "say": [
+    "volume panel",
+    "open the volume panel",
+    "show the volume panel",
+    "show volume panel"
+   ]
+  },
+  {
+   "id": "panel.nfc",
+   "line": "device panel nfc",
+   "say": [
+    "nfc panel",
+    "open the nfc panel",
+    "show the nfc panel",
+    "show nfc panel"
+   ]
+  },
+  {
+   "id": "sms",
+   "line": "device sms {digits} {text}",
+   "say": [
+    "text {digits} saying {text}",
+    "text {digits} that says {text}",
+    "message {digits} saying {text}",
+    "start a message to {digits} saying {text}",
+    "write to {digits} saying {text}"
+   ]
+  },
+  {
+   "id": "email.about",
+   "line": "device email {address} {text}",
+   "say": [
+    "email {address} about {text}",
+    "write an email to {address} about {text}",
+    "new email to {address} about {text}",
+    "compose an email to {address} about {text}"
+   ]
+  },
+  {
+   "id": "email",
+   "line": "device email {address}",
+   "say": [
+    "email {address}",
+    "write an email to {address}",
+    "new email to {address}",
+    "compose an email to {address}"
+   ]
+  },
+  {
+   "id": "event",
+   "line": "device event {event}",
+   "say": [
+    "new event {event}",
+    "new calendar event {event}",
+    "create an event {event}",
+    "add an event {event}",
+    "add to my calendar {event}"
+   ]
+  },
+  {
+   "id": "contact",
+   "line": "device contact {contact}",
+   "say": [
+    "new contact {contact}",
+    "add a contact {contact}",
+    "create a contact {contact}",
+    "add contact {contact}",
+    "create new contact {contact}"
+   ]
+  },
+  {
+   "id": "alarm.set",
+   "line": "device alarm {time}",
+   "say": [
+    "set an alarm for {time}",
+    "set alarm for {time}",
+    "set an alarm at {time}",
+    "alarm for {time}",
+    "alarm at {time}",
+    "wake me at {time}",
+    "wake me up at {time}"
+   ]
+  },
+  {
+   "id": "timer.set",
+   "line": "device timer {duration}",
+   "say": [
+    "timer {duration}",
+    "timer for {duration}",
+    "set a timer for {duration}",
+    "set timer for {duration}",
+    "start a timer for {duration}",
+    "set a {duration} timer",
+    "start a {duration} timer",
+    "{duration} timer"
+   ]
+  },
+  {
+   "id": "alarm.dismiss",
+   "line": "device alarm dismiss",
+   "say": [
+    "dismiss the alarm",
+    "dismiss alarm",
+    "turn off the alarm",
+    "switch off the alarm",
+    "silence the alarm",
+    "alarm off"
+   ]
+  },
+  {
+   "id": "alarm.snooze",
+   "line": "device alarm snooze",
+   "say": [
+    "snooze",
+    "snooze the alarm",
+    "snooze it",
+    "snooze alarm"
+   ]
+  },
+  {
+   "id": "shade.close",
+   "line": "device shade close",
+   "say": [
+    "close notifications",
+    "close the notifications",
+    "close the shade",
+    "close the notification shade",
+    "hide the notifications"
+   ]
+  },
+  {
+   "id": "allapps",
+   "line": "device allapps",
+   "say": [
+    "show all apps",
+    "show all my apps",
+    "all apps",
+    "open all apps"
+   ]
+  },
+  {
+   "id": "previous",
+   "line": "device previous",
+   "say": [
+    "previous app",
+    "the previous app",
+    "last app",
+    "switch back",
+    "go to the previous app",
+    "switch to the previous app",
+    "switch to the last app"
+   ]
+  },
+  {
+   "id": "split",
+   "line": "device split",
+   "say": [
+    "split screen",
+    "split the screen",
+    "toggle split screen",
+    "split screen mode"
+   ]
+  },
+  {
+   "id": "lock",
+   "line": "device lock",
+   "say": [
+    "lock the phone",
+    "lock phone",
+    "lock the screen",
+    "lock screen",
+    "lock my phone"
+   ]
+  },
+  {
+   "id": "call.answer",
+   "line": "device call answer",
+   "say": [
+    "answer",
+    "answer the call",
+    "answer the phone",
+    "pick up",
+    "pick up the call",
+    "accept the call"
+   ]
+  },
+  {
+   "id": "call.hangup",
+   "line": "device call hangup",
+   "say": [
+    "hang up",
+    "hang up the call",
+    "hang up the phone",
+    "end the call",
+    "end call"
+   ]
+  },
+  {
+   "id": "edit.selectall",
+   "line": "edit select all",
+   "say": [
+    "select all",
+    "select all text",
+    "select all the text",
+    "select everything"
+   ]
+  },
+  {
+   "id": "edit.selectnone",
+   "line": "edit select none",
+   "say": [
+    "deselect",
+    "deselect all",
+    "deselect everything",
+    "unselect all",
+    "select nothing",
+    "remove the selection"
+   ]
+  },
+  {
+   "id": "edit.start",
+   "line": "edit cursor start",
+   "say": [
+    "cursor to the start",
+    "cursor to the beginning",
+    "move the cursor to the start",
+    "move the cursor to the beginning",
+    "put the cursor at the start"
+   ]
+  },
+  {
+   "id": "edit.end",
+   "line": "edit cursor end",
+   "say": [
+    "cursor to the end",
+    "move the cursor to the end",
+    "put the cursor at the end"
+   ]
+  },
+  {
+   "id": "edit.left.word",
+   "line": "edit cursor left word",
+   "say": [
+    "cursor back one word",
+    "cursor left one word",
+    "cursor back a word",
+    "move the cursor back one word",
+    "move the cursor left one word"
+   ]
+  },
+  {
+   "id": "edit.right.word",
+   "line": "edit cursor right word",
+   "say": [
+    "cursor forward one word",
+    "cursor right one word",
+    "cursor forward a word",
+    "move the cursor forward one word",
+    "move the cursor right one word"
+   ]
+  },
+  {
+   "id": "edit.left.char",
+   "line": "edit cursor left char",
+   "say": [
+    "cursor left",
+    "cursor back",
+    "cursor back one character",
+    "cursor back one letter",
+    "cursor left one character"
+   ]
+  },
+  {
+   "id": "edit.right.char",
+   "line": "edit cursor right char",
+   "say": [
+    "cursor right",
+    "cursor forward",
+    "cursor forward one character",
+    "cursor forward one letter",
+    "cursor right one character"
+   ]
+  },
+  {
+   "id": "edit.left.line",
+   "line": "edit cursor left line",
+   "say": [
+    "cursor back one line",
+    "cursor left one line"
+   ]
+  },
+  {
+   "id": "edit.right.line",
+   "line": "edit cursor right line",
+   "say": [
+    "cursor forward one line",
+    "cursor right one line"
+   ]
+  },
+  {
+   "id": "edit.clear",
+   "line": "edit clear",
+   "say": [
+    "empty the field",
+    "empty the text field",
+    "empty the text",
+    "wipe the field",
+    "wipe the text",
+    "delete all the text",
+    "delete everything"
+   ]
+  },
+  {
+   "id": "edit.deleteword",
+   "line": "edit delete word",
+   "say": [
+    "delete the last word",
+    "delete last word",
+    "remove the last word"
+   ]
+  },
+  {
+   "id": "edit.deletelast",
+   "line": "edit delete last",
+   "say": [
+    "delete that",
+    "remove that",
+    "delete the last sentence",
+    "delete the last part"
+   ]
+  },
+  {
+   "id": "zoom.in",
+   "line": "zoom in",
+   "say": [
+    "zoom in",
+    "zoom in a bit",
+    "zoom in a little"
+   ]
+  },
+  {
+   "id": "zoom.out",
+   "line": "zoom out",
+   "say": [
+    "zoom out",
+    "zoom out a bit",
+    "zoom out a little"
+   ]
+  },
+  {
+   "id": "scrollto.top",
+   "line": "scrollto top",
+   "say": [
+    "scroll to the top",
+    "scroll to top",
+    "scroll all the way up",
+    "go to the top",
+    "jump to the top",
+    "to the top of the page"
+   ]
+  },
+  {
+   "id": "scrollto.bottom",
+   "line": "scrollto bottom",
+   "say": [
+    "scroll to the bottom",
+    "scroll to the end",
+    "scroll all the way down",
+    "go to the bottom",
+    "jump to the bottom",
+    "to the bottom of the page"
+   ]
+  },
+  {
+   "id": "scrollto.text",
+   "line": "scrollto {target}",
+   "say": [
+    "scroll to {target}",
+    "scroll until you see {target}"
+   ]
+  },
+  {
+   "id": "set.number",
+   "number": "set",
+   "say": [
+    "set {n} to {value} percent",
+    "set {n} to {value}",
+    "set number {n} to {value} percent",
+    "set number {n} to {value}"
+   ]
+  },
+  {
+   "id": "set.name",
+   "name": "set",
+   "say": [
+    "set {name} to {value} percent",
+    "set {name} to {value}"
+   ]
+  },
+  {
+   "id": "read.screen",
+   "line": "read screen",
+   "say": [
+    "read the screen",
+    "read screen",
+    "read this screen",
+    "read the page",
+    "read this page",
+    "read the screen aloud",
+    "read the screen out loud",
+    "read aloud",
+    "read it aloud",
+    "read out loud",
+    "read it to me",
+    "read this to me",
+    "read the screen to me",
+    "what does it say",
+    "what does this say",
+    "what does the screen say",
+    "what does the page say"
+   ]
+  },
+  {
+   "id": "read.more",
+   "line": "read more",
+   "say": [
+    "continue",
+    "continue reading",
+    "read more",
+    "read on",
+    "keep reading",
+    "go on reading",
+    "read the rest",
+    "read the next part"
+   ]
+  },
+  {
+   "id": "read.number",
+   "number": "read",
+   "say": [
+    "read {n}",
+    "read number {n}"
+   ]
+  },
+  {
+   "id": "read.name",
+   "name": "read",
+   "say": [
+    "read {text}",
+    "read out {text}"
+   ]
+  },
+  {
+   "id": "dictation.start",
+   "control": "dictation.start",
+   "say": [
+    "start dictation",
+    "start dictating",
+    "begin dictation",
+    "begin dictating",
+    "dictation mode",
+    "dictation on",
+    "dictate"
+   ]
+  },
+  {
+   "id": "dictation.stop",
+   "control": "dictation.stop",
+   "say": [
+    "end dictation",
+    "finish dictation",
+    "end dictating",
+    "done dictating",
+    "dictation off",
+    "leave dictation mode"
+   ]
+  }
+ ],
+ "openVerbs": [
+  "open",
+  "launch",
+  "start",
+  "go to"
+ ],
+ "dotWords": [
+  "dot"
+ ],
+ "atWords": [
+  "at"
+ ],
+ "plusWords": [
+  "plus"
+ ],
+ "clock": {
+  "numbers": {
+   "zero": 0,
+   "one": 1,
+   "two": 2,
+   "three": 3,
+   "four": 4,
+   "five": 5,
+   "six": 6,
+   "seven": 7,
+   "eight": 8,
+   "nine": 9,
+   "ten": 10,
+   "eleven": 11,
+   "twelve": 12,
+   "thirteen": 13,
+   "fourteen": 14,
+   "fifteen": 15,
+   "sixteen": 16,
+   "seventeen": 17,
+   "eighteen": 18,
+   "nineteen": 19,
+   "twenty": 20,
+   "thirty": 30,
+   "forty": 40,
+   "fifty": 50,
+   "sixty": 60,
+   "seventy": 70,
+   "eighty": 80,
+   "ninety": 90
+  },
+  "am": [
+   "am",
+   "a m"
+  ],
+  "pm": [
+   "pm",
+   "p m"
+  ],
+  "noon": [
+   "noon",
+   "midday"
+  ],
+  "midnight": [
+   "midnight"
+  ],
+  "morning": [
+   "in the morning",
+   "this morning",
+   "morning"
+  ],
+  "afternoon": [
+   "in the afternoon",
+   "this afternoon",
+   "afternoon"
+  ],
+  "evening": [
+   "in the evening",
+   "this evening",
+   "evening"
+  ],
+  "night": [
+   "at night",
+   "tonight",
+   "night"
+  ],
+  "half": [
+   "half"
+  ],
+  "quarter": [
+   "quarter"
+  ],
+  "past": [
+   "past",
+   "after"
+  ],
+  "to": [
+   "to",
+   "before"
+  ],
+  "oclock": [
+   "o'clock",
+   "oclock"
+  ],
+  "oh": [
+   "oh"
+  ],
+  "a": [
+   "a",
+   "an"
+  ],
+  "and": [
+   "and"
+  ],
+  "minuteWord": [
+   "minute",
+   "minutes"
+  ],
+  "halfAnHour": [
+   "half an hour",
+   "half hour",
+   "a half hour"
+  ],
+  "at": [
+   "at"
+  ],
+  "on": [
+   "on"
+  ],
+  "second": [
+   "second",
+   "seconds",
+   "sec",
+   "secs"
+  ],
+  "minute": [
+   "minute",
+   "minutes",
+   "min",
+   "mins"
+  ],
+  "hour": [
+   "hour",
+   "hours",
+   "hr",
+   "hrs"
+  ],
+  "days": {
+   "today": [
+    "today"
+   ],
+   "tomorrow": [
+    "tomorrow"
+   ],
+   "monday": [
+    "monday"
+   ],
+   "tuesday": [
+    "tuesday"
+   ],
+   "wednesday": [
+    "wednesday"
+   ],
+   "thursday": [
+    "thursday"
+   ],
+   "friday": [
+    "friday"
+   ],
+   "saturday": [
+    "saturday"
+   ],
+   "sunday": [
+    "sunday"
+   ]
+  },
+  "ask": "Morning or evening?",
+  "range": "A timer can be from 1 second to 24 hours."
+ },
+ "dictation": {
+  "note": "Spoken punctuation of dictation (docs/PHONE-COVERAGE-SPEC.md 5.6). A mark sticks to the word before it and is followed by a space. Hand-kept; the other 13 languages come with phase C10.",
+  "marks": {
+   ",": [
+    "comma"
+   ],
+   ".": [
+    "full stop",
+    "period"
+   ],
+   "?": [
+    "question mark"
+   ],
+   "!": [
+    "exclamation mark",
+    "exclamation point"
+   ],
+   ":": [
+    "colon"
+   ],
+   ";": [
+    "semicolon"
+   ]
+  },
+  "newLine": [
+   "new line",
+   "next line"
+  ],
+  "newParagraph": [
+   "new paragraph"
+  ]
+ }
+}

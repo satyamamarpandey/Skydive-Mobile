@@ -1,0 +1,20 @@
+app: Phone (com.google.android.dialer)
+size: 1080x2400
+flags:
+rows: 8
+#1 button "Speaker" @ 60,1500 300x160
+    idName="speakerButton" windowId=1
+#2 button "Mute" @ 390,1500 300x160
+    idName="muteButton" windowId=1
+#3 button "Keypad" @ 720,1500 300x160
+    idName="dialpadButton" windowId=1
+#4 button "Hold" @ 60,1700 300x160
+    idName="holdButton" windowId=1
+#5 button "Add call" @ 390,1700 300x160
+    idName="addCallButton" risk="call" windowId=1
+#6 button "End call" @ 440,2000 200x200
+    idName="endButton" risk="call" windowId=1
+#7 text "Mum" @ 60,300 960x120
+    idName="contactgrid_contact_name" sens windowId=1
+#8 text "00:42" @ 60,430 960x90
+    idName="contactgrid_bottom_timer" sens windowId=1

@@ -44,6 +44,8 @@ struct SessionView: View {
                     }
                     if !s.stepText.isEmpty { Text(verbatim: s.stepText).font(.title3.bold()) }
                     if !s.message.isEmpty { Text(verbatim: s.message).font(.body) }
+                    // what the microphone is hearing now (spec I-S3): the person's own words, shown here only, never kept
+                    if !s.caption.isEmpty { Text(verbatim: s.caption).font(.callout).italic().foregroundStyle(.secondary) }
                     if s.openToContinue { Text(verbatim: app.t("ios.session.openToContinue")).foregroundStyle(.orange) }
                     if let r = coordinator.replay { AnnotatedImage(frame: r.frame, steps: r.steps).frame(maxHeight: 420) }
                     if app.settings.value.pipPointer, PipPointerController.supported {

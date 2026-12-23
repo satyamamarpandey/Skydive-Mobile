@@ -1,0 +1,104 @@
+{
+ "id": "maps-view",
+ "desc": "Maps, the map view: a search field, zoom buttons, a layers button and the map canvas.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.maps",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.maps:id/search",
+      "h": "Search here",
+      "b": [
+       40,
+       140,
+       840,
+       260
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.view.View",
+      "d": "Map",
+      "b": [
+       0,
+       300,
+       1080,
+       2100
+      ],
+      "f": [
+       "clickable",
+       "scrollable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Zoom in",
+      "b": [
+       940,
+       1700,
+       1040,
+       1800
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "Zoom out",
+      "b": [
+       940,
+       1820,
+       1040,
+       1920
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "d": "My location",
+      "b": [
+       940,
+       1960,
+       1040,
+       2060
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

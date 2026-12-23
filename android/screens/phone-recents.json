@@ -1,0 +1,271 @@
+{
+ "id": "phone-recents",
+ "desc": "Phone app, Recents tab: a missed call and two older calls, each row with a call-back button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.dialer",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.dialer:id/title",
+        "t": "Recents",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2100
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         300,
+         1080,
+         500
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Mum",
+          "b": [
+           60,
+           320,
+           760,
+           380
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Missed call, 9:41",
+          "b": [
+           60,
+           390,
+           760,
+           450
+          ]
+         },
+         {
+          "c": "android.widget.ImageButton",
+          "id": "com.google.android.dialer:id/call_back",
+          "d": "Call back",
+          "b": [
+           860,
+           340,
+           1020,
+           460
+          ],
+          "f": [
+           "clickable"
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         500,
+         1080,
+         700
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Sam",
+          "b": [
+           60,
+           520,
+           760,
+           580
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Outgoing call, yesterday",
+          "b": [
+           60,
+           590,
+           760,
+           650
+          ]
+         },
+         {
+          "c": "android.widget.ImageButton",
+          "id": "com.google.android.dialer:id/call_back",
+          "d": "Call back",
+          "b": [
+           860,
+           540,
+           1020,
+           660
+          ],
+          "f": [
+           "clickable"
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         700,
+         1080,
+         900
+        ],
+        "f": [
+         "clickable",
+         "listItem"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "Dentist",
+          "b": [
+           60,
+           720,
+           760,
+           780
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "Incoming call, Monday",
+          "b": [
+           60,
+           790,
+           760,
+           850
+          ]
+         },
+         {
+          "c": "android.widget.ImageButton",
+          "id": "com.google.android.dialer:id/call_back",
+          "d": "Call back",
+          "b": [
+           860,
+           740,
+           1020,
+           860
+          ],
+          "f": [
+           "clickable"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Favorites",
+      "b": [
+       0,
+       2200,
+       270,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Recents",
+      "b": [
+       270,
+       2200,
+       540,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Contacts",
+      "b": [
+       540,
+       2200,
+       810,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Keypad",
+      "b": [
+       810,
+       2200,
+       1080,
+       2380
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

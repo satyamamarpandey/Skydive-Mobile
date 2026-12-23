@@ -61,6 +61,7 @@
      {
       "c": "android.widget.SeekBar",
       "d": "Seek",
+      "r": [0,300,120],
       "b": [
        60,
        1400,

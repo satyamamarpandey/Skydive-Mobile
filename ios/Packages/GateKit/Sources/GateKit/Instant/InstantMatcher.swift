@@ -110,10 +110,14 @@ private struct ScrollRead { let page: Bool; let sign: Int64; let notches: Int64 
 /// Instant commands: a small grammar matched before any model call (`InstantMatcher` of js/instant.js). A match is ordinary command
 /// lines that go through the same gate and mode as model output. `now` is the clock for "again" (pinned in tests).
 public final class InstantMatcher {
-    public private(set) var lastScroll: LastScroll?
+    public internal(set) var lastScroll: LastScroll?
     private let now: () -> Double
 
     public init(now: @escaping () -> Double = { Date().timeIntervalSince1970 * 1000 }) { self.now = now }
+
+    /// Puts the memory of the last scroll back. A driver that matched a streamed clause which then did not run (the gate said confirm, so it
+    /// waits for the end of the sentence) calls it, so that "again" never repeats a scroll that did not happen.
+    public func restore(lastScroll previous: LastScroll?) { lastScroll = previous }
 
     /// Returns command text (one command per line) or nil. `langs`: language tags, most specific first.
     public func match(_ phrase: String?, screen: ScreenSize = ScreenSize(), langs: [String]? = nil) -> String? { run(phrase, screen, langs, false)?.out }
@@ -127,9 +131,10 @@ public final class InstantMatcher {
         return nil
     }
 
-    private struct Match { let kind: String; let out: String }
+    /// What `run` found (internal: the clause stream of the real-time voice layer peeks with it, as js/stream.js does).
+    struct Match { let kind: String; let out: String }
 
-    private func run(_ phrase: String?, _ screen: ScreenSize, _ langs: [String]?, _ earlyOnly: Bool) -> Match? {
+    func run(_ phrase: String?, _ screen: ScreenSize, _ langs: [String]?, _ earlyOnly: Bool) -> Match? {
         let raw = JS.trim(phrase ?? "")
         if raw.isEmpty { return nil }
         for lang in grammarOrder(langs) {

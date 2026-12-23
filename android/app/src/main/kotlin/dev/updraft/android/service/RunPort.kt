@@ -18,8 +18,38 @@ interface HostLink {
     fun running(): Boolean
     fun confirmations(): ConfirmationController?
 
-    /** Starts a run for [u]. False when none could start (one is on already, the service is not connected, nothing was agreed to). */
-    fun start(u: Utterance): Boolean
+    /**
+     * Starts a run for [u]. False when none could start (one is on already, the service is not connected, nothing was agreed to). [prelude] is only for the tail of a
+     * sentence whose first parts already ran (docs/REALTIME-VOICE-SPEC.md 6.3): then [u] is the whole sentence and [prelude] what was done. Only a flavor that plans a
+     * tail ([RunSessions.TAIL]) hands the prelude to its session; the other drops it, so it never reaches a model there.
+     */
+    fun start(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude? = null): Boolean
+
+    /**
+     * Starts one clause of a sentence (docs/REALTIME-VOICE-SPEC.md 6.3): the same door as [start], with [u] made by the voice code. [streamed] means the
+     * sentence is still being spoken: only the instant path may run, and a verdict that is anything but plain `run` ends the clause as deferred with no pill,
+     * no step, no audit entry and no refusal on record. [ended] is called once, from any thread, after this returned true, with `(deferred, ok)`. False
+     * when none could start.
+     */
+    fun startClause(u: Utterance, streamed: Boolean, ended: (deferred: Boolean, ok: Boolean) -> Unit): Boolean = false
+
+    /**
+     * R12: why nothing may start before the end of the sentence, besides a run that is going and a confirmation that is up: "service" (no world to act on, or
+     * the service is not connected), or the reason one of the holds attached by the account (`ActionHold`) or the call state gave. Null when nothing holds.
+     */
+    fun holdReason(): String? = null
+
+    /** True while a dictation is open (docs/PHONE-COVERAGE-SPEC.md 5.6): the voice code runs no early command and keeps listening. */
+    fun dictating(): Boolean = false
+
+    /** The live caption of the sentence being spoken (shown over the apps, never stored or logged); null takes it away. [textShown] is false when the words must stay off the screen. */
+    fun showCaption(view: dev.updraft.core.voice.stream.CaptionView?, state: String, textShown: Boolean, note: String? = null) {}
+
+    /** The voice layer is listening, hearing or acting (true) or not (false): the screen is built ahead while it is (REALTIME-VOICE-SPEC 9.2). */
+    fun prefetch(active: Boolean) {}
+
+    /** The haptic tick of a clause that was taken before the sentence ended. */
+    fun haptic() {}
 
     /**
      * Starts a workflow (4.11). A [WorkflowStart] can be made only by the person's voice ([dev.updraft.core.workflow.WorkflowVoice], inside [start]) or by
@@ -69,11 +99,22 @@ class RunEvents {
 }
 
 /** The agent's window to the screens and to speech: replies go to the answer card and, when the person turned it on, are spoken. Never carries a choice to the agent (D6). */
-class RunUi(private val events: RunEvents, private val speakSay: (String) -> Unit) : AgentUi {
+class RunUi(
+    private val events: RunEvents,
+    /** The screen read aloud for the person (`read`, 5.9): the text, and whether part of the screen is left for "continue". */
+    private val speakScreen: (text: String, more: Boolean) -> Unit = { _, _ -> },
+    /** A dictation opened (true) or ended (false), 5.6. */
+    private val onDictation: (Boolean) -> Unit = {},
+    private val speakSay: (String) -> Unit,
+) : AgentUi {
     override fun say(text: String, key: String?) {
         events.each { it.say(text) }
         speakSay(text)
     }
+
+    override fun read(reading: dev.updraft.core.agent.ScreenReading) { speakScreen(reading.text, reading.more) }
+
+    override fun dictation(on: Boolean) { onDictation(on) }
 
     override fun answer(text: String) { events.each { it.answer(text) } }
     override fun error(message: String) { events.each { it.error(message) } }

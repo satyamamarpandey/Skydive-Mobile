@@ -1,0 +1,229 @@
+{
+ "id": "clock-timer",
+ "desc": "Clock, Timer tab: a number pad to enter a time and a start button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.deskclock",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.Button",
+      "t": "Alarm",
+      "b": [
+       0,
+       120,
+       360,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Clock",
+      "b": [
+       360,
+       120,
+       720,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.deskclock:id/tab",
+      "t": "Timer",
+      "b": [
+       720,
+       120,
+       1080,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "00h 05m 00s",
+      "b": [
+       60,
+       340,
+       1020,
+       480
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "1",
+      "b": [
+       60,
+       700,
+       340,
+       850
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "2",
+      "b": [
+       400,
+       700,
+       680,
+       850
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "3",
+      "b": [
+       740,
+       700,
+       1020,
+       850
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "4",
+      "b": [
+       60,
+       870,
+       340,
+       1020
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "5",
+      "b": [
+       400,
+       870,
+       680,
+       1020
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "6",
+      "b": [
+       740,
+       870,
+       1020,
+       1020
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "7",
+      "b": [
+       60,
+       1040,
+       340,
+       1190
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "8",
+      "b": [
+       400,
+       1040,
+       680,
+       1190
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "9",
+      "b": [
+       740,
+       1040,
+       1020,
+       1190
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "0",
+      "b": [
+       60,
+       1210,
+       340,
+       1360
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.google.android.deskclock:id/fab",
+      "d": "Start",
+      "b": [
+       880,
+       2180,
+       1040,
+       2340
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

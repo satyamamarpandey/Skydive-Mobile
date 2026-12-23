@@ -59,9 +59,10 @@ fun HomeScreen(c: AppController) {
         UBody(c.t("n.home.provider", "provider" to provider))
         UBody(c.t("n.home.mode", "mode" to c.t("ui.mode.${c.settings.mode.id}")))
         UBody(c.t("n.home.apps", "count" to c.policy.enabledIds(c.permissions).size))
-        if (c.accessibilityOn) AskBox(c)
+        // 7.1: with `requireSignIn` and nothing verified signed in, one card replaces exactly the controls that start a task (typed, spoken, live).
+        if (c.walled) AccountWall(c) else if (c.accessibilityOn) AskBox(c)
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
-        if (c.liveAvailable) LiveCard(c)
+        if (c.liveAvailable && !c.walled) LiveCard(c)
         if (c.captureAvailable) CaptureCard(c)
         UButton(c.t("ui.appsAria"), onClick = { c.navigate(Dest.Apps()) }, modifier = Modifier.fillMaxWidth())
         if (c.workflows.available) UButton(c.t("n.wf.open"), onClick = { c.workflows.open() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)

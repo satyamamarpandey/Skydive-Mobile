@@ -29,6 +29,7 @@ import dev.updraft.android.model.isolate
 import dev.updraft.core.policy.AppCategory
 import dev.updraft.core.policy.Cap
 import dev.updraft.core.policy.Caps
+import dev.updraft.core.policy.DeviceCap
 import dev.updraft.core.policy.InstalledApp
 
 /**
@@ -67,6 +68,13 @@ fun AppsPanel(c: AppController, firstRun: Boolean = false, focus: String? = null
         USubheading(c.t("apps.device.title"))
         USwitchRow(c.t("device.microphone.label"), c.permissions.device.microphone, { c.toggleDevice("microphone", it) }, on, off, detail = c.t("n.device.microphone.desc"))
         USwitchRow(c.t("device.screenCapture.label"), c.permissions.device.screenCapture, { c.toggleDevice("screenCapture", it) }, on, off, detail = c.t("n.device.screenCapture.desc"))
+
+        // "This phone" (docs/PHONE-COVERAGE-SPEC.md 5.2): the controls that belong to no app. Every one is off until it is turned on here, by touch.
+        USubheading(c.t("n.controls.title"))
+        UBody(c.t("n.controls.intro"))
+        for (cap in DeviceCap.entries) {
+            USwitchRow(c.t("n.controls.${cap.id}.label"), c.permissions.controls.has(cap), { c.toggleControl(cap, it) }, on, off, detail = c.t("n.controls.${cap.id}.desc"))
+        }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {

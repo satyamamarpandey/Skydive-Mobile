@@ -91,10 +91,22 @@ test('longest main-thread task during a demo run at 4x CPU', async () => {
   await context.close();
 });
 
+// The optional account code (docs/ACCOUNTS-SPEC.md 6.3) is not shipped without a configuration: a build without accounts leaves
+// every js/account-*.js out except the boot and config modules, and a build with them loads it only when sign-in is opened.
+// So it is measured on its own, against its own ceiling, and does not count against the app's.
+const isLazyAccountFile = (f) => /^account-[^/]+\.js$/.test(f) && !['account-boot.js', 'account-config.js'].includes(f);
+
 test('raw bytes of js/ and css/ stay under the ceiling', async () => {
   let total = 0;
   // locales/ is not counted: English is compiled in, a catalog is fetched only for another language (P2 exit)
-  for (const dir of ['js', 'css']) for (const f of await listFiles(`${ROOT}${dir}`)) total += (await stat(`${ROOT}${dir}/${f}`)).size;
+  for (const dir of ['js', 'css']) for (const f of await listFiles(`${ROOT}${dir}`)) if (!(dir === 'js' && isLazyAccountFile(f))) total += (await stat(`${ROOT}${dir}/${f}`)).size;
   console.log(`# js + css: ${total} bytes (budget ${BUDGETS.rawBytes})`);
   assert.ok(total <= BUDGETS.rawBytes, `${total} bytes > ${BUDGETS.rawBytes}`);
+});
+
+test('the optional account modules stay under their own ceiling', async () => {
+  let total = 0;
+  for (const f of await listFiles(`${ROOT}js`)) if (isLazyAccountFile(f)) total += (await stat(`${ROOT}js/${f}`)).size;
+  console.log(`# js/account-*.js (lazy): ${total} bytes (budget ${BUDGETS.accountRawBytes})`);
+  assert.ok(total > 0 && total <= BUDGETS.accountRawBytes, `${total} bytes > ${BUDGETS.accountRawBytes}`);
 });

@@ -81,7 +81,7 @@ class CaptureScansTest {
     @Test fun theUsersScreenshotCommandIsLookedAtOnlyByTheServiceHostsRunEntry() {
         assertEquals(setOf("dev/updraft/android/service/ServiceHost.kt"), filesWith("UserScreenshotCommand", "userShot"))
         val h = code(File("src/main/kotlin/dev/updraft/android/service/ServiceHost.kt"))
-        val entry = h.substringAfter("override fun start(u: Utterance): Boolean {").substringBefore("override fun running()")
+        val entry = h.substringAfter("override fun start(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude?): Boolean {").substringBefore("override fun running()")
         assertTrue("it is checked before the planner is built", entry.indexOf("UserScreenshotCommand.matches") < entry.indexOf("session()"))
     }
 

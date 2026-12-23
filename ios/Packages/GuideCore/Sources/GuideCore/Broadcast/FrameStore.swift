@@ -79,6 +79,12 @@ public final class FrameStore: @unchecked Sendable {
     public static let framesDirectory = "frames"
     public static let stateFile = "state.json"
     public static let cropFile = "crop.jpg"
+    /// `hold.json`: the app writes it while an account screen is open (ACCOUNTS-SPEC 5, AC12). It holds a time and nothing else, no account state. The
+    /// extension reads it before it looks at a frame: while it is fresh, frames are discarded unread. Not deleted by `deleteAll` (a session ending does
+    /// not end the account screen), and it expires on its own.
+    public static let holdFile = "hold.json"
+    /// A hold nobody refreshed for this long belongs to an app that is gone (killed with the account screen open); the app refreshes it every 5 s.
+    public static let holdWindowMs = 15_000.0
 
     private let fs: FileSystem
     private let root: String
@@ -185,6 +191,22 @@ public final class FrameStore: @unchecked Sendable {
     public func writeCrop(jpeg: [UInt8]) throws {
         guard jpeg.count >= 4, jpeg[0] == 0xFF, jpeg[1] == 0xD8, jpeg.count <= 200_000 else { throw FrameStoreError("bad crop") }
         try fs.write(Data(jpeg), to: "\(root)/\(Self.cropFile)")
+    }
+
+    private struct Hold: Codable { var t: Double }
+
+    /// The app side: the account screen is open (`true`, refreshed at least every `holdWindowMs`) or closed (`false`).
+    public func setHold(_ on: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        let path = "\(root)/\(Self.holdFile)"
+        if on { if let d = try? JSONEncoder().encode(Hold(t: clock.nowMs)) { try? fs.write(d, to: path) } } else { try? fs.remove(path) }
+    }
+
+    /// The extension side: frames are not to be looked at. False when there is no marker or it is stale.
+    public func holdIsOn(nowMs: Double) -> Bool {
+        guard let d = try? fs.read("\(root)/\(Self.holdFile)"), let h = try? JSONDecoder().decode(Hold.self, from: d) else { return false }
+        let age = nowMs - h.t
+        return age >= -Self.holdWindowMs && age <= Self.holdWindowMs
     }
 
     /// Deletes every frame, the state and the crop (broadcast finished, session ended, app start).

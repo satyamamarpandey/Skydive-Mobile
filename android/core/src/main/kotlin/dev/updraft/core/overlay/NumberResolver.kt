@@ -14,6 +14,12 @@ sealed interface NumberOutcome {
 /** The seam [dev.updraft.core.agent.Agent] uses for spoken numbers. [screen] is the model view of the table of now. Null: not a number command. */
 fun interface NumberResolver {
     fun resolve(text: String, screen: Screen, langs: List<String>?): NumberOutcome?
+
+    /**
+     * Several controls have the name the person said (docs/PHONE-COVERAGE-SPEC.md 5.5): number only [rows] and show the badges. False when this
+     * resolver has no overlay to show them on; then nothing is numbered and nothing is tapped.
+     */
+    fun which(screen: Screen, rows: List<dev.updraft.core.commands.Element>): Boolean = false
 }
 
 /** Where badges are drawn. The Android implementation is `OverlayHost`; tests use a list. */
@@ -35,8 +41,19 @@ class LabelCommands(private val sink: BadgeSink, private val rtl: () -> Boolean 
     override fun resolve(text: String, screen: Screen, langs: List<String>?): NumberOutcome? = when (val c = NumberCommands.parse(text, langs)) {
         NumberCommand.ShowNumbers -> show(screen)
         NumberCommand.HideNumbers -> { close(); NumberOutcome.Handled("n.label.hidden", "The numbers are hidden.") }
-        is NumberCommand.Click -> click(c.n, screen)
-        is NumberCommand.Confirm, null -> null
+        is NumberCommand.Click -> click(c.n, screen, "tap")
+        is NumberCommand.Confirm -> null
+        // "long press 4", "double tap 4": the same badge, another gesture (spec 5.5). Never early, never without an open session.
+        null -> gestures.gesture(text, langs)?.let { g -> click(g.n, screen, g.verb, g.value) }
+    }
+
+    private val gestures = dev.updraft.core.instant.DeviceMatcher()
+
+    override fun which(screen: Screen, rows: List<dev.updraft.core.commands.Element>): Boolean {
+        val s = LabelSession.of(screen, rtl(), only = rows.map { it.id }.toSet()) ?: return false
+        session = s
+        sink.showBadges(s)
+        return true
     }
 
     private fun show(screen: Screen): NumberOutcome {
@@ -53,10 +70,11 @@ class LabelCommands(private val sink: BadgeSink, private val rtl: () -> Boolean 
         return NumberOutcome.Handled("n.label.shown", "Numbers are on. Say click and a number.")
     }
 
-    private fun click(n: Int, screen: Screen): NumberOutcome {
+    private fun click(n: Int, screen: Screen, verb: String, value: Int? = null): NumberOutcome {
         val s = session ?: return NumberOutcome.Handled("n.label.none", "Say show numbers first.")
         return when (val r = s.resolve(n, screen)) {
-            is LabelResolution.Row -> NumberOutcome.Line(r.line)
+            // The session's answer is `tap #id`; a long press or a double tap is the same row with the same checks, so only the verb changes.
+            is LabelResolution.Row -> NumberOutcome.Line(if (verb == "tap") r.line else "$verb #${r.rowId}${if (value != null) " $value" else ""}")
             is LabelResolution.Unknown -> NumberOutcome.Handled("n.label.unknown", "There is no number $n on the screen.")
             is LabelResolution.Stale -> {
                 val next = r.renumbered

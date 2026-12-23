@@ -12,8 +12,8 @@ struct RootView: View {
         Group {
             if app.settings.value.onboardingDone {
                 TabView(selection: $tab) {
-                    SessionView().tabItem { tabLabel("ios.session.title", "waveform") }.tag(Tab.guide)
-                    ExplainView().tabItem { tabLabel("ios.explain.title", "photo") }.tag(Tab.explain)
+                    WalledTab { SessionView() }.tabItem { tabLabel("ios.session.title", "waveform") }.tag(Tab.guide)
+                    WalledTab { ExplainView() }.tabItem { tabLabel("ios.explain.title", "photo") }.tag(Tab.explain)
                     SavedAnswersView().tabItem { tabLabel("ios.saved.title", "bookmark") }.tag(Tab.saved)
                     SettingsView().tabItem { tabLabel("ios.settings.title", "gearshape") }.tag(Tab.settings)
                 }

@@ -1,0 +1,113 @@
+{
+ "id": "settings-network",
+ "desc": "Settings, Network and internet: Airplane mode, Mobile data and Hotspot switches.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.settings",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.settings:id/title",
+        "t": "Network & internet",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "t": "Airplane mode",
+      "b": [
+       0,
+       320,
+       1080,
+       480
+      ],
+      "f": [
+       "clickable",
+       "checkable"
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "t": "Mobile data",
+      "b": [
+       0,
+       480,
+       1080,
+       640
+      ],
+      "f": [
+       "clickable",
+       "checkable",
+       "checked"
+      ]
+     },
+     {
+      "c": "android.widget.Switch",
+      "t": "Hotspot",
+      "b": [
+       0,
+       640,
+       1080,
+       800
+      ],
+      "f": [
+       "clickable",
+       "checkable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

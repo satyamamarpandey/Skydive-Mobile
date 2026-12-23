@@ -7,15 +7,22 @@ import dev.updraft.core.commands.Bounds
 import dev.updraft.core.commands.Command
 import dev.updraft.core.commands.Element
 import dev.updraft.core.commands.LineParser
+import dev.updraft.core.commands.ReadWhat
+import dev.updraft.core.commands.ScrollGoal
+import dev.updraft.core.commands.MAX_LABEL_CHARS
 import dev.updraft.core.commands.MUTATING
 import dev.updraft.core.commands.OBSERVE_VERBS
 import dev.updraft.core.commands.ParseError
 import dev.updraft.core.commands.ParseOptions
 import dev.updraft.core.commands.ParsedLine
 import dev.updraft.core.commands.parseLine
+import dev.updraft.core.commands.quote
 import dev.updraft.core.commands.SHOW_VERBS
 import dev.updraft.core.commands.Verb
 import dev.updraft.core.commands.targetPoint
+import dev.updraft.core.act.DeviceReasons
+import dev.updraft.core.device.ClockCall
+import dev.updraft.core.device.HandOff
 import dev.updraft.core.driver.DeviceContext
 import dev.updraft.core.driver.DeviceGate
 import dev.updraft.core.driver.ExecOpts
@@ -36,8 +43,12 @@ import dev.updraft.core.gate.Verdict
 import dev.updraft.core.gate.describeI18n
 import dev.updraft.core.gate.describeParts
 import dev.updraft.core.i18n.I18n
+import dev.updraft.core.overlay.LabelSession
 import dev.updraft.core.overlay.NumberOutcome
 import dev.updraft.core.overlay.NumberResolver
+import dev.updraft.core.voice.DictationSession
+import dev.updraft.core.instant.DeviceMatch
+import dev.updraft.core.instant.DeviceMatcher
 import dev.updraft.core.instant.InstantMatcher
 import dev.updraft.core.instant.ScreenSize
 import dev.updraft.core.policy.AppRef
@@ -53,6 +64,7 @@ import dev.updraft.core.provider.ModelRequest
 import dev.updraft.core.provider.ModelStream
 import dev.updraft.core.text.displayText
 import dev.updraft.core.text.fold
+import dev.updraft.core.text.isTruthy
 import dev.updraft.core.text.jsString
 import dev.updraft.core.policy.HOME
 import dev.updraft.core.workflow.LastRun
@@ -65,6 +77,7 @@ import dev.updraft.core.workflow.WorkflowResult
 import dev.updraft.core.workflow.WorkflowStart
 import dev.updraft.core.workflow.WorkflowStartSource
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -126,10 +139,34 @@ class RunResult(
     var commands: Int = 0,
     var instant: Boolean = false,
     var blocked: Blocked? = null,
+    /**
+     * A streamed clause (REALTIME-VOICE-SPEC 5.2 condition 5, 6.3) whose verdict was not plain `run`, or that is not a local command: nothing was
+     * shown, asked, recorded or done, and the clause is judged again at the final transcript in the normal way.
+     */
+    var deferred: Boolean = false,
+    /**
+     * The run ended because a hand-off opened another app's screen (docs/PHONE-COVERAGE-SPEC.md 5.3 rule 4, invariant C-3), or because the person asked to see a
+     * system surface Updraft does not read. Nothing was read or done there, and Home was not pressed.
+     */
+    var handedOff: Boolean = false,
 )
 
 /** The screen of the person's phone: everything the loop shows. Defaults do nothing. */
+/**
+ * What `read` hands to the speaker: screen text the person asked to hear. The constructor is internal and used in one place (`Agent.readAloud`; a source scan
+ * checks it); [more] says that part of the screen was left for "continue". [toString] never prints the text (A15).
+ */
+class ScreenReading internal constructor(val text: String, val more: Boolean) {
+    override fun toString(): String = "ScreenReading(${text.length})"
+}
+
 interface AgentUi {
+    /** The screen read aloud for the person (`read`, 5.9): the one road from screen text to the loudspeaker. Only [Agent]'s read path makes a [ScreenReading]. */
+    fun read(reading: ScreenReading) {}
+
+    /** Dictation opened (true) or ended (false): the status pill says "Dictating" with Stop, and the service is Running while it is (5.6). */
+    fun dictation(on: Boolean) {}
+
     fun state(state: String, label: String) {}
     fun step(info: StepInfo) {}
     fun say(text: String, key: String? = null) {}
@@ -186,6 +223,9 @@ private class TurnState {
     var lastRefusal = ""
     var declined = false
 
+    /** A hand-off or a system surface was shown for the person to use: the run is over. */
+    var handedOff = false
+
     /** `look` was written: another turn is needed to deliver the frame. */
     var looked = false
 }
@@ -220,11 +260,38 @@ class Agent(
     private val memory: FollowUpMemory? = null,
     /** How long a workflow step waits for the app it was recorded in to be in front (4.11). */
     private val frontWaitMs: Long = 2_500L,
+    /** Why a dictation must end now though nothing was said: "call" (the phone rings or is in a call), "held" (the account's `ActionHold`), or null. */
+    private val phoneBusy: () -> String? = { null },
 ) {
     val instant = InstantMatcher(clock)
 
+    /** The device phrases (docs/PHONE-COVERAGE-SPEC.md 5.1): consulted after the numbers and before [instant], never for a streamed clause (R13) and only with the native grammar. */
+    val deviceWords = DeviceMatcher(clock)
+
+    /** Dictation (5.6): state inside the agent. It makes no `Utterance`; a spoken segment becomes one `type` line with the person's origin. */
+    private val dictation = DictationSession(clock)
+
+    /** True while a dictation is open. The voice code switches off early commands and clause streaming while it is: a dictated sentence may begin with "back". */
+    val dictating: Boolean get() = dictation.isOpen
+
+    /** Ends a dictation now, with nothing said (the screen went off or locked). */
+    fun endDictation() = closeDictation(false)
+
+    /** The clock's call: ends a dictation after 20 seconds of silence or 5 minutes in all. Looks at nothing on the screen. */
+    fun dictationTick() { dictation.due()?.let { closeDictation(true) } }
+
+    private fun closeDictation(say: Boolean) {
+        if (!dictation.end()) return
+        ui.dictation(false)
+        if (say) ui.say("Dictation ended.", "n.dictation.ended")
+    }
+
     private val runningFlag = AtomicBoolean(false)
     val running: Boolean get() = runningFlag.get()
+
+    /** The command lines of the last run that took a local command (a number, a device phrase or the instant grammar), or null: what the loop itself parsed and handled. For the tests and the coverage runner. */
+    @Volatile var lastLocalLines: String? = null
+        private set
 
     @Volatile var paused = false
         private set
@@ -238,6 +305,7 @@ class Agent(
 
     private var mode = Mode.DRIVE
     private var task = ""
+    private var spoken = true
     private var intent: String? = null
     private var kind = ScreenKind.PHONE
     private var confirms = 0
@@ -260,9 +328,17 @@ class Agent(
     fun lastRun(): LastRun? = last
 
     /** Stop-all, Revoke all, screen lock and a provider change forget what the last task did, like [FollowUpMemory] (4.10). */
-    fun forgetLastRun() { last = null }
+    fun forgetLastRun() { last = null; readMemo = null; deviceWords.forget() }
+
+    /** Where "continue" goes on after a long `read` (5.9): a fingerprint of the pieces and the index of the next one. No text is kept. */
+    private class ReadMemo(val fingerprint: Int, val next: Int, val at: Long)
+    @Volatile private var readMemo: ReadMemo? = null
 
     private var turn = TurnState()
+
+    /** The run in hand is one streamed clause (see [run]); set by it, read by [handle]. */
+    @Volatile private var streaming = false
+    @Volatile private var streamDeferred = false
     val turnCommandCount: Int get() = turn.count
     val turnDeclined: Boolean get() = turn.declined
 
@@ -273,6 +349,7 @@ class Agent(
 
     /** Stop works at any time, also while paused or waiting for a confirmation (I9). */
     fun stop() {
+        closeDictation(false) // a stop word, the Stop button and the kill switches end a dictation, run or no run
         if (!running) return
         stopped = true
         turnJob?.cancel()
@@ -282,6 +359,7 @@ class Agent(
 
     /** Pause: nothing new runs until [resume]. A pending confirmation is cancelled first and counts as "the screen changed". */
     fun pause(reason: String = "touch"): Boolean {
+        closeDictation(false) // a touch ends a dictation
         if (!running || paused || stopped) return false
         paused = true
         pauseReason = reason
@@ -331,6 +409,51 @@ class Agent(
 
     private fun view(raw: Screen, p: Permissions?): Screen = ModelView.of(raw, p, surface.registry)
 
+    private sealed interface NamedRows {
+        data class One(val name: String) : NamedRows
+        data class Several(val rows: List<Element>) : NamedRows
+    }
+
+    /**
+     * Whether the name the person said is a control of this screen (spec 5.5): exactly one named, actionable row of the model view (so a name that `read`
+     * hides is never matched: use numbers), or several. Null when no row has it: the sentence was not a command for this screen, and goes on as it would
+     * have without the device phrases.
+     */
+    private fun namedRows(dm: DeviceMatch.ByName, screen: Screen): NamedRows? {
+        // `read` may name a line of text; `set` only a slider; everything else a control a finger could press.
+        val rows = screen.elements.filter { e ->
+            e.json["hidden"] == null && e.name.isNotBlank() && when (dm.verb) {
+                "read" -> !e.json["hidden"].isTruthy() && (e.role == "text" || e.json["sens"].isTruthy() || LabelSession.actionable(e))
+                "set" -> e.role == "slider" && LabelSession.actionable(e)
+                else -> e.role != "text" && LabelSession.actionable(e)
+            }
+        }
+        for (name in dm.names) {
+            val want = fold(name)
+            if (want.isEmpty()) continue
+            val equal = rows.filter { fold(it.name) == want }
+            // A name inside a longer one counts only as whole words ("photos" in "Photos (12)", never "all" in "Calls"): a sentence is not a tap on whatever contains its letters.
+            val hit = equal.ifEmpty { rows.filter { containsWords(fold(it.name), want) } }
+            // The line keeps the person's words (with a capital first letter, as a written name would have): the Actor matches them against the live
+            // rows again, by the same rule, so it finds the one row that was found here or none.
+            if (hit.size == 1) return NamedRows.One(name.replaceFirstChar { it.titlecase(Locale.ROOT) }.take(MAX_LABEL_CHARS))
+            if (hit.size > 1) return NamedRows.Several(hit)
+        }
+        return null
+    }
+
+    private fun containsWords(haystack: String, needle: String): Boolean {
+        var from = 0
+        while (true) {
+            val i = haystack.indexOf(needle, from)
+            if (i < 0) return false
+            val before = i == 0 || !haystack[i - 1].isLetterOrDigit()
+            val after = i + needle.length >= haystack.length || !haystack[i + needle.length].isLetterOrDigit()
+            if (before && after) return true
+            from = i + 1
+        }
+    }
+
     private fun verdictApp(d: Verdict): String = when (d) {
         is Verdict.Run -> d.meta?.app ?: ""
         is Verdict.Simulate -> d.meta.app
@@ -349,13 +472,36 @@ class Agent(
      * Runs one request the person made by voice or by typing in Updraft's own UI (A14). Resolves to a summary. [runIntent] is the tag of the
      * entry point (never decides anything). This is the only way in from the app: the string overload below is internal to the core.
      */
-    suspend fun run(utterance: Utterance, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult = run(utterance.text, runMode, runIntent)
+    suspend fun run(utterance: Utterance, runMode: Mode = Mode.DRIVE, runIntent: String? = null, streamed: Boolean = false, prelude: RunPrelude? = null): RunResult {
+        pendingSpoken = utterance.source == UtteranceSource.VOICE
+        pendingPrelude = if (streamed) emptyList() else prelude?.done.orEmpty()
+        return run(utterance.text, runMode, runIntent, streamed)
+    }
 
-    internal suspend fun run(taskText: String, runMode: Mode = Mode.DRIVE, runIntent: String? = null): RunResult {
+    /**
+     * What ran before the person finished speaking, for the first turn of the model (6.3). Taken by the next run and cleared: it reaches the planner as text and
+     * nowhere else. A streamed clause never has one, and an instant command ignores it.
+     */
+    @Volatile private var pendingPrelude: List<String> = emptyList()
+
+    /** Whether the request being started was spoken (the typed one runs a web address; a spoken one asks). The string overload below, used by tests only, counts as spoken: the stricter answer. */
+    @Volatile private var pendingSpoken = true
+
+    /**
+     * [streamed] (the real-time voice layer, docs/REALTIME-VOICE-SPEC.md 6.3): one clause of a sentence that is still being spoken. Only the instant
+     * path may run: a command whose verdict is anything but plain `run` (confirm, refuse, dry run), a line that does not parse, a clause that is not
+     * a local command here, or a driver that is not the phone, ends the run at once with [RunResult.deferred], and no pill, step, audit entry,
+     * refusal, follow-up memory or model request comes out of it. A streamed clause never reaches the model.
+     */
+    internal suspend fun run(taskText: String, runMode: Mode = Mode.DRIVE, runIntent: String? = null, streamed: Boolean = false): RunResult {
         if (!runningFlag.compareAndSet(false, true)) throw IllegalStateException("A task is already running")
         stopped = false
         mode = runMode
         task = taskText
+        spoken = pendingSpoken
+        pendingSpoken = true
+        val preludeLines = pendingPrelude
+        pendingPrelude = emptyList()
         intent = runIntent
         notes.clear()
         executed.clear()
@@ -370,6 +516,9 @@ class Agent(
         firstTokenMs = ArrayList()
         turnsDone = 0
         commandsDone = 0
+        streaming = streamed
+        streamDeferred = false
+        lastLocalLines = null
         val result = RunResult()
         val earlier = memory?.turns().orEmpty()
         try {
@@ -395,9 +544,24 @@ class Agent(
             }
 
             val screen0 = view(raw0, currentPolicy())
+            if (streamed && (raw0.kind != ScreenKind.PHONE || mode == Mode.GUIDE)) { result.deferred = true; return result }
             var instantText: String? = null
+            var dictated: DictTurn.Type? = null
             if (raw0.kind == ScreenKind.PHONE && mode != Mode.GUIDE) {
-                when (val n = numbered?.resolve(taskText, screen0, config().langs)) {
+                // While a dictation is open the words are the person's text, not commands: only "end dictation" and "delete that" are looked for (5.6).
+                if (native && !streamed && dictation.isOpen) {
+                    when (val d = dictationTurn(taskText, raw0, screen0)) {
+                        is DictTurn.Done -> {
+                            if (d.say.isNotEmpty()) ui.say(d.say, d.key)
+                            result.instant = true
+                            result.summary = "done"
+                            return end(result)
+                        }
+                        is DictTurn.Type -> { instantText = d.lines; dictated = d }
+                        DictTurn.Carry -> Unit
+                    }
+                }
+                if (instantText == null) when (val n = numbered?.resolve(taskText, screen0, config().langs)) {
                     is NumberOutcome.Line -> instantText = n.text
                     is NumberOutcome.Handled -> {
                         // Not a step: nothing acts, and the model is never asked (a number is the person's own word).
@@ -406,19 +570,60 @@ class Agent(
                         result.summary = "done"
                         return end(result)
                     }
-                    null -> instantText = instant.match(taskText, ScreenSize(raw0.width, raw0.height), config().langs)
+                    null -> {
+                        val size = ScreenSize(raw0.width, raw0.height)
+                        if (native && !streamed) {
+                            when (val dm = deviceWords.match(taskText, size, config().langs, instant.lastScroll?.at)) {
+                                // "open camera" is the app called Camera when this phone has one (spec 5.1): the device phrase steps aside for the instant grammar.
+                                is DeviceMatch.Lines -> if (dm.openLabel == null || surface.registry.resolveApp(dm.openLabel) == null) instantText = dm.text
+                                // A question or a plain answer, and nothing to run: "Morning or evening?" The next utterance may answer it.
+                                is DeviceMatch.Say -> {
+                                    ui.say(dm.text)
+                                    result.instant = true
+                                    result.summary = "done"
+                                    return end(result)
+                                }
+                                is DeviceMatch.Control -> {
+                                    val say = startOrStopDictation(dm.what, raw0, screen0)
+                                    ui.say(say.first, say.second)
+                                    result.instant = true
+                                    result.summary = "done"
+                                    return end(result)
+                                }
+                                is DeviceMatch.ByName -> when (val hit = namedRows(dm, screen0)) {
+                                    is NamedRows.One -> instantText = DeviceMatcher.nameLine(dm.verb, hit.name, dm.value)
+                                    is NamedRows.Several -> if (numbered?.which(screen0, hit.rows) == true) {
+                                        // More than one control has that name: Updraft numbers only those and asks which (spec 5.5). Nothing is tapped.
+                                        ui.say("Which one?", "n.label.which")
+                                        result.instant = true
+                                        result.summary = "done"
+                                        return end(result)
+                                    }
+                                    null -> Unit
+                                }
+                                // A number of a badge is the label session's, asked above; without a session there is nothing to number.
+                                is DeviceMatch.ByNumber, null -> Unit
+                            }
+                        }
+                        if (instantText == null) instantText = instant.match(taskText, size, config().langs)
+                    }
                 }
             }
+            if (streamed && instantText == null) { result.deferred = true; return result } // not a local command here: the final decides
             if (instantText != null) {
                 result.instant = true
-                setState("working", "")
+                if (!streamed) lastLocalLines = instantText
+                if (!streamed) setState("working", "")
                 val parser = LineParser(ParseOptions(screen0.elements, Bounds(raw0.width, raw0.height), native))
                 turn = TurnState()
                 val cmds = parser.feed(instantText) + parser.flush()
                 for (i in cmds.indices) {
                     handle(cmds[i], i < cmds.size - 1, Origin.USER)
-                    if (turn.done != null) break
+                    if (turn.done != null || streamDeferred) break
                 }
+                if (streamDeferred) { result.instant = false; result.deferred = true; return result }
+                dictated?.let { dictationAfter(it) }
+                if (streamed && touched) { result.ok = false; result.summary = "stopped: the screen was touched"; return end(result) } // never on to the model
                 if (!touched) {
                     summarise(result)
                     result.commands = commandsDone
@@ -453,6 +658,7 @@ class Agent(
                             task = taskText, screen = screen, turn = turnNo, results = results, notes = notes, language = cfg.language,
                             access = if (raw.kind == ScreenKind.PHONE && pol != null) access(pol) else "", photoApp = photoApp,
                             earlier = if (turnNo == 0) earlier else emptyList(),
+                            prelude = if (turnNo == 0) preludeLines else emptyList(),
                         ),
                     ),
                 )
@@ -556,6 +762,7 @@ class Agent(
         } finally {
             turnJob = null
             recording = false
+            streaming = false
             if (ran.isNotEmpty()) last = LastRun(taskText, ran.toList())
             runningFlag.set(false)
         }
@@ -896,6 +1103,7 @@ class Agent(
         val f = turn.failed
         if (f != null) { result.ok = false; result.summary = f; return }
         val d = turn.done
+        if (turn.handedOff) result.handedOff = true
         if (d != null) { result.summary = d; if (turn.declined) result.ok = false; return }
         if (turn.ran == 0 && turn.refused > 0) {
             result.ok = false
@@ -946,11 +1154,13 @@ class Agent(
         check()
     }
 
-    private fun deviceJudge(cmd: Command, base: Verdict, target: Element?, origin: Origin): Verdict {
+    private fun deviceJudge(cmd: Command, base: Verdict, target: Element?, origin: Origin, last: Boolean = true): Verdict {
         val dg: DeviceGate = surface.deviceGate ?: return base
-        val ctx = DeviceContext(surface.fidelity, surface.currentApp(), surface.registry, task, origin, target, surface.focused())
+        val ctx = DeviceContext(surface.fidelity, surface.currentApp(), surface.registry, task, origin, target, surface.focused(), spoken, last)
         return DeviceGate.combine(base, dg.judge(cmd, base, ctx))
     }
+
+    private fun surfaceName(key: String?): String = when (key) { "notifications" -> "the notifications"; "quicksettings" -> "quick settings"; else -> "the recent apps" }
 
     /** more: another parsed command from the same batch is already waiting, so the post-command pause is skipped. */
     private suspend fun handle(parsed: ParsedLine, more: Boolean, origin: Origin) {
@@ -958,6 +1168,7 @@ class Agent(
         if (paused) whenResumed()
         if (discard) return // the user touched the screen: what is left of this turn is dropped
         if (turn.failed != null) return // a failed step (also a failed `expect`) ends the rest of the turn
+        if (streaming && parsed is ParseError) { streamDeferred = true; return } // a line that does not parse is not a plain run
         turn.count++
         commandsDone++
         val isPhone = kind == ScreenKind.PHONE
@@ -977,16 +1188,24 @@ class Agent(
         }
         cmd!!
         val gateSurface: GateSurface? = if (isPhone) surface.gateSurface else GateSurface.PHOTO
+        // A device action touches nothing in the app in front: the ported gate judges it from the launcher, where no app permission applies (it still
+        // refuses Guide, a screenshot and an unreadable policy). What does apply to it is `deviceGate`: the group's switch and the person's ask level.
         fun ctxFor(t: Element?) = GateContext(
-            mode = mode, policy = currentPolicy(), app = surface.currentApp().id.ifEmpty { frontApp },
+            mode = mode, policy = currentPolicy(), app = if (cmd.verb == Verb.DEVICE) HOME else surface.currentApp().id.ifEmpty { frontApp },
             target = TargetRef.Given(t), focused = surface.focused(), surface = gateSurface,
         )
-        fun judge(t: Element?): Verdict = deviceJudge(cmd, gate.gate(cmd, ctxFor(t)), t, origin)
+        fun judge(t: Element?): Verdict = deviceJudge(cmd, gate.gate(cmd, ctxFor(t)), t, origin, !more)
 
         val decision = judge(target)
+        if (streaming && decision !is Verdict.Run) { // only a plain `run` may happen before the end of the sentence (R2): nothing is shown, asked or recorded
+            turn.count--
+            commandsDone--
+            streamDeferred = true
+            return
+        }
         val point = targetPoint(cmd)
-        fun rec(outcome: String, confirmed: Boolean = false, code: String = decision.code, dec: Verdict = decision) =
-            record(entry(verdictApp(dec).ifEmpty { frontApp }, cmd.verb.word, verdictRisk(dec), outcome, confirmed, code, auditDescribe(cmd, target)))
+        fun rec(outcome: String, confirmed: Boolean = false, code: String = decision.code, dec: Verdict = decision, extra: String = "") =
+            record(entry(verdictApp(dec).ifEmpty { frontApp }, cmd.verb.word, verdictRisk(dec), outcome, confirmed, code, auditDescribe(cmd, target) + extra))
 
         if (decision is Verdict.Refuse) {
             step("refused", decision.reason, decision)
@@ -1103,6 +1322,14 @@ class Agent(
                 observe(cmd, ::step)
                 return
             }
+            v == Verb.READ -> {
+                readAloud(cmd, ::step) { outcome -> rec(outcome) }
+                return
+            }
+            v == Verb.SCROLLTO -> {
+                scrollTo(cmd, ::step) { outcome -> rec(outcome, confirmed) }
+                return
+            }
             v in SHOW_VERBS -> {
                 executed.add(cmd)
                 setState("working", "")
@@ -1158,14 +1385,38 @@ class Agent(
             val r = surface.execute(cmd, token, ExecOpts(reveal) { id -> currentPolicy()?.appEnabled(id) == true })
             turn.acted++
             turn.ran++
+            val handOff = a.device as? HandOff
+            val clockCall = a.device as? ClockCall
+            val surfaceKey = v == Verb.PRESS && a.element == null && a.key in DeviceReasons.SURFACE_KEYS && origin == Origin.USER
             if (recording && r.ok) ran.add(RanStep(ranApp(cmd, frontApp), cmd, target?.name.orEmpty()))
             step(if (r.ok) "ok" else "error", r.text)
             turn.results.add("${cmd.raw}: ${if (r.ok) "ok" else "failed"}${if (r.text.isNotEmpty()) " (${r.text})" else ""}")
+            if (handOff != null && r.ok) {
+                // C-3: a hand-off ends the run. Nothing is read or done in the app that came to the front, and Home is not pressed: the person's own words chose it.
+                rec("handed-off", confirmed, extra = r.target?.let { " -> $it" } ?: "")
+                val pkg = r.target.orEmpty()
+                val enabled = pkg.isNotEmpty() && currentPolicy()?.appEnabled(pkg) == true
+                val label = if (pkg.isEmpty() || pkg == "android") "that app" else surface.registry.label(pkg)
+                ui.say(if (enabled) handOff.announce.orEmpty() else "${handOff.announce.orEmpty()}. Opened $label. It is not switched on for Updraft, so the rest is yours.")
+                turn.handedOff = true
+                turn.done = "handed off"
+                return
+            }
             rec(if (r.ok) "ran" else "failed", confirmed)
-            // Backstop: the front app must be the home screen or a permitted app.
-            if (isPhone) {
+            if (r.ok && clockCall != null) clockCall.announce?.let { ui.say(it) }
+            if (streaming && !r.ok) turn.failed = "stopped: ${r.text.ifEmpty { "the step failed" }}" // a streamed clause that did not land ends the sentence's queue (6.1)
+            // Backstop: the front app must be the home screen or a permitted app. A device action enters nothing: whatever is in front stays there.
+            if (isPhone && v != Verb.DEVICE) {
                 val cur = surface.currentApp().id
                 if (cur.isNotEmpty() && cur != "home" && currentPolicy()?.appEnabled(cur) != true) {
+                    if (surfaceKey && r.ok) {
+                        // The person asked to see the shade, quick settings or recents: they are shown for the person to look at, the run ends, Home is not pressed (C-3).
+                        // Nothing in them is read; the next command there is refused as in any app that is not permitted.
+                        ui.say("Opened ${surfaceName(a.key)}. It is not switched on for Updraft, so the rest is yours.")
+                        turn.handedOff = true
+                        turn.done = "handed off"
+                        return
+                    }
                     surface.home()
                     val label = surface.registry.label(cur)
                     record(entry(cur, v.word, "", "contained", false, "perm:app", "Contained: $label was entered without permission"))
@@ -1178,6 +1429,168 @@ class Agent(
         }
         step("ok")
     }
+
+
+
+    // ----- dictation (docs/PHONE-COVERAGE-SPEC.md 5.6) -----
+
+    private sealed interface DictTurn {
+        /** The session ended before this sentence: it goes on as an ordinary one. */
+        data object Carry : DictTurn
+
+        /** Nothing to run: [say] is the answer ("" for none). */
+        class Done(val say: String, val key: String) : DictTurn
+
+        /** The line to run: a `type` line for a segment, or `edit delete last N` for "delete that". */
+        class Type(val lines: String, val length: Int, val endsWithSpace: Boolean, val delete: Boolean) : DictTurn
+    }
+
+    /** "Start dictation" and "end dictation" (the grammar's `control` entries): what to say, and the session changed. */
+    private fun startOrStopDictation(what: String, raw: Screen, view: Screen): Pair<String, String> {
+        if (what == "dictation.stop") {
+            return if (dictation.isOpen) { closeDictation(false); "Dictation ended." to "n.dictation.ended" } else "Dictation is not on." to "n.dictation.notOn"
+        }
+        if (dictation.isOpen) return "Dictation is on already." to "n.dictation.already"
+        val front = raw.appId
+        val reg = surface.registry
+        // Not in a sensitive app (every `type` there needs a finger), not on a credential screen, not while a call or a sign-in holds, and a field must be in focus.
+        if (front.isEmpty() || front == HOME || reg.category(front) != dev.updraft.core.policy.AppCategory.NORMAL) return "Dictation is not available in this app." to "n.dictation.notHere"
+        if (raw.credential || view.blocked) return "Updraft does not type on this screen." to "n.dictation.secure"
+        if (phoneBusy() != null) return "Dictation is not available right now." to "n.dictation.busy"
+        if (currentPolicy()?.can(reg, front, Cap.ACT) != true) return "Typing is off for this app." to "n.dictation.noAct"
+        val field = surface.focused()
+        if (field == null || field.role != "textfield" || field.json["secure"].isTruthy() || field.json["hidden"].isTruthy()) return "Tap a text field first, then say start dictation." to "n.dictation.noField"
+        // The field's own text (the table cuts it at 200 characters): a first segment must not run into it.
+        val held = field.json["value"].jsString().orEmpty()
+        dictation.open(front, signature(field), held.isNotEmpty() && (held.length >= 199 || !held.last().isWhitespace()))
+        ui.dictation(true)
+        return "Dictating. Say end dictation to stop." to "n.dictation.started"
+    }
+
+    private fun dictationTurn(text: String, raw: Screen, view: Screen): DictTurn {
+        val focused = surface.focused()
+        val why = dictation.check(raw.appId, signature(focused), phoneBusy() == "call", phoneBusy() == "held")
+        if (why != null || raw.credential || view.blocked || focused == null || focused.role != "textfield") {
+            closeDictation(true)
+            return DictTurn.Carry
+        }
+        val langs = config().langs
+        when (val dm = deviceWords.peek(text, langs)) {
+            is DeviceMatch.Control -> if (dm.what == "dictation.stop") { closeDictation(false); return DictTurn.Done("Dictation ended.", "n.dictation.ended") }
+            is DeviceMatch.Lines -> if (dm.id == "edit.deletelast") {
+                val n = dictation.lastLength
+                return if (n > 0) DictTurn.Type("edit delete last $n\n", n, false, true) else DictTurn.Done("There is nothing to delete.", "n.dictation.nothing")
+            }
+            else -> Unit
+        }
+        val seg = dictation.segment(deviceWords.dictationWords(langs), text) ?: return DictTurn.Done("", "")
+        // A line break needs a field that takes more than one line: in an address bar or a search box Enter means "go", and dictation never submits.
+        if ('\n' in seg.text && focused.json["multiline"].isTruthy().not()) return DictTurn.Done("This field takes one line, so I did not add a line break.", "n.dictation.oneLine")
+        val line = "type ${quote(seg.text)}\n"
+        return DictTurn.Type((if (seg.takesBackSpace) "edit delete last 1\n" else "") + line, seg.text.length, seg.text.endsWith(' '), false)
+    }
+
+    /** After a dictated line ran: remember how long it was, or end the session when anything about it was refused or failed (a credential screen ends it). */
+    private fun dictationAfter(d: DictTurn.Type) {
+        val bad = turn.refused > 0 || turn.failed != null || blocked != null || turn.declined || turn.results.any { it.contains(": failed") }
+        if (bad) { closeDictation(true); return }
+        if (d.delete) dictation.deleted() else dictation.typed(d.length, d.endsWithSpace)
+    }
+
+    /**
+     * `read` (5.9): the screen in front, or one row of it, spoken for the person. The gate already refused a model, a file, a credential screen, a protected
+     * surface and an app whose `read` is off. What is spoken is the model view's own text (a hidden row has none), at most [ReadAloud.MAX_CHARS] characters,
+     * then "there is more" and "continue" goes on from where it stopped if the screen is still the same. Nothing goes to a model or the network.
+     */
+    private suspend fun readAloud(cmd: Command, step: (String, String, Verdict?, String?) -> Unit, rec: (String) -> Unit) {
+        if (mode == Mode.DRY_RUN) {
+            step("planned", "dry run", null, null)
+            turn.results.add("${cmd.raw}: planned only (dry run)")
+            turn.ran++
+            rec("planned")
+            return
+        }
+        val a = cmd.args
+        fun note(text: String, key: String) { ui.say(text, key); step("ok", "", null, null); turn.ran++; turn.results.add("${cmd.raw}: ok"); rec("ran") }
+        val raw = surface.snapshot()
+        val view = view(raw, currentPolicy())
+        if (a.element != null || a.target != null) {
+            val el = surface.resolve(cmd)
+            val text = el?.takeIf { !it.json["hidden"].isTruthy() }?.let { listOf(it.name, it.json["value"].jsString().orEmpty()).filter { s -> s.isNotBlank() }.joinToString(". ") }.orEmpty()
+            if (text.isBlank()) { note("There is nothing to read there.", "n.read.empty"); return }
+            ui.read(ScreenReading(ReadAloud.page(listOf(text), 0).text, false))
+            step("ok", "", null, null); turn.ran++; turn.results.add("${cmd.raw}: ok"); rec("ran")
+            return
+        }
+        val pieces = ReadAloud.rows(view).map { ReadAloud.piece(it) }
+        val finger = ReadAloud.fingerprint(pieces)
+        var from = 0
+        if (a.read == ReadWhat.MORE) {
+            val memo = readMemo
+            if (memo == null || clock() - memo.at > READ_MEMO_MS) { readMemo = null; note("There is nothing more to read.", "n.read.nothingMore"); return }
+            if (memo.fingerprint != finger) { readMemo = null; note("The screen changed. Say read the screen to start again.", "n.read.changed"); return }
+            from = memo.next
+        }
+        if (pieces.isEmpty()) { note("There is no text to read here.", "n.read.empty"); return }
+        val page = ReadAloud.page(pieces, from)
+        readMemo = if (page.more) ReadMemo(finger, page.next, clock()) else null
+        setState("working", "")
+        ui.read(ScreenReading(page.text, page.more))
+        step("ok", "", null, null)
+        turn.ran++
+        turn.results.add("${cmd.raw}: ok")
+        rec("ran")
+    }
+
+    /**
+     * `scrollto` (5.8): scroll again and again until the page stops moving, the words are on the screen, 30 steps or 8 seconds. Every step is a real `scroll` line
+     * with the person's origin that goes through the gate, `deviceGate`, its own token and the hands; the kill switch is looked at between steps. The command
+     * itself never reaches the hands, and "save what I just did" refuses a run that contains it.
+     */
+    private suspend fun scrollTo(cmd: Command, step: (String, String, Verdict?, String?) -> Unit, rec: (String) -> Unit) {
+        val goal = cmd.args.scrollTo ?: return
+        if (recording) ran.add(RanStep(frontAppId(), cmd, ""))
+        val started = monotonicMs()
+        var steps = 0
+        var found = false
+        var settled = false
+        var previous: String? = null
+        while (true) {
+            check()
+            if (paused) whenResumed()
+            if (discard || turn.failed != null || blocked != null) return
+            val raw = surface.snapshot()
+            val view = view(raw, currentPolicy())
+            if (goal is ScrollGoal.Text) {
+                val want = fold(goal.text)
+                if (want.isNotEmpty() && ModelView.namesOnScreen(view).any { fold(it).contains(want) }) { found = true; break }
+            }
+            val sig = pageSignature(view)
+            if (previous != null && sig == previous) { settled = true; break } // the last scroll moved nothing: the end of the page
+            if (steps >= SCROLLTO_MAX_STEPS || monotonicMs() - started >= SCROLLTO_MAX_MS) break
+            previous = sig
+            val box = view.elements.filter { it.json["scrollable"].isTruthy() && (it.w ?: 0.0) > 0 && (it.h ?: 0.0) > 0 }.maxByOrNull { (it.w ?: 0.0) * (it.h ?: 0.0) }
+            val cx = Math.round(if (box != null) (box.x ?: 0.0) + (box.w ?: 0.0) / 2 else raw.width / 2)
+            val cy = Math.round(if (box != null) (box.y ?: 0.0) + (box.h ?: 0.0) / 2 else raw.height / 2)
+            val page = Math.round((if (box != null) box.h ?: raw.height else raw.height) * SCROLLTO_PAGE)
+            val dy = if (goal == ScrollGoal.Top) -page else page
+            val line = parseLine("scroll $cx $cy 0 $dy", ParseOptions(view.elements, Bounds(raw.width, raw.height), native))
+            steps++
+            handle(line ?: return, false, Origin.USER)
+        }
+        if (discard || turn.failed != null || blocked != null) return
+        val ok = goal !is ScrollGoal.Text || found
+        step(if (ok) "ok" else "error", if (ok) "" else "that did not come up after $steps scrolls", null, null)
+        turn.ran++
+        turn.results.add("${cmd.raw}: ${if (ok) "ok" else "failed (not found)"}")
+        rec(if (ok) "ran" else "failed")
+        if (!ok && settled) turn.results.add("the end of the page was reached")
+    }
+
+    private fun frontAppId(): String = surface.currentApp().id
+
+    /** What the page looks like to `scrollto`: where every row of the table is. A scroll that changes none of it moved nothing. */
+    private fun pageSignature(view: Screen): String = view.elements.joinToString("|") { "${it.role}:${it.name}:${it.x}:${it.y}:${it.w}:${it.h}" }
 
     /**
      * waitfor, expect and look (4.11, 4.13). They read the screen and change nothing, and they compare only against the
@@ -1255,6 +1668,10 @@ class Agent(
     private companion object {
         const val TOKEN_MS = 400L
         const val POLL_MS = 100L
+        const val READ_MEMO_MS = 120_000L
+        const val SCROLLTO_MAX_STEPS = 30
+        const val SCROLLTO_MAX_MS = 8_000L
+        const val SCROLLTO_PAGE = 0.85
         const val MAX_STEP_RETRIES = 5
     }
 }

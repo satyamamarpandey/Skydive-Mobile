@@ -24,6 +24,8 @@ final class BroadcastFrameProvider: FrameProvider, @unchecked Sendable {
     private var counter = 0
     private var lastSeen: (epoch: Int, seq: Int)?
     private var busy = false
+    /// An account screen is open (docs/ACCOUNTS-SPEC AC12): a frame is not read, not hashed, not recognised and not kept; there is no newest frame.
+    private var discarding = false
     let level: VisionOcrReader.Level = .accurate
     /// Every frame, in order, once it is read (the session's `frameArrived`).
     var onFrame: (@Sendable (ScreenFrame) -> Void)?
@@ -35,7 +37,7 @@ final class BroadcastFrameProvider: FrameProvider, @unchecked Sendable {
     /// The extension posted a new frame.
     func frameWritten() {
         lock.lock()
-        if busy { lock.unlock(); return }
+        if busy || discarding { lock.unlock(); return }
         busy = true
         lock.unlock()
         queue.async { [self] in
@@ -44,12 +46,19 @@ final class BroadcastFrameProvider: FrameProvider, @unchecked Sendable {
         }
     }
 
+    /// Turned on before the account latch is granted and off when it is released. Turning it on forgets the newest frame.
+    func setDiscarding(_ on: Bool) {
+        lock.lock(); discarding = on; if on { newestFrame = nil; lastSeen = nil }; lock.unlock()
+    }
+
     /// A run ended: frames never outlive a session.
     func reset() { lock.lock(); newestFrame = nil; lastSeen = nil; lock.unlock() }
 
-    var isLive: Bool { store.isLive(nowMs: wall.nowMs) }
+    var isLive: Bool { lock.lock(); let off = discarding; lock.unlock(); return !off && store.isLive(nowMs: wall.nowMs) }
 
     private func ingest() {
+        lock.lock(); let off = discarding; lock.unlock()
+        if off { return }
         guard let (state, frame) = store.latest() else { return }
         lock.lock(); let seen = lastSeen; lock.unlock()
         if let s = seen, s.epoch == state.e, s.seq == state.seq { return }
@@ -66,7 +75,7 @@ final class BroadcastFrameProvider: FrameProvider, @unchecked Sendable {
 
     // MARK: FrameProvider
 
-    func newest() -> ScreenFrame? { lock.lock(); defer { lock.unlock() }; return newestFrame }
+    func newest() -> ScreenFrame? { lock.lock(); defer { lock.unlock() }; return discarding ? nil : newestFrame }
 
     func next(after seq: Int, capturedAtOrAfterMs: Double, timeoutMs: Double) async -> ScreenFrame? {
         let deadline = clock.nowMs + timeoutMs

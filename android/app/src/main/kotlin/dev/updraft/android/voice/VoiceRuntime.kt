@@ -16,6 +16,8 @@ import dev.updraft.core.instant.InstantMatcher
 import dev.updraft.core.voice.Availability
 import dev.updraft.core.voice.AudioHub
 import dev.updraft.core.voice.BargeIn
+import dev.updraft.core.voice.ClauseStart
+import dev.updraft.core.voice.StreamNote
 import dev.updraft.core.voice.EarlyMatcher
 import dev.updraft.core.voice.ListenOrigin
 import dev.updraft.core.voice.SpeechError
@@ -68,12 +70,37 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
         override fun cancelConfirmation(): Boolean = container.host?.confirmations()?.cancel(CancelCause.USER) == true
         override fun stop() { container.host?.stopRun() }
         override fun startRun(u: Utterance): Boolean = container.host?.start(u) == true
+
+        /** The tail of a sentence whose first parts already ran (REALTIME-VOICE-SPEC 6.3): the same door, with what was done. */
+        override fun startRun(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude?): Boolean = container.host?.start(u, prelude) == true
+
+        /** One clause of a sentence still being spoken (REALTIME-VOICE-SPEC 6.3): the same door as [startRun]; its end comes back on the main thread. */
+        override fun startClause(u: Utterance, streamed: Boolean, ended: (deferred: Boolean, ok: Boolean) -> Unit): ClauseStart {
+            val host = container.host ?: return ClauseStart.FAILED
+            return if (host.startClause(u, streamed) { deferred, ok -> main.post { ended(deferred, ok) } }) ClauseStart.STARTED else ClauseStart.FAILED
+        }
+
+        override val reportsClauseEnd: Boolean get() = true
+
+        /** 5.6: a dictation is open in the host's session: no early command, no early clause, listening goes on. */
+        override fun dictating(): Boolean = container.host?.dictating() == true
+
+        /** R12: with no service connected nothing can start; otherwise the host's own reasons (no world, the account hold, a call). */
+        override fun holdReason(): String? = container.host?.holdReason() ?: "service"
+    }
+
+    /** The apps the person permitted, for tier B (an `open` before the end of the sentence needs a name that is exactly one permitted, non-sensitive app). */
+    private fun streamApps(): List<dev.updraft.core.voice.stream.StreamApp> {
+        val w = container.worldFeed.world ?: return emptyList()
+        return w.registry.apps.map { a ->
+            dev.updraft.core.voice.stream.StreamApp(listOf(a.label), permitted = w.permitted(a.pkg), sensitive = w.registry.category(a.pkg) != dev.updraft.core.policy.AppCategory.NORMAL)
+        }
     }
 
     private val early = EarlyMatcher({ container.host?.instant() ?: fallbackInstant })
     private val fallbackInstant = InstantMatcher()
 
-    val controller: VoiceController by lazy { VoiceController(onDevice, network, hub, speaker, earcons, perf, targets, early, ::voiceSettings, this) }
+    val controller: VoiceController by lazy { VoiceController(onDevice, network, hub, speaker, earcons, perf, targets, early, ::voiceSettings, this, streamApps = ::streamApps) }
 
     // ----- the wake word (A11): present only with a verified model set and an engine; this build has neither -----
 
@@ -117,6 +144,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     fun voiceSettings(): VoiceSettings {
         val s = container.settings()
         return VoiceLanguage.settings(s.speechLang, s.uiLocale, deviceTags(), s.networkRecognizer, s.stableMs)
+            .copy(stream = s.streamVoice, earlyOpen = s.earlyOpen, play = dev.updraft.android.BuildConfig.FLAVOR == "play", tickTone = s.streamTone)
     }
 
     fun tag(): String = voiceSettings().tag
@@ -132,6 +160,9 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     fun cancelSpeech(reason: BargeIn) { if (spokenOnce) speaker.cancel(reason) }
 
     fun speakSay(text: String, readAllowed: Boolean) { spokenOnce = true; main.post { speaker.speak(SpokenText.say(text), readAllowed) } }
+
+    /** The screen read aloud at the person's own request (`read`, 5.9): spoken only when the app in front allows `read`. Called from the `read` path of the host only. */
+    fun speakScreen(text: String, readAllowed: Boolean) { spokenOnce = true; main.post { speaker.speak(SpokenText.screen(text), readAllowed) } }
 
     /** The hands-free session's own announcement (6.3) and the fixed prompts: catalog strings only. */
     fun announce(text: String) { spokenOnce = true; main.post { speaker.speak(SpokenText.catalog(text)) } }
@@ -272,9 +303,67 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     override fun unavailable(tag: String, availability: Availability) { for (l in listeners) l.unavailable(tag, availability) }
     override fun failed(error: SpeechError) { for (l in listeners) l.failed(error) }
 
+    // ----- the live caption, the states and the haptic of the streaming layer (REALTIME-VOICE-SPEC 8): shown over the apps, never stored or logged -----
+
+    private var captionState = "OFF"
+    private var captionView: dev.updraft.core.voice.stream.CaptionView? = null
+    private var captionNote: String? = null
+    private val clearCaption = Runnable { captionView = null; captionNote = null; paintCaption() }
+
+    private fun paintCaption() {
+        val host = container.host ?: return
+        val textShown = captionState != "THINKING" || host.readAllowed()
+        host.showCaption(captionView, captionState, textShown, captionNote)
+    }
+
+    override fun state(state: String) {
+        captionState = state
+        container.host?.prefetch(state == "LISTENING" || state == "HEARING" || state == "ACTING") // the screen is built ahead while the person speaks (9.2)
+        main.removeCallbacks(clearCaption)
+        if (state == "OFF") { captionView = null; captionNote = null; paintCaption(); return }
+        paintCaption()
+        // The caption goes 1.5 s after the sentence is over (the pill's mic mark stays).
+        if (state == "LISTENING") main.postDelayed(clearCaption, CAPTION_CLEAR_MS)
+    }
+
+    override fun caption(view: dev.updraft.core.voice.stream.CaptionView?) {
+        captionView = view
+        if (view != null) main.removeCallbacks(clearCaption)
+        paintCaption()
+        if (view == null && captionState == "LISTENING") main.postDelayed(clearCaption, CAPTION_CLEAR_MS)
+    }
+
+    override fun tick() { container.host?.haptic() }
+
+    override fun note(note: StreamNote) {
+        val key = when (note) {
+            StreamNote.BUSY -> "n.voice.busy"
+            StreamNote.REVISED_AFTER_RUN -> "n.voice.revised"
+            StreamNote.CLAUSE_FAILED -> "n.voice.failedPart"
+            StreamNote.LOW_CONFIDENCE -> "n.voice.lowConfidence"
+        }
+        captionNote = container.overlayStrings().t(key)
+        main.removeCallbacks(clearCaption)
+        paintCaption()
+        main.postDelayed(clearCaption, CAPTION_CLEAR_MS * 2)
+    }
+
+    /** The part of the sentence that is not a local command and has no planner here (`play`). The words are shown, never spoken: speech gets a sentence of the catalog. */
+    override fun notUnderstood(text: String, done: List<String>, refer: Boolean) {
+        val s = container.overlayStrings()
+        val shown = if (done.isEmpty()) s.t("n.voice.notUnderstoodNone", mapOf("what" to text)) else s.t("n.voice.notUnderstood", mapOf("done" to done.joinToString(", "), "what" to text))
+        captionNote = if (refer) s.t("n.voice.refer") else shown
+        main.removeCallbacks(clearCaption)
+        paintCaption()
+        main.postDelayed(clearCaption, CAPTION_CLEAR_MS * 4)
+        container.runEvents.each { it.answer(shown) }
+        if (container.settings().speakReplies) announce(s.t("n.voice.cannotHere"))
+    }
+
     private companion object {
         const val TICK_MS = 50L
         const val LIVE_SERVICE_WAIT_MS = 4_000L
+        const val CAPTION_CLEAR_MS = 1_500L
     }
 }
 

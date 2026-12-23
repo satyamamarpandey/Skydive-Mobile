@@ -330,7 +330,9 @@ test('P2-11: hold mode keeps press-and-hold; toggle mode ignores a bare pointer 
 });
 
 test('P2-15: early commands run while the person is still speaking; open does not', async () => {
-  const { page, context } = await open(browser, srv.url);
+  // This is the path of the setting `stream: false` (today's behaviour, docs/REALTIME-VOICE-SPEC.md 3). With streaming on, which is the
+  // default, the utterance ends by itself after 350 ms and tests/e2e/voice-stream.e2e.test.mjs holds the same rules.
+  const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ stream: false }) });
   await page.evaluate(() => {
     window.__rec = [];
     class R { constructor() { window.__rec.push(this); } start() {} stop() { setTimeout(() => this.onend && this.onend(), 0); } abort() { setTimeout(() => this.onend && this.onend(), 0); } }

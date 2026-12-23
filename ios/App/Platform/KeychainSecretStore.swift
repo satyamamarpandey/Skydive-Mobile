@@ -7,13 +7,14 @@ import Security
 /// Not compiled locally; verified only by the macOS workflow. On an unsigned simulator build the Keychain answers
 /// errSecMissingEntitlement (-34018); `AppTests/PlatformTests.swift` skips the Keychain test in that case.
 final class KeychainSecretStore: GroupedSecretStore, @unchecked Sendable {
-    private let service = "dev.updraft.keys"
+    /// The service name. The API keys use the default; the account session uses its own (`AccountKeychainStore`, ACCOUNTS-SPEC 4.2).
+    let service: String
     /// The shared access group this store reads and writes (nil: the app's default group). The share extension refuses a store
     /// whose group is not the expected one (`SharedGroupKeyReader`).
     let accessGroup: String?
 
-    init(accessGroup: String? = SharedIdentity.keychainGroup.isEmpty ? nil : SharedIdentity.keychainGroup) {
-        self.accessGroup = accessGroup
+    init(service: String = "dev.updraft.keys", accessGroup: String? = SharedIdentity.keychainGroup.isEmpty ? nil : SharedIdentity.keychainGroup) {
+        self.service = service; self.accessGroup = accessGroup
     }
 
     private func query(_ account: String) -> [String: Any] {

@@ -1,0 +1,225 @@
+{
+ "id": "messenger-text-toolbar",
+ "desc": "Chat, text selected in the message field: the Cut, Copy, Paste and Select all toolbar is a pop-up window of the same package (the reader parses the app window only).",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.chat",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/title",
+        "t": "Mum",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       1900
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.chat:id/message_text",
+        "t": "Are you coming on Sunday?",
+        "b": [
+         60,
+         330,
+         800,
+         410
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/attach",
+      "d": "Attach",
+      "b": [
+       20,
+       2080,
+       140,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.example.chat:id/entry",
+      "t": "See you at noon",
+      "h": "Message",
+      "b": [
+       160,
+       2080,
+       800,
+       2200
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable",
+       "focused"
+      ],
+      "ime": 4
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.example.chat:id/send",
+      "d": "Send",
+      "b": [
+       880,
+       2080,
+       1040,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "type": "application",
+   "pkg": "com.example.chat",
+   "layer": 5,
+   "bounds": [
+    160,
+    1900,
+    800,
+    2040
+   ],
+   "active": false,
+   "secure": false,
+   "root": {
+    "c": "android.widget.LinearLayout",
+    "b": [
+     160,
+     1900,
+     800,
+     2040
+    ],
+    "pkg": "com.example.chat",
+    "k": [
+     {
+      "c": "android.widget.Button",
+      "t": "Cut",
+      "b": [
+       160,
+       1900,
+       330,
+       2040
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.example.chat"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Copy",
+      "b": [
+       330,
+       1900,
+       480,
+       2040
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.example.chat"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Paste",
+      "b": [
+       480,
+       1900,
+       640,
+       2040
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.example.chat"
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Select all",
+      "b": [
+       640,
+       1900,
+       800,
+       2040
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.example.chat"
+     }
+    ]
+   }
+  }
+ ]
+}

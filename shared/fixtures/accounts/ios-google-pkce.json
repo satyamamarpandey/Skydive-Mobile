@@ -1,0 +1,133 @@
+{
+ "schema": 1,
+ "name": "ios-google-pkce",
+ "description": "The iOS flow of 11.2: the authorization URL (state, nonce, S256 challenge), the callback with RFC 9207 iss, the code exchange at Google's token endpoint, then signInWithIdp. The fixed random values are in the world steps; a replaying client must be given them.",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "world",
+   "event": "googleAuthorizeIos",
+   "random": {
+    "state": "st-0123456789abcdef0123456789abcdef",
+    "nonce": "nonce-0123456789abcdef0123456789",
+    "verifier": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"
+   },
+   "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=100000000002-iosguidefake1.apps.googleusercontent.com&redirect_uri=com.googleusercontent.apps.100000000002-iosguidefake1%3A%2Foauth2redirect&response_type=code&scope=openid+email&state=st-0123456789abcdef0123456789abcdef&nonce=nonce-0123456789abcdef0123456789&code_challenge=S0-WMMHEuuumkDoJt044nSxveejcVm4-B681Rl_3cJ4&code_challenge_method=S256&prompt=select_account",
+   "account": {
+    "sub": "g-ios",
+    "email": "ios.user@gmail.com"
+   },
+   "result": "com.googleusercontent.apps.100000000002-iosguidefake1:/oauth2redirect?state=st-0123456789abcdef0123456789abcdef&code=4%2F0fake-ios-h7paKhg2PaiGXgiXSpHInE9K5qVJVDG1&scope=email+openid&iss=https%3A%2F%2Faccounts.google.com"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://oauth2.googleapis.com/token",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "client_id=100000000002-iosguidefake1.apps.googleusercontent.com&code=4%2F0fake-ios-h7paKhg2PaiGXgiXSpHInE9K5qVJVDG1&code_verifier=WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW&grant_type=authorization_code&redirect_uri=com.googleusercontent.apps.100000000002-iosguidefake1%3A%2Foauth2redirect"
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": "invalid_grant",
+     "error_description": "Invalid code verifier."
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "googleAuthorizeIos",
+   "random": {
+    "state": "st-0123456789abcdef0123456789abcdef",
+    "nonce": "nonce-0123456789abcdef0123456789",
+    "verifier": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"
+   },
+   "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=100000000002-iosguidefake1.apps.googleusercontent.com&redirect_uri=com.googleusercontent.apps.100000000002-iosguidefake1%3A%2Foauth2redirect&response_type=code&scope=openid+email&state=st-0123456789abcdef0123456789abcdef&nonce=nonce-0123456789abcdef0123456789&code_challenge=S0-WMMHEuuumkDoJt044nSxveejcVm4-B681Rl_3cJ4&code_challenge_method=S256&prompt=select_account",
+   "account": {
+    "sub": "g-ios",
+    "email": "ios.user@gmail.com"
+   },
+   "result": "com.googleusercontent.apps.100000000002-iosguidefake1:/oauth2redirect?state=st-0123456789abcdef0123456789abcdef&code=4%2F0fake-ios-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&scope=email+openid&iss=https%3A%2F%2Faccounts.google.com"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://oauth2.googleapis.com/token",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "client_id=100000000002-iosguidefake1.apps.googleusercontent.com&code=4%2F0fake-ios-lXFLg3_k44-NQT0DWEDeDFp2sur94tvY&code_verifier=VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV&grant_type=authorization_code&redirect_uri=com.googleusercontent.apps.100000000002-iosguidefake1%3A%2Foauth2redirect"
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "access_token": "fake-access-token-Akn1tKsRe2UFNAH7IQN3hdmBkR7ak0mM",
+     "expires_in": 3599,
+     "scope": "openid https://www.googleapis.com/auth/userinfo.email",
+     "token_type": "Bearer",
+     "id_token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDItaW9zZ3VpZGVmYWtlMS5hcHBzLmdvb2dsZXVzZXJjb250ZW50LmNvbSIsInN1YiI6ImctaW9zIiwiZW1haWwiOiJpb3MudXNlckBnbWFpbC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImF6cCI6IjEwMDAwMDAwMDAwMi1pb3NndWlkZWZha2UxLmFwcHMuZ29vZ2xldXNlcmNvbnRlbnQuY29tIiwibm9uY2UiOiJub25jZS0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OSJ9.P3FOCgEetQE1TpEVXAsUtBKI4xXz3j9veGVaSd8SdxU"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDItaW9zZ3VpZGVmYWtlMS5hcHBzLmdvb2dsZXVzZXJjb250ZW50LmNvbSIsInN1YiI6ImctaW9zIiwiZW1haWwiOiJpb3MudXNlckBnbWFpbC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImF6cCI6IjEwMDAwMDAwMDAwMi1pb3NndWlkZWZha2UxLmFwcHMuZ29vZ2xldXNlcmNvbnRlbnQuY29tIiwibm9uY2UiOiJub25jZS0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OSJ9.P3FOCgEetQE1TpEVXAsUtBKI4xXz3j9veGVaSd8SdxU&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "ios.user@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoiaW9zLnVzZXJAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbImlvcy51c2VyQGdtYWlsLmNvbSJdLCJnb29nbGUuY29tIjpbImctaW9zIl19LCJzaWduX2luX3Byb3ZpZGVyIjoiZ29vZ2xlLmNvbSJ9fQ.tMgMALYLSXK8OJ75uZV2w1M21cpd0toifk310M5Mb5A",
+     "refreshToken": "AMf-fake-rt-1-t5EOqj6zAwt9x16XNkrnSgYce7DRthb6",
+     "expiresIn": "3600",
+     "federatedId": "g-ios",
+     "providerId": "google.com",
+     "emailVerified": true,
+     "isNewUser": true,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"ios.user@gmail.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"g-ios\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  }
+ ]
+}

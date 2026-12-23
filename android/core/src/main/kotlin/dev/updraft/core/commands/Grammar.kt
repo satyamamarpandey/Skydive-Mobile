@@ -23,8 +23,26 @@ val VERBS: Set<Verb> = setOf(
 /** Verbs that read the screen and change nothing (native only, 4.13). Not in [GUIDE_VERBS]: Guide refuses them until listed. */
 val OBSERVE_VERBS: Set<Verb> = setOf(Verb.WAITFOR, Verb.EXPECT, Verb.LOOK)
 
+/**
+ * Verbs that act on the phone itself and not on an app in front: native only, never in [GUIDE_VERBS], and run for the person's own words only
+ * (docs/PHONE-COVERAGE-SPEC.md 5.1, C-2).
+ */
+val DEVICE_VERBS: Set<Verb> = setOf(Verb.DEVICE)
+
+/**
+ * Verbs that act inside the app in front, for the person's own words (docs/PHONE-COVERAGE-SPEC.md 5.6 to 5.8): native only, in [MUTATING], never in
+ * [GUIDE_VERBS], and refused for a model and for a file (the stricter reading of G10: no prompt offers them, so no model line can need them).
+ */
+val SCREEN_VERBS: Set<Verb> = setOf(Verb.EDIT, Verb.ZOOM, Verb.SCROLLTO, Verb.SET)
+
+/**
+ * `read` speaks the screen in front aloud for the person (5.9). It changes nothing on the phone, so it is not in [MUTATING] and not in [OBSERVE_VERBS]
+ * (it is not a comparison with the screen); native only, never in [GUIDE_VERBS], and refused for a model and for a file (`mode:read-user-only`).
+ */
+val READ_VERBS: Set<Verb> = setOf(Verb.READ)
+
 /** Every verb the native grammar knows. */
-val NATIVE_VERBS: Set<Verb> = VERBS + OBSERVE_VERBS
+val NATIVE_VERBS: Set<Verb> = VERBS + OBSERVE_VERBS + DEVICE_VERBS + SCREEN_VERBS + READ_VERBS
 
 val VERB_ALIASES: Map<String, String> = mapOf(
     "click" to "tap", "touch" to "tap", "select" to "tap",
@@ -45,7 +63,7 @@ val VERB_ALIASES: Map<String, String> = mapOf(
  * `focus "Name"` and `press recents|notifications|quicksettings` are spellings of these verbs, so they are in this set by
  * construction (4.13: "all new acting forms are in MUTATING").
  */
-val MUTATING: Set<Verb> = setOf(Verb.TAP, Verb.DOUBLE, Verb.LONG, Verb.DRAG, Verb.SCROLL, Verb.TYPE, Verb.PRESS, Verb.FOCUS, Verb.OPEN)
+val MUTATING: Set<Verb> = setOf(Verb.TAP, Verb.DOUBLE, Verb.LONG, Verb.DRAG, Verb.SCROLL, Verb.TYPE, Verb.PRESS, Verb.FOCUS, Verb.OPEN) + DEVICE_VERBS + SCREEN_VERBS
 
 /** Commands that only show something on the overlay. */
 val SHOW_VERBS: Set<Verb> = setOf(Verb.POINT, Verb.BOX, Verb.CIRCLE, Verb.ARROW, Verb.STEP, Verb.LABEL, Verb.ANSWER, Verb.CLEAR, Verb.MOVE)

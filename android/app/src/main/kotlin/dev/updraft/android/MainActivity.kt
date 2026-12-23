@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as? UpdraftApplication
-        val env: Env = app?.container?.also { it.actions = ActivitySystemActions(this) }?.env() ?: error("the application class is not UpdraftApplication")
+        val env: Env = app?.container?.also { it.actions = ActivitySystemActions(this); it.hostActivity = java.lang.ref.WeakReference(this) }?.env() ?: error("the application class is not UpdraftApplication")
         // The system's screen-recording dialog (A12): started only by a record button of Updraft's own screen, answered here, used once.
         val consent = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
             app.container.capture.onConsentResult(r.resultCode, r.data)
@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        (application as? UpdraftApplication)?.container?.hostActivity = null
         (application as? UpdraftApplication)?.container?.workflowPicker?.let { it.exportLauncher = null; it.importLauncher = null }
         (application as? UpdraftApplication)?.container?.capture?.let { it.consentLauncher = null; it.consentLost() }
         controller.close()

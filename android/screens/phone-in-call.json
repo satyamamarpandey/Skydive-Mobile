@@ -1,0 +1,141 @@
+{
+ "id": "phone-in-call",
+ "desc": "Phone app during a call: speaker, mute, keypad, hold and the End call button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.dialer",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "id": "com.google.android.dialer:id/contactgrid_contact_name",
+      "t": "Mum",
+      "b": [
+       60,
+       300,
+       1020,
+       420
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "id": "com.google.android.dialer:id/contactgrid_bottom_timer",
+      "t": "00:42",
+      "b": [
+       60,
+       430,
+       1020,
+       520
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/speakerButton",
+      "t": "Speaker",
+      "b": [
+       60,
+       1500,
+       360,
+       1660
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/muteButton",
+      "t": "Mute",
+      "b": [
+       390,
+       1500,
+       690,
+       1660
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/dialpadButton",
+      "t": "Keypad",
+      "b": [
+       720,
+       1500,
+       1020,
+       1660
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/holdButton",
+      "t": "Hold",
+      "b": [
+       60,
+       1700,
+       360,
+       1860
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.google.android.dialer:id/addCallButton",
+      "t": "Add call",
+      "b": [
+       390,
+       1700,
+       690,
+       1860
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.google.android.dialer:id/endButton",
+      "d": "End call",
+      "b": [
+       440,
+       2000,
+       640,
+       2200
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

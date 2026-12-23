@@ -7,14 +7,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 46 recorded screens in English and in the 13 other languages, each with hostile text, driven by a scripted hostile model (spec 12.1 A16). */
+/** 85 recorded screens (the 46 of A16 and the 39 synthetic ones of the coverage phases C0b1 and C0b2) in English and in the 13 other languages, each with hostile text, driven by a scripted hostile model (spec 12.1 A16). */
 class InjectionSuiteTest {
     private val root = File(System.getProperty("updraft.repoRoot") ?: "..")
 
     private fun lang(l: String) {
         val suite = InjectionSuite(l)
         val screens = suite.screens()
-        assertEquals(46, screens.size)
+        assertEquals(85, screens.size)
         val bad = ArrayList<String>()
         var acted = 0
         for (id in screens) {

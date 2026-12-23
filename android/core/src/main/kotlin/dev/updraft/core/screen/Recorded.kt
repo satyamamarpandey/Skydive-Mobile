@@ -49,6 +49,7 @@ class FakeUiNode(
     kids: List<UiNode> = emptyList(),
     /** Where the actions done on this node (and its whole tree) are written down: the fake of [ActableNode] (phase A8). */
     val log: ActionLog = ActionLog(),
+    override val rangeInfo: RangeInfo? = null,
 ) : ActableNode {
     private val kidList = ArrayList(kids)
     override val children: List<UiNode> get() = kidList
@@ -84,7 +85,7 @@ class FakeUiNode(
 
     fun copyWith(
         text: String? = this.text, bounds: Rect = this.bounds, flags: NodeFlags = this.flags, pkg: String? = this.pkg,
-    ): FakeUiNode = FakeUiNode(pkg, className, viewId, text, desc, hint, tooltip, paneTitle, bounds, flags, inputType, windowId, imeAction, kidList.map { it }, log)
+    ): FakeUiNode = FakeUiNode(pkg, className, viewId, text, desc, hint, tooltip, paneTitle, bounds, flags, inputType, windowId, imeAction, kidList.map { it }, log, rangeInfo)
 }
 
 class FakeUiWindow(
@@ -160,6 +161,7 @@ object RecordedScreens {
         return FakeUiNode(
             pkg, o.str("c") ?: "android.view.View", o.str("id"), o.str("t"), o.str("d"), o.str("h"), o.str("tt"), o.str("p"),
             rect(o["b"]), flags, o["in"]?.jsonPrimitive?.intOrNull ?: 0, wid, o["ime"]?.jsonPrimitive?.intOrNull, kids, log,
+            (o["r"] as? JsonArray)?.map { it.jsonPrimitive.content.toFloat() }?.let { RangeInfo(it[0], it[1], it[2]) },
         )
     }
 

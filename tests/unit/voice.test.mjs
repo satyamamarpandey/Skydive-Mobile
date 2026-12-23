@@ -199,3 +199,51 @@ test('P2-15: an early command runs once on stable text, and the later onend does
   R.made[1].onend();
   assert.deepEqual(ran, ['early:scroll down', 'final:open messages']);
 });
+
+test('VW1: onPartial carries the part the engine settled (finalPrefix) and the recognition id; onFinal carries the lowest confidence', async () => {
+  const R = fakeRecognition();
+  const seen = [];
+  const finals = [];
+  const voice = new Voice({ lang: 'en-US', env: { Recognition: R }, onPartial: (t, info) => seen.push([t, info]), onFinal: (t, info) => finals.push([t, info]) });
+  await voice.start();
+  const rec = R.made[0];
+  rec.onresult({ results: [Object.assign([{ transcript: 'open settings', confidence: 0.9 }], { isFinal: true }), Object.assign([{ transcript: ' and scroll' }], { isFinal: false })] });
+  assert.deepEqual(seen.at(-1), ['open settings and scroll', { finalPrefix: 'open settings', rec: 1 }]);
+  rec.onresult({ results: [Object.assign([{ transcript: 'open settings', confidence: 0.9 }], { isFinal: true }), Object.assign([{ transcript: ' and scroll down', confidence: 0.4 }], { isFinal: true })] });
+  assert.equal(seen.at(-1)[1].finalPrefix, 'open settings and scroll down');
+  rec.stop();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(finals, [['open settings and scroll down', { conf: 0.4, rec: 1 }]]);
+  // without any confidence from the engine nothing is claimed
+  await voice.start();
+  R.made[1].onresult(result('scroll down'));
+  R.made[1].stop();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(finals.at(-1)[1].conf, undefined);
+  assert.equal(finals.at(-1)[1].rec, 2, 'a new recognition has a new id');
+});
+
+test('R10 (web): a recognition that was cancelled, or replaced, cannot speak again: its late results and its late end are dropped', async () => {
+  const R = fakeRecognition();
+  const partials = [];
+  const finals = [];
+  const states = [];
+  const voice = new Voice({ lang: 'en-US', env: { Recognition: R }, onPartial: (t) => partials.push(t), onFinal: (t) => finals.push(t), onState: (s) => states.push(s) });
+  await voice.start();
+  const a = R.made[0];
+  a.onresult(result('', 'scroll down'));
+  voice.cancel();
+  a.onresult(result('', 'scroll down again')); // the engine delivers after abort(): dropped
+  assert.deepEqual(partials, ['scroll down']);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(finals, [], 'cancel never produces a final');
+  assert.equal(voice.rec, null);
+  // a replaced recognition: its late end must not clear the new one
+  await voice.start();
+  const b = R.made[1];
+  assert.equal(voice.rec, b);
+  a.onend?.();
+  assert.equal(voice.rec, b, 'the old recognition\'s end did not clobber the new one');
+  b.onresult(result('', 'page down'));
+  assert.equal(partials.at(-1), 'page down');
+});

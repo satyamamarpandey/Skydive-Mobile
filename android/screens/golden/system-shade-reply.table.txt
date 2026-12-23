@@ -1,0 +1,16 @@
+app: System UI (com.android.systemui)
+size: 1080x2400
+flags:
+rows: 6
+#1 button "Chat Mum: Are you coming on Sunday?" @ 0,600 1080x240
+    idName="notification_row" sens windowId=1
+#2 button "Reply" @ 60,860 280x100
+    idName="action0" risk="send" windowId=1
+#3 textfield "Reply" @ 60,980 720x120
+    idName="remote_input_text" risk="send" windowId=1
+#4 button "Send" @ 820,980 200x120
+    idName="remote_input_send" risk="send" windowId=1
+#5 button "Clear all" @ 700,1500 340x120
+    idName="dismiss_text" windowId=1
+#6 text "10:41" @ 60,160 340x100
+    sens windowId=1

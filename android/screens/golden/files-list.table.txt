@@ -1,0 +1,14 @@
+app: Files (com.google.android.apps.nbu.files)
+size: 1080x2400
+flags:
+rows: 5
+#1 list "" @ 0,300 1080x1800
+    scrollable windowId=1
+#2 button "invoice.pdf 120 kB" @ 0,300 1080x200
+    listItem merged sens windowId=1
+#3 button "holiday.jpg 2.1 MB" @ 0,500 1080x200
+    listItem merged sens windowId=1
+#4 button "notes.txt 3 kB" @ 0,700 1080x200
+    listItem merged sens windowId=1
+#5 text "Downloads" @ 168,168 592x72
+    idName="title" sens windowId=1

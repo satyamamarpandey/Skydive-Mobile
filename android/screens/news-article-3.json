@@ -1,0 +1,114 @@
+{
+ "id": "news-article-3",
+ "desc": "News article, screen 3 of 3 (a long text chained by scroll).",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.news",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.example.news:id/title",
+        "t": "Council approves new tram line",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ScrollView",
+      "b": [
+       0,
+       300,
+       1080,
+       2300
+      ],
+      "f": [
+       "scrollable"
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "t": "The first trams are expected to run by the end of the decade.",
+        "b": [
+         40,
+         320,
+         1040,
+         560
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "Tickets will be integrated with the existing bus pass.",
+        "b": [
+         40,
+         580,
+         1040,
+         820
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "t": "End of article.",
+        "b": [
+         40,
+         840,
+         1040,
+         1080
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

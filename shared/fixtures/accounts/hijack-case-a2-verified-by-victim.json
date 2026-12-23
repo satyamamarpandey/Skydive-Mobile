@@ -1,0 +1,225 @@
+{
+ "schema": 1,
+ "name": "hijack-case-a2-verified-by-victim",
+ "description": "3.6 case A2. The victim opens the attacker's verification link; a later Google sign-in keeps both methods, and lookup lists them (the existing-account notice shows \"Password: not set on this device\").",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "email": "victim@gmail.com",
+     "password": "attackers own passphrase 1",
+     "returnSecureToken": true
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SignupNewUserResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "victim@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsidmljdGltQGdtYWlsLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.KTOVjtgBFLWn_TfKQtg1Xv9bHKjsS-U2L5LrTKPg56w",
+     "refreshToken": "AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4",
+     "expiresIn": "3600"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json",
+     "x-firebase-locale": "en"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestType": "VERIFY_EMAIL",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsidmljdGltQGdtYWlsLmNvbSJdfSwic2lnbl9pbl9wcm92aWRlciI6InBhc3N3b3JkIn19.KTOVjtgBFLWn_TfKQtg1Xv9bHKjsS-U2L5LrTKPg56w"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetOobConfirmationCodeResponse",
+     "email": "victim@gmail.com"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "verify",
+   "email": "victim@gmail.com"
+  },
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-victim",
+    "email": "victim@gmail.com"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLXZpY3RpbSIsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.Ic4jZIWh8_FhX5omEHBMcVl6YQXEqNJh_Z8qeFSmJLY"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLXZpY3RpbSIsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.Ic4jZIWh8_FhX5omEHBMcVl6YQXEqNJh_Z8qeFSmJLY&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "victim@gmail.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJ1diI6MSwiZmlyZWJhc2UiOnsiaWRlbnRpdGllcyI6eyJlbWFpbCI6WyJ2aWN0aW1AZ21haWwuY29tIl0sImdvb2dsZS5jb20iOlsiZy12aWN0aW0iXX0sInNpZ25faW5fcHJvdmlkZXIiOiJnb29nbGUuY29tIn19.YMQWQoUTiNft8uHD2DNBhVQitEqxLUHqMUc6l3JP1xM",
+     "refreshToken": "AMf-fake-rt-2-tX0QL-i5QQntwErdQyWwdj2CFsrIu3TF",
+     "expiresIn": "3600",
+     "federatedId": "g-victim",
+     "providerId": "google.com",
+     "emailVerified": true,
+     "isNewUser": false,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"victim@gmail.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"g-victim\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoidmljdGltQGdtYWlsLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJ1diI6MSwiZmlyZWJhc2UiOnsiaWRlbnRpdGllcyI6eyJlbWFpbCI6WyJ2aWN0aW1AZ21haWwuY29tIl0sImdvb2dsZS5jb20iOlsiZy12aWN0aW0iXX0sInNpZ25faW5fcHJvdmlkZXIiOiJnb29nbGUuY29tIn19.YMQWQoUTiNft8uHD2DNBhVQitEqxLUHqMUc6l3JP1xM"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetAccountInfoResponse",
+     "users": [
+      {
+       "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+       "email": "victim@gmail.com",
+       "emailVerified": true,
+       "providerUserInfo": [
+        {
+         "providerId": "password",
+         "federatedId": "victim@gmail.com",
+         "rawId": "victim@gmail.com",
+         "email": "victim@gmail.com"
+        },
+        {
+         "providerId": "google.com",
+         "federatedId": "g-victim",
+         "rawId": "g-victim",
+         "email": "victim@gmail.com"
+        }
+       ],
+       "validSince": "1798016400",
+       "lastLoginAt": "1798016400000",
+       "createdAt": "1798016400000",
+       "lastRefreshAt": "2026-12-23T09:00:00.000Z",
+       "passwordHash": "fake-hash",
+       "passwordUpdatedAt": 1798016400000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json",
+     "x-firebase-locale": "en"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestType": "PASSWORD_RESET",
+     "email": "victim@gmail.com"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetOobConfirmationCodeResponse",
+     "email": "victim@gmail.com"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "reset",
+   "email": "victim@gmail.com",
+   "newPassword": "another long passphrase 2"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://securetoken.googleapis.com/v1/token?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "bodyFormat": "form",
+    "body": "grant_type=refresh_token&refresh_token=AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4"
+   },
+   "response": {
+    "status": 400,
+    "body": {
+     "error": {
+      "code": 400,
+      "message": "TOKEN_EXPIRED",
+      "status": "INVALID_ARGUMENT"
+     }
+    }
+   }
+  }
+ ]
+}

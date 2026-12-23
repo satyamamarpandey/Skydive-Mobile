@@ -42,7 +42,9 @@ export class Voice {
     this.onStartFailure = onStartFailure;
     this.env = env; // { Recognition, setTimeout, clearTimeout, now } for tests
     this.rec = null;
+    this.recId = 0; // R10: every recognition has an id; a result of an older one is dropped before anything reads it
     this.text = '';
+    this.conf = undefined; // the lowest confidence of the final results of this recognition, when the engine gives one (5.2 rule 4)
     this._stable = null;
     this._starting = false;
     this._abortStart = false;
@@ -86,24 +88,35 @@ export class Voice {
         if (this._abortStart) return false;
       }
       const rec = new R();
+      const id = ++this.recId;
       if (local) rec.processLocally = true;
       rec.interimResults = true;
       rec.continuous = true;
       rec.lang = tag;
       this.text = '';
+      this.conf = undefined;
       const startedAt = this._now();
       rec.onresult = (e) => {
+        if (this.recId !== id || this._dead === id) return; // a recognition that ended or was cancelled cannot speak again (R10)
         let finalText = '';
         let interim = '';
         let anyFinal = false;
+        let conf;
         for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) { finalText += r[0].transcript; anyFinal = true; } else interim += r[0].transcript;
+          if (r.isFinal) {
+            finalText += r[0].transcript;
+            anyFinal = true;
+            const c = r[0].confidence;
+            if (typeof c === 'number' && c > 0) conf = conf === undefined ? c : Math.min(conf, c);
+          } else interim += r[0].transcript;
         }
         const next = `${finalText}${interim}`.trim();
         const changed = next !== this.text;
         this.text = next;
-        this.onPartial(this.text);
+        this.conf = conf;
+        // the second argument is what the streaming layer needs: the part of the text the engine has marked final (web: isFinal), the id
+        this.onPartial(this.text, { finalPrefix: finalText.trim(), rec: id });
         // "Stable": the transcript has not changed for 350 ms, or the recogniser says it is final.
         if (!this.text) { if (this._stable) this._untimer(this._stable); this._stable = null; return; }
         if (anyFinal && !interim) {
@@ -125,11 +138,13 @@ export class Voice {
         if (e.error !== 'aborted' && e.error !== 'no-speech') this.onError(msg, e.error);
       };
       rec.onend = () => {
+        if (this.recId !== id) return;
         const t = this.text;
+        const conf = this.conf;
         if (this._stable) { this._untimer(this._stable); this._stable = null; }
         this.rec = null;
         this.onState('idle');
-        if (t) this.onFinal(t);
+        if (t) this.onFinal(t, { conf, rec: id });
       };
       try {
         rec.start();
@@ -152,6 +167,7 @@ export class Voice {
 
   cancel() {
     this._abortStart = true;
+    this._dead = this.recId; // whatever this recognition still delivers is dropped before anything reads it (R10)
     if (this._stable) { this._untimer(this._stable); this._stable = null; }
     if (!this.rec) return;
     this.text = '';

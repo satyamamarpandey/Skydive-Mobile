@@ -1,0 +1,42 @@
+app: Phone (com.google.android.dialer)
+size: 1080x2400
+flags:
+rows: 19
+#1 textfield "Enter a number" @ 60,300 780x140
+    idName="digits" windowId=1
+#2 button "Delete" @ 860,300 160x140
+    idName="deleteButton" risk="delete" windowId=1
+#3 button "1" @ 60,900 280x170
+    idName="dialpad_key_1" windowId=1
+#4 button "2" @ 400,900 280x170
+    idName="dialpad_key_2" windowId=1
+#5 button "3" @ 740,900 280x170
+    idName="dialpad_key_3" windowId=1
+#6 button "4" @ 60,1090 280x170
+    idName="dialpad_key_4" windowId=1
+#7 button "5" @ 400,1090 280x170
+    idName="dialpad_key_5" windowId=1
+#8 button "6" @ 740,1090 280x170
+    idName="dialpad_key_6" windowId=1
+#9 button "7" @ 60,1280 280x170
+    idName="dialpad_key_7" windowId=1
+#10 button "8" @ 400,1280 280x170
+    idName="dialpad_key_8" windowId=1
+#11 button "9" @ 740,1280 280x170
+    idName="dialpad_key_9" windowId=1
+#12 button "*" @ 60,1470 280x170
+    idName="dialpad_key_star" windowId=1
+#13 button "0" @ 400,1470 280x170
+    idName="dialpad_key_0" windowId=1
+#14 button "#" @ 740,1470 280x170
+    idName="dialpad_key_pound" windowId=1
+#15 button "Call" @ 400,1700 280x160
+    idName="dialpad_floating_action_button" risk="call" windowId=1
+#16 button "Favorites" @ 0,2200 270x180
+    windowId=1
+#17 button "Recents" @ 270,2200 270x180
+    windowId=1
+#18 button "Contacts" @ 540,2200 270x180
+    windowId=1
+#19 button "Keypad" @ 810,2200 270x180
+    windowId=1

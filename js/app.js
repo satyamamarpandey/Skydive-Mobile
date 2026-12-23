@@ -1,6 +1,7 @@
 // Updraft: wires the practice phone, the overlay, the agent, voice, the
 // permissions panel and the install flow to the page.
 
+import { accountsReady } from './account-boot.js'; // first: scrubs a stray sign-in callback from the address bar; loads account code only when configured
 import { PracticePhone, SCREEN_W, SCREEN_H } from './sandbox.js';
 import { Overlay } from './overlay.js';
 import { Agent, MAX_CONFIRMS_PER_RUN } from './agent.js';
@@ -16,7 +17,7 @@ import { renderSafe, ALLOWED_TAGS } from './dom-safe.js';
 import { parseMarkdown, renderBlocks } from './markdown.js';
 import { createAppsPanel } from './permissions-ui.js';
 import { appEnabled, canGuide, maySpeak, enabledPracticeIds, revokeAll } from './permissions.js';
-import { PRACTICE_IDS } from './apps.js';
+import { PRACTICE_IDS, PRACTICE_APPS, LOCAL_APP_NAMES } from './apps.js';
 import * as audit from './audit.js';
 import { originRisk, originMessage } from './origin.js';
 import { showBidi } from './textnorm.js';
@@ -465,9 +466,10 @@ async function start() {
     });
   }
 
-  async function run(text, { mode: forcedMode, intent = null } = {}) {
+  async function run(text, { mode: forcedMode, intent = null, streamed = false, append = false } = {}) {
     const task = String(text || '').trim();
     if (!task || agent.running) return;
+    if (latchHeld()) return; // an account screen is open: nothing starts (docs/ACCOUNTS-SPEC.md 5, AC8)
     if (surface === 'photo') {
       if (!photo.dataUrl) {
         say(L('ui.photo.needShot'));
@@ -494,9 +496,12 @@ async function start() {
     stopLesson();
     closeReplay();
     lastRunGuide = null;
-    stepsEl.replaceChildren();
-    stepNo = 0;
-    $('steps-count').textContent = '';
+    // a clause that follows another of the same spoken sentence adds to the step list instead of clearing it (REALTIME-VOICE-SPEC 6)
+    if (!append) {
+      stepsEl.replaceChildren();
+      stepNo = 0;
+      $('steps-count').textContent = '';
+    }
     $('answer').hidden = true;
     $('blocked').hidden = true;
     delete document.body.dataset.lastResult;
@@ -529,12 +534,13 @@ async function start() {
         const first = stepsEl.firstElementChild?.querySelector('small');
         if (first) first.textContent += ` · ${ft[Math.floor((ft.length - 1) / 2)]} ms`;
       }
+      return res;
     } catch (e) {
       agent.ui.error(String(e?.message || e));
+      return undefined;
     } finally {
       setRunning(false);
-      $('ask').value = '';
-      autoGrow();
+      if (!streamed) clearAsk(); // a clause run while the person is still speaking leaves the live transcript alone
       refreshRoutineBtn();
       camera?.touch();
     }
@@ -545,10 +551,31 @@ async function start() {
     agentCancelConfirm?.();
     speaker.cancel();
     voice.cancel();
+    streamer?.halt(); // the spoken sentence in progress is dropped with everything it queued (REALTIME-VOICE-SPEC 7.1, 7.5)
   }
+
+  // ---------- accounts (optional, docs/ACCOUNTS-SPEC.md 5 and 7) ----------
+  // Without a configuration `acct` stays null and nothing below does anything. The latch (an account screen is open) is the web's
+  // ActionHold: it can only refuse. The wall is a screen that replaces the task controls; no run path reads it (AC1).
+  let acct = null;
+  const latchHeld = () => !!acct && acct.latch.held();
+  const walled = () => !!acct && acct.wallOn();
+  function applyWall(on) {
+    document.body.classList.toggle('walled', on);
+    for (const id of ['ask-form', 'chips', 's-key-row']) { const el = $(id); if (el) { el.inert = on; if (id !== 's-key-row') el.hidden = on; } }
+    if (on) { stopAll(); voice.stop(); } // sign-out and a failed refresh end listening before the wall shows (7.1)
+  }
+  accountsReady.catch(() => null).then((ctl) => {
+    document.documentElement.classList.remove('account-wait'); // set by the boot module while a requireSignIn build decides
+    if (!ctl) return;
+    acct = ctl;
+    ctl.latch.onChange((held) => { if (held) { stopAll(); voice.stop(); } }); // 5: a run is stopped, the microphone is closed; it does not reopen by itself
+    ctl.onWall(applyWall);
+  });
 
   // ---------- ask box, mic, chips ----------
   const ask = $('ask');
+  function clearAsk() { ask.value = ''; autoGrow(); }
   function autoGrow() {
     ask.style.height = 'auto';
     ask.style.height = `${Math.min(120, ask.scrollHeight)}px`;
@@ -563,7 +590,7 @@ async function start() {
   $('skip-link').addEventListener('click', (e) => { e.preventDefault(); ask.focus(); });
 
   // P1-11: a real touch on the practice phone during a run pauses it. Updraft never resumes by itself.
-  $('phone-stack').addEventListener('pointerdown', (e) => { if (e.isTrusted && agent.running) agent.pause('touch'); }, true);
+  $('phone-stack').addEventListener('pointerdown', (e) => { if (e.isTrusted && agent.running) agent.pause('touch'); if (e.isTrusted) streamer?.touch(); }, true);
   $('paused-resume').addEventListener('click', () => { agent.resume(); $('paused').hidden = true; });
   $('paused-stop').addEventListener('click', () => stopAll());
   ask.addEventListener('keydown', (e) => {
@@ -620,14 +647,92 @@ async function start() {
     }
   }
 
+  // ---------- real-time voice (docs/REALTIME-VOICE-SPEC.md; phases VW1 and VW2) ----------
+  // The streaming layer cuts what the person says into clauses and runs the ones that are safe to run before the sentence ends (scroll,
+  // page, again, clear and, with the setting on, `open` of a permitted app) through run(), the same door a typed sentence uses. It is
+  // loaded when the microphone is first used. With the setting off, or on any surface but the practice phone in Drive mode, nothing
+  // here is involved and the microphone behaves as before.
+  let streamer = null;
+  let streamerP = null;
+  const caption = { box: $('voice-caption'), state: $('vc-state'), text: $('vc-text'), note: $('vc-note') };
+  function showCaption(model) {
+    if (!model) { caption.box.hidden = true; caption.text.replaceChildren(); caption.state.textContent = ''; caption.note.textContent = ''; delete caption.box.dataset.state; return; }
+    caption.box.hidden = false;
+    caption.box.dataset.state = model.state;
+    caption.state.textContent = model.state === 'THINKING' && model.thinking ? L('voice.state.thinking', { text: model.thinking }) : model.key ? L(model.key) : '';
+    caption.note.textContent = model.note === 'busy' ? L('voice.state.busy') : model.note === 'misheard' ? L('voice.caption.misheard') : model.note === 'revised' ? L('voice.caption.revised') : '';
+    const spans = model.parts.map((p) => {
+      const el = document.createElement('span');
+      el.className = `vc-${p.status}`;
+      el.textContent = p.text;
+      return el;
+    });
+    caption.text.replaceChildren(...spans.flatMap((el, i) => (i ? [document.createTextNode(' '), el] : [el])));
+  }
+  /** Would the gate let this clause run now, with no question and no model? Only 'run' lets it start before the end of the sentence (R2). */
+  function streamVerdict(text) {
+    try {
+      if (surface !== 'phone' || settings.mode !== 'drive' || agent.running || latchHeld()) return 'defer';
+      const p = settings.provider;
+      // a run that would first ask something (consent to a provider, a passkey) is never started from a partial
+      if (!(p === 'demo' || PROVIDERS[p]?.builtin || settings.consented[p] === providerHost(p, settings.baseUrls[p]))) return 'defer';
+      if (PROVIDERS[p]?.needsKey && !settings.keys[p] && passkeyLocked()) return 'defer';
+      const raw = phone.snapshot();
+      const keep = agent.instant.lastScroll; // asking must not count as a scroll
+      const out = agent.instant.match(text, raw, { langs: grammarLangs() });
+      agent.instant.lastScroll = keep;
+      if (!out) return 'none'; // not an instant command here: it would go to the model, which only the final may start (R3)
+      for (const line of out.split('\n').filter(Boolean)) {
+        const cmd = parseLine(line);
+        const d = gate(cmd, { mode: 'drive', policy: perms(), app: phone.currentApp?.() ?? '', target: cmd.error ? null : (phone.resolve?.(cmd) ?? null), focused: phone.focused?.() ?? null, surface: 'phone' });
+        if (d.action !== 'run') return 'defer';
+      }
+      return 'run';
+    } catch { return 'defer'; }
+  }
+  function streamWorld() {
+    const policy = perms();
+    return {
+      screen: { width: SCREEN_W, height: SCREEN_H },
+      apps: PRACTICE_APPS.map((a) => ({ names: [a.name, ...(LOCAL_APP_NAMES[a.id] || [])], permitted: appEnabled(policy, a.id), sensitive: false })),
+    };
+  }
+  async function ensureStreamer() {
+    if (streamer || !settings.stream) return streamer;
+    streamerP ||= Promise.all([import('./stream-driver.js'), import('./stream.js')]).then(async ([d, st]) => {
+      await st.loadStreamGrammars(grammarLangs());
+      return d.createStreamDriver({
+        config: () => ({ stream: settings.stream, earlyOpen: settings.earlyOpen }),
+        langs: grammarLangs,
+        world: streamWorld,
+        app: () => phone.currentApp?.() ?? '',
+        eligible: () => surface === 'phone' && settings.mode === 'drive',
+        verdict: streamVerdict,
+        run: (text, o) => run(text, o),
+        stop: () => stopAll(),
+        cancel: () => { if (agentCancelConfirm) agentCancelConfirm(); else if (agent.running) stopAll(); },
+        hold: ({ own }) => (latchHeld() ? 'account' : agentCancelConfirm ? 'confirm' : agent.running && !own ? 'run' : null),
+        endRecognition: () => voice.cancel(),
+        ui: {
+          caption: showCaption,
+          tick: () => { try { navigator.vibrate?.(8); } catch { /* optional */ } },
+          end: () => { if (askFromPerson && !agent.running) { clearAsk(); refreshRoutineBtn(); } }, // the old path cleared it when its run ended
+        },
+      });
+    }).catch(() => null); // if the layer cannot load, everything stays as it was
+    streamer = await streamerP;
+    return streamer;
+  }
+
   const mic = $('mic');
   let iosNoVoice = false;
   const voice = new Voice({
     lang: speechTag(settings.speechLang, locale(), navigator.language),
     allowed: () => perms().device.microphone,
-    onPartial: (t) => { ask.value = t; askFromPerson = true; refreshRoutineBtn(); autoGrow(); },
-    onFinal: (t) => run(t),
+    onPartial: (t, info) => { ask.value = t; askFromPerson = true; refreshRoutineBtn(); autoGrow(); streamer?.partial(t, info); },
+    onFinal: (t, info) => { if (streamer?.final(t, info)) return; run(t); },
     onStable: (t) => {
+      if (streamer?.active) return; // the layer ends the utterance itself: StableText is part of it, and an engine's isFinal only marks a part as settled
       // P2-15: scroll, page, again/more and clear can run while the person is still speaking.
       if (surface !== 'phone' || agent.running || settings.mode === 'guide') return;
       const cmd = agent.instant.matchEarly(t, { width: SCREEN_W, height: SCREEN_H }, { langs: grammarLangs(), peek: true });
@@ -644,6 +749,7 @@ async function start() {
       }
     },
     onState: (s) => {
+      if (s === 'listening') streamer?.listen(); else streamer?.idle();
       setMicOn(s === 'listening');
       setStatus(s === 'listening' ? 'listening' : 'idle');
       (surface === 'phone' ? phoneOverlay : surface === 'camera' ? cameraOverlay : photoOverlay)?.setState(s === 'listening' ? 'listening' : 'idle');
@@ -662,7 +768,7 @@ async function start() {
   let holding = false;
   let suppressClickUntil = 0;
   async function beginListening() {
-    if (!perms().device.microphone || iosNoVoice) return false;
+    if (!perms().device.microphone || iosNoVoice || latchHeld()) return false;
     if (!speechSupported()) { say(L('voice.notAvailable'), { spoken: false }); return false; }
     if (!settings.voiceNoticeSeen) {
       // S10: say once where the audio may go before the first use.
@@ -677,6 +783,7 @@ async function start() {
     }
     if (agent.running) stopAll();
     speaker.cancel();
+    await ensureStreamer();
     voice.lang = speechTag(settings.speechLang, locale(), navigator.language);
     return voice.start();
   }
@@ -1111,6 +1218,8 @@ async function start() {
     settings.speechRate = Math.min(2, Math.max(0.5, Number($('s-rate').value) || 1));
     settings.theme = ['auto', 'dark', 'light', 'contrast'].includes($('s-theme').value) ? $('s-theme').value : 'auto';
     settings.micMode = $('s-mic-mode').value === 'hold' ? 'hold' : 'toggle';
+    settings.stream = $('s-stream').checked;
+    settings.earlyOpen = $('s-early-open').checked;
     settings.magnifier = $('s-magnifier').checked;
     if ($('s-notify')) settings.notifyDone = $('s-notify').checked;
     const newLocale = SUPPORTED.includes($('s-ui-lang').value) ? $('s-ui-lang').value : '';
@@ -1141,6 +1250,9 @@ async function start() {
     $('s-rate').value = String(settings.speechRate);
     $('s-theme').value = settings.theme;
     $('s-mic-mode').value = settings.micMode;
+    $('s-stream').checked = settings.stream;
+    $('s-early-open').checked = settings.earlyOpen;
+    $('s-early-open').disabled = !settings.stream && !$('s-stream').checked;
     $('s-magnifier').checked = settings.magnifier;
     if ($('s-notify')) { $('s-notify').checked = settings.notifyDone && Notification.permission === 'granted'; $('s-notify-hint').textContent = L('settings.notify.hint'); }
     if ($('s-passkey')) { $('s-passkey').checked = !!settings.passkey; $('s-passkey-hint').textContent = L('settings.passkey.hint'); }
@@ -1252,12 +1364,17 @@ async function start() {
     },
     audit,
     onClose: () => {
-      if (!settings.permsOnboarded) { settings.permsOnboarded = true; saveSettings(); }
-      if (pendingDemo) {
-        pendingDemo = false;
-        if (appEnabled(perms(), 'directory')) { setMode('drive'); run(L('chips.search'), { intent: { kind: 'search', q: 'Jev' } }); }
-      }
-      if (pendingLessons) { pendingLessons = false; openLessons(); }
+      const first = !settings.permsOnboarded;
+      if (first) { settings.permsOnboarded = true; saveSettings(); }
+      const resume = () => {
+        if (pendingDemo) {
+          pendingDemo = false;
+          if (appEnabled(perms(), 'directory')) { setMode('drive'); run(L('chips.search'), { intent: { kind: 'search', q: 'Jev' } }); }
+        }
+        if (pendingLessons) { pendingLessons = false; openLessons(); }
+      };
+      // The last step of the first run: the account choice, when sign-in is offered in this build (7). Nothing else changes.
+      if (first && acct) { stopAll(); acct.offerChoice().then(resume, resume); } else resume();
     },
   });
   function openApps(opts = {}) {
@@ -1444,7 +1561,8 @@ async function start() {
   let ex = null;
   let exP = null;
   const extras = () => (exP ||= import('./extras.js').then((m) => (ex = m.createExtras({
-    $, L, locale, settings, saveSettings, say, showAnswer, agent, perms, gate, phone, phoneOverlay, photoOverlay, photo, loadPhoto, setSurface, run, saveGuideBtn,
+    $, L, locale, settings, saveSettings, say, showAnswer, agent, perms, gate, phone, phoneOverlay, photoOverlay, photo, loadPhoto, setSurface, saveGuideBtn,
+    run: (...a) => (walled() ? undefined : run(...a)), // a routine or lesson is a task: behind the wall (docs/ACCOUNTS-SPEC.md 7.1)
     surface: () => surface,
     fly: () => paceOf(settings.pace).fly,
   }))).catch((e) => { exP = null; throw e; }));

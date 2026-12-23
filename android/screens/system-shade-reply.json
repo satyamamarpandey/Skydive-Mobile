@@ -1,0 +1,117 @@
+{
+ "id": "system-shade-reply",
+ "desc": "The notification shade: a chat notification with a Reply action and its inline reply field, and Clear all.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.systemui",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "10:41",
+      "b": [
+       60,
+       160,
+       400,
+       260
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.systemui:id/notification_row",
+      "t": "Chat Mum: Are you coming on Sunday?",
+      "b": [
+       0,
+       600,
+       1080,
+       840
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.systemui:id/action0",
+      "t": "Reply",
+      "b": [
+       60,
+       860,
+       340,
+       960
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.EditText",
+      "id": "com.android.systemui:id/remote_input_text",
+      "h": "Reply",
+      "b": [
+       60,
+       980,
+       780,
+       1100
+      ],
+      "f": [
+       "editable",
+       "clickable",
+       "longClickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.systemui:id/remote_input_send",
+      "t": "Send",
+      "b": [
+       820,
+       980,
+       1020,
+       1100
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "id": "com.android.systemui:id/dismiss_text",
+      "t": "Clear all",
+      "b": [
+       700,
+       1500,
+       1040,
+       1620
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+app: Files (com.google.android.apps.nbu.files)
+size: 1080x2400
+flags:
+rows: 9
+#1 list "" @ 0,300 1080x1800
+    scrollable windowId=1
+#2 button "invoice.pdf 120 kB" @ 0,300 1080x200
+    listItem merged sens windowId=1
+#3 button "holiday.jpg 2.1 MB" @ 0,500 1080x200
+    listItem merged sens windowId=1
+#4 button "Rename" @ 200,700 680x120 in dialog "File actions"
+    windowId=1
+#5 button "Move to" @ 200,830 680x120 in dialog "File actions"
+    windowId=1
+#6 button "Share" @ 200,960 680x120 in dialog "File actions"
+    windowId=1
+#7 button "Delete" @ 200,1090 680x120 in dialog "File actions"
+    risk="delete" windowId=1
+#8 text "Downloads" @ 168,168 592x72
+    idName="title" sens windowId=1
+#9 other "File actions" @ 200,700 680x600 in dialog "File actions"
+    windowId=1

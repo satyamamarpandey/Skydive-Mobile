@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, digestOf, swWithManifest, hashFile } from '../../scripts/integrity.mjs';
-import { build } from '../../scripts/build.mjs';
+import { build, isLazyAccountFile } from '../../scripts/build.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -29,13 +29,14 @@ test('the manifest covers every js file, the css, index.html, the web manifest a
 test('SHELL_DIGEST changes when one byte of one file changes, and the cache name follows it', async () => {
   const tmp = await mkdtemp(join(tmpdir(), 'updraft-integrity-'));
   try {
-    await build({ root: ROOT, out: tmp });
+    await build({ root: ROOT, out: tmp, accounts: null });
     const before = digestOf(buildManifest(tmp));
     assert.match(before, /^[0-9a-f]{12}$/);
     const built = buildManifest(tmp);
     const source = buildManifest(ROOT);
     for (const f of Object.keys(source)) {
-      if (f === 'index.html') assert.notEqual(built[f], source[f], 'dist/index.html carries the import map (P2-13)');
+      if (isLazyAccountFile(f)) assert.equal(f in built, false, `${f} is not shipped without a configuration (docs/ACCOUNTS-SPEC.md 6.3)`);
+      else if (f === 'index.html') assert.notEqual(built[f], source[f], 'dist/index.html carries the import map (P2-13)');
       else assert.equal(built[f], source[f], `${f} is copied verbatim`);
     }
     const f = join(tmp, 'js/markdown.js');

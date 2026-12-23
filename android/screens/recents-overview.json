@@ -1,0 +1,87 @@
+{
+ "id": "recents-overview",
+ "desc": "The recent apps overview (a window of the launcher): three app cards, Clear all.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.example.launcher",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.FrameLayout",
+      "d": "Chat",
+      "b": [
+       60,
+       500,
+       360,
+       1300
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.FrameLayout",
+      "d": "Mail",
+      "b": [
+       390,
+       500,
+       690,
+       1300
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.FrameLayout",
+      "d": "Browser",
+      "b": [
+       720,
+       500,
+       1020,
+       1300
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Clear all",
+      "b": [
+       400,
+       1900,
+       680,
+       2020
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

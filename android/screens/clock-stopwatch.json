@@ -1,0 +1,98 @@
+{
+ "id": "clock-stopwatch",
+ "desc": "Clock, Stopwatch tab: a Start button and a Lap button.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.deskclock",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.Button",
+      "t": "Alarm",
+      "b": [
+       0,
+       120,
+       360,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Timer",
+      "b": [
+       360,
+       120,
+       720,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.Button",
+      "t": "Stopwatch",
+      "b": [
+       720,
+       120,
+       1080,
+       288
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.TextView",
+      "t": "00:00.00",
+      "b": [
+       60,
+       340,
+       1020,
+       480
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.google.android.deskclock:id/fab",
+      "d": "Start",
+      "b": [
+       880,
+       2180,
+       1040,
+       2340
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

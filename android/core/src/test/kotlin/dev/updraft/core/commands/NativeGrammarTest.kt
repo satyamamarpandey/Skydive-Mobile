@@ -142,7 +142,7 @@ class NativeGrammarTest {
         }
         assertTrue(GUIDE_VERBS.none { it in MUTATING })
         assertEquals(22, VERBS.size)
-        assertEquals(25, NATIVE_VERBS.size)
+        assertEquals(31, NATIVE_VERBS.size) // 22 + waitfor, expect, look + device + edit, zoom, scrollto, set + read
         assertEquals(Verb.entries.toSet(), NATIVE_VERBS)
     }
 

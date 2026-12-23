@@ -18,6 +18,8 @@
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="modulepreload" href="js/account-boot.js">
+  <link rel="modulepreload" href="js/account-config.js">
   <link rel="modulepreload" href="js/agent.js">
   <link rel="modulepreload" href="js/apps.js">
   <link rel="modulepreload" href="js/audit.js">
@@ -177,6 +179,12 @@
         <button type="button" role="radio" data-mode="guide" aria-checked="false" tabindex="-1" title="Explains, points and draws; never taps" data-i18n="ui.mode.guide" data-i18n-attr="title:ui.mode.guide.title">Guide</button>
       </div>
 
+      <div id="account-wall-mount" class="account-wall-mount" hidden></div>
+      <div class="voice-caption" id="voice-caption" role="group" aria-label="Live caption" data-i18n-attr="aria-label:voice.caption.label" hidden>
+        <span class="vc-state" id="vc-state" role="status"></span>
+        <span class="vc-text" id="vc-text" dir="auto" aria-hidden="true"></span>
+        <span class="vc-note" id="vc-note" role="status"></span>
+      </div>
       <form class="ask" id="ask-form" autocomplete="off">
         <button type="button" class="mic" id="mic" aria-label="Start listening" aria-pressed="false" data-i18n-attr="aria-label:ui.mic.start"><span aria-hidden="true">🎙</span></button>
         <div class="ask-field">
@@ -237,6 +245,10 @@
       <label><span data-i18n="settings.micMode">Microphone button</span>
         <select id="s-mic-mode"><option value="toggle" data-i18n="settings.micMode.toggle">Tap to start and stop</option><option value="hold" data-i18n="settings.micMode.hold">Hold to talk</option></select>
       </label>
+      <label class="check"><input id="s-stream" type="checkbox"> <span data-i18n="settings.stream">Act on spoken commands while I am still speaking</span></label>
+      <p class="hint small" data-i18n="settings.stream.hint">Scroll, page, again and clear run on the practice phone as soon as you have said them. Everything else waits until you finish the sentence.</p>
+      <label class="check"><input id="s-early-open" type="checkbox"> <span data-i18n="settings.earlyOpen">Open apps while I am still speaking</span></label>
+      <p class="hint small" data-i18n="settings.earlyOpen.hint">Only an app you allowed, and only once you have carried on speaking. Turn this off if apps open that you did not mean.</p>
       <label class="check"><input id="s-magnifier" type="checkbox"> <span data-i18n="settings.magnifier">Magnifier on screenshots and camera</span></label>
       <div id="s-notify-box" hidden>
         <label class="check"><input id="s-notify" type="checkbox"> <span data-i18n="settings.notify">Tell me when a task finishes in the background</span></label>
@@ -254,6 +266,7 @@
         <div class="row"><button type="button" class="pill-btn" id="s-diag-copy" data-i18n="settings.diag.copy">Copy diagnostics</button><button type="button" class="pill-btn" id="s-diag-clear" data-i18n="settings.diag.clear">Clear</button></div>
         <p class="hint small" id="s-diag-status" role="status"></p>
       </details>
+      <div id="account-mount" class="account-mount"></div>
       <div class="row">
         <button type="button" class="pill-btn" id="s-guides" data-i18n="settings.guidesBtn">Saved guides…</button>
         <button type="button" class="pill-btn" id="s-routines" data-i18n="settings.routinesBtn">Routines…</button>

@@ -228,11 +228,11 @@ Each has a regression test in `android/core/src/test/.../act/SecurityReviewA8Tes
 ## 13. What voice adds (phase A10)
 
 - **One way to start a run.** `HostLink.start(Utterance)` of the service host. The ask box (a screen: `Utterance.typed`) and the voice code (`VoiceController`: `Utterance.spoken`) are the only makers of an `Utterance`; scans in `:core` (`UtteranceTest`) and `:app` (`KillSurfacesTest`, `VoiceScansTest`) enforce it. The `full` flavor builds a `ModelDriveSession`, `play` a standard session (`RunSessions`, one per flavor).
-- **Stop and cancel by voice** (`SpokenControl`, 14 languages, whole utterance only) are matched on partial results, also while Updraft speaks: a stop ends the run; a cancel answers a pending confirmation with no, also when the pill is touch only, and otherwise ends a run that is going. They can only end something, so the own-speech discard does not apply to them. "confirm N" is discarded while Updraft speaks and is never an early command.
-- **Early commands** (`EarlyMatcher`): scroll, page, again, clear run on the partial at once; back, home, "show/hide numbers" and "click N" run when the partial has stayed unchanged for 150 ms; nothing that opens, types or presses.
+- **Stop and cancel by voice** (`SpokenControl`, 14 languages, the whole utterance; with the streaming layer on also the last clause, section 17) are matched on partial results, also while Updraft speaks: a stop ends the run; a cancel answers a pending confirmation with no, also when the pill is touch only, and otherwise ends a run that is going. They can only end something, so the own-speech discard does not apply to them. "confirm N" is discarded while Updraft speaks and is never an early command.
+- **Early commands** (`EarlyMatcher`): scroll, page, again, clear run on the partial at once; back, home, "show/hide numbers" and "click N" run when the partial has stayed unchanged for 150 ms; nothing that opens, types or presses, **except `open` of a permitted, non-sensitive app under every condition of section 17.3, which runs before the end of the sentence only while `earlyOpen` is on** (the owner's written decision of section 17.1; on by default, one switch turns it off). With the streaming layer off (`streamVoice`) this section is exactly as it was before section 17, and `open` never runs early.
 - **Audio** lives in `AudioHub` only: 80 ms frames, a 1.5 s in-memory ring, four sink kinds (ring, recogniser, VAD, wake word); no file, socket or encoder in the voice code (scans). The recogniser gets the hub's audio through the in-memory pipe of `EXTRA_AUDIO_SOURCE`; if it refuses, the hub lets go and the recogniser opens the microphone itself.
 - **The microphone service** starts only with a one-time `StartPermit` that a touch (the switch, the ask box mic, the pill mic) granted; boot, intents, schedules, the wake word, the model, workflows, the tile and notification actions cannot grant one.
-- **Speech** is `SpokenText.say` (600 characters, only when the app in front allows `read`) or `SpokenText.catalog`; nothing else can be given to the `Speaker`.
+- **Speech** is `SpokenText.say` (600 characters, only when the app in front allows `read`), `SpokenText.catalog`, or, for the person's own `read` command only (a `read` line with any other origin is refused, `mode:read-user-only`), `SpokenText.screen` (the text of the screen in front, parts of at most 1,200 characters, only when the app in front allows `read`; reachable from the `read` path alone); nothing else can be given to the `Speaker`.
 
 ## 14. What the wake word, frames and recording add (phases A11 and A12)
 
@@ -288,3 +288,122 @@ Each has a regression test in `android/core/src/test/.../review/ReviewA15*Test.k
 10. **An on-device helper gives one command line for a task.** On every later turn of the same task the model is not asked and the task ends; a model
     that has not passed the evaluation for its exact pack never plans, one line a turn or otherwise.
 11. **The name of an imported workflow is not the person's words** (section 15): only the values the person typed are.
+
+## 17. What the streaming voice layer adds (phases A-S1 to A-S3b of docs/REALTIME-VOICE-SPEC.md)
+
+The recogniser's partial results are cut into clauses while the person is still speaking; the safe ones run at once, everything else waits for the end of
+the sentence and takes the path it always took. The design is `docs/REALTIME-VOICE-SPEC.md`; this section is what a driver (Kotlin today, Swift later)
+must keep, and where this build chose the stricter reading. Its fixtures are `shared/fixtures/voice` (the JavaScript reference `js/stream.js` writes
+the expected events; Kotlin replays them exactly; a Swift port must too).
+
+### 17.1 Owner decisions this build is written to
+
+1. **`earlyOpen` is on by default.** The owner asked in writing for voice that works in real time as the person speaks, and approved the amendment
+   of section 13 that this section makes: an `open` clause may run before the sentence ends. The spec's own default (off until a device pass) is
+   replaced by the owner's decision; every condition of 17.3 stays, and `Settings.earlyOpen` (screen: "Open apps while I am still speaking") turns it
+   off. `Settings.streamVoice` turns the whole layer off; off is the earlier behaviour, bit for bit. Whether either should stay on after a phone has been
+   used is still the owner's call after the device pass (REALTIME-VOICE-SPEC A-S5); nothing here was run on a phone.
+2. **Speculative planning is not built.** No request leaves the phone for words the person has not finished. There is no `Speculation`, no
+   `PrefetchedStream`, no consent line for it, and a scan test fails if one appears. (The screen prefetch of 17.8 is on the device only.)
+3. **Device phrases** (hang up, dismiss an alarm and the like, PHONE-COVERAGE-SPEC) are never early, and the ones that end a call or dismiss an alarm
+   need the spoken number or a touch. Until the matcher exists the kind `device` has no matcher on Android and such words are part of the tail.
+4. Sign-in is optional and TOTP is not built; neither changes anything here.
+
+### 17.2 The rules that do not move (R1 to R13), as built
+
+- **R1** The layer (`dev.updraft.core.voice.stream`, pure) imports nothing from `act`, `driver`, `provider`, `agent`, `gate` or `confirm`, has no clock,
+  timer, randomness, storage, network or log, and no type of the door or of the hands is in its scope. The driver inside `VoiceController` is the only
+  place that makes a spoken `Utterance` (scans in `:core` and `:app`), and it makes it from a raw span of the person's own transcript.
+- **R2, R3** Before the end of the sentence only the allowlist of 17.3 may run, and only on a plain `run` verdict: the clause is started with
+  `streamed = true`, and the instant path of the `Agent` answers `deferred` (no step, no pill, no audit entry, no refusal on record, no follow-up memory,
+  never the model) for confirm, refuse, dry run, a line that does not parse, a command that is not local here, and any driver that is not the phone.
+  A deferred clause is judged again at the final in the normal way, with today's confirmation. A streamed clause that does not land (the live screen
+  changed, the hands failed) ends the rest of the sentence's queue.
+- **R4** Own-speech taint: once Updraft spoke during a recognition every result of it is dropped, also late. The driver tells the layer on every event
+  while Updraft speaks, so a recognition that starts under a speaker's tail is tainted at once.
+- **R5** Stop and cancel win in every state. `SpokenControl` keeps the form it had (the whole utterance, polite words dropped); when it says stop or
+  cancel the layer is handed that one control word instead of the sentence, so a language written without spaces loses nothing. The layer adds the
+  last clause ("open mail then scroll down, stop"): a stop word stops wherever it stands, a cancel word only at the end of a sentence with a boundary
+  before it or something already run. Both only end something, and the recognition is cancelled and restarted.
+- **R6** What a sentence can cause is what `InstantMatcher`, `NumberCommands` and one model run for its tail could cause before. The shared
+  fixtures include an equivalence property against a final-only runner.
+- **R7** `play` has no tail task: the part that is not a local command is shown (never spoken, only a catalog sentence is) as "not understood".
+- **R8** Nothing derived from speech is logged or stored. Perf entries are a stage and a number (`REVISED_AFTER_RUN` counts 1, no text). The caption is
+  drawn in a window that takes no touch and is cleared 1.5 s after the sentence; it is hidden for a picture of the display like the ink layer.
+- **R9** A realtime conversation and the streaming layer exclude each other: starting to listen is refused while a conversation is on (`LIVE_BUSY`, as before).
+- **R10** A recognition that ended cannot speak again: every recognition has an id, a result of a retired id is dropped at the engine boundary
+  (`staleDropped`), and the layer's own id changes whenever it ends a sentence (the recogniser's final, the stable-text rule, a stop, a restart after
+  Updraft's speech); the driver then cancels the recognition and starts a new one. The ledger of what ran belongs to one id.
+- **R11** Only the person's words go through the door: a clause, a tail and an early `open` are raw substrings of the transcript. No automatic
+  "show numbers", no inverse command written by the driver. (`undo` is therefore left out of this build's kinds: no matcher knows it yet.)
+- **R12** Nothing commits before the final, and the final is dropped, while a confirmation is up, a run of another origin is going, or `holdReason()`
+  says the service has no world, the account hold is held (`ServiceHost.holds`, where the account phase attaches `ActionHold`; a hold that throws holds),
+  or a call is on (the hook is there; no call detector is attached to it yet). A pending confirmation still reads the sentence as its answer ("confirm 47"), also while the model's run is going.
+- **R13** Device phrases are clauses that never run early and never become a command written by the driver. (No `DeviceMatcher` on Android yet.)
+
+### 17.3 What may run before the end of the sentence
+
+| Tier | Kinds | Condition |
+|---|---|---|
+| A-now | scroll, page, again, clear | at once when the clause is the tail of the partial; when a boundary closes it, after two results or 100 ms |
+| A-hold | back, home, show/hide numbers; "click N" only as the whole utterance | the same text unchanged 150 ms |
+| B (`earlyOpen`) | `open` of an app that is permitted, not sensitive, and that exactly one app on the phone is called | closed by a boundary, **seen in two results**, and unchanged **250 ms**; never as the tail of the partial; never while the engine reports the clause as unstable |
+| never early | tap, long, drag, type, press, "click N" inside a longer sentence, device phrases, everything the model plans, "confirm N" | they wait for the final and take today's path and confirmation |
+
+Every commit also needs: every earlier clause done (a clause that waits is a barrier), nothing tainted, held or running, and a plain `run` verdict
+(R2). A clause that ran is never run again by the layer, whatever the recogniser later says the text was; a revision of text that already ran is
+shown ("Done before the text changed"), counted, and the rest is decided by what the person finally said. The `open` the layer starts leaves the app in
+front untouched and `back` or `home` returns; the post-condition of section 9 (an app entered without permission sends the phone home) still holds.
+The ambient-speech residual of REALTIME-VOICE-SPEC K5 is real and is not claimed solved: a command inside a longer overheard sentence can now run, within
+the allowlist, in a permitted app, behind the gate.
+
+### 17.4 The tail
+
+The first clause that is not a local command starts the tail, which is never cut again. In `full` it is one model run started after the final, through
+the one door. Its words are the whole final transcript when the tail is the whole sentence (exactly today's path). **When clauses ran before it, the
+spec hands the planner the whole transcript with a prelude of what was done (phase A-S4); that prelude is not built, and a planner that was not told what
+ran would do it again, so in this build the run gets the tail clause alone** (the person's own words; the cross-app rule can only get stricter from
+it). When A-S4 lands, this paragraph changes with it.
+
+### 17.5 Timing
+
+All times are logical (the trace's clock) in the fixtures and exact: a tier A-now tail clause commits on the result that completes it; A-hold 150 ms
+later at most 200 on a tick; a closed A-now clause on the second result or after 100 ms; a closed `open` after 250 ms (at most 300 on a tick); stop and
+cancel on the event that carries them. CPU budgets of the layer on the JVM are asserted (median 1 ms, p95 5 ms for a partial of 12 tokens; 0.3 ms /
+2 ms from a stop word to `control`). Perceived latency on a phone is not claimed: it needs the owner's recorded traces.
+
+### 17.6 The door and the verdict
+
+`HostLink.startClause(u, streamed, ended)` is the second door, with the same type (`Utterance`) and the same host. It reports `ended(deferred, ok)` once,
+after it returned. A run of the host that is a clause does not tell `onRunEnded` (its end is the clause's). A host that never reports does not hold a
+sentence for ever (8 s). `VoiceTargets.startClause` has a safe default: a streamed clause is deferred. The state of the layer (LISTENING, HEARING, ACTING,
+THINKING, CONFIRM, SPEAKING) and the live caption go to the screen; a streamed clause gives the haptic tick of the caption window, and an optional 40 ms
+tone (`streamTone`, off by default, because a sound could be heard by the recogniser).
+
+### 17.7 What the reference leaves open (found while porting; decided here, stricter)
+
+- A language written without spaces (ja, zh) cannot drop a polite word before "stop" inside the layer: the controller therefore asks `SpokenControl`
+  first and gives the layer one control word (17.2 R5).
+- The layer has an input the shared fixtures do not use, `Restart` (the driver cancelled the recognition itself, for example when Updraft's speech
+  overlapped it); a clause whose deferral arrives after the sentence ended is put back, in order, among what the final still has to run.
+- A recognition that starts while Updraft is still speaking is tainted at once by the driver (the layer's fixtures taint the current recognition only).
+
+### 17.8 The screen prefetch
+
+While the person speaks, the table of the screen in front is read ahead on the reader's own thread (debounced 100 ms, at most five a second). It uses the
+reader and nothing else (no frame can be asked for), is dropped on lock, on an app that is not permitted or a protected surface, on a credential screen,
+when listening stops and while a run, a confirmation or a hold is on, and a run never trusts it: the reader hands a table out again only while no event
+said the screen changed, the same window of the same package is in front and it is under 250 ms old, and the Actor re-resolves every row on the live
+screen before it acts.
+
+## 18. What device actions add (phases C1 to C3 of docs/PHONE-COVERAGE-SPEC.md)
+
+Android only so far; the iPhone controller has none of this until phase C11.
+
+- **The verb.** `device <action> [<word>] [<number>]` is a native-grammar verb in `NATIVE_VERBS` and `MUTATING`, never in `GUIDE_VERBS`. It names one member of a closed catalogue (`DeviceCall`: volume of media, ring and alarm; media keys; torch). It carries no text, no intent, no key code and no setting name. Without the native flag the line is prose. An unknown action or word, a number outside its range, or quoted text is a parse error.
+- **Whose words.** A `device` line runs for `Origin.USER` only. `deviceGate` refuses `Origin.MODEL` and `Origin.IMPORTED` with `mode:device-user-only` in every flavor and every mode (a dry run refuses too). A workflow step cannot be a device line (`StepLine.parse` refuses the verb), and "save what I just did" refuses a run that contained one (the step stays on the list of what ran, and the recorder refuses the verb).
+- **The switch.** Each group (`DeviceCap`: sound, light) is off until the person turns it on, by touch, in Updraft's own screen. A group that is off refuses with `perm:device-off`, which is terminal like every `perm:` code. A change of any switch changes the permission revision, so a token issued before it is dead at the hands. Revoke all switches every group off.
+- **The front app does not matter.** A device action touches nothing in the app in front, so the ported gate judges it as if from the launcher (it still refuses Guide and an unreadable policy), the hands skip the checks about the window in front, and the containment backstop does not press Home afterwards. What still holds at the hands: the phone is awake and unlocked, no confirmation is pending, the token is alive and made under the policy of now, the group is on in the world of now, and the stop epoch. At *Every action* the person is asked (reason `ask-level`, a voice may answer); at *When it matters* it runs.
+- **Ring and alarm never reach zero.** `VolumePlan` is the one function that turns a volume change into an index: ring and alarm are always `setStreamVolume` with an index of at least 1; only the media stream may be muted or set to 0.
+- **During a call (G11).** While the audio mode says ringing or in a call, a confirmation that carries a risk reason a hands-free session would answer by itself gets one more reason, `in-call`, that no hands-free session may answer. A voice may still say the number. A plain run is not made to ask.
+- **What the phrases may be (`DeviceMatcher`).** The whole utterance, after the polite words, must equal one phrase of `shared/data/device-grammar/<lang>.json`; `{n}` is a whole number 0 to 100 and `{text}` stands only at the end. No phrase and no word-boundary prefix of one may be a complete early command, a stop or cancel word or a number command. The matcher never makes an `Utterance`, is not asked on a partial result and is not asked for a streamed clause (R13). It is consulted after the numbers and before the instant grammar, and it never takes a phrase the instant grammar already means. A tap by name is a command only when exactly one visible, named, actionable row of the model view has the name (as whole words); several rows are numbered, and only they, with "Which one?".

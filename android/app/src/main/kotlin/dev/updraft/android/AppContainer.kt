@@ -1,7 +1,22 @@
 package dev.updraft.android
 
 import android.content.Context
+import dev.updraft.android.account.AccountAudit
+import dev.updraft.android.account.AccountBuild
+import dev.updraft.android.account.CredentialManagerGoogle
 import dev.updraft.android.capture.CaptureRuntime
+import dev.updraft.android.data.AccountIdentity
+import dev.updraft.android.data.AccountVault
+import dev.updraft.android.data.FileLimiterStorage
+import dev.updraft.android.model.AccountController
+import dev.updraft.core.account.AccountConfig
+import dev.updraft.core.account.AccountSession
+import dev.updraft.core.account.AttemptLimiter
+import dev.updraft.core.account.AuthApi
+import dev.updraft.core.account.AuthLatch
+import dev.updraft.core.account.Clock
+import dev.updraft.core.account.GoogleCredentialPort
+import dev.updraft.core.act.ActionHold
 import dev.updraft.android.data.AndroidKeyProvider
 import dev.updraft.android.data.AndroidSystemStatus
 import dev.updraft.android.data.FileAuditStore
@@ -109,7 +124,7 @@ class AppContainer(private val context: Context) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             openPlayer = { QueuedRealtimePlayer(AudioTrackSink()) }, closePlayer = { (it as? QueuedRealtimePlayer)?.release() },
             newSession = { cfg, consent, instructions, withAct -> WsRealtimeSession.create(cfg, consent, RealtimeHttp.client(), instructions, withAct) },
-            screenProbe = { screen.awake to screen.locked }, stopRun = { host?.stopRun() },
+            screenProbe = { (screen.awake && !actionHold.held()) to screen.locked }, stopRun = { host?.stopRun() }, // a held latch (an account screen is open) reads as no screen: a live conversation cannot start or go on (AC8)
             speaker = voice::liveSpeaker, langs = { voice.grammarLangs() },
             language = { java.util.Locale.forLanguageTag(voice.tag()).getDisplayLanguage(java.util.Locale.ENGLISH) },
         )
@@ -139,6 +154,53 @@ class AppContainer(private val context: Context) {
 
     /** The system's document pickers for exporting and importing a workflow (A13). The activity that is on screen gives it its launchers. */
     val workflowPicker: WorkflowPicker by lazy { WorkflowPicker(context) }
+
+    // ----- accounts (docs/ACCOUNTS-SPEC.md): everything here is null, absent or a no-op in a build with no configuration (AC4) -----
+
+    /** What this build was configured with; null: no account UI, no account string, no request to a sign-in host. */
+    val accountConfig: AccountConfig? by lazy { AccountBuild.config() }
+
+    /** The one sign-in latch of the process. Created only when something asks for it, and nothing does in a build with no configuration. */
+    val authLatch: AuthLatch by lazy { AuthLatch() }
+
+    /** What the Actor, the run entry points, the prefetch and the voice layer read (AC8): the latch, or nothing at all when accounts are absent. */
+    val actionHold: ActionHold get() = holdOverride ?: if (accountConfig != null) authLatch else ActionHold.NONE
+
+    /** A test seam: a hold the tests can close while the build has no accounts. Never set by production code. */
+    @Volatile internal var holdOverride: ActionHold? = null
+
+    /** The activity on screen, for the Google account sheet (Credential Manager needs one). Set and cleared by [MainActivity]; never kept past it. */
+    @Volatile var hostActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    /**
+     * The normal Stop path of the whole agent, for the account code (section 5, 7.1): the run, a confirmation, speech, the follow-up memory, a live conversation,
+     * the microphone and a hands-free session all end. Runs before the latch is granted and before a sign-out takes effect.
+     */
+    internal fun stopEverything() {
+        followUp.clear()
+        val controls = UpdraftAccessibilityService.controls
+        if (controls != null) controls.off() else { realtime.stop(); voice.closeMic() }
+        handsFree.revoke()
+    }
+
+    /** The audit log gets the event name and a fixed phrase, never an identifier (4.2). */
+    private fun auditAccount(name: String) {
+        auditLog.record(AccountAudit.entry(System.currentTimeMillis(), name) { key -> overlayStrings().t(key) })
+    }
+
+    /** The account screens' model; null without a configuration. Reads its sealed session once and follows the session's state. */
+    val account: AccountController? by lazy {
+        val cfg = accountConfig ?: return@lazy null
+        val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val google: GoogleCredentialPort = if (cfg.googleEnabled && CredentialManagerGoogle.AVAILABLE) CredentialManagerGoogle({ hostActivity?.get() }, cfg.googleServerClientId) else GoogleCredentialPort.UNAVAILABLE
+        val langs = context.resources.configuration.locales.let { l -> (0 until l.size()).map { l[it].toLanguageTag() } }
+        val api = AuthApi(cfg.apiKey, AccountIdentity.of(context), locale = { Catalogs.pickLocale(settings().uiLocale, langs) })
+        val session = AccountSession(
+            cfg, api, AccountVault.create(context), authLatch, AttemptLimiter(Clock.SYSTEM, FileLimiterStorage(FileTextStore(File(context.noBackupFilesDir, "account.limiter.json")))),
+            Clock.SYSTEM, google, isRunActive = { host?.running() == true }, onEvent = ::auditAccount, onSigningOut = ::stopEverything,
+        )
+        AccountController(cfg, session, authLatch, uiScope, ::stopEverything, googleOffered = cfg.googleEnabled && CredentialManagerGoogle.AVAILABLE).also { it.start() }
+    }
 
     /** The connected accessibility service as the voice code and the screens reach it (A14); null while the service is not connected. */
     @Volatile var host: HostLink? = null
@@ -208,5 +270,6 @@ class AppContainer(private val context: Context) {
         offline = offline,
         voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },
         safetySummary = { safetyCheck.also { it.ensure() }.summary() },
+        account = account,
     )
 }

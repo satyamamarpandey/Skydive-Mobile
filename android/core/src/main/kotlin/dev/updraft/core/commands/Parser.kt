@@ -263,8 +263,76 @@ fun parseLine(line: String, opts: ParseOptions = ParseOptions()): ParsedLine? {
                 else -> cmd(CommandArgs(text = t.take(MAX_LABEL_CHARS)))
             }
         }
+        Verb.DEVICE -> {
+            // The words before the first quote, then the quoted strings one after another: `device sms "555 0100" "running late"`. Words between or
+            // after the quotes are an error, not ignored.
+            val quoted = ArrayList<String>()
+            if (text != null) quoted.add(text)
+            var left = after
+            while (left.isNotEmpty() && quoted.size <= dev.updraft.core.device.DeviceCall.MAX_QUOTED) {
+                val q = takeQuoted(left) ?: return err(raw, "device: words after the quoted text")
+                quoted.add(q.first)
+                left = q.second
+            }
+            when (val d = dev.updraft.core.device.DeviceCall.parse(tokens, quoted)) {
+                is dev.updraft.core.device.DeviceCall.Companion.Parsed.Bad -> err(raw, d.why)
+                is dev.updraft.core.device.DeviceCall.Companion.Parsed.Ok -> cmd(CommandArgs(device = d.call))
+            }
+        }
         // "look at the settings" is prose; only the bare word is the command.
         Verb.LOOK -> if (rest.isEmpty()) cmd(CommandArgs()) else null
+        // The verbs of the app in front (5.6 to 5.9). A line that is not one of their closed forms is prose unless it starts like one: a model's
+        // "Set the timer" or "Read the page" is a sentence, not a malformed command.
+        Verb.EDIT -> {
+            val w = tokens.map { it.lowercase(Locale.ROOT) }
+            val op = if (text == null && after.isEmpty()) EditOp.parse(w) else null
+            when {
+                op != null -> cmd(CommandArgs(edit = op))
+                w.firstOrNull() in setOf("select", "cursor", "clear", "delete") -> err(raw, "edit: not one of the edit actions")
+                else -> null
+            }
+        }
+        Verb.ZOOM -> {
+            val dir = ZoomDir.entries.firstOrNull { it.word == tokens.firstOrNull()?.lowercase(Locale.ROOT) } ?: return null
+            if (text != null || after.isNotEmpty()) return err(raw, "zoom takes in or out and, if wanted, X Y")
+            if (tokens.size == 1) return cmd(CommandArgs(zoom = dir))
+            val p = nums(tokens.drop(1), 2)
+            if (p == null || tokens.size != 3) return err(raw, "zoom ${dir.word} takes X Y")
+            if (!inBounds(p[0], p[1])) return err(raw, "zoom is outside the screen")
+            cmd(CommandArgs(zoom = dir, x = p[0], y = p[1]))
+        }
+        Verb.SCROLLTO -> {
+            val w = tokens.firstOrNull()?.lowercase(Locale.ROOT)
+            when {
+                text != null -> {
+                    val t = text.jsTrim()
+                    if (tokens.isNotEmpty() || after.isNotEmpty() || t.isEmpty()) err(raw, "scrollto takes top, bottom or \"text\"")
+                    else cmd(CommandArgs(scrollTo = ScrollGoal.Text(t.take(MAX_LABEL_CHARS))))
+                }
+                (w == "top" || w == "bottom") && tokens.size == 1 -> cmd(CommandArgs(scrollTo = if (w == "top") ScrollGoal.Top else ScrollGoal.Bottom))
+                w == "top" || w == "bottom" -> err(raw, "scrollto $w takes nothing more")
+                else -> null
+            }
+        }
+        Verb.SET -> {
+            // `set #4 60` or `set "Name" 60`: a percentage of the slider's range.
+            val numTok = if (element != null) tokens.getOrNull(1) else after.jsSplitWords().firstOrNull()
+            val named = element == null && tokens.isEmpty() && text != null && text.jsTrim().isNotEmpty()
+            if (element == null && !named) return null
+            val more = if (element != null) tokens.size > 2 || text != null || after.isNotEmpty() else after.jsSplitWords().size != 1
+            val pct = if (numTok != null && numTok.length in 1..3 && numTok.all { isAsciiDigit(it) }) numTok.toInt() else null
+            if (pct == null || pct > 100 || more) return err(raw, "set needs #N or \"Name\" and a value from 0 to 100")
+            if (element != null) cmd(CommandArgs(element = element, value = pct)) else cmd(CommandArgs(target = text!!.jsTrim().take(MAX_LABEL_CHARS), value = pct))
+        }
+        Verb.READ -> {
+            val w = tokens.firstOrNull()?.lowercase(Locale.ROOT)
+            when {
+                element != null -> if (tokens.size == 1 && text == null && after.isEmpty()) cmd(CommandArgs(element = element, read = ReadWhat.SCREEN)) else err(raw, "read #N takes nothing more")
+                text != null -> if (tokens.isEmpty() && after.isEmpty() && text.jsTrim().isNotEmpty()) cmd(CommandArgs(target = text.jsTrim().take(MAX_LABEL_CHARS), read = ReadWhat.SCREEN)) else err(raw, "read \"Name\" takes nothing more")
+                (w == "screen" || w == "more") && tokens.size == 1 -> cmd(CommandArgs(read = ReadWhat.entries.first { it.word == w }))
+                else -> null
+            }
+        }
     }
 }
 

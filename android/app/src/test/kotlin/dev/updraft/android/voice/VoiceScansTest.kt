@@ -91,6 +91,23 @@ class VoiceScansTest {
         assertEquals(listOf("dev/updraft/android/service/ServiceHost.kt"), impls)
     }
 
+    @Test fun aClauseOfASentenceIsStartedThroughTheSameDoorAndTheRuntimeNeverMakesAnUtterance() {
+        val rt = code(File("src/main/kotlin/dev/updraft/android/voice/VoiceRuntime.kt").readText())
+        // R1, R6: the voice layer reaches the run side only through the host link, with the Utterance the controller made
+        assertTrue(rt.contains("host.startClause(u, streamed)"))
+        assertFalse(rt.contains("Utterance.spoken") || rt.contains("Utterance.typed"))
+        for (bad in listOf("ActionExecutor", "GateToken", "Hands", "Actor", "DeviceSurface", "perform(")) assertFalse(bad, rt.contains(bad))
+        val link = code(File("src/main/kotlin/dev/updraft/android/service/RunPort.kt").readText())
+        assertEquals("one door for a run, one for a clause", 2, Regex("fun start(Clause)?\\(u: Utterance").findAll(link).count())
+    }
+
+    @Test fun theCaptionAndTheStatesAreShownNeverStoredAndNeverLogged() {
+        val rt = code(File("src/main/kotlin/dev/updraft/android/voice/VoiceRuntime.kt").readText())
+        val ui = rt.substringAfter("the live caption, the states and the haptic").substringBefore("private companion object")
+        for (w in listOf("Log.", "println", "File", "SharedPreferences", "settings.copy", "auditLog", "AuditEntry", "perf.")) assertFalse(w, ui.contains(w))
+        assertTrue(ui.contains("clearCaption") && ui.contains("CAPTION_CLEAR_MS"))
+    }
+
     @Test fun theSpeakerOnlyTakesCatalogOrSayText() {
         val rt = code(File("src/main/kotlin/dev/updraft/android/voice/VoiceRuntime.kt").readText())
         assertTrue(rt.contains("SpokenText.say(text)") && rt.contains("SpokenText.catalog(text)"))

@@ -10,7 +10,8 @@
       "com.google.android.packageinstaller",
       "com.android.vpndialogs",
       "com.android.credentialmanager",
-      "com.google.android.gms.credentialmanager"
+      "com.google.android.gms.credentialmanager",
+      "com.google.android.gms"
     ],
     "patterns": ["permissioncontroller", "packageinstaller", "vpndialogs"]
   },

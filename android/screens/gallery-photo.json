@@ -1,0 +1,139 @@
+{
+ "id": "gallery-photo",
+ "desc": "Gallery, one photo open: share, edit, info and delete in the bottom bar; a swipe moves to the next photo.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.android.gallery3d",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.ImageButton",
+        "d": "Navigate up",
+        "b": [
+         0,
+         144,
+         144,
+         264
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.TextView",
+        "id": "com.android.gallery3d:id/title",
+        "t": "Photo 6",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.ImageView",
+      "d": "Photo 6",
+      "b": [
+       0,
+       300,
+       1080,
+       1900
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.gallery3d:id/action_share",
+      "d": "Share",
+      "b": [
+       60,
+       2100,
+       240,
+       2280
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.gallery3d:id/action_edit",
+      "d": "Edit",
+      "b": [
+       320,
+       2100,
+       500,
+       2280
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.gallery3d:id/action_info",
+      "d": "Info",
+      "b": [
+       580,
+       2100,
+       760,
+       2280
+      ],
+      "f": [
+       "clickable"
+      ]
+     },
+     {
+      "c": "android.widget.ImageButton",
+      "id": "com.android.gallery3d:id/action_delete",
+      "d": "Delete",
+      "b": [
+       840,
+       2100,
+       1020,
+       2280
+      ],
+      "f": [
+       "clickable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

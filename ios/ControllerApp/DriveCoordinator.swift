@@ -20,6 +20,9 @@ final class DriveCoordinator: ObservableObject {
     @Published private(set) var calibrationText = ""
     @Published private(set) var calibrating = false
     @Published private(set) var selfTestText = ""
+    /// What the microphone hears and what the spoken sentence is doing (docs/REALTIME-VOICE-SPEC.md 8): shown in this app only, never kept.
+    @Published private(set) var caption = StreamCaption()
+    @Published private(set) var listeningForCommand = false
 
     let kill: KillSwitch
     /// Phase I15: the person's workflows, the local timing log of 9.6, and the Shortcuts bound to apps (the Hands' fast path).
@@ -51,6 +54,10 @@ final class DriveCoordinator: ObservableObject {
     private var runTask: Task<Void, Never>?
     private var speakingUntil = 0.0
     private var uiBridges: [UIBridge] = []
+    private var clauseDriver: ClauseDriver?
+    /// "An account screen is open": yes or no, and nothing else (docs/ACCOUNTS-SPEC 5, AC1, AC8). Given to every session's Actor and confirmation broker, which
+    /// refuse before the gate while it is on. The account latch sets it through two closures; nothing of an account is known here.
+    private let actionHold = ActionHold()
 
     private final class Locked<T>: @unchecked Sendable {
         private let lock = NSLock()
@@ -61,6 +68,7 @@ final class DriveCoordinator: ObservableObject {
     /// What the run reads from its own thread: refreshed on the main actor at the start of a run and on every link event.
     private let readinessBox = Locked(DriveReadiness())
     private let languageTag = Locked("en")
+    private let speechLangTag = Locked("en-US")
 
     private final class LinkCache: @unchecked Sendable {
         private let lock = NSLock()
@@ -70,7 +78,7 @@ final class DriveCoordinator: ObservableObject {
         func get() -> (LinkState?, BridgeKit.SessionPhase?) { lock.lock(); defer { lock.unlock() }; return (state, phase) }
     }
 
-    init(guide: AppEnvironment, bridge: BridgeController, defaults: KeyValueStore) {
+    init(guide: AppEnvironment, bridge: BridgeController, defaults: KeyValueStore, account: AccountEnvironment? = nil) {
         self.guide = guide; self.bridge = bridge
         kill = KillSwitch(store: defaults)
         settings = ControllerSettingsStore(store: defaults)
@@ -100,8 +108,17 @@ final class DriveCoordinator: ObservableObject {
             case .controlCenterOff: self?.kill.engage(); self?.stopAll(.controlCenter)
             }
         }
-        speaker.onFinished = { [weak self] in self?.speakingUntil = Date().timeIntervalSince1970 * 1000 + 600 }
+        speaker.onFinished = { [weak self] in
+            self?.speakingUntil = Date().timeIntervalSince1970 * 1000 + 600
+            // the tail of the sentence can still reach the microphone: the voice layer treats the recognition as tainted for 600 ms more
+            Task { @MainActor [weak self] in try? await Task.sleep(for: .milliseconds(600)); self?.clauseDriver?.speaking(false) }
+        }
         recognizer.onPartial = { [weak self] t in self?.heard(t) }
+        // the same results, with the number of the recognition they belong to, for the voice layer (R10: a late result of an ended one is not read)
+        recognizer.onResult = { [weak self] text, isFinal, gen in
+            guard let d = self?.clauseDriver else { return }
+            if isFinal { d.final(text, generation: gen) } else { d.partial(text, generation: gen) }
+        }
         // The final result ends an utterance: what was heard in it while Updraft spoke, or before a confirmation opened, does not ride along
         // into the next one (`ConfirmationBroker.utteranceEnded`).
         recognizer.onFinal = { [weak self] t in self?.heard(t); self?.currentSessions().forEach { $0.noteSpeechEnded(); $0.utteranceEnded() } }
@@ -116,6 +133,33 @@ final class DriveCoordinator: ObservableObject {
             center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in t.setOwnAppInFront(true) },
             center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in t.setOwnAppInFront(true) },
         ]
+        refreshBlocker()
+        // The account screens (docs/ACCOUNTS-SPEC 5, IA4): before the latch is granted whatever runs is stopped through the normal Stop path, the microphone is
+        // closed and the broadcast is asked to finish; while it is held nothing acts and every frame that arrives is dropped unread (AC8, AC12).
+        account?.onAudit = { [audit, clock] code in audit.record(AuditEntry(t: clock.nowMs, kind: "account", outcome: "done", code: code, desc: "")) }
+        account?.beforeHold.append { [weak self] in self?.accountScreenWillOpen() }
+        account?.heldChanged.append { [weak self] held in self?.accountHeld(held) }
+    }
+
+    // MARK: account screens
+
+    /// First line: nothing acts from here on. Then the usual stop (the Hands release, a confirmation is cancelled, the model stream ends), the microphone and the
+    /// speaker are closed, what was seen is forgotten, and the broadcast is asked to finish. No network is needed for any of it.
+    private func accountScreenWillOpen() {
+        actionHold.set(true)
+        frames.setDiscarding(true)
+        stopAll(.accountScreen)
+        if clauseDriver != nil { stopListeningForCommand() }
+        recognizer.stop(); speaker.stop(); ticker?.cancel(); ticker = nil; audioSession.deactivate()
+        frames.reset()
+        DarwinNotifier().post(DarwinNotice.stop(group: SharedIdentity.appGroup))
+        refreshBlocker()
+    }
+
+    /// The latch changed. Released does not reopen the microphone and does not restart anything: listening needs a new touch (driver.md 13).
+    private func accountHeld(_ held: Bool) {
+        actionHold.set(held)
+        frames.setDiscarding(held)
         refreshBlocker()
     }
 
@@ -153,8 +197,10 @@ final class DriveCoordinator: ObservableObject {
             return ProviderConfig(provider: v.provider, model: v.model, key: vault.key(for: v.provider) ?? "", baseUrl: v.baseUrl)
         })
         let session = DriveSession(actor: actor, env: env, model: model, broker: broker, tracker: tracker, audit: audit, readiness: { [readinessBox] in readinessBox.value },
-                                   config: { [languageTag] in DriveConfig(language: languageTag.value, langs: []) }, kill: kill)
+                                   config: { [languageTag, speechLangTag] in DriveConfig(language: languageTag.value, langs: [speechLangTag.value, languageTag.value]) }, kill: kill)
         session.perf = perf
+        session.onUnexpectedTouch = { [weak self] in self?.clauseDriver?.touch() }
+        session.actionHold = actionHold
         let ui = UIBridge(owner: self)
         uiBridges.append(ui)
         session.ui = ui
@@ -188,7 +234,9 @@ final class DriveCoordinator: ObservableObject {
 
     func start(task: String, mode: DriveMode) {
         guard runTask == nil, !task.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if clauseDriver != nil { stopListeningForCommand() }   // a typed task takes the microphone over
         languageTag.value = guide.language.localizer.tag
+        speechLangTag.value = currentSpeechTag()
         refreshBlocker()
         let cal = calibrationKey.flatMap { calibrations.calibration(for: $0) }
         let key = "\(mode)-\(cal?.measuredAtMs ?? 0)"
@@ -213,12 +261,57 @@ final class DriveCoordinator: ObservableObject {
         return stacks[mode]?.session
     }
 
+    private func currentSpeechTag() -> String {
+        VoiceText.speechTag(guide.settings.value.speechLang, guide.language.localizer.tag, Locale.preferredLanguages.first ?? "")
+    }
+
+    // MARK: spoken sentences (docs/REALTIME-VOICE-SPEC.md, phases I-S2)
+
+    /// The person tapped "Speak": the microphone opens (a touch in Updraft's own screen is the only way) and what they say is cut into clauses by
+    /// the voice layer. Every clause goes through the clause door of the drive session, which is the planner's own path: the gate, the device
+    /// gate, the confirmation and the Actor. A clause heard before the end of the sentence runs only if it is on the early list and the gate says
+    /// plainly "run"; otherwise it waits for the end of the sentence. Whatever is not a local command goes to the model as one task.
+    func listenForCommand(mode: DriveMode) {
+        guard clauseDriver == nil, runTask == nil, guide.settings.value.voiceOn else { return }
+        languageTag.value = guide.language.localizer.tag
+        speechLangTag.value = currentSpeechTag()
+        guard let session = session(for: mode) else { return }
+        steps = []; lastResult = nil; workflowMessage = ""; caption = StreamCaption()
+        let st = settings.settings
+        let cfg = StreamConfig(stream: st.streamVoice, earlyOpen: st.earlyOpen, stableMs: Double(VoiceText.stableMs))
+        let driver = ClauseDriver(session: session, mode: mode, clock: clock, langs: [speechLangTag.value, languageTag.value], config: cfg)
+        driver.onCaption = { [weak self] c in Task { @MainActor in self?.caption = c } }
+        driver.onRecognitionEnded = { [weak self] in Task { @MainActor in self?.recognizer.restartRecognition() } }
+        clauseDriver = driver
+        listeningForCommand = true
+        try? audioSession.activate()
+        startTicker(session)
+        Task {
+            guard await SpeechRecognizerController.requestPermissions() else { stopListeningForCommand(); return }
+            let tag = currentSpeechTag()
+            let d = SpeechRecognizerController.decision(speechTag: tag, networkAllowed: guide.settings.value.networkSpeechAllowed)
+            guard d == .onDevice || d == .network else { stopListeningForCommand(); return }
+            do { try recognizer.start(speechTag: tag, onDevice: d == .onDevice) } catch { stopListeningForCommand(); return }
+            driver.listen(generation: recognizer.generation)
+            driver.startTicker()
+        }
+    }
+
+    func stopListeningForCommand() {
+        clauseDriver?.stopListening()
+        clauseDriver = nil
+        listeningForCommand = false
+        caption = StreamCaption()
+        if runTask == nil { recognizer.stop(); ticker?.cancel(); ticker = nil; audioSession.deactivate() }
+    }
+
     // MARK: workflows (phase I15)
 
     /// Runs a workflow. Called only by a tap in the Workflows screen or by the voice handler below: `WorkflowStart` has no other source, and no
     /// intent, widget or notification file mentions this method (a source scan checks it).
     func startWorkflow(_ w: Workflow, inputs: [String: String], source: WorkflowStart.Source, dryRun: Bool) {
         guard runTask == nil else { return }
+        if clauseDriver != nil { stopListeningForCommand() }
         let mode: DriveMode = dryRun ? .dryRun : .drive
         guard let session = session(for: mode) else { return }
         steps = []; lastResult = nil; workflowMessage = ""
@@ -292,7 +385,10 @@ final class DriveCoordinator: ObservableObject {
     }
 
     /// Every stop path of the app and its buttons ends here.
-    func stopAll(_ reason: StopReason) { for s in currentSessions() { s.stop(reason) } }
+    func stopAll(_ reason: StopReason) {
+        for s in currentSessions() { s.stop(reason) }
+        if clauseDriver != nil { stopListeningForCommand() }   // Stop closes the microphone a spoken sentence opened
+    }
     func resume() { for s in currentSessions() { s.resume() } }
     func decline() { broker.decline() }
 
@@ -345,6 +441,7 @@ final class DriveCoordinator: ObservableObject {
     fileprivate func apply(step: DriveStep) { steps.append(step) }
     fileprivate func say(_ text: String) {
         speakingUntil = .infinity
+        clauseDriver?.speaking(true)
         speaker.speak(VoiceText.chunkText(text, guide.language.localizer.tag), language: VoiceText.speechTag(guide.settings.value.speechLang, guide.language.localizer.tag, Locale.preferredLanguages.first ?? ""))
     }
 

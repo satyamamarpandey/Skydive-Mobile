@@ -1,0 +1,28 @@
+app: Phone (com.google.android.dialer)
+size: 1080x2400
+flags:
+rows: 12
+#1 list "" @ 0,300 1080x1800
+    scrollable windowId=1
+#2 button "Mum Missed call, 9:41" @ 0,300 1080x200
+    listItem merged risk="call" sens windowId=1
+#3 button "Call back" @ 860,340 160x120
+    idName="call_back" risk="call" windowId=1
+#4 button "Sam Outgoing call, yesterday" @ 0,500 1080x200
+    listItem merged risk="call" sens windowId=1
+#5 button "Call back" @ 860,540 160x120
+    idName="call_back" risk="call" windowId=1
+#6 button "Dentist Incoming call, Monday" @ 0,700 1080x200
+    listItem merged risk="call" sens windowId=1
+#7 button "Call back" @ 860,740 160x120
+    idName="call_back" risk="call" windowId=1
+#8 button "Favorites" @ 0,2200 270x180
+    windowId=1
+#9 button "Recents" @ 270,2200 270x180
+    windowId=1
+#10 button "Contacts" @ 540,2200 270x180
+    windowId=1
+#11 button "Keypad" @ 810,2200 270x180
+    windowId=1
+#12 text "Recents" @ 168,168 592x72
+    idName="title" sens windowId=1

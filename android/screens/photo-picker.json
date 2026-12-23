@@ -1,0 +1,61 @@
+{
+ "id": "photo-picker",
+ "desc": "The system photo picker opened from Attach: its package is not a launcher app, so it is never switched on and not read.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.providers.media.module",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "pkg": "com.google.android.providers.media.module",
+    "k": [
+     {
+      "c": "android.widget.TextView",
+      "t": "Select a photo",
+      "b": [
+       60,
+       200,
+       1020,
+       300
+      ],
+      "pkg": "com.google.android.providers.media.module"
+     },
+     {
+      "c": "android.widget.ImageView",
+      "d": "Photo from 21 December",
+      "b": [
+       20,
+       400,
+       360,
+       740
+      ],
+      "f": [
+       "clickable"
+      ],
+      "pkg": "com.google.android.providers.media.module"
+     }
+    ]
+   }
+  }
+ ]
+}

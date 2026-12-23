@@ -1,0 +1,208 @@
+{
+ "id": "files-menu",
+ "desc": "Files, after a long press on invoice.pdf: a context menu in the same window with Rename, Move to, Share and Delete.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.apps.nbu.files",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.apps.nbu.files:id/title",
+        "t": "Downloads",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2100
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         300,
+         1080,
+         500
+        ],
+        "f": [
+         "clickable",
+         "listItem",
+         "longClickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "invoice.pdf",
+          "b": [
+           60,
+           320,
+           1000,
+           380
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "120 kB",
+          "b": [
+           60,
+           390,
+           1000,
+           450
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         500,
+         1080,
+         700
+        ],
+        "f": [
+         "clickable",
+         "listItem",
+         "longClickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "holiday.jpg",
+          "b": [
+           60,
+           520,
+           1000,
+           580
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "2.1 MB",
+          "b": [
+           60,
+           590,
+           1000,
+           650
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "c": "android.widget.LinearLayout",
+      "p": "File actions",
+      "b": [
+       200,
+       700,
+       880,
+       1300
+      ],
+      "k": [
+       {
+        "c": "android.widget.Button",
+        "t": "Rename",
+        "b": [
+         200,
+         700,
+         880,
+         820
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Move to",
+        "b": [
+         200,
+         830,
+         880,
+         950
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Share",
+        "b": [
+         200,
+         960,
+         880,
+         1080
+        ],
+        "f": [
+         "clickable"
+        ]
+       },
+       {
+        "c": "android.widget.Button",
+        "t": "Delete",
+        "b": [
+         200,
+         1090,
+         880,
+         1210
+        ],
+        "f": [
+         "clickable"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

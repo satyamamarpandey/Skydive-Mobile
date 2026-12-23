@@ -131,3 +131,25 @@ Each has a regression test in `Tests/ControllerKitTests/SecurityReviewI16Tests.s
 | The model is shown the OCR table only of a believed, declared app that has `read`; otherwise it gets the "not shown" sentence | `DriveSession.mayShowScreen`, `ActPrompt.turn(unreadable:)` |
 
 Left open, with the reason, in the review's report: Spotlight and the front-app belief can still be imitated by an app that draws the right words (9.4: declared, not verified); the text *near* a target is judged at the gate and not hashed again at the click; a paste can be swapped by the app in front between the write and Cmd-V; an oscillating drawing can follow a nudge by luck (about one direction in four, and the timing); a rogue radio that relays the link pairing (protocol section 9 item 8).
+
+## Spoken sentences (REALTIME-VOICE-SPEC, phase I-S2)
+
+`ClauseStream` (GateKit) cuts a sentence into clauses; `ClauseDriver` (`Voice/`) is the one place that turns its events into the calls that exist: `DriveSession.runClause` (the clause door, `Drive/ClauseDoor.swift`) for a local clause, `DriveSession.run(task:prelude:)` for the part that needs the model, `stop` and the confirmation's "no" for a control word. It makes no command line and no `GatedAction`.
+
+| Rule | Where |
+|---|---|
+| A clause heard before the end of the sentence runs only if it is a scroll, `clear`, `press back`, `press home` or (with the setting) `open` of a declared, enabled, non-sensitive app, **and** the gate's verdict is plainly `run`, now and again just before the action. Anything else waits for the final: no confirmation from a partial, no refusal recorded, nothing sent to the board | `DriveSession.earlyAllowed`, `earlyOpenAllowed`, `DriveActor.process(streamed:)` |
+| With the default ask level every action asks, so nothing runs early until the owner unlocks *When it matters* | `DriveSettings`, spec 6.3 |
+| Nothing commits while a confirmation is up, a run that is not the driver's is going, or the controller is not ready; the final is then dropped and says why | `ClauseDriver.refreshHold` (R12) |
+| The clauses of one sentence share the three confirmations; a new sentence starts over | `runClause(firstOfUtterance:)`, `runCore(fresh:)` |
+| A scroll that waited for the final does not become the memory of "again" | `InstantMatcher.restore(lastScroll:)` |
+| A result of a recognition that ended is dropped before anything reads it | `ClauseDriver.acceptGeneration`, `SpeechRecognizerController.generation` (R10) |
+| Stop and cancel also count as the last clause of a longer sentence ("scroll down, stop"), not while Updraft speaks; a cancel word answers a confirmation no, else stops the run; `StopWords` stays as it was | `DriveSession.heard`, `SpokenControls` |
+| Sentences are cut in English only until the other lists have a native reviewer; elsewhere, or with the setting off, a sentence is one task at the end | `ClauseDriver.reviewedLanguages` (K2) |
+
+## The account hold (docs/ACCOUNTS-SPEC.md section 5, phase IA4)
+
+`ActionHold` is one yes or no, "an account screen is open", set by the app from the account latch and read by the Actor (first check, again just before the
+action), `DriveSession.runCore` (no run starts: `blocked: sign-in open`), the clause door (a streamed clause waits), `ClauseDriver.refreshHold` (`.hold(why: "latch")`)
+and `ConfirmationBroker` (an "allow" is turned into a cancel; declining stays possible). `StopReason.accountScreen` is the stop the app uses before the latch is granted.
+This package knows no account type and imports no account module (a source scan in `AccountHoldTests` checks it).

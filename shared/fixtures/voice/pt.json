@@ -1,0 +1,477 @@
+{
+  "format": 1,
+  "file": "pt",
+  "note": "Cases in language \"pt\". The lists behind them are a machine draft: not reviewed by a native speaker.",
+  "cases": [
+    {
+      "id": "pt-parity-scroll",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo"},
+        {"t":1050,"k":"final","text":"rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"rola para baixo"},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-parity-open",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail"},
+        {"t":800,"k":"final","text":"abre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"abre mail"},
+        {"t":800,"e":"commit","id":1,"text":"abre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-parity-open-off",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail"},
+        {"t":800,"k":"final","text":"abre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"abre mail"},
+        {"t":800,"e":"commit","id":1,"text":"abre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-two-strong",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo"},
+        {"t":1050,"k":"partial","text":"rola para baixo depois"},
+        {"t":1300,"k":"partial","text":"rola para baixo depois volta"},
+        {"t":1550,"k":"final","text":"rola para baixo depois volta","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"volta","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"rola para baixo depois volta"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-open-first-early",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail"},
+        {"t":800,"k":"partial","text":"abre mail depois"},
+        {"t":1050,"k":"partial","text":"abre mail depois rola"},
+        {"t":1300,"k":"partial","text":"abre mail depois rola para"},
+        {"t":1550,"k":"partial","text":"abre mail depois rola para baixo"},
+        {"t":1800,"k":"final","text":"abre mail depois rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"abre mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1800,"e":"final","text":"abre mail depois rola para baixo"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-open-first-late",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail"},
+        {"t":800,"k":"partial","text":"abre mail depois"},
+        {"t":1050,"k":"partial","text":"abre mail depois rola"},
+        {"t":1300,"k":"partial","text":"abre mail depois rola para"},
+        {"t":1550,"k":"partial","text":"abre mail depois rola para baixo"},
+        {"t":1800,"k":"final","text":"abre mail depois rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"abre mail depois rola para baixo"},
+        {"t":1800,"e":"commit","id":1,"text":"abre mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2700,"e":"done","id":1,"ok":true},
+        {"t":2700,"e":"commit","id":2,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2950,"e":"done","id":2,"ok":true},
+        {"t":2950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-weak-pending",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail"},
+        {"t":800,"k":"partial","text":"abre mail e"},
+        {"t":1050,"k":"partial","text":"abre mail e rola"},
+        {"t":1300,"k":"partial","text":"abre mail e rola para"},
+        {"t":1550,"k":"partial","text":"abre mail e rola para baixo"},
+        {"t":1800,"k":"final","text":"abre mail e rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":1,"text":"abre mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"final","text":"abre mail e rola para baixo"},
+        {"t":1950,"e":"done","id":1,"ok":true},
+        {"t":1950,"e":"commit","id":2,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2200,"e":"done","id":2,"ok":true},
+        {"t":2200,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-three-tail-full",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo"},
+        {"t":1050,"k":"partial","text":"rola para baixo depois"},
+        {"t":1300,"k":"partial","text":"rola para baixo depois volta"},
+        {"t":1550,"k":"partial","text":"rola para baixo depois volta depois"},
+        {"t":1800,"k":"partial","text":"rola para baixo depois volta depois liga"},
+        {"t":2050,"k":"partial","text":"rola para baixo depois volta depois liga o"},
+        {"t":2300,"k":"partial","text":"rola para baixo depois volta depois liga o wifi"},
+        {"t":2550,"k":"final","text":"rola para baixo depois volta depois liga o wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"volta","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"rola para baixo depois volta depois liga o wifi"},
+        {"t":2550,"e":"tail","task":"rola para baixo depois volta depois liga o wifi","prelude":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "pt-three-tail-play",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo"},
+        {"t":1050,"k":"partial","text":"rola para baixo depois"},
+        {"t":1300,"k":"partial","text":"rola para baixo depois volta"},
+        {"t":1550,"k":"partial","text":"rola para baixo depois volta depois"},
+        {"t":1800,"k":"partial","text":"rola para baixo depois volta depois liga"},
+        {"t":2050,"k":"partial","text":"rola para baixo depois volta depois liga o"},
+        {"t":2300,"k":"partial","text":"rola para baixo depois volta depois liga o wifi"},
+        {"t":2550,"k":"final","text":"rola para baixo depois volta depois liga o wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1050,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"volta","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"rola para baixo depois volta depois liga o wifi"},
+        {"t":2550,"e":"notUnderstood","text":"liga o wifi","done":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-revise-before",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["back","home"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"volta"},
+        {"t":400,"k":"partial","text":"inicio"},
+        {"t":650,"k":"final","text":"inicio","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"inicio","kind":"home","line":"press home","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":650,"e":"final","text":"inicio"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-revise-after",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola para baixo"},
+        {"t":550,"k":"partial","text":"rola para cima"},
+        {"t":800,"k":"final","text":"rola para cima","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":550,"e":"done","id":1,"ok":true},
+        {"t":550,"e":"state","s":"HEARING"},
+        {"t":550,"e":"revisedAfterRun","id":1},
+        {"t":800,"e":"final","text":"rola para cima"},
+        {"t":800,"e":"commit","id":2,"text":"rola para cima","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1050,"e":"done","id":2,"ok":true},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-retract-before",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"abre"},
+        {"t":550,"k":"partial","text":"abre mail,"},
+        {"t":800,"k":"partial","text":"abre mail, espera,"},
+        {"t":1050,"k":"partial","text":"abre mail, espera, rola"},
+        {"t":1300,"k":"partial","text":"abre mail, espera, rola para"},
+        {"t":1550,"k":"partial","text":"abre mail, espera, rola para baixo"},
+        {"t":1800,"k":"final","text":"abre mail, espera, rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"commit","id":3,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":1800,"e":"done","id":3,"ok":true},
+        {"t":1800,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"abre mail, espera, rola para baixo"},
+        {"t":1800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-retract-after",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo,"},
+        {"t":1050,"k":"partial","text":"rola para baixo, espera,"},
+        {"t":1300,"k":"partial","text":"rola para baixo, espera, rola"},
+        {"t":1550,"k":"partial","text":"rola para baixo, espera, rola para"},
+        {"t":1800,"k":"partial","text":"rola para baixo, espera, rola para cima"},
+        {"t":2050,"k":"final","text":"rola para baixo, espera, rola para cima","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":900,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":900,"e":"state","s":"ACTING"},
+        {"t":1150,"e":"done","id":1,"ok":true},
+        {"t":1150,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"commit","id":3,"text":"rola para cima","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2050,"e":"done","id":3,"ok":true},
+        {"t":2050,"e":"state","s":"HEARING"},
+        {"t":2050,"e":"final","text":"rola para baixo, espera, rola para cima"},
+        {"t":2050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-stop-last-clause",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"rola"},
+        {"t":550,"k":"partial","text":"rola para"},
+        {"t":800,"k":"partial","text":"rola para baixo"},
+        {"t":950,"k":"partial","text":"rola para baixo, pare"},
+        {"t":1200,"k":"final","text":"rola para baixo, pare","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"rola para baixo","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":950,"e":"control","c":"stop"},
+        {"t":950,"e":"state","s":"LISTENING"},
+        {"t":1050,"e":"done","id":1,"ok":true},
+        {"t":1200,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "pt-type-connective",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": ["type"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"escreve"},
+        {"t":550,"k":"partial","text":"escreve ola"},
+        {"t":800,"k":"partial","text":"escreve ola e"},
+        {"t":1050,"k":"partial","text":"escreve ola e depois"},
+        {"t":1300,"k":"partial","text":"escreve ola e depois abre"},
+        {"t":1550,"k":"partial","text":"escreve ola e depois abre mail"},
+        {"t":1800,"k":"final","text":"escreve ola e depois abre mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"escreve ola e depois abre mail"},
+        {"t":1800,"e":"commit","id":1,"text":"escreve ola e depois abre mail","kind":"type","line":"type \"ola e depois abre mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2100,"e":"done","id":1,"ok":true},
+        {"t":2100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "pt-negation",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"nunca"},
+        {"t":550,"k":"partial","text":"nunca rola"},
+        {"t":800,"k":"partial","text":"nunca rola para"},
+        {"t":1050,"k":"partial","text":"nunca rola para baixo"},
+        {"t":1300,"k":"final","text":"nunca rola para baixo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"nunca rola para baixo"},
+        {"t":1300,"e":"tail","task":"nunca rola para baixo","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "pt-noun-list",
+      "lang": "pt",
+      "langs": ["pt"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"procura"},
+        {"t":550,"k":"partial","text":"procura gatos"},
+        {"t":800,"k":"partial","text":"procura gatos e"},
+        {"t":1050,"k":"partial","text":"procura gatos e cachorros"},
+        {"t":1300,"k":"final","text":"procura gatos e cachorros","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"procura gatos e cachorros"},
+        {"t":1300,"e":"tail","task":"procura gatos e cachorros","prelude":[]},
+        {"t":1300,"e":"state","s":"THINKING"}
+      ]
+    }
+  ]
+}

@@ -79,14 +79,15 @@ class ObserveVerbsTest {
         }
     }
 
-    @Test fun everyNativeVerbFallsInExactlyOneOfTheThreeClasses() {
+    @Test fun everyNativeVerbFallsInExactlyOneOfTheFourClasses() {
         for (v in NATIVE_VERBS) {
-            val classes = listOf(v in MUTATING, v in GUIDE_VERBS, v in OBSERVE_VERBS).count { it }
+            val classes = listOf(v in MUTATING, v in GUIDE_VERBS, v in OBSERVE_VERBS, v in dev.updraft.core.commands.READ_VERBS).count { it }
             assertTrue("${v.word} is in $classes classes", classes <= 1)
         }
-        // The only verbs in no class are the ones the PWA already had: open is acting, so none is left out.
-        val unclassified = NATIVE_VERBS.filter { it !in MUTATING && it !in GUIDE_VERBS && it !in OBSERVE_VERBS }
+        // The only verbs in no class are the ones the PWA already had: open is acting, so none is left out. `read` (phase C8) speaks the screen aloud and changes nothing.
+        val unclassified = NATIVE_VERBS.filter { it !in MUTATING && it !in GUIDE_VERBS && it !in OBSERVE_VERBS && it !in dev.updraft.core.commands.READ_VERBS }
         assertEquals(emptyList<Verb>(), unclassified)
+        assertEquals(setOf(Verb.READ), dev.updraft.core.commands.READ_VERBS)
     }
 
     @Test fun aVerbOutsideEveryClassWouldBeRefusedInGuide() {

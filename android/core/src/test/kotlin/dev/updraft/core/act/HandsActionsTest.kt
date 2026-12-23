@@ -187,7 +187,10 @@ class HandsActionsTest {
     }
 
     @Test fun thereIsNoKeyThatLocksPowersOffOrTakesAScreenshot() {
-        assertEquals(setOf("BACK", "HOME", "RECENTS", "NOTIFICATIONS", "QUICK_SETTINGS"), GlobalAction.entries.map { it.name }.toSet())
+        // Five a `press` can reach; five only a `device` line reaches (the person's own words); no power dialog and no screenshot, ever (C-5).
+        assertEquals(setOf("BACK", "HOME", "RECENTS", "NOTIFICATIONS", "QUICK_SETTINGS"), GlobalAction.entries.filter { !it.device }.map { it.name }.toSet())
+        assertEquals(setOf("DISMISS_SHADE", "ALL_APPS", "SPLIT_SCREEN", "LOCK_SCREEN", "HEADSET_HOOK"), GlobalAction.entries.filter { it.device }.map { it.name }.toSet())
+        assertTrue(GlobalAction.entries.none { it.name.contains("POWER") || it.name.contains("SCREENSHOT") })
         val s = ActRig("messenger-chat").reader.read().screen
         for (k in listOf("lock", "power", "screenshot", "poweroff", "lockscreen")) {
             val p = LineParser(ParseOptions(s.elements, Bounds(s.width, s.height), true))
@@ -197,7 +200,12 @@ class HandsActionsTest {
     }
 
     @Test fun noNodeActionTouchesTheClipboard() {
-        assertEquals(setOf("CLICK", "LONG_CLICK", "FOCUS", "SET_TEXT", "SCROLL_FORWARD", "SCROLL_BACKWARD", "SCROLL_UP", "SCROLL_DOWN", "SCROLL_LEFT", "SCROLL_RIGHT", "IME_ENTER"), NodeAction.entries.map { it.name }.toSet())
+        // phase C6a and C7 added the selection, the cursor move and the slider value: none of them is the clipboard (A8, C-6)
+        assertEquals(
+            setOf("CLICK", "LONG_CLICK", "FOCUS", "SET_TEXT", "SET_SELECTION", "MOVE_GRANULARITY", "SET_PROGRESS", "SCROLL_FORWARD", "SCROLL_BACKWARD", "SCROLL_UP", "SCROLL_DOWN", "SCROLL_LEFT", "SCROLL_RIGHT", "IME_ENTER"),
+            NodeAction.entries.map { it.name }.toSet(),
+        )
+        assertTrue(NodeAction.entries.none { n -> listOf("COPY", "CUT", "PASTE", "CLIP").any { it in n.name } })
     }
 
     @Test fun aCoveredRowIsNeverClickedOrPressed() = runBlocking {

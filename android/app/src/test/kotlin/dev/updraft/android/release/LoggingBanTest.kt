@@ -90,6 +90,31 @@ class LoggingBanTest {
         }
     }
 
+    /** ACCOUNTS-SPEC AC6, T4: no source holds a token-shaped or key-shaped literal, so none can be printed, and none of the account code can name one in a message. */
+    private val tokenShapes = listOf(
+        "a JWT" to Regex("""eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"""), "a Google API key" to Regex("""AIza[0-9A-Za-z_-]{35}"""), "a client secret" to Regex("""GOCSPX-"""),
+        "a refresh token" to Regex("""1//0[0-9A-Za-z_-]{20,}"""), "a private key" to Regex("""-----BEGIN"""),
+    )
+
+    @Test fun noReleaseSourceHoldsATokenKeyOrSecretShapedLiteral() {
+        val bad = sources.flatMap { f -> val t = f.readText(); tokenShapes.filter { (_, re) -> re.containsMatchIn(t) }.map { (n, _) -> "${f.path}: $n" } }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test fun theTokenShapeScannerFindsDeliberateViolations() {
+        val samples = listOf("val t = \"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4eHh4eHh4In0\"", "val k = \"AIzaSyD4mYk3vQ8nLw2RtUo0Pe6HxJcBa1Zs9Fg\"", "val s = \"GOCSPX-abc\"", "val r = \"1//0gAAAAAAAAAAAAAAAAAAAAAAAA\"", "-----BEGIN PRIVATE KEY-----")
+        for (s in samples) assertTrue(s, tokenShapes.any { (_, re) -> re.containsMatchIn(s) })
+        assertEquals(emptyList<String>(), tokenShapes.filter { (_, re) -> re.containsMatchIn("val x = \"AIza... is the shape of a key\"") }.map { it.first })
+    }
+
+    @Test fun noAccountSourceStringifiesAnExceptionOrATokenIntoAMessage() {
+        val files = sources.filter { it.path.contains("/account/") }
+        assertTrue(files.size >= 10)
+        // no `$e`, `e.message`, `.cause`, `getLocalizedMessage` or `toString()` of a throwable in a string or a result of the account code: errors are codes (T4)
+        val banned = listOf(Regex("""\.message\b"""), Regex("""\.cause\b"""), Regex("""localizedMessage"""), Regex("""\$\{?e(xception)?\b"""), Regex("""stackTrace"""))
+        for (f in files) for (b in banned) assertTrue("${f.path}: ${b.pattern}", !b.containsMatchIn(code(f.readText())))
+    }
+
     @Test fun theReleaseBuildTypeUsesTheRulesFile() {
         val g = File("build.gradle.kts").readText()
         assertTrue(g.contains("proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")"))

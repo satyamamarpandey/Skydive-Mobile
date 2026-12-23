@@ -41,6 +41,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // present only in a build with an account configuration (docs/ACCOUNTS-SPEC 6.3): nil otherwise, so nothing of it exists
+                if let acct = app.account { Section { AccountSettingsRow(acct: acct) } }
                 Section { ProviderPicker() } header: { Text(verbatim: app.t("ios.settings.provider")) }
                 Section {
                     Picker(selection: Binding(get: { app.language.selection }, set: { app.language.select($0) })) {

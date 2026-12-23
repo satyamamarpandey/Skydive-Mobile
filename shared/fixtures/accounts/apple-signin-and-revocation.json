@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "name": "apple-signin-and-revocation",
+ "description": "Sign in with Apple: the identity token carries the lowercase hex SHA-256 of the raw nonce, the request carries the raw nonce (4.3, 11.3). Revocation with the authorization code (3.7 step 3).",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "world",
+   "event": "appleIdentityToken",
+   "claims": {
+    "sub": "apple-1",
+    "email": "x@privaterelay.appleid.com"
+   },
+   "rawNonce": "raw-nonce-0123456789abcdef0123456789abcdef",
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FwcGxlaWQuYXBwbGUuY29tIiwiYXVkIjoiZGV2LnVwZHJhZnQuaW9zIiwic3ViIjoiYXBwbGUtMSIsImVtYWlsIjoieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsIm5vbmNlIjoiYjU5ZDJiOWIyZmU1NjhjZWVhMGE0NWIwZmE1NmVkNjY5MzM5YjExNDRhN2FmODc3MDc2YWRkYTY4NGQwM2U5YSIsIm5vbmNlX3N1cHBvcnRlZCI6dHJ1ZX0.JqfKzVRRM11v0NtdwtgrNbqXPojKm9oKq_A8b6R353k"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FwcGxlaWQuYXBwbGUuY29tIiwiYXVkIjoiZGV2LnVwZHJhZnQuaW9zIiwic3ViIjoiYXBwbGUtMSIsImVtYWlsIjoieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsIm5vbmNlIjoiYjU5ZDJiOWIyZmU1NjhjZWVhMGE0NWIwZmE1NmVkNjY5MzM5YjExNDRhN2FmODc3MDc2YWRkYTY4NGQwM2U5YSIsIm5vbmNlX3N1cHBvcnRlZCI6dHJ1ZX0.JqfKzVRRM11v0NtdwtgrNbqXPojKm9oKq_A8b6R353k&providerId=apple.com&nonce=raw-nonce-0123456789abcdef0123456789abcdef",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "x@privaterelay.appleid.com",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iXSwiYXBwbGUuY29tIjpbImFwcGxlLTEiXX0sInNpZ25faW5fcHJvdmlkZXIiOiJhcHBsZS5jb20ifX0.jiDmbICaaAxWoFFgIQZBU2qs7QvL6VO0JI0HPU_zF5M",
+     "refreshToken": "AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4",
+     "expiresIn": "3600",
+     "federatedId": "apple-1",
+     "providerId": "apple.com",
+     "emailVerified": true,
+     "isNewUser": true,
+     "displayName": "",
+     "fullName": "",
+     "photoUrl": "",
+     "rawUserInfo": "{\"email\":\"x@privaterelay.appleid.com\",\"name\":\"\",\"picture\":\"\",\"id\":\"apple-1\"}",
+     "oauthIdToken": "dropped-by-the-client",
+     "oauthAccessToken": "dropped-by-the-client"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "appleAuthorizationCode",
+   "sub": "apple-1",
+   "result": "fake-apple-code-LiVHGewpzN6KlQbyfKIAW6UX"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "providerId": "apple.com",
+     "tokenType": "CODE",
+     "token": "fake-apple-code-LiVHGewpzN6KlQbyfKIAW6UX",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iXSwiYXBwbGUuY29tIjpbImFwcGxlLTEiXX0sInNpZ25faW5fcHJvdmlkZXIiOiJhcHBsZS5jb20ifX0.jiDmbICaaAxWoFFgIQZBU2qs7QvL6VO0JI0HPU_zF5M"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {}
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwidXYiOjEsImZpcmViYXNlIjp7ImlkZW50aXRpZXMiOnsiZW1haWwiOlsieEBwcml2YXRlcmVsYXkuYXBwbGVpZC5jb20iXSwiYXBwbGUuY29tIjpbImFwcGxlLTEiXX0sInNpZ25faW5fcHJvdmlkZXIiOiJhcHBsZS5jb20ifX0.jiDmbICaaAxWoFFgIQZBU2qs7QvL6VO0JI0HPU_zF5M"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#DeleteAccountResponse"
+    }
+   }
+  }
+ ]
+}

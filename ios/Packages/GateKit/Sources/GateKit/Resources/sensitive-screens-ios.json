@@ -1,6 +1,6 @@
 {
   "note": "Hand-kept (docs/NATIVE-APPS-SPEC.md 1.1, 9.4). Never produced by scripts/native/export-shared.mjs. The text of the iPhone screens on which the controller never acts and from which no frame is sent to a model (decision N18): passcode and password prompts, Apple Account, Wallet and Apple Pay sheets, Face ID, Trust This Computer, permission alerts, Settings, bank and payment names, the App Store purchase sheet. Matching is on the OCR text of the whole frame, folded like every risk word (textnorm fold and skeleton), a phrase counting only between non-letters; phrases in Chinese, Japanese and Korean match anywhere. Every language is active at once. A wrong or short phrase can only add a block, never remove one. The non-English phrases need a native reviewer (VERIFY-ON-MAC.md).",
-  "version": 1,
+  "version": 2,
   "matching": "A screen blocks when any of its rules matches. A rule is a list of groups; it matches when every group has at least one phrase on the screen.",
   "screens": [
     {
@@ -82,6 +82,15 @@
       "rules": [
         [
           ["app store","itunes store","in-app purchase","in app purchase","confirm purchase","confirm your purchase","confirm subscription","subscription renews","renews automatically"]
+        ]
+      ]
+    },
+    {
+      "id": "account-sign-in",
+      "reason": "a sign-in screen: Google's or Apple's account sheet, or one of Updraft's own account screens (docs/ACCOUNTS-SPEC.md 5)",
+      "rules": [
+        [
+          ["sign in with google","choose an account","to continue to","accounts.google.com","sign in with apple","continue with google","use your google account","sign in to your google account","check your email","sign in to start","delete my account","this account already existed","forgot your password","send reset link","i have verified","continue without an account","start fresh","change password and sign out other devices","iniciar sesión con google","elige una cuenta","para continuar en","para ir a","iniciar sesión con apple","se connecter avec google","choisissez un compte","pour continuer vers","se connecter avec apple","mit google anmelden","konto auswählen","weiter zu","mit apple anmelden","fazer login com o google","escolha uma conta","para continuar em","fazer login com a apple","entrar com a apple","login dengan google","pilih akun","untuk melanjutkan ke","login dengan apple","masuk dengan apple","google ile oturum aç","bir hesap seçin","devam etmek için","apple ile giriş yap","apple ile oturum aç","войти через google","выберите аккаунт","для продолжения в","войти с apple","выполнить вход с apple","تسجيل الدخول باستخدام google","اختيار حساب","للمتابعة إلى","تسجيل الدخول باستخدام apple","google से साइन इन करें","कोई खाता चुनें","जारी रखने के लिए","apple के साथ साइन इन करें","google দিয়ে সাইন ইন করুন","একটি অ্যাকাউন্ট বেছে নিন","চালিয়ে যেতে","apple দিয়ে সাইন ইন করুন","google کے ساتھ سائن ان کریں","ایک اکاؤنٹ منتخب کریں","جاری رکھنے کے لیے","apple کے ساتھ سائن ان کریں","使用 google 账号登录","通过 google 登录","选择账号","选择账户","以继续使用","通过 apple 登录","使用 apple 登录","google でログイン","googleでログイン","アカウントを選択","apple でサインイン","appleでサインイン"]
         ]
       ]
     }

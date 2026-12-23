@@ -26,6 +26,7 @@ fun UpdraftApp(c: AppController, observe: @Composable (LayoutDirection) -> Unit 
             Dest.Diagnostics -> DiagnosticsScreen(c)
             Dest.Workflows -> WorkflowsScreen(c)
             Dest.WorkflowEditor -> WorkflowEditorScreen(c)
+            Dest.Account -> AccountScreen(c)
         }
     }
 }

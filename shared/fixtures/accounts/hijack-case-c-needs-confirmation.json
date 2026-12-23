@@ -1,0 +1,161 @@
+{
+ "schema": 1,
+ "name": "hijack-case-c-needs-confirmation",
+ "description": "3.6 case C. A Google account on a domain Google did not issue meets a verified password account: needConfirmation, no tokens, nothing linked. The client must discard the response and stay signed out.",
+ "fake": {
+  "projectId": "updraft-fake-1",
+  "apiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+  "seed": "fixtures-1",
+  "startMs": 1798016400000,
+  "webRedirectUri": "https://app.updraft-fake.test/",
+  "webClientId": "100000000001-webclientfake1.apps.googleusercontent.com",
+  "iosClientIds": [
+   "100000000002-iosguidefake1.apps.googleusercontent.com",
+   "100000000003-ioscontrollerfake.apps.googleusercontent.com"
+  ],
+  "appleAudiences": [
+   "dev.updraft.ios",
+   "dev.updraft.ios.controller"
+  ],
+  "options": {}
+ },
+ "steps": [
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "email": "boss@corp.example",
+     "password": "correct horse battery staple 1",
+     "returnSecureToken": true
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#SignupNewUserResponse",
+     "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+     "email": "boss@corp.example",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoiYm9zc0Bjb3JwLmV4YW1wbGUiLCJlbWFpbF92ZXJpZmllZCI6ZmFsc2UsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbImJvc3NAY29ycC5leGFtcGxlIl19LCJzaWduX2luX3Byb3ZpZGVyIjoicGFzc3dvcmQifX0.ORHmL5xHCBhCu6eQl-nZiwqoHdcFvQQ4EkcPoCiFgAg",
+     "refreshToken": "AMf-fake-rt-1-zKtiLF_03nJWqrEZ2FKkNRny6lM_sXy4",
+     "expiresIn": "3600"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json",
+     "x-firebase-locale": "en"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestType": "VERIFY_EMAIL",
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoiYm9zc0Bjb3JwLmV4YW1wbGUiLCJlbWFpbF92ZXJpZmllZCI6ZmFsc2UsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbImJvc3NAY29ycC5leGFtcGxlIl19LCJzaWduX2luX3Byb3ZpZGVyIjoicGFzc3dvcmQifX0.ORHmL5xHCBhCu6eQl-nZiwqoHdcFvQQ4EkcPoCiFgAg"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetOobConfirmationCodeResponse",
+     "email": "boss@corp.example"
+    }
+   }
+  },
+  {
+   "type": "world",
+   "event": "verify",
+   "email": "boss@corp.example"
+  },
+  {
+   "type": "world",
+   "event": "googleIdToken",
+   "claims": {
+    "sub": "g-attacker",
+    "email": "boss@corp.example"
+   },
+   "extra": {},
+   "result": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLWF0dGFja2VyIiwiZW1haWwiOiJib3NzQGNvcnAuZXhhbXBsZSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.7mNqEml7w_j92UcTvPF7H2kS4jyRipC26-p5Y07V0Vk"
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "requestUri": "http://localhost",
+     "postBody": "id_token=eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiIxMDAwMDAwMDAwMDEtd2ViY2xpZW50ZmFrZTEuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiJnLWF0dGFja2VyIiwiZW1haWwiOiJib3NzQGNvcnAuZXhhbXBsZSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTgwMTY0MDAsImV4cCI6MTc5ODAyMDAwMH0.7mNqEml7w_j92UcTvPF7H2kS4jyRipC26-p5Y07V0Vk&providerId=google.com",
+     "returnSecureToken": true,
+     "returnIdpCredential": false
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#VerifyAssertionResponse",
+     "needConfirmation": true,
+     "email": "boss@corp.example",
+     "federatedId": "g-attacker",
+     "providerId": "google.com",
+     "verifiedProvider": [
+      "password"
+     ],
+     "errorMessage": "NEED_CONFIRMATION"
+    }
+   }
+  },
+  {
+   "type": "request",
+   "request": {
+    "method": "POST",
+    "url": "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "bodyFormat": "json",
+    "body": {
+     "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2Uta2lkLTEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vdXBkcmFmdC1mYWtlLTEiLCJhdWQiOiJ1cGRyYWZ0LWZha2UtMSIsImF1dGhfdGltZSI6MTc5ODAxNjQwMCwidXNlcl9pZCI6InFkTEQ4a2JLTmIxUlhWdEN4b1gzb0E5clBlOGIiLCJzdWIiOiJxZExEOGtiS05iMVJYVnRDeG9YM29BOXJQZThiIiwiaWF0IjoxNzk4MDE2NDAwLCJleHAiOjE3OTgwMjAwMDAsImVtYWlsIjoiYm9zc0Bjb3JwLmV4YW1wbGUiLCJlbWFpbF92ZXJpZmllZCI6ZmFsc2UsInV2IjoxLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbImJvc3NAY29ycC5leGFtcGxlIl19LCJzaWduX2luX3Byb3ZpZGVyIjoicGFzc3dvcmQifX0.ORHmL5xHCBhCu6eQl-nZiwqoHdcFvQQ4EkcPoCiFgAg"
+    }
+   },
+   "response": {
+    "status": 200,
+    "body": {
+     "kind": "identitytoolkit#GetAccountInfoResponse",
+     "users": [
+      {
+       "localId": "qdLD8kbKNb1RXVtCxoX3oA9rPe8b",
+       "email": "boss@corp.example",
+       "emailVerified": true,
+       "providerUserInfo": [
+        {
+         "providerId": "password",
+         "federatedId": "boss@corp.example",
+         "rawId": "boss@corp.example",
+         "email": "boss@corp.example"
+        }
+       ],
+       "validSince": "1798016400",
+       "lastLoginAt": "1798016400000",
+       "createdAt": "1798016400000",
+       "lastRefreshAt": "2026-12-23T09:00:00.000Z",
+       "passwordHash": "fake-hash",
+       "passwordUpdatedAt": 1798016400000
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

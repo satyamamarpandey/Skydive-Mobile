@@ -16,7 +16,7 @@ final class ControllerEnvironment: ObservableObject {
     init() {
         let defaults: KeyValueStore = UserDefaultsStore.shared() ?? InMemoryKeyValueStore()
         bridge = BridgeController(sharedKeychainGroup: SharedIdentity.keychainGroup)
-        drive = DriveCoordinator(guide: guide, bridge: bridge, defaults: defaults)
+        drive = DriveCoordinator(guide: guide, bridge: bridge, defaults: defaults, account: guide.account)
         drive.observeBroadcast()
         bridge.start()
     }

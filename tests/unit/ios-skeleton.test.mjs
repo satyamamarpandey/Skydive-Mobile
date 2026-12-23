@@ -4,8 +4,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { validate, loadProject, check1, check2, check3, check4, check5, check6, check7, workflowProblems, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
+import { readFile, mkdtemp, mkdir, writeFile, rm, readdir, cp } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { voiceLayerProblems, accountLayerProblems, accountBuildProblems, resolveSetting, xcconfigDefaults, swiftImports, validate, loadProject, check1, check2, check3, check4, check5, check6, check7, workflowProblems, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml, lintYamlStrict } from '../../scripts/native/lib/mini-yaml.mjs';
 
@@ -285,4 +287,205 @@ test('workflow lint: unquoted ": ", tabs, duplicate keys, bad indicators and bro
   assert.ok(lintYamlStrict('a:\n\tb: 1\n').some((m) => m.includes('tab')));
   assert.ok(workflowProblems(ok.replace('    runs-on: ubuntu-24.04\n', ''), 't.yml').some((m) => m.includes('no runs-on')));
   assert.ok(workflowProblems(ok.replace("run: 'echo \"x: y\"'", 'run: echo\n        uses: a/b@c'), 't.yml').some((m) => m.includes('exactly one')));
+});
+
+test('ios validate check 6 (phases I-S1 to I-S3): the clause stream is pure, the voice driver acts only through the door, and only a touch opens listening', () => {
+  const stream = (text, file = 'Packages/GateKit/Sources/GateKit/Stream/X.swift') => voiceLayerProblems([{ file, text }]);
+  assert.deepEqual(stream('import Foundation\nimport GuideCore\n// Hands and Surface are named in a comment only\nstruct A {}\n'), []);
+  assert.equal(stream('import Foundation\nlet h: Hands\n').length, 1, 'a Hands type');
+  assert.equal(stream('import Foundation\nfunc f(_ s: Surface) {}\n').length, 1, 'a Surface type');
+  assert.equal(stream('import Foundation\nlet t = GateToken(id: 1)\n').length, 1);
+  assert.equal(stream('import Foundation\nimport BridgeKit\n').length, 1, 'only Foundation and GuideCore');
+  assert.equal(stream('import Foundation\nlet d = Date()\n').length, 1, 'no clock of its own');
+  assert.equal(stream('import Foundation\nlet u = Utterance.spoken(x)\n').length, 1, 'the stream makes no Utterance');
+  const voice = (text) => voiceLayerProblems([{ file: 'Packages/ControllerKit/Sources/ControllerKit/Voice/D.swift', text }]);
+  assert.deepEqual(voice('final class D { let s: DriveSession }\n'), []);
+  assert.equal(voice('let a = GatedAction(x)\n').length, 1);
+  assert.equal(voice('hands.perform(a)\n').length, 1);
+  assert.equal(voice('let p = LineParser(o)\n').length, 1, 'the driver writes no command line');
+  const app = (file, text) => voiceLayerProblems([{ file, text }]);
+  assert.deepEqual(app('ControllerApp/DriveCoordinator.swift', 'func listenForCommand() { ClauseDriver() }\n'), []);
+  assert.deepEqual(app('ControllerApp/Views/ControllerRootView.swift', 'Button("Speak") { drive.listenForCommand(mode: mode) }\n'), []);
+  assert.equal(app('ControllerApp/Views/ControllerRootView.swift', '.onAppear { drive.listenForCommand(mode: .drive) }\n').length, 1, 'listening is never started by anything but a Button');
+  for (const f of ['ControllerApp/Intents/ControllerIntents.swift', 'ControllerShared/DriveIntents.swift', 'ControllerWidgets/ControllerWidgetsBundle.swift', 'App/Views/X.swift', 'Share/ShareViewController.swift', 'ControllerApp/DriveLiveActivityController.swift']) {
+    assert.equal(app(f, 'drive.listenForCommand(mode: .drive)\n').length >= 1, true, f);
+    assert.equal(app(f, 'let d = ClauseDriver()\n').length, 1, f);
+  }
+  assert.deepEqual(app('Packages/ControllerKit/Tests/ControllerKitTests/ClauseDriverTests.swift', 'let d = ClauseDriver()\n'), [], 'tests may');
+});
+
+test('ios resources: GateKit carries the 14 stream grammars, copied from shared/data', async () => {
+  const { planGateKit } = await import('../../scripts/native/ios-sync-resources.mjs');
+  const plan = await planGateKit();
+  const names = [...plan.keys()].filter((k) => k.startsWith('stream-grammar/')).sort();
+  assert.equal(names.length, 14);
+  assert.deepEqual(await checkResources(), []);
+});
+
+// ---------- the optional account layer (docs/ACCOUNTS-SPEC.md, phases IA1 to IA4) ----------
+
+const IOS_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../ios');
+const iosFile = (rel) => readFile(path.join(IOS_DIR, rel), 'utf8');
+
+async function accountFiles() {
+  const files = [];
+  for (const d of ['App', 'Shared', 'Broadcast', 'Share', 'Widgets', 'Controller', 'ControllerApp', 'ControllerShared', 'ControllerBroadcast', 'ControllerWidgets']) files.push(...(await swiftImports(path.join(IOS_DIR, d))));
+  for (const p of ['GuideCore', 'GateKit', 'BridgeKit', 'ControllerKit', 'AccountKit']) files.push(...(await swiftImports(path.join(IOS_DIR, 'Packages', p, 'Sources'))));
+  return files;
+}
+
+test('ios accounts (AC1): the committed sources pass, and nothing that acts, looks or listens may name an account type', async () => {
+  const files = await accountFiles();
+  assert.ok(files.length > 150, `${files.length} Swift files read`);
+  assert.deepEqual(accountLayerProblems(files), []);
+  const f = (file, text) => accountLayerProblems([{ file, text }]);
+  // the safety layer and every acting or looking file
+  for (const file of ['Packages/GuideCore/Sources/GuideCore/Session/GuideSession.swift', 'Packages/GateKit/Sources/GateKit/Device/DeviceGate.swift', 'Packages/BridgeKit/Sources/BridgeKit/Session/BridgeSession.swift',
+    'Packages/ControllerKit/Sources/ControllerKit/Drive/DriveActor.swift', 'Controller/Hands/PasteboardWriter.swift', 'Broadcast/SampleHandler.swift', 'ControllerBroadcast/SampleHandler.swift', 'Share/ShareViewController.swift',
+    'Widgets/UpdraftWidgetsBundle.swift', 'ControllerApp/Intents/ControllerIntents.swift', 'ControllerApp/Workflows/FileWorkflowFiles.swift', 'ControllerApp/BroadcastFrameProvider.swift', 'App/Intents/AskUpdraftIntent.swift',
+    'App/Platform/SessionCoordinator.swift', 'Shared/GuideIntents.swift']) {
+    assert.equal(f(file, 'import AccountKit\nlet s: AccountSession\n').length >= 1, true, `${file} may not import AccountKit`);
+    assert.equal(f(file, 'let l: AuthLatch\n').length, 1, `${file} may not name AuthLatch`);
+    assert.equal(f(file, 'let e: AccountEnvironment\n').length, 1, `${file} may not name the account environment`);
+    assert.deepEqual(f(file, '// AccountSession is only named in a comment\nlet a = 1\n'), [], `${file}: comments are not code`);
+  }
+  // the wiring files name the app's account class and nothing more; the account's own files import AccountKit
+  assert.deepEqual(f('ControllerApp/DriveCoordinator.swift', 'init(account: AccountEnvironment?) {}\n'), []);
+  assert.ok(f('ControllerApp/DriveCoordinator.swift', 'import AccountKit\n').length >= 1, 'the coordinator learns "an account screen opened" through two closures, not through the account module');
+  assert.equal(f('ControllerApp/DriveCoordinator.swift', 'let l: AuthLatch\n').length, 1, 'the coordinator does not hold the latch itself');
+  assert.deepEqual(f('App/Views/AccountView.swift', 'import AccountKit\nimport SwiftUI\nstruct AccountView {}\n'), []);
+  assert.deepEqual(f('AppTests/AccountTests.swift', 'import AccountKit\n'), [], 'tests may');
+  // AccountKit itself: Foundation only
+  assert.equal(f('Packages/AccountKit/Sources/AccountKit/X.swift', 'import Foundation\nimport CryptoKit\n').length, 1);
+  assert.deepEqual(f('Packages/AccountKit/Sources/AccountKit/X.swift', 'import Foundation\n'), []);
+});
+
+test('ios accounts (11.1, 11.2 step 3): only two files import AuthenticationServices, and no open-URL or user-activity handler or URL scheme can carry a callback', async () => {
+  const f = (file, text) => accountLayerProblems([{ file, text }]);
+  assert.deepEqual(f('App/Platform/GoogleWebAuth.swift', 'import AuthenticationServices\n'), []);
+  assert.deepEqual(f('App/Platform/AppleSignIn.swift', 'import AuthenticationServices\n'), []);
+  for (const file of ['App/Views/AccountView.swift', 'App/Platform/AccountEnvironment.swift', 'App/Views/SettingsView.swift', 'ControllerApp/DriveCoordinator.swift']) {
+    assert.equal(f(file, 'import AuthenticationServices\n').length, 1, file);
+  }
+  for (const code of ['.onOpenURL { url in handle(url) }', 'func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool { true }',
+    '.onContinueUserActivity("x") { _ in }', 'func scene(_ s: UIScene, openURLContexts c: Set<UIOpenURLContext>) {}']) {
+    for (const file of ['App/UpdraftApp.swift', 'ControllerApp/UpdraftControllerApp.swift', 'App/Views/AccountView.swift']) assert.equal(f(file, `${code}\n`).length >= 1, true, `${file}: ${code}`);
+  }
+  for (const code of ['UIApplication.shared.open(url)', 'WKWebView()', 'SFSafariViewController(url: u)']) assert.equal(f('App/Views/AccountView.swift', `${code}\n`).length >= 1, true, code);
+  // and the committed sources have none
+  const all = await accountFiles();
+  const handlers = all.filter((x) => /onOpenURL|openURLContexts|onContinueUserActivity/.test(x.text.replace(/\/\/.*$/gm, '')));
+  assert.deepEqual(handlers.map((x) => x.file), []);
+});
+
+test('ios accounts (T-ABSENT, 6.3): the committed build files carry no account value, no entitlement and no URL scheme', async () => {
+  const project = await fresh();
+  const xcconfig = await iosFile('Config/Accounts.default.xcconfig');
+  const plists = {}, entitlements = {};
+  for (const n of await readdir(path.join(IOS_DIR, 'Config'))) {
+    if (n.endsWith('.Info.plist')) plists[n] = await iosFile(`Config/${n}`);
+    if (n.endsWith('.entitlements')) entitlements[n] = await iosFile(`Config/${n}`);
+  }
+  assert.ok(Object.keys(plists).length >= 7 && Object.keys(entitlements).length >= 7);
+  assert.deepEqual(accountBuildProblems({ xcconfig, plists, entitlements, project }), []);
+  const bad = (o) => accountBuildProblems({ xcconfig, plists, entitlements, project, ...o });
+  assert.ok(bad({ xcconfig: xcconfig.replace('UPDRAFT_ACCOUNT_GUIDE_API_KEY =', 'UPDRAFT_ACCOUNT_GUIDE_API_KEY = AIzaFake') }).some((m) => m.includes('GUIDE_API_KEY must be empty')));
+  assert.ok(bad({ xcconfig: xcconfig.replace('UPDRAFT_ACCOUNT_CONTROLLER_APPLE =', 'UPDRAFT_ACCOUNT_CONTROLLER_APPLE = YES') }).some((m) => m.includes('CONTROLLER_APPLE must be empty')));
+  assert.ok(bad({ xcconfig: xcconfig.replace('#include? "Accounts.xcconfig"', '#include "Accounts.xcconfig"') }).some((m) => m.includes('optionally')), 'a required include would break a checkout with no accounts');
+  assert.ok(bad({ xcconfig: xcconfig.replace('UPDRAFT_APP_ENTITLEMENTS = Config/App.entitlements', 'UPDRAFT_APP_ENTITLEMENTS = Config/Generated/App.entitlements') }).some((m) => m.includes('committed Config/App.entitlements')));
+  assert.ok(bad({ plists: { ...plists, 'App.Info.plist': plists['App.Info.plist'].replace('$(UPDRAFT_ACCOUNT_GUIDE_PROJECT_ID)', 'my-project') } }).some((m) => m.includes('must be a build setting')));
+  assert.ok(bad({ plists: { ...plists, 'Share.Info.plist': plists['Share.Info.plist'].replace('<dict>', '<dict>\n\t<key>UpdraftAccountApiKey</key>\n\t<string>x</string>') } }).some((m) => m.includes('only the two apps')), 'the extensions carry no account key');
+  assert.ok(bad({ plists: { ...plists, 'App.Info.plist': plists['App.Info.plist'].replace('<dict>', '<dict>\n\t<key>CFBundleURLTypes</key>\n\t<array/>') } }).some((m) => m.includes('no URL scheme')));
+  assert.ok(bad({ entitlements: { ...entitlements, 'App.entitlements': entitlements['App.entitlements'].replace('</dict>', '<key>com.apple.developer.applesignin</key><array><string>Default</string></array></dict>') } }).some((m) => m.includes('must not carry Sign in with Apple')));
+  assert.ok(bad({ entitlements: { ...entitlements, 'Controller.entitlements': entitlements['Controller.entitlements'].replace('</dict>', '<key>com.apple.developer.applesignin</key><array><string>Default</string></array></dict>') } }).some((m) => m.includes('must not carry Sign in with Apple')));
+  const p = await fresh();
+  p.targets.UpdraftShare.dependencies.push({ package: 'AccountKit' });
+  assert.ok(accountBuildProblems({ xcconfig, plists, entitlements, project: p }).some((m) => m.includes('never an extension')), 'an extension never links AccountKit');
+  const q = await fresh();
+  q.targets.Updraft.dependencies = q.targets.Updraft.dependencies.filter((d) => d.package !== 'AccountKit');
+  assert.ok(accountBuildProblems({ xcconfig, plists, entitlements, project: q }).some((m) => m.includes('exactly')));
+});
+
+test('ios accounts: project.yml names the entitlements through the committed defaults, and the validator resolves them', async () => {
+  const vars = xcconfigDefaults();
+  assert.equal(vars.UPDRAFT_APP_ENTITLEMENTS, 'Config/App.entitlements');
+  assert.equal(resolveSetting('$(UPDRAFT_APP_ENTITLEMENTS)', vars), 'Config/App.entitlements');
+  assert.equal(resolveSetting('$(UNKNOWN)', vars), '$(UNKNOWN)');
+  assert.equal(resolveSetting('Config/Share.entitlements', vars), 'Config/Share.entitlements');
+  const p = await fresh();
+  assert.equal(p.targets.Updraft.settings.base.CODE_SIGN_ENTITLEMENTS, '$(UPDRAFT_APP_ENTITLEMENTS)');
+  assert.equal(p.targets.UpdraftController.settings.base.CODE_SIGN_ENTITLEMENTS, '$(UPDRAFT_CONTROLLER_ENTITLEMENTS)');
+  // the extensions are signed with their own committed files, never the account's
+  for (const n of ['UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets', 'UpdraftControllerBroadcast', 'UpdraftControllerWidgets']) assert.ok(!/\$\(/.test(p.targets[n].settings.base.CODE_SIGN_ENTITLEMENTS), n);
+  p.targets.Updraft.settings.base.CODE_SIGN_ENTITLEMENTS = '$(UPDRAFT_ELSE)';
+  assert.ok((await check1(p)).some((m) => m.includes('UPDRAFT_ELSE')), 'an unknown setting is a missing path, not a pass');
+});
+
+test('ios accounts: ios-accounts.mjs writes values only for an app whose block exists, Sign in with Apple only to a generated copy, and nothing without a file', async () => {
+  const { buildFiles, entitlementsCopy, APPLE_ENTITLEMENT, PRIVATE_GROUP } = await import('../../scripts/native/ios-accounts.mjs');
+  const { validateAccountsConfig } = await import('../../scripts/accounts-config.mjs');
+  const app = await iosFile('Config/App.entitlements'), controller = await iosFile('Config/Controller.entitlements');
+  const raw = { schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off',
+    ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', guide: { googleClientId: '100000000002-iosguidefake1.apps.googleusercontent.com', apple: true }, controller: { apple: true } } };
+  const v = validateAccountsConfig(structuredClone(raw));
+  assert.ok(v.ok, JSON.stringify(v.errors));
+  const out = buildFiles(v.config, { appEntitlements: app, controllerEntitlements: controller });
+  assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_GOOGLE_CLIENT_ID = 100000000002-iosguidefake1\.apps\.googleusercontent\.com$/m);
+  assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_CONTROLLER_GOOGLE_CLIENT_ID = $/m, 'email and Apple only for the controller');
+  assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_APPLE = YES$/m);
+  assert.ok(out.generated['App.entitlements'].includes(APPLE_ENTITLEMENT));
+  const kc = [...out.generated['App.entitlements'].matchAll(/<string>(\$\(AppIdentifierPrefix\)[^<]*)<\/string>/g)].map((m) => m[1]);
+  assert.deepEqual(kc, [PRIVATE_GROUP, '$(AppIdentifierPrefix)$(UPDRAFT_BUNDLE_ID).shared'], 'the private group first, so the account item lands in a group no extension has');
+  assert.ok(!app.includes(APPLE_ENTITLEMENT) && !controller.includes(APPLE_ENTITLEMENT), 'the committed files are untouched');
+  assert.ok(out.generated['Controller.entitlements'].includes(APPLE_ENTITLEMENT));
+  assert.equal(entitlementsCopy(out.generated['App.entitlements'], { privateGroup: true, apple: true }), out.generated['App.entitlements'], 'idempotent');
+  // an app with no block gets no value at all
+  const guideOnly = structuredClone(raw); delete guideOnly.ios.controller;
+  const g = buildFiles(validateAccountsConfig(guideOnly).config, { appEntitlements: app, controllerEntitlements: controller });
+  assert.ok(!/CONTROLLER/.test(g.xcconfig), 'the controller is built with no accounts');
+  assert.deepEqual(Object.keys(g.generated), ['App.entitlements']);
+  // email and password only: no Apple entitlement for the controller, no copy at all
+  const emailOnly = structuredClone(raw); emailOnly.ios.guide = { apple: false }; emailOnly.ios.controller = { apple: false };
+  const e = buildFiles(validateAccountsConfig(emailOnly).config, { appEntitlements: app, controllerEntitlements: controller });
+  assert.ok(!e.generated['App.entitlements'].includes(APPLE_ENTITLEMENT)); assert.equal(e.generated['Controller.entitlements'], undefined);
+  assert.match(e.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_APPLE = $/m);
+  // App Review 4.8: Google without Apple never gets here
+  const noApple = structuredClone(raw); noApple.ios.guide.apple = false;
+  assert.equal(validateAccountsConfig(noApple).ok, false);
+  assert.ok(validateAccountsConfig(noApple).errors.some((m) => m.includes('4.8')));
+});
+
+test('ios accounts: the script end to end in a scratch folder: no file writes nothing and removes what an earlier run left; a file writes the two ignored outputs', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = path.resolve(IOS_DIR, '../scripts/native/ios-accounts.mjs');
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'ios-accounts-'));
+  try {
+    await mkdir(path.join(dir, 'Config'), { recursive: true });
+    for (const n of ['App.entitlements', 'Controller.entitlements']) await cp(path.join(IOS_DIR, 'Config', n), path.join(dir, 'Config', n));
+    const cfg = path.join(dir, 'accounts.json');
+    await writeFile(cfg, JSON.stringify({ schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off', ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', guide: { apple: false } } }));
+    let r = spawnSync(process.execPath, [script, `--config=${cfg}`, `--ios=${dir}`], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok((await readFile(path.join(dir, 'Config/Accounts.xcconfig'), 'utf8')).includes('UPDRAFT_ACCOUNT_GUIDE_PROJECT_ID = updraft-fake-1'));
+    assert.deepEqual(await readdir(path.join(dir, 'Config/Generated')), ['App.entitlements']);
+    // a placeholder, a secret or a missing file is refused and writes nothing new
+    await writeFile(cfg, JSON.stringify({ schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off', ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', clientSecret: 'x', guide: { apple: false } } }));
+    r = spawnSync(process.execPath, [script, `--config=${cfg}`, `--ios=${dir}`], { encoding: 'utf8' });
+    assert.equal(r.status, 1); assert.ok(!r.stderr.includes('"x"'));
+    // no config file at all (the default path does not exist in a clean checkout): outputs of an earlier run are removed
+    r = spawnSync(process.execPath, [script, `--ios=${dir}`], { encoding: 'utf8', env: { ...process.env, UPDRAFT_ACCOUNTS_CONFIG: '' } });
+    if (r.status === 0 && !(await readFile(path.join(IOS_DIR, '../config/accounts.json'), 'utf8').then(() => true, () => false))) {
+      assert.equal(await readFile(path.join(dir, 'Config/Accounts.xcconfig'), 'utf8').then(() => true, () => false), false);
+      assert.equal(await readdir(path.join(dir, 'Config/Generated')).then(() => true, () => false), false);
+    }
+    r = spawnSync(process.execPath, [script, '--bogus'], { encoding: 'utf8' });
+    assert.equal(r.status, 2);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('ios resources: AccountKit carries the common-password list, copied from shared/data', async () => {
+  const { planAccountKit } = await import('../../scripts/native/ios-sync-resources.mjs');
+  const plan = await planAccountKit();
+  assert.deepEqual([...plan.keys()], ['common-passwords.json']);
+  assert.ok(plan.get('common-passwords.json').equals(await readFile(path.join(IOS_DIR, 'Packages/AccountKit/Sources/AccountKit/Resources/common-passwords.json'))));
 });

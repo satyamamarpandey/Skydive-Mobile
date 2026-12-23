@@ -21,6 +21,12 @@ fun SettingsScreen(c: AppController) {
     val on = c.t("apps.on")
     val off = c.t("apps.off")
     ScreenFrame(c, c.t("settings.title"), leading = { BackButton(c) }) {
+        // The account screens exist only in a build with a configuration (AC4): no entry, no string, nothing, without one.
+        if (c.account != null) {
+            USubheading(c.t("account.title"))
+            UButton(c.t("account.title"), onClick = { c.navigate(Dest.Account) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        }
+
         USubheading(c.t("settings.provider"))
         UBody(c.t("n.home.provider", "provider" to Catalog.spec(s.provider).label))
         UButton(c.t("n.settings.providerBtn"), onClick = { c.navigate(Dest.Provider) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
@@ -56,14 +62,20 @@ fun SettingsScreen(c: AppController) {
         }
 
         USubheading(c.t("n.settings.voice"))
-        if (c.voiceAvailable) USwitchRow(c.t("n.settings.voiceReady"), c.voiceReady, { c.switchVoiceReady(it) }, on, off, detail = c.t("n.settings.voiceReady.detail"))
-        if (c.wakeAvailable) {
+        // 7.1: listening and the wake word start a task, so they are behind the wall too; Stop and every switch that only closes something are not.
+        if (c.voiceAvailable && !c.walled) USwitchRow(c.t("n.settings.voiceReady"), c.voiceReady, { c.switchVoiceReady(it) }, on, off, detail = c.t("n.settings.voiceReady.detail"))
+        if (c.wakeAvailable && !c.walled) {
             USwitchRow(c.t("n.settings.wakeWord", "phrase" to c.wakePhrase), s.wakeWord, { c.setWakeWord(it) }, on, off, detail = c.t("n.settings.wakeWord.detail"))
             USwitchRow(c.t("n.settings.wakeScreenOff"), s.wakeScreenOff, { c.setWakeScreenOff(it) }, on, off, detail = c.t("n.settings.wakeScreenOff.detail"))
         }
-        if (c.liveAvailable) UButton(c.t("n.live.settingsBtn"), onClick = { c.navigate(Dest.Realtime) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+        if (c.liveAvailable && !c.walled) UButton(c.t("n.live.settingsBtn"), onClick = { c.navigate(Dest.Realtime) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         USwitchRow(c.t("settings.speak"), s.speakReplies, { c.setSpeakReplies(it) }, on, off)
         USwitchRow(c.t("n.settings.networkRecognizer"), s.networkRecognizer, { c.setNetworkRecognizer(it) }, on, off, detail = c.t("n.settings.networkRecognizer.detail"))
+        USwitchRow(c.t("n.settings.stream"), s.streamVoice, { c.setStreamVoice(it) }, on, off, detail = c.t("n.settings.stream.detail"))
+        if (s.streamVoice) {
+            USwitchRow(c.t("n.settings.earlyOpen"), s.earlyOpen, { c.setEarlyOpen(it) }, on, off, detail = c.t("n.settings.earlyOpen.detail"))
+            USwitchRow(c.t("n.settings.streamTone"), s.streamTone, { c.setStreamTone(it) }, on, off, detail = c.t("n.settings.streamTone.detail"))
+        }
 
         if (c.offlineVisible) OfflineSection(c)
 

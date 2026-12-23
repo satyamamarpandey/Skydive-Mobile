@@ -72,6 +72,7 @@ class FakeTargets : VoiceTargets {
     var running = false
     var pending = false
     var canStart = true
+    var dictating = false
     val runs = ArrayList<Utterance>()
     val confirmed = ArrayList<String>()
     var stops = 0
@@ -82,6 +83,7 @@ class FakeTargets : VoiceTargets {
     override fun cancelConfirmation(): Boolean { cancels++; val was = pending; pending = false; return was }
     override fun stop() { stops++; running = false }
     override fun startRun(u: Utterance): Boolean { if (!canStart) return false; runs.add(u); return true }
+    override fun dictating(): Boolean = dictating
 }
 
 class RecordingEarcons : EarconPlayer {

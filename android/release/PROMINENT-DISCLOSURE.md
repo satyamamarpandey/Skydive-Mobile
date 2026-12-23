@@ -8,7 +8,7 @@ consent to the current text (`DISCLOSURE_VERSION`), also when the service was sw
 
 **Before Updraft can control this phone**
 
-**What it is used for.** Updraft uses Android's Accessibility API to read the names and text of the controls on the screen, in the apps you permit, and to tap, type and scroll in them when you ask.
+**What it is used for.** Updraft uses Android's Accessibility API to read the names and text of the controls on the screen, in the apps you permit, and to tap, type and scroll in them when you ask. If you switch them on in This phone, it also changes the volume, controls playback and turns the torch on and off, when you ask.
 
 **What data it can see.** The content of the screen of the apps you permit, only while a task you started is running.
 

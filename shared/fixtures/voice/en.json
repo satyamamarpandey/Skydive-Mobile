@@ -1,0 +1,535 @@
+{
+  "format": 1,
+  "file": "en",
+  "note": "Cases in language \"en\". The lists behind them are a machine draft: not reviewed by a native speaker.",
+  "cases": [
+    {
+      "id": "en-parity-scroll",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"scroll\" alone is not a command; \"scroll down\" is, A-now, tail-open: commit at the result that completes it.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-parity-open",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"final","text":"open mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"open mail"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-parity-open-off",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"final","text":"open mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"open mail"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-two-strong",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"go back\" is A-hold: it first appears at 1300 and commits 150 ms later, on a tick; clause 1 finished at 800.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"final","text":"scroll down then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"scroll down then go back"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-open-first-early",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"open mail\" is closed by \"then\" at 800, was seen at 550, 800 (seen 2) for 250 ms: tier B commits at 800. Its run ends at 1700; \"scroll down\" waited behind it and runs as the first remaining clause of the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail then"},
+        {"t":1050,"k":"partial","text":"open mail then scroll"},
+        {"t":1300,"k":"partial","text":"open mail then scroll down"},
+        {"t":1550,"k":"final","text":"open mail then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"open mail then scroll down"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":1950,"e":"done","id":2,"ok":true},
+        {"t":1950,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-open-first-late",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "earlyOpen off: `open` is a barrier, so nothing runs before the final, not even the scroll behind it.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail then"},
+        {"t":1050,"k":"partial","text":"open mail then scroll"},
+        {"t":1300,"k":"partial","text":"open mail then scroll down"},
+        {"t":1550,"k":"final","text":"open mail then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open mail then scroll down"},
+        {"t":1550,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":2450,"e":"done","id":1,"ok":true},
+        {"t":2450,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2700,"e":"done","id":2,"ok":true},
+        {"t":2700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-weak-pending",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"and\" at 800 has nothing to its right: pending, the clause stays tail-open. At 1050 \"scroll\" starts like a command: closed, seen 3 times over 500 ms, commit.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail and"},
+        {"t":1050,"k":"partial","text":"open mail and scroll"},
+        {"t":1300,"k":"partial","text":"open mail and scroll down"},
+        {"t":1550,"k":"final","text":"open mail and scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"open mail and scroll down"},
+        {"t":1950,"e":"done","id":1,"ok":true},
+        {"t":1950,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2200,"e":"done","id":2,"ok":true},
+        {"t":2200,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-three-tail-full",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"partial","text":"scroll down then go back then"},
+        {"t":1800,"k":"partial","text":"scroll down then go back then turn"},
+        {"t":2050,"k":"partial","text":"scroll down then go back then turn on"},
+        {"t":2300,"k":"partial","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"k":"final","text":"scroll down then go back then turn on wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"e":"tail","task":"scroll down then go back then turn on wifi","prelude":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "en-three-tail-play",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"partial","text":"scroll down then go back then"},
+        {"t":1800,"k":"partial","text":"scroll down then go back then turn"},
+        {"t":2050,"k":"partial","text":"scroll down then go back then turn on"},
+        {"t":2300,"k":"partial","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"k":"final","text":"scroll down then go back then turn on wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"e":"notUnderstood","text":"turn on wifi","done":["scroll 180 400 0 360","press back"]},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-revise-before",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","home"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"back\" would have committed at 450; \"home\" replaced it at 400 and commits 150 ms after it first appeared.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"back"},
+        {"t":400,"k":"partial","text":"home"},
+        {"t":650,"k":"final","text":"home","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"home","kind":"home","line":"press home","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":650,"e":"final","text":"home"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-revise-after",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll up"},
+        {"t":1050,"k":"final","text":"scroll up","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"revisedAfterRun","id":1},
+        {"t":1050,"e":"final","text":"scroll up"},
+        {"t":1050,"e":"commit","id":2,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1300,"e":"done","id":2,"ok":true},
+        {"t":1300,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-retract-before",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "\"wait\" kills the unrun \"open mail\" (it never runs, not even at the final); the clauses after it are a new queue. The comma is part of the word chunk: \"mail,\" then \"wait,\".",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail,"},
+        {"t":800,"k":"partial","text":"open mail, wait,"},
+        {"t":1050,"k":"partial","text":"open mail, wait, scroll"},
+        {"t":1300,"k":"partial","text":"open mail, wait, scroll down"},
+        {"t":1550,"k":"final","text":"open mail, wait, scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"commit","id":3,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"done","id":3,"ok":true},
+        {"t":1550,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open mail, wait, scroll down"},
+        {"t":1550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-retract-after",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The comma arrives with \"down\", so the clause is closed at its first result: tier A-now closed needs seen 2 or 100 ms, hence 650. Nothing is undone: \"scroll down\" already ran; \"scroll up\" is the new queue (id 3: the retract is clause 2).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down,"},
+        {"t":800,"k":"partial","text":"scroll down, wait,"},
+        {"t":1050,"k":"partial","text":"scroll down, wait, scroll"},
+        {"t":1300,"k":"partial","text":"scroll down, wait, scroll up"},
+        {"t":1550,"k":"final","text":"scroll down, wait, scroll up","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":650,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":650,"e":"state","s":"ACTING"},
+        {"t":900,"e":"done","id":1,"ok":true},
+        {"t":900,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"commit","id":3,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"done","id":3,"ok":true},
+        {"t":1550,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"scroll down, wait, scroll up"},
+        {"t":1550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-stop-last-clause",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":700,"k":"partial","text":"scroll down, stop"},
+        {"t":950,"k":"final","text":"scroll down, stop","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":700,"e":"control","c":"stop"},
+        {"t":700,"e":"state","s":"LISTENING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":950,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "en-type-connective",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["type"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"type"},
+        {"t":550,"k":"partial","text":"type hello"},
+        {"t":800,"k":"partial","text":"type hello and"},
+        {"t":1050,"k":"partial","text":"type hello and then"},
+        {"t":1300,"k":"partial","text":"type hello and then open"},
+        {"t":1550,"k":"partial","text":"type hello and then open mail"},
+        {"t":1800,"k":"final","text":"type hello and then open mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"type hello and then open mail"},
+        {"t":1800,"e":"commit","id":1,"text":"type hello and then open mail","kind":"type","line":"type \"hello and then open mail\"","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2100,"e":"done","id":1,"ok":true},
+        {"t":2100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "en-negation",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"never"},
+        {"t":550,"k":"partial","text":"never scroll"},
+        {"t":800,"k":"partial","text":"never scroll down"},
+        {"t":1050,"k":"final","text":"never scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"never scroll down"},
+        {"t":1050,"e":"tail","task":"never scroll down","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "en-negation-second",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Only the clause with the negation is held back; what stood before it was a complete command.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down,"},
+        {"t":800,"k":"partial","text":"scroll down, never"},
+        {"t":1050,"k":"partial","text":"scroll down, never go"},
+        {"t":1300,"k":"partial","text":"scroll down, never go back"},
+        {"t":1550,"k":"final","text":"scroll down, never go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":650,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":650,"e":"state","s":"ACTING"},
+        {"t":900,"e":"done","id":1,"ok":true},
+        {"t":900,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"scroll down, never go back"},
+        {"t":1550,"e":"tail","task":"scroll down, never go back","prelude":["scroll 180 400 0 360"]},
+        {"t":1550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "en-weak-not-command",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"maps\" does not start like a command, so \"and\" is not a boundary in any partial (without rule 4 \"open mail\" would commit at 1050). At the final rule 1 is enough: the open runs, the rest goes to the model with the line already run.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail and"},
+        {"t":1050,"k":"partial","text":"open mail and maps"},
+        {"t":1300,"k":"final","text":"open mail and maps","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"open mail and maps"},
+        {"t":1300,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":2200,"e":"done","id":1,"ok":true},
+        {"t":2200,"e":"tail","task":"open mail and maps","prelude":["open \"mail\""]},
+        {"t":2200,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "en-noun-list",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"search"},
+        {"t":550,"k":"partial","text":"search for"},
+        {"t":800,"k":"partial","text":"search for cats"},
+        {"t":1050,"k":"partial","text":"search for cats and"},
+        {"t":1300,"k":"partial","text":"search for cats and dogs"},
+        {"t":1550,"k":"final","text":"search for cats and dogs","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"search for cats and dogs"},
+        {"t":1550,"e":"tail","task":"search for cats and dogs","prelude":[]},
+        {"t":1550,"e":"state","s":"THINKING"}
+      ]
+    }
+  ]
+}

@@ -124,6 +124,9 @@ class ServiceCore(
 
     private val listener: () -> Unit = { refresh() }
 
+    /** Told that an admitted event arrived (no argument: nothing of the event leaves this class). The screen prefetch of the voice layer listens (9.2). */
+    @Volatile var onAdmitted: (() -> Unit)? = null
+
     init {
         feed.onChange(listener)
         refresh()
@@ -152,6 +155,7 @@ class ServiceCore(
         admitted++
         reader.invalidate()
         settle.note()
+        onAdmitted?.invoke()
         return true
     }
 

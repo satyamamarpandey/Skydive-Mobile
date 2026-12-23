@@ -79,12 +79,23 @@ class FrontAndProtectedTest {
     // ---------- protected surfaces ----------
 
     @Test fun protectedPackagesAreNeverReadAndTheirChildrenNeverTouched() {
-        for (pkg in listOf("com.google.android.permissioncontroller", "com.android.packageinstaller", "com.android.vpndialogs", "android", "dev.updraft.android")) {
+        // com.google.android.gms is on the list for every build, with accounts or without (ACCOUNTS-SPEC 5): the Google account picker and consent UI run in it
+        for (pkg in listOf("com.google.android.permissioncontroller", "com.android.packageinstaller", "com.android.vpndialogs", "android", "dev.updraft.android", "com.google.android.gms", "com.google.android.gms.credentialmanager", "com.android.credentialmanager")) {
             val spy = SpyNode(pkg)
             val s = T.reader(T.windows(T.window(spy, pkg = pkg))).read().screen
             assertEquals(pkg, 0, s.elements.size)
             assertEquals(pkg, 0, spy.childReads)
             assertEquals(pkg, s.appId)
+        }
+    }
+
+    @Test fun aPlayServicesWindowIsAProtectedSurfaceAndOnlyThatPackageIs() {
+        val w = FakeUiWindow(4, WindowType.APPLICATION, 9, "com.google.android.gms", T.FULL, true, false, T.root(btn("Continue as Someone", pkg = "com.google.android.gms"), pkg = "com.google.android.gms"))
+        assertEquals(ProtectedReason.PACKAGE, ProtectedSurfaces.reason(w, w.root, ScreenFx.world))
+        assertEquals("no table, no target", 0, T.reader(T.windows(w)).read().screen.elements.size)
+        for (other in listOf("com.google.android.apps.maps", "com.google.android.gm", "com.google.android.gmsx", "com.google.android.gms.example")) {
+            val o = FakeUiWindow(5, WindowType.APPLICATION, 9, other, T.FULL, true, false, T.root(btn("Open", pkg = other), pkg = other))
+            assertNull(other, ProtectedSurfaces.reason(o, o.root, ScreenFx.world).takeIf { it == ProtectedReason.PACKAGE })
         }
     }
 

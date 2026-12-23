@@ -43,7 +43,9 @@ final class SessionCoordinator: ObservableObject, SessionSink {
         dispatcher = ControlDispatcher(session: session, settings: { settings.value }, consent: consent, notifier: DarwinNotifier(), group: SharedIdentity.appGroup)
         session.sink = self
         audio.onInterruption = { [weak self] began in self?.session.audioInterrupted(began: began) }
-        recognizer.onPartial = { [weak self] text in self?.session.heardWhileSpeaking(text) }
+        recognizer.onPartial = { [weak self] text in self?.session.heardPartial(text) }
+        // the guide finished speaking: a moment later a new recognition begins, so that its own voice is not part of what the person says next (R10)
+        session.onSpeechFinishedNaturally = { [weak self] in self?.restartRecognitionSoon() }
         recognizer.onFinal = { [weak self] text in self?.session.heard(final: text) }
         recognizer.onListening = { [weak self] on in self?.session.setListening(on) }
     }
@@ -70,6 +72,9 @@ final class SessionCoordinator: ObservableObject, SessionSink {
 
     /// A button on the Live Activity or in Control Center. The dispatcher decides (Next needs an allowed host; Stop always works).
     func control(_ command: ControlCommand) { dispatcher.handle(command) }
+
+    /// A session is going (not idle, not ended): the account's daily check waits for it (docs/ACCOUNTS-SPEC 3.7).
+    var isRunActive: Bool { session.isActive }
 
     func acknowledgeBroadcast() { session.acknowledgeBroadcast() }
     func hostConsentGranted() { session.hostConsentGranted() }
@@ -116,6 +121,19 @@ final class SessionCoordinator: ObservableObject, SessionSink {
         if !s.audioNeeded, audioActive, case .ended = s.phase { audio.deactivate(); audioActive = false }
         onChange?()
         onSessionUpdate?()
+    }
+
+    private var restartTask: Task<Void, Never>?
+
+    /// 600 ms after the guide's last word (its tail can still reach the microphone): a new recognition, unless the guide speaks again.
+    private func restartRecognitionSoon() {
+        restartTask?.cancel()
+        restartTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let self, self.snapshot.phase != .speaking else { return }
+            self.recognizer.restartRecognition()
+            self.session.recognitionRestarted()
+        }
     }
 
     private func isEnded(_ p: SessionPhase) -> Bool { if case .ended = p { return true }; return false }

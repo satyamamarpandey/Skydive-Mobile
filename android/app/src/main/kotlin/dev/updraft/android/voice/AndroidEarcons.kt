@@ -17,6 +17,7 @@ class AndroidEarcons : EarconPlayer {
             Earcon.HEARD -> ToneGenerator.TONE_PROP_ACK to 90
             Earcon.CLOSED -> ToneGenerator.TONE_PROP_PROMPT to 60
             Earcon.FAILED -> ToneGenerator.TONE_PROP_NACK to 140
+            Earcon.TICK -> ToneGenerator.TONE_PROP_BEEP to 40
         }
         g.startTone(tone, ms)
     }

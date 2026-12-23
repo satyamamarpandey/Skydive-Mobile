@@ -9,6 +9,12 @@ enum class VoiceStage(val id: String, val medianMs: Int, val p95Ms: Int, val jvm
     END_OF_SPEECH("endOfSpeech", 350, 600, false),
     END_OF_SPEECH_TO_FIRST_ACTION_INSTANT("endToActionInstant", 150, 300, true),
     SPEAK_TO_FIRST_AUDIO("speakToAudio", 250, 600, false),
+
+    /** A count, not a time: the recogniser changed text that had already run (REALTIME-VOICE-SPEC 5.3). Each entry is 1. */
+    REVISED_AFTER_RUN("revisedAfterRun", 1, 1, false),
+
+    /** From a clause committed before the end of the sentence to its start through the door (the early-command budget). */
+    STREAM_COMMIT_TO_START("streamCommitToStart", 60, 150, true),
 }
 
 data class PerfEntry(val stage: VoiceStage, val ms: Long, val atMs: Long)

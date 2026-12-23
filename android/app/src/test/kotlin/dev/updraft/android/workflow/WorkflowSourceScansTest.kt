@@ -33,7 +33,8 @@ class WorkflowSourceScansTest {
     }
 
     @Test fun theManifestStillHoldsNoStoragePermissionAndNoFileHandler() {
-        val m = File("src/main/AndroidManifest.xml").readText()
+        // `<queries>` (phase C4) names the intents the hand-off catalogue builds, so the package manager may say who would handle them; it is not a handler
+        val m = File("src/main/AndroidManifest.xml").readText().replace(Regex("(?s)<queries>.*?</queries>"), "")
         for (w in listOf("EXTERNAL_STORAGE", "MANAGE_DOCUMENTS", "android.intent.action.VIEW", "android.intent.action.SEND", "android.intent.action.EDIT", "mimeType", "<data")) assertFalse(w, m.contains(w))
     }
 

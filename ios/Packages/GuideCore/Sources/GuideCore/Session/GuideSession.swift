@@ -59,6 +59,9 @@ public struct SessionSnapshot: Equatable, Sendable {
     public var openToContinue = false
     /// The last thing the guide said or an end message, already in the user's language.
     public var message = ""
+    /// What the person is saying right now, as the recogniser reports it (docs/REALTIME-VOICE-SPEC.md 8, I-S3). Shown in Updraft's own screen only,
+    /// never written anywhere, cleared 1.5 s after the sentence ends and empty while the guide itself speaks.
+    public var caption = ""
     /// The session wants to be called back at this time (milliseconds on the session clock), or nil.
     public var nextTickMs: Double?
     public var needsHostConsent: String?
@@ -95,6 +98,9 @@ public final class GuideSession {
     private let vault: KeyVault
     private let localizer: () -> Localizer
     public weak var sink: SessionSink?
+    /// The guide finished speaking everything it had to say (not a barge-in, not a stop). The app may start a new recognition a moment later
+    /// (R10), so that the words the recogniser heard of the guide's own voice are behind it, and call `recognitionRestarted()`.
+    public var onSpeechFinishedNaturally: (() -> Void)?
 
     // state
     private var gate = FrameGate()
@@ -126,6 +132,19 @@ public final class GuideSession {
     private var firstPlaceSpoken = false
     public private(set) var replay: ReplayItem?
     public private(set) var requestsMade = 0
+
+    // the partial results (I-S3)
+    /// "next" and "repeat" act on a partial that has stayed the same this long (the 150 ms hold of today's early commands).
+    public static let partialHoldMs = 150.0
+    /// The caption is cleared this long after the sentence ends.
+    public static let captionClearMs = 1_500.0
+    private var caption = ""
+    private var partialText = ""
+    private var partialSinceMs = 0.0
+    private var partialIntent: VoiceIntent?
+    private var partialTainted = false
+    private var actedEarly: VoiceIntent?
+    private var captionClearAtMs: Double?
 
     private enum Pause: Hashable { case audio, suspended }
 
@@ -162,12 +181,13 @@ public final class GuideSession {
     public var snapshot: SessionSnapshot {
         var s = SessionSnapshot()
         s.phase = phase; s.goal = goal; s.stepText = stepText; s.stepNumber = stepNumber; s.isListening = listening
-        s.framesSent = gate.framesSent; s.framesLeft = gate.framesLeft; s.message = message
+        s.framesSent = gate.framesSent; s.framesLeft = gate.framesLeft; s.message = message; s.caption = caption
         s.openToContinue = pauses.contains(.suspended) || pauses.contains(.audio)
         s.needsHostConsent = started && ended == nil ? needsHostConsent : nil
         s.needsAcknowledgement = started && ended == nil && !acknowledged
         s.audioNeeded = ended == nil ? started : speaking
         if started, ended == nil, broadcastRunning { s.nextTickMs = nextTick() }
+        if started, ended == nil, let due = partialDueMs { s.nextTickMs = min(s.nextTickMs ?? due, due) }
         return s
     }
 
@@ -196,6 +216,7 @@ public final class GuideSession {
         modelActive = false; speaking = false; speechQueue = []; doneSeen = false; turns = 0; failures = 0; told = []
         pendingQuestion = nil; stepText = ""; stepNumber = 0; message = ""; lastSpoken = []; listening = false
         replay = nil; requestsMade = 0; firstPlaceSpoken = false
+        resetPartials()
     }
 
     /// The user agreed to the broadcast warning for this session (the sheet is shown on every start).
@@ -259,6 +280,58 @@ public final class GuideSession {
         }
     }
 
+    /// A partial recognition result, whatever the guide is doing (I-S3; docs/REALTIME-VOICE-SPEC.md 4, 7.1, 8):
+    ///   * the words are shown as a caption, unless the guide is speaking (then the recogniser may only be hearing the guide);
+    ///   * "stop" ends the session at once, on any partial (R5: it can only end something; it needs no model and no network);
+    ///   * "next" and "repeat" act when the partial has stayed the same for 150 ms (`tick()` makes it so), not while the guide speaks or has
+    ///     spoken in this recognition (R4), and once only: the final that repeats them is dropped (V4);
+    ///   * while the guide speaks, barge-in is exactly the policy it was (`BargeInPolicy`).
+    public func heardPartial(_ text: String) {
+        guard started, ended == nil else { return }
+        let intent = VoiceIntent.match(text, localizer())
+        if intent == .stop { stop(); return }
+        if speaking || partialTainted {
+            partialIntent = nil
+            if !caption.isEmpty { caption = ""; publish() }
+            heardWhileSpeaking(text)
+            return
+        }
+        let said = ModelText.clean(text, max: 300)
+        if said != partialText { partialText = said; partialSinceMs = clock.nowMs }
+        caption = said
+        captionClearAtMs = nil
+        switch intent {
+        case .next, .repeatStep: partialIntent = actedEarly == nil ? intent : nil
+        default: partialIntent = nil
+        }
+        publish()
+    }
+
+    /// The moment a held "next" or "repeat" is due, or the moment the caption is to be cleared.
+    private var partialDueMs: Double? {
+        var due: Double?
+        if partialIntent != nil { due = partialSinceMs + Self.partialHoldMs }
+        if let c = captionClearAtMs { due = min(due ?? c, c) }
+        return due
+    }
+
+    private func firePartialIfDue() {
+        if let i = partialIntent, !speaking, !partialTainted, clock.nowMs - partialSinceMs >= Self.partialHoldMs {
+            partialIntent = nil
+            actedEarly = i
+            if i == .next { userAskedNext() } else if i == .repeatStep { repeatStep() }
+        }
+        if let c = captionClearAtMs, clock.nowMs >= c { captionClearAtMs = nil; caption = ""; partialText = "" }
+    }
+
+    /// The app ended the recognition and started a new one (R10): what was heard before, and the guide's own voice in it, no longer counts.
+    public func recognitionRestarted() {
+        partialTainted = false; partialIntent = nil; actedEarly = nil; partialText = ""
+        if !caption.isEmpty { caption = ""; publish() }
+    }
+
+    private func resetPartials() { caption = ""; partialText = ""; partialIntent = nil; partialTainted = false; actedEarly = nil; captionClearAtMs = nil }
+
     /// A partial recognition result while the guide is speaking: may cut the speech off.
     public func heardWhileSpeaking(_ partial: String) {
         guard speaking else { return }
@@ -269,7 +342,15 @@ public final class GuideSession {
     /// guide: such a phrase is dropped unless it passes the barge-in rules.
     public func heard(final text: String) {
         guard started, ended == nil else { return }
+        // the sentence ends: the caption stays for 1.5 s, the next recognition is a clean one
+        let acted = actedEarly
+        actedEarly = nil; partialIntent = nil
+        let wasTainted = partialTainted
+        partialTainted = false
+        if !caption.isEmpty { captionClearAtMs = clock.nowMs + Self.captionClearMs; publish() }
         if speaking, !BargeInPolicy.shouldInterrupt(heard: text, whileSpeaking: spokenNow, speechAgeMs: clock.nowMs - speechStartedMs) { return }
+        // what a held partial already did is not done again by its own final (V4)
+        if let acted, VoiceIntent.match(text, localizer()) == acted, !wasTainted { return }
         userSaid(text)
     }
 
@@ -292,6 +373,7 @@ public final class GuideSession {
     /// The timer the session asked for (`snapshot.nextTickMs`) fired.
     public func tick() {
         guard started, ended == nil else { return }
+        firePartialIfDue()
         if broadcastRunning, gate.timeLeftMs(at: clock.nowMs) <= 0 { finish(.timeCap); return }
         evaluate(); publish()
     }
@@ -426,6 +508,7 @@ public final class GuideSession {
         let chunks = VoiceText.chunkText(text, localizer().tag)
         guard !chunks.isEmpty else { speakNext(); return }
         speaking = true; spokenNow = text; speechStartedMs = clock.nowMs
+        partialTainted = true; partialIntent = nil // R4: what the recogniser hears from now on in this recognition may be the guide itself
         speech.speak(chunks, language: VoiceText.speechTag(settings.value.speechLang, localizer().tag))
     }
 
@@ -433,6 +516,7 @@ public final class GuideSession {
         guard speaking else { return }
         speaking = false; spokenNow = ""
         if !speechQueue.isEmpty { speakNext(); publish(); return }
+        if ended == nil { onSpeechFinishedNaturally?() }
         if ended == nil, doneSeen, !modelActive { finish(.done); return }
         if ended == nil { evaluate() }
         publish()

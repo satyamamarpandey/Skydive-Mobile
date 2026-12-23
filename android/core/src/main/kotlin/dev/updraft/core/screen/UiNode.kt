@@ -47,6 +47,9 @@ data class NodeFlags(
     val actionable: Boolean get() = clickable || longClickable || editable || checkable || scrollable
 }
 
+/** The range of a node that has one (`RangeInfo`): a slider. */
+data class RangeInfo(val min: Float, val max: Float, val current: Float)
+
 /** One node. Every string is another app's text: untrusted. */
 interface UiNode {
     val pkg: String?
@@ -67,6 +70,9 @@ interface UiNode {
     /** `EditorInfo.IME_ACTION_*` when the platform tells it, else null. The tree does not expose it on current releases. */
     val imeAction: Int?
     val children: List<UiNode>
+
+    /** The range and the value of a slider (`rangeInfo`), or null when the node has none. */
+    val rangeInfo: RangeInfo? get() = null
 
     /** Re-reads the node from the OS; false when it is gone or changed so that it cannot be trusted any more. */
     fun refresh(): Boolean

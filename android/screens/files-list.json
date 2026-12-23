@@ -1,0 +1,180 @@
+{
+ "id": "files-list",
+ "desc": "Files, Downloads folder: three files.",
+ "display": [
+  1080,
+  2400
+ ],
+ "windows": [
+  {
+   "id": 1,
+   "type": "application",
+   "pkg": "com.google.android.apps.nbu.files",
+   "layer": 1,
+   "bounds": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "active": true,
+   "secure": false,
+   "root": {
+    "c": "android.widget.FrameLayout",
+    "b": [
+     0,
+     0,
+     1080,
+     2400
+    ],
+    "k": [
+     {
+      "c": "android.widget.LinearLayout",
+      "b": [
+       0,
+       120,
+       1080,
+       288
+      ],
+      "k": [
+       {
+        "c": "android.widget.TextView",
+        "id": "com.google.android.apps.nbu.files:id/title",
+        "t": "Downloads",
+        "b": [
+         168,
+         168,
+         760,
+         240
+        ]
+       }
+      ]
+     },
+     {
+      "c": "androidx.recyclerview.widget.RecyclerView",
+      "b": [
+       0,
+       300,
+       1080,
+       2100
+      ],
+      "f": [
+       "scrollable",
+       "collection"
+      ],
+      "k": [
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         300,
+         1080,
+         500
+        ],
+        "f": [
+         "clickable",
+         "listItem",
+         "longClickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "invoice.pdf",
+          "b": [
+           60,
+           320,
+           1000,
+           380
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "120 kB",
+          "b": [
+           60,
+           390,
+           1000,
+           450
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         500,
+         1080,
+         700
+        ],
+        "f": [
+         "clickable",
+         "listItem",
+         "longClickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "holiday.jpg",
+          "b": [
+           60,
+           520,
+           1000,
+           580
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "2.1 MB",
+          "b": [
+           60,
+           590,
+           1000,
+           650
+          ]
+         }
+        ]
+       },
+       {
+        "c": "android.view.ViewGroup",
+        "b": [
+         0,
+         700,
+         1080,
+         900
+        ],
+        "f": [
+         "clickable",
+         "listItem",
+         "longClickable"
+        ],
+        "k": [
+         {
+          "c": "android.widget.TextView",
+          "t": "notes.txt",
+          "b": [
+           60,
+           720,
+           1000,
+           780
+          ]
+         },
+         {
+          "c": "android.widget.TextView",
+          "t": "3 kB",
+          "b": [
+           60,
+           790,
+           1000,
+           850
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

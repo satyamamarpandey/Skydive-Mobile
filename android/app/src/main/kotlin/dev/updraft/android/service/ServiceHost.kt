@@ -130,13 +130,13 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      */
     private fun touchPauses(): Boolean {
         if (core.state != ServiceState.RUNNING) return false
-        if (runActive || labels.open) return true
+        if (runActive || labels.open || dictationOn) return true
         return activeSession?.agent?.running == true
     }
 
     /** Running while a task, a label session or a live conversation is on (4.1); the key filter flag follows. */
     private fun syncState() {
-        val on = runActive || labels.open || liveOn
+        val on = runActive || labels.open || liveOn || dictationOn
         core.setState(if (on) ServiceState.RUNNING else ServiceState.DORMANT)
         if (on) notifications.postRun() else notifications.cancelRun()
     }
@@ -150,7 +150,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
             stopSpeech = { container.voice.cancelSpeech(BargeIn.STOP) },
             closeMic = { container.voice.closeMic() },
             closeLabels = { labels.close(); syncState() },
-            goDormant = { runActive = false; liveOn = false; syncState() },
+            goDormant = { runActive = false; liveOn = false; dictationOn = false; syncState() },
             endHandsFree = { container.handsFree.revoke() },
             forget = ::forgetFollowUp,
             stopRealtime = { container.realtime.stop() },
@@ -172,7 +172,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      */
     internal fun surface(ask: () -> AskLevel, modelMayAct: Boolean): DeviceSurface = DeviceSurface(
         reader, windows, { container.worldFeed.world }, screenState, androidActuators(service, gestures), ask, modelMayAct, secure = secure,
-        shots = screenshots, inkWindows = overlay::inkWindowIds, safetyOk = container.safetyCheck::actingAllowed,
+        shots = screenshots, inkWindows = overlay::inkWindowIds, safetyOk = container.safetyCheck::actingAllowed, actionHold = container.actionHold,
     )
 
     /** Pictures of the screen for `DeviceSurface.image` (the model's frame, after its rules) and `userShot` (the person's own command), 4.12. */
@@ -188,7 +188,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      */
     internal fun sessionUi(surface: DeviceSurface, base: AgentUi, speaking: () -> Boolean = { container.voice.speaking() }): AgentUi {
         val confirmations = ConfirmationController(
-            sink = overlay, awaiting = { surface.actor.awaitingUser }, speaking = speaking, handsFree = container.handsFree,
+            sink = overlay, awaiting = { surface.actor.awaitingUser && !container.actionHold.held() }, speaking = speaking, handsFree = container.handsFree,
             // The announcement names the control, and the name is the screen's: it is spoken whole only when the app in front allows `read` (4.8).
             announcer = Announcer { text -> container.announce(strings().t("n.pill.handsFree", mapOf("what" to Announcer.spoken(text, readAllowed())))) }, audit = container.auditLog,
         )
@@ -216,7 +216,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         runActive = on
         syncState()
         container.runEvents.each { it.running(on) }
-        if (!on) container.voice.onRunEnded()
+        if (!on && !clauseRun.get()) container.voice.onRunEnded() // a clause reports its own end, with its outcome
     }
 
     /** The kill switch and the host's own state learn of a session built by the flavor's factory. */
@@ -227,9 +227,21 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     private val runSession = java.util.concurrent.atomic.AtomicReference<DeviceSession?>(null)
     private val starting = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    private val runUi: AgentUi = RunUi(container.runEvents) { text ->
-        if (container.settings().speakReplies) container.voice.speakSay(text, readAllowed())
-    }
+    /** A dictation is open (5.6): the service is Running while it is, so the kill switches work and a touch ends it. */
+    @Volatile private var dictationOn = false
+
+    override fun dictating(): Boolean = dictationOn
+
+    private val runUi: AgentUi = RunUi(
+        container.runEvents,
+        // The screen read aloud is asked for by the person, so it is spoken whatever "speak replies" says; with `read` off for the app in front the speaker refuses it.
+        speakScreen = { text, more ->
+            container.voice.speakScreen(text, readAllowed())
+            if (more) container.announce(strings().t("n.read.more"))
+        },
+        onDictation = { on -> dictationOn = on; syncState() },
+        speakSay = { text -> if (container.settings().speakReplies) container.voice.speakSay(text, readAllowed()) },
+    )
 
     private fun runConfig(): RunConfig {
         val s = container.settings()
@@ -251,8 +263,72 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         ).also { runSession.set(it) }
     }
 
-    override fun start(u: Utterance): Boolean {
-        if (runActive || container.worldFeed.world == null) return false
+    /**
+     * The attachment point of what may hold a sentence that is still being spoken (R12): each returns a reason ("latch" for the account's `ActionHold`,
+     * "call" for a phone call) or null. Nothing is attached by this phase; the account and call phases add theirs.
+     */
+    val holds = java.util.concurrent.CopyOnWriteArrayList<() -> String?>()
+
+    override fun holdReason(): String? {
+        if (container.worldFeed.world == null) return "service"
+        if (container.actionHold.held()) return "latch" // ACCOUNTS-SPEC AC8: an account screen is open (never held in a build with no accounts)
+        for (h in holds) { val why = try { h() } catch (_: RuntimeException) { "service" }; if (why != null) return why } // a hold that fails holds
+        return null
+    }
+
+    /** True from the start of a clause until its end has been reported: the end of the run is then the clause's, not a task's. */
+    private val clauseRun = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    override fun startClause(u: Utterance, streamed: Boolean, ended: (deferred: Boolean, ok: Boolean) -> Unit): Boolean {
+        if (runActive || starting.get() || container.worldFeed.world == null || holdReason() != null) return false
+        if (!streamed) {
+            // At the final a clause is an ordinary run by today's path, with every confirmation; only its end is reported.
+            if (UserScreenshotCommand.matches(u.text, container.voice.grammarLangs()) || WorkflowVoice.match(u) { container.workflows.list() } != null) return false
+        }
+        if (!starting.compareAndSet(false, true)) return false
+        val s = container.settings()
+        container.voice.cancelSpeech(BargeIn.NEW_TASK)
+        val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
+        clauseRun.set(true)
+        scope.launch(actorDispatcher) {
+            var deferred = false
+            var ok = false
+            try {
+                val r = sess.run(u, s.mode, streamed = streamed)
+                deferred = r.deferred
+                ok = r.ok && !r.deferred
+            } catch (t: Throwable) {
+                runUi.error(t.message.orEmpty())
+            } finally {
+                starting.set(false)
+                clauseRun.set(false)
+                ended(deferred, ok)
+            }
+        }
+        return true
+    }
+
+    /**
+     * The table of the screen in front, built ahead while the person speaks (9.2). Reads on the reader's own thread, under the reader's rules, never takes a
+     * frame, and is dropped on lock, on an app that is not permitted, on a credential screen and whenever a run or a confirmation holds (R12).
+     */
+    internal val prefetch: ScreenPrefetch by lazy {
+        val looper = Handler(thread.looper)
+        ScreenPrefetch(
+            ReaderPrefetchPorts(reader, { container.worldFeed.world }, { screenState.awake && !screenState.locked }, { running() || activeConfirmations?.view != null || holdReason() != null }),
+            clock = android.os.SystemClock::elapsedRealtime,
+            post = { delay, block -> val r = Runnable { block() }; looper.postDelayed(r, delay); { looper.removeCallbacks(r) } },
+        )
+    }
+
+    override fun prefetch(active: Boolean) { prefetch.setActive(active) }
+
+    override fun showCaption(view: dev.updraft.core.voice.stream.CaptionView?, state: String, textShown: Boolean, note: String?) = overlay.showCaption(view, state, textShown, note)
+
+    override fun haptic() = overlay.haptic()
+
+    override fun start(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude?): Boolean {
+        if (runActive || container.worldFeed.world == null || container.actionHold.held()) return false
         // "Take a screenshot" is the person's own command and is not a task: it never reaches the planner or a model (4.12).
         if (UserScreenshotCommand.matches(u.text, container.voice.grammarLangs())) return screenshot()
         // "Run <name>" and "save what I just did as <name>": the person's voice only (4.11). A workflow never starts from anything else.
@@ -269,7 +345,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
         scope.launch(actorDispatcher) {
             try {
-                sess.run(u, s.mode)
+                sess.run(u, s.mode, prelude = prelude.takeIf { RunSessions.TAIL })
             } catch (t: Throwable) {
                 runUi.error(t.message.orEmpty())
             } finally {
@@ -286,7 +362,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     }
 
     override fun startWorkflow(s: WorkflowStart, dryRun: Boolean): Boolean {
-        if (runActive || container.worldFeed.world == null) return false
+        if (runActive || container.worldFeed.world == null || container.actionHold.held()) return false
         if (!starting.compareAndSet(false, true)) return false
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
         val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
@@ -314,7 +390,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     }
 
     override fun realtimeAct(mode: Mode): dev.updraft.android.realtime.LiveAct? {
-        if (container.worldFeed.world == null) return null
+        if (container.worldFeed.world == null || container.actionHold.held()) return null
         val sess = try { session() } catch (t: RuntimeException) { return null }
         val runner = dev.updraft.core.realtime.AgentActRunner(sess.agent, mode)
         return dev.updraft.android.realtime.LiveAct(runner, { runner.screen() }, { sess.surface.image(dev.updraft.core.driver.ImageReason.LOOK) })
@@ -324,6 +400,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     /** The person's own screenshot: one picture of the window in front into the private cache, then Share or Delete in Updraft's own screen. */
     private fun screenshot(): Boolean {
+        if (container.actionHold.held()) return false
         if (!starting.compareAndSet(false, true)) return false
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
         val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
@@ -374,6 +451,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
 
     fun start(): ServiceCore {
         val c = core
+        c.onAdmitted = { prefetch.onScreenEvent() }
         scope.launch { container.worldFeed.load(container.scanner, container.deviceStore) }
         container.handsFree.addListener(handsFreeListener)
         container.host = this
@@ -389,7 +467,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         scope.launch {
             while (true) {
                 delay(MEMORY_TICK_MS)
-                if (!screenState.awake || screenState.locked) forgetFollowUp()
+                if (!screenState.awake || screenState.locked) { forgetFollowUp(); prefetch.drop(); activeSession?.agent?.endDictation() }
+                activeSession?.agent?.dictationTick() // 20 seconds of silence or 5 minutes end a dictation (5.6)
                 container.realtime.screenState(screenState.awake, screenState.locked) // a live conversation ends with the display (A14)
             }
         }
@@ -400,6 +479,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         if (container.host === this) container.host = null
         container.realtime.stop() // the service is going away: a conversation that acts through it ends
         container.voice.closeMic()
+        prefetch.setActive(false)
         container.handsFree.removeListener(handsFreeListener)
         overlay.removeAll()
         notifications.cancelRun()

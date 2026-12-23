@@ -28,6 +28,9 @@ final class AppEnvironment: ObservableObject {
     /// What an App Intent left for the app to do when it is next in front.
     let pending: PendingIntentStore
     let intentRunner: ScreenshotIntentRunner
+    /// The optional account (docs/ACCOUNTS-SPEC): nil unless the build has a configuration, and then nothing of it exists: no screen, no request, no string.
+    /// The rest of the app never reads it to decide anything (AC1); it only learns "an account screen is about to open" and "is open: yes or no".
+    let account: AccountEnvironment?
 
     init() {
         // the App Group's defaults, shared with the share extension and the widgets; in memory if the entitlement is missing
@@ -44,6 +47,7 @@ final class AppEnvironment: ObservableObject {
         let root = SharedIdentity.container?.path ?? NSTemporaryDirectory()
         let frames = FrameStore(fileSystem: FileManagerFileSystem(), root: root, clock: clock)
         frames.deleteAll() // frames never outlive a session, and never survive an app start
+        frames.setHold(false) // and a "an account screen is open" marker left by an app that was killed means nothing now
 
         self.settings = settings; self.vault = vault; self.consent = consent; self.saved = saved; self.frameStore = frames
         self.language = language
@@ -56,6 +60,19 @@ final class AppEnvironment: ObservableObject {
                                                    localizer: { language.localizer })
         self.coordinator = SessionCoordinator(clock: clock, frames: frames, model: client, consent: consent, settings: settings, vault: vault,
                                               flag: SessionFlagStore(store: defaults, clock: clock), localizer: { language.localizer })
+        // the account: only when the build was configured for it. An account screen stops the guide session, asks the broadcast to finish and makes the frames
+        // that still arrive be dropped unread (AC8, AC12); the session is ended through its normal Stop path before the latch is granted.
+        let account = AccountEnvironment(info: Bundle.main.infoDictionary ?? [:], bundleId: Bundle.main.bundleIdentifier ?? "", defaults: defaults)
+        self.account = account
+        if let account {
+            let notifier = DarwinNotifier()
+            account.beforeHold.append { [weak coordinator = self.coordinator] in
+                coordinator?.stop()
+                notifier.post(DarwinNotice.stop(group: SharedIdentity.appGroup))
+            }
+            account.heldChanged.append { [frames] held in frames.setHold(held) }
+            account.runActive = { [weak coordinator = self.coordinator] in coordinator?.isRunActive ?? false }
+        }
         let redraw: () -> Void = { [weak self] in self?.bump() }
         onboarding.onChange = redraw; provider.onChange = redraw; language.onChange = redraw; explain.onChange = redraw
         coordinator.onChange = redraw

@@ -72,9 +72,9 @@ class LabelSession private constructor(val badges: List<Badge>, val appId: Strin
          * The session for [screen], or null when there is nothing to number: the app in front is not read (no rows), or no row is actionable.
          * [rtl] only changes the reading order inside a line (right to left); the coordinates are always left-to-right screen pixels.
          */
-        fun of(screen: Screen, rtl: Boolean = false): LabelSession? {
+        fun of(screen: Screen, rtl: Boolean = false, only: Set<Int>? = null): LabelSession? {
             if (screen.blocked || screen.elements.isEmpty()) return null
-            val rows = screen.elements.filter(::actionable)
+            val rows = screen.elements.filter { actionable(it) && (only == null || it.id in only) }
             if (rows.isEmpty()) return null
             val ordered = readingOrder(rows, rtl).take(MAX_BADGES)
             val badges = ordered.mapIndexed { i, e ->

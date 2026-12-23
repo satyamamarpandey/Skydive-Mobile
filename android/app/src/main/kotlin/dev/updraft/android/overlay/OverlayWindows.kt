@@ -20,6 +20,7 @@ object OverlayWindows {
     const val CONFIRM_TITLE = "Updraft confirmation"
     const val SENTINEL_TITLE = "Updraft touch sentinel"
     const val BLOCKED_TITLE = "Updraft blocked"
+    const val CAPTION_TITLE = "Updraft caption"
 
     private const val TYPE = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 
@@ -43,6 +44,16 @@ object OverlayWindows {
     fun status(): WindowManager.LayoutParams = base(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, TOUCHABLE, STATUS_TITLE, Gravity.TOP or Gravity.END)
 
     fun confirm(): WindowManager.LayoutParams = base(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, TOUCHABLE, CONFIRM_TITLE, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+
+    /**
+     * The live caption of the sentence being spoken: along the bottom, never touchable and never focusable, so a touch goes to the app under it and the
+     * window is looked through like the ink layer (its id is listed with the ink layer's).
+     */
+    fun caption(): WindowManager.LayoutParams = base(
+        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        CAPTION_TITLE, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+    )
 
     fun blocked(): WindowManager.LayoutParams = base(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, TOUCHABLE, BLOCKED_TITLE, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
 

@@ -115,6 +115,15 @@ class KillSurfacesTest {
         for (c in callers) assertTrue(c, c.startsWith("dev/updraft/android/ui/") || c.startsWith("dev/updraft/android/voice/"))
     }
 
+    @Test fun theClauseDoorTakesAnUtteranceAndNoKillSurfaceReachesIt() {
+        val link = File("src/main/kotlin/dev/updraft/android/service/RunPort.kt").readText()
+        assertTrue(link.contains("fun startClause(u: Utterance"))
+        for (f in listOf("UpdraftTileService.kt", "service/KillNotifications.kt", "service/ServiceControls.kt")) {
+            val src = File("src/main/kotlin/dev/updraft/android/$f").readText()
+            assertFalse(f, src.contains("startClause") || src.contains("holdReason") || src.contains("showCaption"))
+        }
+    }
+
     @Test fun theFullFlavorFileThatRunsTheModelTakesAnUtteranceToo() {
         val src = File("src/full/kotlin/dev/updraft/android/service/ModelDriveSession.kt").readText()
         assertTrue(src.contains("fun run(task: Utterance"))

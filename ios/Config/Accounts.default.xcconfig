@@ -1,0 +1,26 @@
+// Account build settings (docs/ACCOUNTS-SPEC.md 6.3). The committed defaults: every account value is empty, so a build made from a fresh checkout has no
+// account code path (K4, AC4): the Info.plist keys are empty strings, the entitlements are the committed files (no Sign in with Apple, no private
+// Keychain group) and nothing contacts Google's sign-in service.
+//
+// An owner who wants accounts runs `node scripts/native/ios-accounts.mjs` after creating config/accounts.json (docs/ACCOUNTS-SPEC.md 12). That writes
+// ios/Config/Accounts.xcconfig (git-ignored), included at the end of this file, which overrides these values, and, where Sign in with Apple is on, a
+// generated copy of an entitlements file under ios/Config/Generated (also git-ignored). Nothing here is a secret: a project id, a public API key and
+// OAuth client ids.
+UPDRAFT_ACCOUNT_GUIDE_PROJECT_ID =
+UPDRAFT_ACCOUNT_GUIDE_API_KEY =
+UPDRAFT_ACCOUNT_GUIDE_REQUIRE_SIGN_IN =
+UPDRAFT_ACCOUNT_GUIDE_GOOGLE_CLIENT_ID =
+UPDRAFT_ACCOUNT_GUIDE_APPLE =
+UPDRAFT_ACCOUNT_GUIDE_KEYCHAIN_GROUP =
+UPDRAFT_ACCOUNT_CONTROLLER_PROJECT_ID =
+UPDRAFT_ACCOUNT_CONTROLLER_API_KEY =
+UPDRAFT_ACCOUNT_CONTROLLER_REQUIRE_SIGN_IN =
+UPDRAFT_ACCOUNT_CONTROLLER_GOOGLE_CLIENT_ID =
+UPDRAFT_ACCOUNT_CONTROLLER_APPLE =
+UPDRAFT_ACCOUNT_CONTROLLER_KEYCHAIN_GROUP =
+
+// which entitlements file each app is signed with: the committed one unless the script generated a copy for an account build
+UPDRAFT_APP_ENTITLEMENTS = Config/App.entitlements
+UPDRAFT_CONTROLLER_ENTITLEMENTS = Config/Controller.entitlements
+
+#include? "Accounts.xcconfig"

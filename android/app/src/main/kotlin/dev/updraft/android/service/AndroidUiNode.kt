@@ -59,6 +59,9 @@ class AndroidUiNode(private val node: AccessibilityNodeInfo) : ActableNode {
     override val inputType: Int get() = node.inputType
     override val windowId: Int get() = node.windowId
 
+    /** The range of a slider (`rangeInfo`): what `set` maps a percentage onto. */
+    override val rangeInfo: dev.updraft.core.screen.RangeInfo? get() = node.rangeInfo?.let { dev.updraft.core.screen.RangeInfo(it.min, it.max, it.current) }
+
     /** The framework does not expose the IME action of a field in the tree. A phone that does is a device finding (checklist). */
     override val imeAction: Int? get() = null
 

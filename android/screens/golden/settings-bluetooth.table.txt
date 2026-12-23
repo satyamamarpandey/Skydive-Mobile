@@ -1,0 +1,16 @@
+app: Settings (com.android.settings)
+size: 1080x2400
+flags:
+rows: 6
+#1 button "Navigate up" @ 0,144 144x120
+    windowId=1
+#2 switch "Use Bluetooth" @ 0,320 1080x160 off
+    idName="switch_widget" windowId=1
+#3 button "Headphones Not connected" @ 0,520 1080x180
+    windowId=1
+#4 button "Car stereo Not connected" @ 0,700 1080x180
+    windowId=1
+#5 button "Pair new device" @ 0,900 1080x140
+    windowId=1
+#6 text "Bluetooth" @ 168,168 592x72
+    idName="title" sens windowId=1

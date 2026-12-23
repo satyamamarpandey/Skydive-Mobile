@@ -25,3 +25,26 @@ class Utterance private constructor(val text: String, val source: UtteranceSourc
         fun typed(text: String): Utterance = Utterance(text, UtteranceSource.TYPED)
     }
 }
+
+/**
+ * What was already done for a request whose first parts ran before the person finished speaking (docs/REALTIME-VOICE-SPEC.md 6.3, phase A-S4): the command lines
+ * of the clauses that ran, so that the planner goes on from there and does not start over. It is **data and carries no authority**: the lines in it are never
+ * parsed, never run again and loosen nothing in the gate (the task the gate compares typed text with is still the person's whole sentence). At most
+ * [MAX_LINES] lines of at most [MAX_CHARS] characters.
+ *
+ * The constructor is internal to `:core` and is called in one place, the voice code (`VoiceController`), for the tail of a sentence in the `full` flavor; a source
+ * scan checks that. The `play` flavor has no model run to give one to: its host drops it ([dev.updraft.android.service.HostLink] in `:app` passes it on only where
+ * the flavor's `RunSessions` says a tail may be planned). [toString] never prints the lines (A15).
+ */
+class RunPrelude internal constructor(lines: List<String>) {
+    val done: List<String> = lines.map { it.trim().take(MAX_CHARS) }.filter { it.isNotEmpty() }.takeLast(MAX_LINES)
+
+    val isEmpty: Boolean get() = done.isEmpty()
+
+    override fun toString(): String = "RunPrelude(${done.size})"
+
+    companion object {
+        const val MAX_LINES = 6
+        const val MAX_CHARS = 120
+    }
+}

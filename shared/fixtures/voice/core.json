@@ -1,0 +1,1696 @@
+{
+  "format": 1,
+  "file": "core",
+  "note": "Language-neutral rules (taint, stop, order, ledger, caps), English text.",
+  "cases": [
+    {
+      "id": "core-taint-before",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Updraft spoke during this recognition: every partial and the final are dropped. R4.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"speaking","on":true},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":100,"e":"state","s":"SPEAKING"},
+        {"t":300,"e":"drop","why":"tainted"},
+        {"t":550,"e":"drop","why":"tainted"},
+        {"t":800,"e":"drop","why":"tainted"}
+      ]
+    },
+    {
+      "id": "core-taint-after-commit",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The scroll ran before the speech; nothing of the rest runs.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":700,"k":"speaking","on":true},
+        {"t":800,"k":"partial","text":"scroll down then open mail"},
+        {"t":900,"k":"speaking","on":false},
+        {"t":1050,"k":"final","text":"scroll down then open mail","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":700,"e":"state","s":"SPEAKING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"drop","why":"tainted"},
+        {"t":900,"e":"state","s":"LISTENING"},
+        {"t":1050,"e":"drop","why":"tainted"}
+      ]
+    },
+    {
+      "id": "core-taint-queued",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "Clauses that were waiting are cancelled (ids are positions + 1) when the speech starts.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail then"},
+        {"t":800,"k":"partial","text":"open mail then scroll"},
+        {"t":900,"k":"speaking","on":true},
+        {"t":1050,"k":"partial","text":"open mail then scroll down"},
+        {"t":1300,"k":"final","text":"open mail then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":900,"e":"cancel","ids":[1,2],"why":"tainted"},
+        {"t":900,"e":"state","s":"SPEAKING"},
+        {"t":1050,"e":"drop","why":"tainted"},
+        {"t":1300,"e":"drop","why":"tainted"}
+      ]
+    },
+    {
+      "id": "core-taint-late-final",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A final that arrives after the speech ended still belongs to a recognition that overlapped it.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"speaking","on":true},
+        {"t":500,"k":"speaking","on":false},
+        {"t":900,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":100,"e":"state","s":"SPEAKING"},
+        {"t":500,"e":"state","s":"LISTENING"},
+        {"t":900,"e":"drop","why":"tainted"}
+      ]
+    },
+    {
+      "id": "core-taint-stop-honoured",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"speaking","on":true},
+        {"t":300,"k":"partial","text":"stop"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":100,"e":"state","s":"SPEAKING"},
+        {"t":300,"e":"control","c":"stop"}
+      ]
+    },
+    {
+      "id": "core-taint-cancel-honoured",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"speaking","on":true},
+        {"t":300,"k":"partial","text":"cancel"},
+        {"t":600,"k":"final","text":"cancel","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":100,"e":"state","s":"SPEAKING"},
+        {"t":300,"e":"control","c":"cancel"}
+      ]
+    },
+    {
+      "id": "core-taint-no-last-clause-form",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "7.1: the last-clause form is not applied while tainted (Updraft's own sentence may end in such a word); only the whole-text form is.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"speaking","on":true},
+        {"t":300,"k":"partial","text":"scroll down, stop"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":100,"e":"state","s":"SPEAKING"},
+        {"t":300,"e":"drop","why":"tainted"}
+      ]
+    },
+    {
+      "id": "core-stop-listening",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The recogniser's own final of the retired recognition is dropped (R10).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"stop"},
+        {"t":500,"k":"final","text":"stop","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"control","c":"stop"},
+        {"t":500,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "core-stop-hearing",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Stop is evaluated before the commit of the same event: \"open mail\" (closed at 550, seen at 550 and 800) never runs.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail,"},
+        {"t":800,"k":"partial","text":"open mail, stop"},
+        {"t":1000,"k":"final","text":"open mail, stop","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"control","c":"stop"},
+        {"t":800,"e":"cancel","ids":[1],"why":"stop"},
+        {"t":800,"e":"state","s":"LISTENING"},
+        {"t":1000,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "core-stop-acting",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The open that is running finishes (one action is atomic); the queued scroll does not run.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail and"},
+        {"t":1050,"k":"partial","text":"open mail and scroll"},
+        {"t":1300,"k":"partial","text":"open mail and scroll down"},
+        {"t":1450,"k":"partial","text":"open mail and scroll down, stop"},
+        {"t":1700,"k":"final","text":"open mail and scroll down, stop","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1450,"e":"control","c":"stop"},
+        {"t":1450,"e":"cancel","ids":[2],"why":"stop"},
+        {"t":1450,"e":"state","s":"LISTENING"},
+        {"t":1700,"e":"drop","why":"stale"},
+        {"t":1950,"e":"done","id":1,"ok":true}
+      ]
+    },
+    {
+      "id": "core-stop-thinking",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"},
+        {"t":1050,"k":"final","text":"turn on wifi","conf":0.9},
+        {"t":1500,"k":"partial","text":"stop"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"turn on wifi"},
+        {"t":1050,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"},
+        {"t":1500,"e":"control","c":"stop"},
+        {"t":1500,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-stop-speaking",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"},
+        {"t":1050,"k":"final","text":"turn on wifi","conf":0.9},
+        {"t":1300,"k":"speaking","on":true},
+        {"t":1500,"k":"partial","text":"stop"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"turn on wifi"},
+        {"t":1050,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"},
+        {"t":1300,"e":"state","s":"SPEAKING"},
+        {"t":1500,"e":"control","c":"stop"}
+      ]
+    },
+    {
+      "id": "core-stop-confirm",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"},
+        {"t":1050,"k":"final","text":"turn on wifi","conf":0.9},
+        {"t":1300,"k":"hold","on":true,"why":"confirm"},
+        {"t":1500,"k":"partial","text":"stop"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"turn on wifi"},
+        {"t":1050,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"},
+        {"t":1300,"e":"state","s":"CONFIRM"},
+        {"t":1500,"e":"control","c":"stop"}
+      ]
+    },
+    {
+      "id": "core-cancel-hearing",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "Cancel clears what stood before it; nothing runs at the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail,"},
+        {"t":800,"k":"partial","text":"open mail, cancel"},
+        {"t":1050,"k":"final","text":"open mail, cancel","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"control","c":"cancel"},
+        {"t":800,"e":"cancel","ids":[1],"why":"cancel"},
+        {"t":1050,"e":"final","text":"open mail, cancel"},
+        {"t":1050,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-cancel-thinking",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"},
+        {"t":1050,"k":"final","text":"turn on wifi","conf":0.9},
+        {"t":1500,"k":"partial","text":"cancel"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"turn on wifi"},
+        {"t":1050,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"},
+        {"t":1500,"e":"control","c":"cancel"},
+        {"t":1500,"e":"state","s":"HEARING"},
+        {"t":1850,"e":"final","text":"cancel","via":"stable"},
+        {"t":1850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-deferred-confirm",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "world": {"verdicts":{"1":"confirm"}},
+      "note": "5.2 condition 5: the gate said confirm: nothing happens now, the clause is judged again at the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"go"},
+        {"t":550,"k":"partial","text":"go back"},
+        {"t":800,"k":"final","text":"go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":700,"e":"deferred","id":1},
+        {"t":700,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"go back"},
+        {"t":800,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1100,"e":"done","id":1,"ok":true},
+        {"t":1100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-deferred-refuse",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "world": {"verdicts":{"1":"refuse"}},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"go"},
+        {"t":550,"k":"partial","text":"go back"},
+        {"t":800,"k":"final","text":"go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":700,"e":"deferred","id":1},
+        {"t":700,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"go back"},
+        {"t":800,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":false},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-failing-clause",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "world": {"verdicts":{"1":"fail"},"durations":{"scroll":1800}},
+      "note": "6.1: the first clause fails at 2350: the rest (clause 2 and the tail) is cancelled and nothing is started at the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"partial","text":"scroll down then go back then"},
+        {"t":1800,"k":"partial","text":"scroll down then go back then turn"},
+        {"t":2050,"k":"partial","text":"scroll down then go back then turn on"},
+        {"t":2300,"k":"partial","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"k":"final","text":"scroll down then go back then turn on wifi","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":2350,"e":"done","id":1,"ok":false},
+        {"t":2350,"e":"cancel","ids":[2,3],"why":"failed"},
+        {"t":2350,"e":"state","s":"HEARING"},
+        {"t":2550,"e":"final","text":"scroll down then go back then turn on wifi"},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-order-slow-runs",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "world": {"durations":{"scroll":600}},
+      "note": "\"go back\" would be ready at 850; it waits for the scroll that ends at 1000.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":400,"k":"partial","text":"scroll down"},
+        {"t":500,"k":"partial","text":"scroll down then"},
+        {"t":600,"k":"partial","text":"scroll down then go"},
+        {"t":700,"k":"partial","text":"scroll down then go back"},
+        {"t":1000,"k":"final","text":"scroll down then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":400,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":400,"e":"state","s":"ACTING"},
+        {"t":1000,"e":"done","id":1,"ok":true},
+        {"t":1000,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":1000,"e":"final","text":"scroll down then go back"},
+        {"t":1300,"e":"done","id":2,"ok":true},
+        {"t":1300,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-max-clauses",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "MAX_CLAUSES 6: the sixth clause takes the rest of the text. \"scroll down\" ran at 1900; \"then scroll up\" joins it at 2000 and the clause is no longer the one that ran: revisedAfterRun, no second run, the rest is the tail.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":400,"k":"partial","text":"scroll up"},
+        {"t":500,"k":"partial","text":"scroll up then"},
+        {"t":600,"k":"partial","text":"scroll up then scroll"},
+        {"t":700,"k":"partial","text":"scroll up then scroll down"},
+        {"t":800,"k":"partial","text":"scroll up then scroll down then"},
+        {"t":900,"k":"partial","text":"scroll up then scroll down then scroll"},
+        {"t":1000,"k":"partial","text":"scroll up then scroll down then scroll up"},
+        {"t":1100,"k":"partial","text":"scroll up then scroll down then scroll up then"},
+        {"t":1200,"k":"partial","text":"scroll up then scroll down then scroll up then scroll"},
+        {"t":1300,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down"},
+        {"t":1400,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then"},
+        {"t":1500,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll"},
+        {"t":1600,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up"},
+        {"t":1700,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then"},
+        {"t":1800,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll"},
+        {"t":1900,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down"},
+        {"t":2000,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then"},
+        {"t":2100,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then scroll"},
+        {"t":2200,"k":"partial","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then scroll up"},
+        {"t":2400,"k":"final","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then scroll up","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":400,"e":"commit","id":1,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":400,"e":"state","s":"ACTING"},
+        {"t":650,"e":"done","id":1,"ok":true},
+        {"t":650,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":950,"e":"done","id":2,"ok":true},
+        {"t":950,"e":"state","s":"HEARING"},
+        {"t":1000,"e":"commit","id":3,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1000,"e":"state","s":"ACTING"},
+        {"t":1250,"e":"done","id":3,"ok":true},
+        {"t":1250,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"commit","id":4,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"done","id":4,"ok":true},
+        {"t":1550,"e":"state","s":"HEARING"},
+        {"t":1600,"e":"commit","id":5,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1600,"e":"state","s":"ACTING"},
+        {"t":1850,"e":"done","id":5,"ok":true},
+        {"t":1850,"e":"state","s":"HEARING"},
+        {"t":1900,"e":"commit","id":6,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1900,"e":"state","s":"ACTING"},
+        {"t":2000,"e":"revisedAfterRun","id":6},
+        {"t":2150,"e":"done","id":6,"ok":true},
+        {"t":2150,"e":"state","s":"HEARING"},
+        {"t":2400,"e":"final","text":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then scroll up"},
+        {"t":2400,"e":"tail","task":"scroll up then scroll down then scroll up then scroll down then scroll up then scroll down then scroll up","prelude":["scroll 180 400 0 -360","scroll 180 400 0 360","scroll 180 400 0 -360","scroll 180 400 0 360","scroll 180 400 0 -360","scroll 180 400 0 360"]},
+        {"t":2400,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-length-limit",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "MAX_UTTERANCE_CHARS 300: \"then\" starts at offset 313, past the limit, so it cuts nothing: one clause that is not a command.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"please"},
+        {"t":400,"k":"partial","text":"please please"},
+        {"t":500,"k":"partial","text":"please please please"},
+        {"t":600,"k":"partial","text":"please please please please"},
+        {"t":700,"k":"partial","text":"please please please please please"},
+        {"t":800,"k":"partial","text":"please please please please please please"},
+        {"t":900,"k":"partial","text":"please please please please please please please"},
+        {"t":1000,"k":"partial","text":"please please please please please please please please"},
+        {"t":1100,"k":"partial","text":"please please please please please please please please please"},
+        {"t":1200,"k":"partial","text":"please please please please please please please please please please"},
+        {"t":1300,"k":"partial","text":"please please please please please please please please please please please"},
+        {"t":1400,"k":"partial","text":"please please please please please please please please please please please please"},
+        {"t":1500,"k":"partial","text":"please please please please please please please please please please please please please"},
+        {"t":1600,"k":"partial","text":"please please please please please please please please please please please please please please"},
+        {"t":1700,"k":"partial","text":"please please please please please please please please please please please please please please please"},
+        {"t":1800,"k":"partial","text":"please please please please please please please please please please please please please please please please"},
+        {"t":1900,"k":"partial","text":"please please please please please please please please please please please please please please please please please"},
+        {"t":2000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please"},
+        {"t":2100,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please"},
+        {"t":2200,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2300,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2400,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2500,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2600,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2700,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2800,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2900,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3100,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3200,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3300,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3400,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3500,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3600,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3700,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3800,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3900,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4100,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4200,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4300,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4400,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4500,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":4600,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open"},
+        {"t":4700,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail"},
+        {"t":4800,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then"},
+        {"t":4900,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go"},
+        {"t":5000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back"},
+        {"t":5200,"k":"final","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":5200,"e":"final","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back"},
+        {"t":5200,"e":"tail","task":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back","prelude":[]},
+        {"t":5200,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-length-limit-short",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "The same sentence with 30 polite words (\"then\" at offset 220): cut as usual.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"please"},
+        {"t":400,"k":"partial","text":"please please"},
+        {"t":500,"k":"partial","text":"please please please"},
+        {"t":600,"k":"partial","text":"please please please please"},
+        {"t":700,"k":"partial","text":"please please please please please"},
+        {"t":800,"k":"partial","text":"please please please please please please"},
+        {"t":900,"k":"partial","text":"please please please please please please please"},
+        {"t":1000,"k":"partial","text":"please please please please please please please please"},
+        {"t":1100,"k":"partial","text":"please please please please please please please please please"},
+        {"t":1200,"k":"partial","text":"please please please please please please please please please please"},
+        {"t":1300,"k":"partial","text":"please please please please please please please please please please please"},
+        {"t":1400,"k":"partial","text":"please please please please please please please please please please please please"},
+        {"t":1500,"k":"partial","text":"please please please please please please please please please please please please please"},
+        {"t":1600,"k":"partial","text":"please please please please please please please please please please please please please please"},
+        {"t":1700,"k":"partial","text":"please please please please please please please please please please please please please please please"},
+        {"t":1800,"k":"partial","text":"please please please please please please please please please please please please please please please please"},
+        {"t":1900,"k":"partial","text":"please please please please please please please please please please please please please please please please please"},
+        {"t":2000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please"},
+        {"t":2100,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please"},
+        {"t":2200,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2300,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2400,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2500,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2600,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2700,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2800,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":2900,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3000,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3100,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3200,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please"},
+        {"t":3300,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open"},
+        {"t":3400,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail"},
+        {"t":3500,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then"},
+        {"t":3600,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go"},
+        {"t":3700,"k":"partial","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back"},
+        {"t":3900,"k":"final","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":3900,"e":"final","text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail then go back"},
+        {"t":3900,"e":"commit","id":1,"text":"please please please please please please please please please please please please please please please please please please please please please please please please please please please please please please open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":3900,"e":"state","s":"ACTING"},
+        {"t":4800,"e":"done","id":1,"ok":true},
+        {"t":4800,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"final"},
+        {"t":5100,"e":"done","id":2,"ok":true},
+        {"t":5100,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-undo-in-window",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll","undo"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The inverse is the opposite scroll, tier A-now; the driver passes the person's own word \"undo\" through the door (R11).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9},
+        {"t":1200,"k":"partial","text":"undo"},
+        {"t":1450,"k":"final","text":"undo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"},
+        {"t":1200,"e":"commit","id":1,"text":"undo","kind":"undo","line":"scroll 180 400 0 -360","phase":"partial"},
+        {"t":1200,"e":"state","s":"ACTING"},
+        {"t":1450,"e":"final","text":"undo"},
+        {"t":1500,"e":"done","id":1,"ok":true},
+        {"t":1500,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-undo-outside-window",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "16.45 s after the scroll: more than UNDO_WINDOW_MS, so it is not local (a tail in full).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9},
+        {"t":17000,"k":"partial","text":"undo"},
+        {"t":17250,"k":"final","text":"undo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"},
+        {"t":17000,"e":"state","s":"HEARING"},
+        {"t":17250,"e":"final","text":"undo"},
+        {"t":17250,"e":"tail","task":"undo","prelude":[]},
+        {"t":17250,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-undo-app-changed",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"screen","app":"Settings"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9},
+        {"t":1000,"k":"screen","app":"Mail"},
+        {"t":1200,"k":"partial","text":"undo"},
+        {"t":1450,"k":"final","text":"undo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"},
+        {"t":1200,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"final","text":"undo"},
+        {"t":1450,"e":"tail","task":"undo","prelude":[]},
+        {"t":1450,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-undo-of-open",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","undo"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"I can't undo that. Say back or home.\": a local answer, never early.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"final","text":"open mail","conf":0.9},
+        {"t":2000,"k":"partial","text":"undo"},
+        {"t":2250,"k":"final","text":"undo","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"open mail"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"},
+        {"t":2000,"e":"state","s":"HEARING"},
+        {"t":2250,"e":"final","text":"undo"},
+        {"t":2250,"e":"commit","id":1,"text":"undo","kind":"undo","line":"undo-none","phase":"final"},
+        {"t":2250,"e":"state","s":"ACTING"},
+        {"t":2550,"e":"done","id":1,"ok":true},
+        {"t":2550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-amount-tail",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "5.3: \"a lot\" after a committed scroll is dropped; it never becomes a task. \"a\" is a prefix of an amount word and waits silently.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down a"},
+        {"t":1050,"k":"partial","text":"scroll down a lot"},
+        {"t":1300,"k":"final","text":"scroll down a lot","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"drop","why":"orphan"},
+        {"t":1300,"e":"final","text":"scroll down a lot"},
+        {"t":1300,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-touch",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "7.5: a touch clears the queue; the words said so far never run, also at the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail and"},
+        {"t":1050,"k":"partial","text":"open mail and scroll"},
+        {"t":1100,"k":"touch"},
+        {"t":1300,"k":"partial","text":"open mail and scroll down"},
+        {"t":1550,"k":"final","text":"open mail and scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1100,"e":"cancel","ids":[1,2],"why":"touch"},
+        {"t":1550,"e":"final","text":"open mail and scroll down"},
+        {"t":1550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-busy-thinking",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "An utterance during THINKING is dropped, visibly, not queued.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"},
+        {"t":1050,"k":"final","text":"turn on wifi","conf":0.9},
+        {"t":1500,"k":"partial","text":"scroll down"},
+        {"t":1800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"final","text":"turn on wifi"},
+        {"t":1050,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1050,"e":"state","s":"THINKING"},
+        {"t":1500,"e":"drop","why":"busy"},
+        {"t":1800,"e":"drop","why":"busy"}
+      ]
+    },
+    {
+      "id": "core-busy-acting",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"final","text":"open mail","conf":0.9},
+        {"t":1000,"k":"partial","text":"scroll down"},
+        {"t":1250,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"open mail"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1000,"e":"drop","why":"busy"},
+        {"t":1250,"e":"drop","why":"busy"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-again-memory",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["again","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "\"again\" repeats the scroll of clause 1 (the matcher's own memory, 15 s).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then again"},
+        {"t":1300,"k":"final","text":"scroll down then again","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":2,"text":"again","kind":"again","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1300,"e":"final","text":"scroll down then again"},
+        {"t":1350,"e":"done","id":2,"ok":true},
+        {"t":1350,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-page-clear",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["clear","page"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"page"},
+        {"t":550,"k":"partial","text":"page down"},
+        {"t":800,"k":"partial","text":"page down then"},
+        {"t":1050,"k":"partial","text":"page down then clear"},
+        {"t":1300,"k":"final","text":"page down then clear","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"page down","kind":"page","line":"scroll 180 400 0 680","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1050,"e":"commit","id":2,"text":"clear","kind":"clear","line":"clear","phase":"partial"},
+        {"t":1050,"e":"state","s":"ACTING"},
+        {"t":1300,"e":"final","text":"page down then clear"},
+        {"t":1350,"e":"done","id":2,"ok":true},
+        {"t":1350,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-play-local-only",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "V9: play streams local clauses.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"final","text":"scroll down then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":1450,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":1450,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"scroll down then go back"},
+        {"t":1750,"e":"done","id":2,"ok":true},
+        {"t":1750,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-final-prefix-hold",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Wholly inside isFinal results: the 150 ms hold is treated as met.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"go back","finalPrefix":"go back"},
+        {"t":500,"k":"final","text":"go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":500,"e":"final","text":"go back"},
+        {"t":600,"e":"done","id":1,"ok":true},
+        {"t":600,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-final-prefix-open",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Closed tier B with the web's final prefix: seen and age are treated as met.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open mail then","finalPrefix":"open mail then"},
+        {"t":500,"k":"final","text":"open mail then","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":300,"e":"state","s":"ACTING"},
+        {"t":500,"e":"final","text":"open mail then"},
+        {"t":1200,"e":"done","id":1,"ok":true},
+        {"t":1200,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-final-prefix-open-off",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "The tier must still be allowed: earlyOpen false means never.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open mail then","finalPrefix":"open mail then"},
+        {"t":500,"k":"final","text":"open mail then","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":500,"e":"final","text":"open mail then"},
+        {"t":500,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":500,"e":"state","s":"ACTING"},
+        {"t":1400,"e":"done","id":1,"ok":true},
+        {"t":1400,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-unstable-suffix",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A clause that overlaps the unstable suffix does not commit (not at 450, when the hold would be met).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"go back","unstableFrom":3},
+        {"t":500,"k":"partial","text":"go back"},
+        {"t":600,"k":"final","text":"go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":500,"e":"commit","id":1,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":500,"e":"state","s":"ACTING"},
+        {"t":600,"e":"final","text":"go back"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-app-name-connective",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Rule 3: \"rock and roll\" is inside a permitted app's name, so \"and\" cuts nothing; without the rule the final would run open \"rock\" and send \"roll radio\" to the model.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open rock"},
+        {"t":800,"k":"partial","text":"open rock and"},
+        {"t":1050,"k":"partial","text":"open rock and roll"},
+        {"t":1300,"k":"partial","text":"open rock and roll radio"},
+        {"t":1550,"k":"final","text":"open rock and roll radio","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open rock and roll radio"},
+        {"t":1550,"e":"tail","task":"open rock and roll radio","prelude":[]},
+        {"t":1550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-stream-off-single",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":false,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A single-clause utterance behaves as today with the setting off (the parity cases are the same trace with it on).",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-stream-off-multi",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":false,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "With the setting off the whole text is one clause: the early rule fires on the first complete command, the rest is not cut.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"partial","text":"scroll down then"},
+        {"t":1050,"k":"partial","text":"scroll down then go"},
+        {"t":1300,"k":"partial","text":"scroll down then go back"},
+        {"t":1550,"k":"final","text":"scroll down then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"revisedAfterRun","id":1},
+        {"t":1550,"e":"final","text":"scroll down then go back"},
+        {"t":1550,"e":"tail","task":"scroll down then go back","prelude":["scroll 180 400 0 360"]},
+        {"t":1550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-stable-then-final",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "R10: StableText ended the utterance at 900 (550 + 350 ms); the recogniser's own final of the retired id at 1000 is dropped, so nothing runs twice.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":1000,"k":"final","text":"scroll down","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":900,"e":"final","text":"scroll down","via":"stable"},
+        {"t":900,"e":"state","s":"LISTENING"},
+        {"t":1000,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "core-stale-partial",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9},
+        {"t":900,"k":"partial","text":"scroll down","rec":1},
+        {"t":1000,"k":"final","text":"scroll down","conf":0.9,"rec":1}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":550,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":550,"e":"state","s":"ACTING"},
+        {"t":800,"e":"done","id":1,"ok":true},
+        {"t":800,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"state","s":"LISTENING"},
+        {"t":900,"e":"drop","why":"stale"},
+        {"t":1000,"e":"drop","why":"stale"}
+      ]
+    },
+    {
+      "id": "core-held-final-dropped",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "R12: nothing commits while a run could not start, and the final is dropped.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":400,"k":"hold","on":true,"why":"service"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":800,"e":"drop","why":"held"},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-held-released",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":100,"k":"hold","on":true,"why":"call"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":550,"k":"partial","text":"scroll down"},
+        {"t":600,"k":"hold","on":false},
+        {"t":800,"k":"final","text":"scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":600,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":600,"e":"state","s":"ACTING"},
+        {"t":800,"e":"final","text":"scroll down"},
+        {"t":850,"e":"done","id":1,"ok":true},
+        {"t":850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-refer-no-commit",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "R11, 7.3: \"not that one\" retracts \"open mail\" and is a tail; it produces no command by itself (no automatic \"show numbers\").",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail,"},
+        {"t":800,"k":"partial","text":"open mail, not"},
+        {"t":1050,"k":"partial","text":"open mail, not that"},
+        {"t":1300,"k":"partial","text":"open mail, not that one"},
+        {"t":1550,"k":"final","text":"open mail, not that one","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open mail, not that one"},
+        {"t":1550,"e":"tail","task":"open mail, not that one","prelude":[]},
+        {"t":1550,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-refer-play",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "play",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail,"},
+        {"t":800,"k":"partial","text":"open mail, not"},
+        {"t":1050,"k":"partial","text":"open mail, not that"},
+        {"t":1300,"k":"partial","text":"open mail, not that one"},
+        {"t":1550,"k":"final","text":"open mail, not that one","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open mail, not that one"},
+        {"t":1550,"e":"notUnderstood","text":"not that one","done":[],"refer":true},
+        {"t":1550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-open-twice",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Tier B needs a closing boundary: the last clause of an utterance never opens before the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail then"},
+        {"t":1050,"k":"partial","text":"open mail then open"},
+        {"t":1300,"k":"partial","text":"open mail then open maps"},
+        {"t":1550,"k":"final","text":"open mail then open maps","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":800,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"partial"},
+        {"t":800,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"final","text":"open mail then open maps"},
+        {"t":1700,"e":"done","id":1,"ok":true},
+        {"t":1700,"e":"commit","id":2,"text":"open maps","kind":"open","line":"open \"maps\"","phase":"final"},
+        {"t":2600,"e":"done","id":2,"ok":true},
+        {"t":2600,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-open-sensitive",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A sensitive app never opens early.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open wallet"},
+        {"t":800,"k":"partial","text":"open wallet then"},
+        {"t":1050,"k":"partial","text":"open wallet then scroll"},
+        {"t":1300,"k":"partial","text":"open wallet then scroll down"},
+        {"t":1550,"k":"final","text":"open wallet then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open wallet then scroll down"},
+        {"t":1550,"e":"commit","id":1,"text":"open wallet","kind":"open","line":"open \"wallet\"","phase":"final"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":2450,"e":"done","id":1,"ok":true},
+        {"t":2450,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2700,"e":"done","id":2,"ok":true},
+        {"t":2700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-open-not-permitted",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open messages"},
+        {"t":800,"k":"partial","text":"open messages then"},
+        {"t":1050,"k":"partial","text":"open messages then scroll"},
+        {"t":1300,"k":"partial","text":"open messages then scroll down"},
+        {"t":1550,"k":"final","text":"open messages then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open messages then scroll down"},
+        {"t":1550,"e":"commit","id":1,"text":"open messages","kind":"open","line":"open \"messages\"","phase":"final"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":2450,"e":"done","id":1,"ok":true},
+        {"t":2450,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2700,"e":"done","id":2,"ok":true},
+        {"t":2700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-open-unknown",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["open","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open zzz"},
+        {"t":800,"k":"partial","text":"open zzz then"},
+        {"t":1050,"k":"partial","text":"open zzz then scroll"},
+        {"t":1300,"k":"partial","text":"open zzz then scroll down"},
+        {"t":1550,"k":"final","text":"open zzz then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"open zzz then scroll down"},
+        {"t":1550,"e":"commit","id":1,"text":"open zzz","kind":"open","line":"open \"zzz\"","phase":"final"},
+        {"t":1550,"e":"state","s":"ACTING"},
+        {"t":2450,"e":"done","id":1,"ok":true},
+        {"t":2450,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2700,"e":"done","id":2,"ok":true},
+        {"t":2700,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-earlyopen-off-never",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","open"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":false,"stableMs":350,"speculate":false},
+      "note": "earlyOpen false: no open before the final, and what stands behind an open waits too.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"open"},
+        {"t":550,"k":"partial","text":"open mail"},
+        {"t":800,"k":"partial","text":"open mail then"},
+        {"t":1050,"k":"partial","text":"open mail then open"},
+        {"t":1300,"k":"partial","text":"open mail then open maps"},
+        {"t":1550,"k":"partial","text":"open mail then open maps then"},
+        {"t":1800,"k":"partial","text":"open mail then open maps then go"},
+        {"t":2050,"k":"partial","text":"open mail then open maps then go back"},
+        {"t":2050,"k":"final","text":"open mail then open maps then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":2050,"e":"final","text":"open mail then open maps then go back"},
+        {"t":2050,"e":"commit","id":1,"text":"open mail","kind":"open","line":"open \"mail\"","phase":"final"},
+        {"t":2050,"e":"state","s":"ACTING"},
+        {"t":2950,"e":"done","id":1,"ok":true},
+        {"t":2950,"e":"commit","id":2,"text":"open maps","kind":"open","line":"open \"maps\"","phase":"final"},
+        {"t":3850,"e":"done","id":2,"ok":true},
+        {"t":3850,"e":"commit","id":3,"text":"go back","kind":"back","line":"press back","phase":"final"},
+        {"t":4150,"e":"done","id":3,"ok":true},
+        {"t":4150,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-device-never-early",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["device","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A device phrase closes a clause to its left but is never in the allowlist, so it is a barrier.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"pause"},
+        {"t":550,"k":"partial","text":"pause the"},
+        {"t":800,"k":"partial","text":"pause the music"},
+        {"t":1050,"k":"partial","text":"pause the music then"},
+        {"t":1300,"k":"partial","text":"pause the music then scroll"},
+        {"t":1550,"k":"partial","text":"pause the music then scroll down"},
+        {"t":1800,"k":"final","text":"pause the music then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1800,"e":"final","text":"pause the music then scroll down"},
+        {"t":1800,"e":"commit","id":1,"text":"pause the music","kind":"device","line":"device pause","phase":"final"},
+        {"t":1800,"e":"state","s":"ACTING"},
+        {"t":2100,"e":"done","id":1,"ok":true},
+        {"t":2100,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":2350,"e":"done","id":2,"ok":true},
+        {"t":2350,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-device-slot",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["device"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "A phrase with a {text} slot takes everything to the end, like type.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"remind"},
+        {"t":550,"k":"partial","text":"remind me"},
+        {"t":800,"k":"partial","text":"remind me to"},
+        {"t":1050,"k":"partial","text":"remind me to buy"},
+        {"t":1300,"k":"partial","text":"remind me to buy milk"},
+        {"t":1550,"k":"partial","text":"remind me to buy milk and"},
+        {"t":1800,"k":"partial","text":"remind me to buy milk and scroll"},
+        {"t":2050,"k":"partial","text":"remind me to buy milk and scroll down"},
+        {"t":2300,"k":"final","text":"remind me to buy milk and scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":2300,"e":"final","text":"remind me to buy milk and scroll down"},
+        {"t":2300,"e":"commit","id":1,"text":"remind me to buy milk and scroll down","kind":"device","line":"device remind","phase":"final"},
+        {"t":2300,"e":"state","s":"ACTING"},
+        {"t":2600,"e":"done","id":1,"ok":true},
+        {"t":2600,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-numbers-hold",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["numbers"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"show"},
+        {"t":550,"k":"partial","text":"show numbers"},
+        {"t":800,"k":"final","text":"show numbers","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":1,"text":"show numbers","kind":"numbers","line":"numbers on","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":750,"e":"done","id":1,"ok":true},
+        {"t":750,"e":"state","s":"HEARING"},
+        {"t":800,"e":"final","text":"show numbers"},
+        {"t":800,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-click-whole-utterance",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["click"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "click N keeps today's 150 ms hold as the whole utterance.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"click"},
+        {"t":550,"k":"partial","text":"click 12"},
+        {"t":800,"k":"final","text":"click 12","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":1,"text":"click 12","kind":"click","line":"click 12","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":800,"e":"final","text":"click 12"},
+        {"t":1000,"e":"done","id":1,"ok":true},
+        {"t":1000,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-click-then-more-same-result",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["click","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "The text of \"click 12\" was unchanged for 150 ms before \"then\" came: today's rule fires it, exactly as it does now.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"click"},
+        {"t":550,"k":"partial","text":"click 12"},
+        {"t":800,"k":"partial","text":"click 12 then"},
+        {"t":1050,"k":"partial","text":"click 12 then scroll"},
+        {"t":1300,"k":"partial","text":"click 12 then scroll down"},
+        {"t":1550,"k":"final","text":"click 12 then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":700,"e":"commit","id":1,"text":"click 12","kind":"click","line":"click 12","phase":"partial"},
+        {"t":700,"e":"state","s":"ACTING"},
+        {"t":1000,"e":"done","id":1,"ok":true},
+        {"t":1000,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1550,"e":"done","id":2,"ok":true},
+        {"t":1550,"e":"state","s":"HEARING"},
+        {"t":1550,"e":"final","text":"click 12 then scroll down"},
+        {"t":1550,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-click-closed-waits",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["click","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "Inside a multi-clause utterance (closed at its first result) click N waits for the final.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"click"},
+        {"t":550,"k":"partial","text":"click 12 then"},
+        {"t":800,"k":"partial","text":"click 12 then scroll"},
+        {"t":1050,"k":"partial","text":"click 12 then scroll down"},
+        {"t":1300,"k":"final","text":"click 12 then scroll down","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1300,"e":"final","text":"click 12 then scroll down"},
+        {"t":1300,"e":"commit","id":1,"text":"click 12","kind":"click","line":"click 12","phase":"final"},
+        {"t":1300,"e":"state","s":"ACTING"},
+        {"t":1600,"e":"done","id":1,"ok":true},
+        {"t":1600,"e":"commit","id":2,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"final"},
+        {"t":1850,"e":"done","id":2,"ok":true},
+        {"t":1850,"e":"state","s":"LISTENING"}
+      ]
+    },
+    {
+      "id": "core-stable-end-tail",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": [],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "No final result: the transcript was unchanged for stableMs (350), the utterance ends at 1150.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"turn"},
+        {"t":550,"k":"partial","text":"turn on"},
+        {"t":800,"k":"partial","text":"turn on wifi"}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":1150,"e":"final","text":"turn on wifi","via":"stable"},
+        {"t":1150,"e":"tail","task":"turn on wifi","prelude":[]},
+        {"t":1150,"e":"state","s":"THINKING"}
+      ]
+    },
+    {
+      "id": "core-diverged-multiset",
+      "lang": "en",
+      "langs": ["en"],
+      "needs": ["back","scroll"],
+      "flavor": "full",
+      "config": {"stream":true,"earlyOpen":true,"stableMs":350,"speculate":false},
+      "note": "5.3: \"go back\" matches its ledger entry and is not run again; \"scroll up\" is what was finally said and was not done.",
+      "in": [
+        {"t":0,"k":"listen"},
+        {"t":300,"k":"partial","text":"scroll"},
+        {"t":400,"k":"partial","text":"scroll down"},
+        {"t":500,"k":"partial","text":"scroll down then"},
+        {"t":600,"k":"partial","text":"scroll down then go"},
+        {"t":700,"k":"partial","text":"scroll down then go back"},
+        {"t":950,"k":"partial","text":"scroll up then go back"},
+        {"t":1100,"k":"final","text":"scroll up then go back","conf":0.9}
+      ],
+      "out": [
+        {"t":0,"e":"state","s":"LISTENING"},
+        {"t":300,"e":"state","s":"HEARING"},
+        {"t":400,"e":"commit","id":1,"text":"scroll down","kind":"scroll","line":"scroll 180 400 0 360","phase":"partial"},
+        {"t":400,"e":"state","s":"ACTING"},
+        {"t":650,"e":"done","id":1,"ok":true},
+        {"t":650,"e":"state","s":"HEARING"},
+        {"t":850,"e":"commit","id":2,"text":"go back","kind":"back","line":"press back","phase":"partial"},
+        {"t":850,"e":"state","s":"ACTING"},
+        {"t":950,"e":"revisedAfterRun","id":1},
+        {"t":1100,"e":"final","text":"scroll up then go back"},
+        {"t":1150,"e":"done","id":2,"ok":true},
+        {"t":1150,"e":"commit","id":3,"text":"scroll up","kind":"scroll","line":"scroll 180 400 0 -360","phase":"final"},
+        {"t":1400,"e":"done","id":3,"ok":true},
+        {"t":1400,"e":"state","s":"LISTENING"}
+      ]
+    }
+  ]
+}
