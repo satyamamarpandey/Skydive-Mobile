@@ -33,7 +33,10 @@ Third-party SDKs: none, so there is no SDK manifest or signature to collect.
 ## Other forms **(owner)**
 
 - **Age rating:** answer the questionnaire truthfully. The app shows text written by an AI model chosen by the person and has no web view or user-to-user content; decide the rating with that in mind.
-- **Accounts:** none, so no Sign in with Apple and no account-deletion requirement.
+- **Accounts:** none, so no Sign in with Apple and no account-deletion requirement. This page describes a build without accounts. In a build with
+  `config/accounts.json` (docs/ACCOUNTS-SPEC.md 12.9) accounts are optional, Sign in with Apple is offered next to Google, deletion is at Settings,
+  Account, and App Privacy must declare Email Address, User ID and Name (App Functionality, linked to the person, not used for tracking);
+  `scripts/native/ios-accounts.mjs` generates the matching privacy manifest.
 - **In-app purchases / subscriptions:** none.
 - **Category:** Utilities (alternative: Productivity).
 - **Privacy policy URL and support URL:** required; you host them. Draft policy paragraph (adapt, do not publish unreviewed):

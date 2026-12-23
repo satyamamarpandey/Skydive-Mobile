@@ -65,6 +65,8 @@ public enum FederatedPurpose: Sendable, Equatable {
 /// Rules it enforces, each with a test:
 ///  - a sign-in step starts and finishes only while the `AuthLatch` is held (AC7, AC8); a callback with no matching pending request is dropped;
 ///  - every ID token and Google/Apple token is checked by 4.3 before use;
+///  - an answer of the service that was asked for before a sign-out (or a deletion, or a definitive failure) is dropped: it is never adopted or sealed, and it
+///    never ends or changes a session that began afterwards (`epoch`);
 ///  - a network failure never changes the state; only a definitive failure or an explicit sign-out does, through `onWillEndSession` first (7.1);
 ///  - changing a password, linking, unlinking and deleting need a re-authentication of the same account at most 5 minutes old, made in this foreground session (AC9);
 ///  - a federated sign-in never links on its own (3.4 step 1) and lands with the existing-account notice when this install never held that account (3.4 step 4);
@@ -104,6 +106,8 @@ public final class AccountSession {
     private var pendingApple: (request: AppleAuthRequest, purpose: FederatedPurpose)?
     private var refreshTask: Task<Void, Error>?
     private var cachedPolicy: PasswordPolicy?
+    /// Counts the times this session was emptied or the person signed out. Every operation notes it before it first waits and compares it after each wait.
+    private var epoch = 0
 
     public static let dailyCheckKey = "updraft.account.dailycheck.v1"
     public static let noAccountKey = "updraft.account.noaccount.v1"
@@ -162,11 +166,15 @@ public final class AccountSession {
         for s in [TokenSlot.session, .display] { try? store.delete(s) }
         tokens = nil; localId = ""; email = ""; emailVerified = false; providerIds = []; reauthAtMs = nil; reauthLocalId = nil; appleCode = nil
         pendingGoogle = nil; pendingApple = nil; refreshTask?.cancel(); refreshTask = nil; notice = nil
+        epoch += 1
         state = .signedOut
     }
 
-    /// A definitive failure ends the session once, whichever call noticed it first.
-    private func lossEnds(_ e: AuthError) { if e == .sessionEnded, !localId.isEmpty { endSession(.signOut) } }
+    /// A definitive failure ends the session once, whichever call noticed it first. A failure about a session that is already gone (`at`) ends nothing.
+    private func lossEnds(_ e: AuthError, _ at: Int) { if e == .sessionEnded, at == epoch, !localId.isEmpty { endSession(.signOut) } }
+
+    /// Call after every wait: throws when the session the request was made for is gone. The error is never `.sessionEnded`, so it ends nothing.
+    private func stillIn(_ at: Int) throws { if at != epoch { throw AuthError.notAllowedNow } }
 
     private func endSession(_ event: AccountEvent?) {
         onWillEndSession?()
@@ -227,32 +235,42 @@ public final class AccountSession {
     }
 
     /// A fresh ID token, renewed when under 5 minutes remain (4.1). One refresh at a time. A transient failure keeps the state; a definitive one ends the session.
-    public func idToken() async throws -> String {
+    public func idToken() async throws -> String { try await idToken(epoch) }
+
+    /// The token of the session `at`, never of one that began while the caller was waiting.
+    private func idToken(_ at: Int) async throws -> String {
+        try stillIn(at)
         if let t = tokens, let exp = JWT.parse(t.idToken)?.number("exp"), exp - nowSec > AuthLimits.renewBeforeSeconds { return t.idToken }
         try await refreshNow()
+        try stillIn(at)
         guard let t = tokens else { throw AuthError.sessionEnded }
         return t.idToken
     }
 
     private func refreshNow() async throws {
         if let running = refreshTask { return try await running.value }
-        let task = Task { @MainActor () -> Void in try await self.doRefresh() }
+        let at = epoch
+        let task = Task { @MainActor () -> Void in try await self.doRefresh(at) }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer { if refreshTask == task { refreshTask = nil } }
         try await task.value
     }
 
-    private func doRefresh() async throws {
+    private func doRefresh(_ at: Int) async throws {
+        try stillIn(at)
         guard let blob = (try? store.read(.session)) ?? nil, let sealed = try? JSONDecoder().decode(SealedSession.self, from: blob) else { endSession(nil); throw AuthError.sessionEnded }
         var attempt = 0
         while true {
             do {
+                try stillIn(at)
                 let r = try await api.refresh(refreshToken: sealed.rt)
+                try stillIn(at)
                 guard r.userId == sealed.uid else { throw AuthError.rejectedSignIn }
                 do { try TokenValidator.firebase(r.tokens.idToken, projectId: config.projectId, expectedLocalId: sealed.uid, nowSec: nowSec) } catch { throw AuthError.rejectedSignIn }
                 try seal(r.tokens, localId: sealed.uid)
                 return
             } catch AuthError.sessionEnded {
+                try stillIn(at)
                 endSession(.signOut)
                 throw AuthError.sessionEnded
             } catch AuthError.network {
@@ -286,9 +304,13 @@ public final class AccountSession {
         guard localId.isEmpty else { return .failure(.notAllowedNow) }                // one session at a time: sign out first
         let address = AccountRules.normalizedEmail(raw)
         guard AccountRules.checkEmail(address) == nil else { return .failure(.invalidEmail) }
+        let at = epoch
         if let e = await lookupPasswordProblem(password, email: address) { return .failure(e) }
         do {
+            try stillIn(at)
             let r = try await api.signUp(email: address, password: password)
+            try stillIn(at)
+            guard localId.isEmpty else { return .failure(.notAllowedNow) }          // another sign-in was quicker
             if r.mfaPending { return .failure(.secondFactorUnsupported) }
             _ = try adoptPasswordSession(r, email: address)
             onEvent?(.signIn)
@@ -309,9 +331,12 @@ public final class AccountSession {
         let address = AccountRules.normalizedEmail(raw)
         guard AccountRules.checkEmail(address) == nil, !password.isEmpty else { return .failure(.credentials) }
         if let wait = limiter.waitBeforePasswordAttempt(nowMs: clock.nowMs) { return .failure(.tooManyAttempts(waitMs: wait)) }
+        let at = epoch
         do {
             let r = try await api.signIn(email: address, password: password)
             limiter.recordSuccess()
+            try stillIn(at)
+            guard localId.isEmpty else { return .failure(.notAllowedNow) }
             if r.mfaPending { return .failure(.secondFactorUnsupported) }
             let verified = try adoptPasswordSession(r, email: address)
             onEvent?(.signIn)
@@ -356,9 +381,11 @@ public final class AccountSession {
     /// "I have verified": refresh, then `lookup`; `emailVerified` true moves to `SignedIn`.
     public func checkVerification() async -> AccountResult {
         guard case .pending = state else { return .success(state.isSignedIn ? .verified : .stillUnverified) }
+        let at = epoch
         do {
             try await refreshNow()
-            let rec = try await api.lookup(idToken: try await idToken())
+            let rec = try await api.lookup(idToken: try await idToken(at))
+            try stillIn(at)
             guard rec.localId == localId else { return .failure(.rejectedSignIn) }
             apply(record: rec)
             return .success(rec.emailVerified ? .verified : .stillUnverified)
@@ -396,13 +423,15 @@ public final class AccountSession {
     /// `lookup` for the screen: the methods the account has, the creation date, whether the address is verified. A definitive failure signs out.
     @discardableResult
     public func loadAccount() async -> Result<AccountRecord, AuthError> {
+        let at = epoch
         do {
-            let rec = try await api.lookup(idToken: try await idToken())
+            let rec = try await api.lookup(idToken: try await idToken(at))
+            try stillIn(at)
             guard rec.localId == localId else { return .failure(.rejectedSignIn) }
             apply(record: rec)
             return .success(rec)
         } catch let e as AuthError {
-            lossEnds(e)
+            lossEnds(e, at)
             return .failure(e)
         } catch { return .failure(.other) }
     }
@@ -425,6 +454,7 @@ public final class AccountSession {
 
     /// This device only. Works offline. The refresh token is not revoked at the server (no client method exists).
     public func signOut() {
+        epoch += 1                                                  // also with no session yet: a sign-in still on its way is dropped
         guard state != .signedOut || !localId.isEmpty else { return }
         endSession(.signOut)
     }
@@ -436,20 +466,22 @@ public final class AccountSession {
         guard !localId.isEmpty else { return .failure(.notAllowedNow) }
         guard hasRecentAuth() else { return .failure(.needsFreshSignIn) }
         var revokeFailed = false
+        let at = epoch
         do {
-            let id = try await idToken()
+            let id = try await idToken(at)
             if providerIds.contains("apple.com") {
                 if let code = appleCode {
-                    do { try await api.revokeApple(idToken: id, authorizationCode: code) } catch { revokeFailed = true }
                     appleCode = nil
+                    do { try await api.revokeApple(idToken: id, authorizationCode: code) } catch { revokeFailed = true }
                 } else { revokeFailed = true }
             }
-            try await api.deleteAccount(idToken: id)
+            try await api.deleteAccount(idToken: id)                // the person asked for it: a sign-out meanwhile does not call it off
         } catch let e as AuthError {
-            lossEnds(e)
+            lossEnds(e, at)
             return .failure(e)
         } catch { return .failure(.other) }
-        endSession(.deleted)
+        // The account is gone at the service either way. A session that began while the request was on its way is not ended by it.
+        if at == epoch { endSession(.deleted) } else { onEvent?(.deleted) }
         return .success(.deleted(appleRevocationFailed: revokeFailed))
     }
 
@@ -463,9 +495,11 @@ public final class AccountSession {
         if let e = requireLatch() { return .failure(e) }
         guard !localId.isEmpty else { return .failure(.notAllowedNow) }
         if let wait = limiter.waitBeforePasswordAttempt(nowMs: clock.nowMs) { return .failure(.tooManyAttempts(waitMs: wait)) }
+        let at = epoch
         do {
             let r = try await api.signIn(email: address, password: password)
             limiter.recordSuccess()
+            try stillIn(at)
             if r.mfaPending { return .failure(.secondFactorUnsupported) }
             guard r.localId == localId else { return .failure(.rejectedSignIn) }       // a different account: nothing is switched
             let (t, _) = try checkedFirebase(r)
@@ -482,13 +516,15 @@ public final class AccountSession {
         if let e = requireLatch() { return .failure(e) }
         guard providerIds.contains("password") else { return .failure(.unavailable) }
         guard hasRecentAuth() else { return .failure(.needsFreshSignIn) }
+        let at = epoch
         if let e = await lookupPasswordProblem(newPassword, email: email) { return .failure(e) }
         do {
-            let t = try await api.changePassword(idToken: try await idToken(), newPassword: newPassword)
+            let t = try await api.changePassword(idToken: try await idToken(at), newPassword: newPassword)
+            try stillIn(at)
             do { try TokenValidator.firebase(t.idToken, projectId: config.projectId, expectedLocalId: localId, nowSec: nowSec) } catch { return .failure(.rejectedSignIn) }
             do { try seal(t, localId: localId) } catch { return .failure(.other) }
             return .success(.passwordChanged)
-        } catch let e as AuthError { lossEnds(e); return .failure(e) } catch { return .failure(.other) }
+        } catch let e as AuthError { lossEnds(e, at); return .failure(e) } catch { return .failure(.other) }
     }
 
     /// "Add a password": only when the address is verified.
@@ -496,9 +532,12 @@ public final class AccountSession {
         if let e = requireLatch() { return .failure(e) }
         guard emailVerified, !providerIds.contains("password") else { return .failure(.notAllowedNow) }
         guard hasRecentAuth() else { return .failure(.needsFreshSignIn) }
+        let at = epoch
         if let e = await lookupPasswordProblem(password, email: email) { return .failure(e) }
         do {
-            let r = try await api.addPassword(idToken: try await idToken(), email: email, password: password)
+            let id = try await idToken(at)
+            let r = try await api.addPassword(idToken: id, email: email, password: password)
+            try stillIn(at)
             guard r.localId == localId else { return .failure(.rejectedSignIn) }
             let (t, _) = try checkedFirebase(r)
             do { try seal(t, localId: localId) } catch { return .failure(.other) }
@@ -515,12 +554,14 @@ public final class AccountSession {
         guard providerIds.count > 1 else { return .failure(.lastMethod) }
         guard hasRecentAuth() else { return .failure(.needsFreshSignIn) }
         var revokeFailed = false
+        let at = epoch
         do {
-            let id = try await idToken()
+            let id = try await idToken(at)
             if providerId == "apple.com" {
-                if let code = appleCode { do { try await api.revokeApple(idToken: id, authorizationCode: code) } catch { revokeFailed = true }; appleCode = nil } else { revokeFailed = true }
+                if let code = appleCode { appleCode = nil; do { try await api.revokeApple(idToken: id, authorizationCode: code) } catch { revokeFailed = true } } else { revokeFailed = true }
             }
             try await api.removeProviders(idToken: id, providerIds: [providerId])
+            try stillIn(at)
             providerIds.removeAll { $0 == providerId }
             saveDisplay(); publishState()
             onEvent?(.link)
@@ -555,9 +596,11 @@ public final class AccountSession {
         switch pending.request.validateCallback(callback, nowMs: clock.nowMs) {
         case .failure(let e): return .failure(e)
         case .success(let code):
+            let at = epoch
             do {
                 let token = try await api.exchangeGoogleCode(pending.request.tokenRequest(code: code))
                 do { try pending.request.validateIdToken(token, nowSec: nowSec) } catch { return .failure(.rejectedSignIn) }
+                try stillIn(at)
                 guard latch.isHeld else { return .failure(.notAllowedNow) }
                 return await finishFederated(.google(idToken: token), purpose: pending.purpose, appleCode: nil)
             } catch let e as AuthError { return .failure(e) } catch { return .failure(.other) }
@@ -575,14 +618,19 @@ public final class AccountSession {
     private func finishFederated(_ token: AuthAPI.IdpToken, purpose: FederatedPurpose, appleCode code: String?) async -> AccountResult {
         let providerId: String
         switch token { case .google: providerId = "google.com"; case .apple: providerId = "apple.com" }
+        let at = epoch
         do {
             switch purpose {
             case .signIn:
+                guard localId.isEmpty else { return .failure(.notAllowedNow) }
                 let r = try await api.signInWithIdp(token)
-                return try await adoptFederated(r, providerId: providerId)
+                try stillIn(at)
+                guard localId.isEmpty else { return .failure(.notAllowedNow) }
+                return try await adoptFederated(r, providerId: providerId, at)
             case .reauthenticate:
                 guard !localId.isEmpty else { return .failure(.notAllowedNow) }
                 let r = try await api.signInWithIdp(token)
+                try stillIn(at)
                 if r.mfaPending { return .failure(.secondFactorUnsupported) }
                 if r.needConfirmation { return .failure(.needsConfirmation) }
                 guard r.localId == localId else { return .failure(.rejectedSignIn) }
@@ -594,22 +642,24 @@ public final class AccountSession {
             case .link:
                 guard !localId.isEmpty else { return .failure(.notAllowedNow) }
                 guard hasRecentAuth() else { return .failure(.needsFreshSignIn) }
-                let r = try await api.signInWithIdp(token, linkingIdToken: try await idToken())
+                let r = try await api.signInWithIdp(token, linkingIdToken: try await idToken(at))
+                try stillIn(at)
                 if r.needConfirmation { return .failure(.needsConfirmation) }
                 guard r.localId == localId else { return .failure(.alreadyLinked) }          // nothing is merged, ever (3.5)
                 let (t, _) = try checkedFirebase(r)
                 do { try seal(t, localId: localId) } catch { return .failure(.other) }
                 if !providerIds.contains(providerId) { providerIds.append(providerId) }
                 saveDisplay(); publishState()
-                try? await api.dropProfileFields(idToken: t.idToken)
                 onEvent?(.link)
+                try? await api.dropProfileFields(idToken: t.idToken)
+                try stillIn(at)
                 return .success(.linked(providerId: providerId))
             }
         } catch let e as AuthError { return .failure(e) } catch { return .failure(.other) }
     }
 
     /// 3.4 steps 1 to 4.
-    private func adoptFederated(_ r: IdentityResponse, providerId: String) async throws -> AccountResult {
+    private func adoptFederated(_ r: IdentityResponse, providerId: String, _ at: Int) async throws -> AccountResult {
         if r.needConfirmation { return .failure(.needsConfirmation) }                      // step 1: never link automatically; nothing is kept
         if r.mfaPending { return .failure(.secondFactorUnsupported) }                       // step 2
         let (t, claims) = try checkedFirebase(r)                                             // step 3
@@ -617,31 +667,31 @@ public final class AccountSession {
         email = r.email.isEmpty ? ((claims.claims["email"] as? String) ?? "") : r.email
         emailVerified = (claims.claims["email_verified"] as? Bool) ?? false
         providerIds = [providerId]
-        try? await api.dropProfileFields(idToken: t.idToken)                                // data minimisation: names and photo address
-        var existing = false
-        let neverHeld = !hasHeld(r.localId)
         // step 4. "Not a new account" is `isNewUser` false OR absent: the live service leaves a false boolean out of its JSON, so asking for an
         // explicit false would never show the notice that warns the victim of a pre-hijack (3.6 cases A, A2, G).
-        if r.isNewUser != true, neverHeld {
-            // The notice does not depend on the lookup going through: a failed one (a bad connection at this moment) leaves the date and the other
-            // methods unknown, and the notice still says the account was there before. The account is remembered as held just below, so a notice
-            // dropped here would never be shown again.
-            var methods = [providerId]
-            var createdAtMs: Double?
-            if let rec = try? await api.lookup(idToken: t.idToken), rec.localId == r.localId {
+        // The notice is part of the first record of this sign-in: the account is remembered as held right here, so a notice that only existed after
+        // the requests below would be lost for good if the process ended while one of them was on its way.
+        let existing = r.isNewUser != true && !hasHeld(r.localId)
+        if existing { notice = ExistingAccountNotice(createdAtMs: nil, methods: [.init(providerId: providerId, usedHere: true)]) }
+        saveDisplay()
+        remember(r.localId)
+        onEvent?(.signIn)
+        try? await api.dropProfileFields(idToken: t.idToken)                                // data minimisation: names and photo address
+        try stillIn(at)
+        if existing {
+            // A failed lookup (a bad connection at this moment) leaves the date and the other methods unknown; the notice still says the account was there before.
+            let rec = try? await api.lookup(idToken: t.idToken)
+            try stillIn(at)
+            if let rec, rec.localId == r.localId {
                 var once = Set<String>()
                 let listed = rec.providerIds.filter { once.insert($0).inserted }           // one line per method, in the order the service lists them
-                if !listed.isEmpty { methods = listed; providerIds = listed }
+                if !listed.isEmpty { providerIds = listed }
                 emailVerified = rec.emailVerified
-                createdAtMs = rec.createdAtMs
+                notice = ExistingAccountNotice(createdAtMs: rec.createdAtMs, methods: providerIds.map { .init(providerId: $0, usedHere: $0 == providerId) })
+                saveDisplay()
             }
-            notice = ExistingAccountNotice(createdAtMs: createdAtMs, methods: methods.map { .init(providerId: $0, usedHere: $0 == providerId) })
-            existing = true
         }
-        remember(r.localId)
-        saveDisplay()
         publishState()
-        onEvent?(.signIn)
         return .success(.signedIn(existingAccountNotice: existing))
     }
 

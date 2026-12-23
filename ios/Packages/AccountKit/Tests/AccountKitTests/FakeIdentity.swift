@@ -103,7 +103,13 @@ final class FakeIdentity: AuthTransport, @unchecked Sendable {
         return AuthResponse(status: 200, body: jsonData(o))
     }
 
-    func send(_ r: AuthRequest) async throws -> AuthResponse { try handle(r) }
+    /// Run on the main actor while a request is on its way, before the service answers it: what the person does in that time.
+    var onRequest: (@MainActor (AuthRequest) async -> Void)?
+
+    func send(_ r: AuthRequest) async throws -> AuthResponse {
+        if let f = onRequest { await f(r) }
+        return try handle(r)
+    }
 
     private func handle(_ r: AuthRequest) throws -> AuthResponse {
         lock.lock(); defer { lock.unlock() }

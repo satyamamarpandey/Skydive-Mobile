@@ -65,7 +65,11 @@ export function referencedPaths(project) {
   const out = [];
   for (const [name, p] of Object.entries(project.packages ?? {})) if (p.path) out.push({ what: `package ${name}`, rel: p.path });
   for (const [name, t] of Object.entries(project.targets ?? {})) {
-    for (const s of t.sources ?? []) out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
+    for (const s of t.sources ?? []) {
+      // a build output of scripts/native/ios-accounts.mjs, git-ignored and absent from a checkout; no other source may be missing
+      if (s.optional === true && s.path.startsWith('Config/Generated/')) continue;
+      out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
+    }
     const b = t.settings?.base ?? {};
     for (const k of ['INFOPLIST_FILE', 'CODE_SIGN_ENTITLEMENTS']) if (b[k]) out.push({ what: `${name} ${k}`, rel: resolveSetting(b[k]) });
   }
@@ -175,6 +179,15 @@ export async function check4(project) {
   for (const name of ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets']) {
     const paths = (project.targets?.[name]?.sources ?? []).map((s) => (typeof s === 'string' ? s : s.path));
     if (!paths.some((p) => p === 'Shared' || p === 'Shared/PrivacyInfo.xcprivacy')) problems.push(`${name}: PrivacyInfo.xcprivacy is not part of the bundle`);
+  }
+  // the account variant (docs/ACCOUNTS-SPEC.md 12.9): each app bundles exactly one of the two, chosen by the committed build setting
+  const vars = xcconfigDefaults();
+  for (const [name, dir, variable] of [['Updraft', 'Guide', 'UPDRAFT_APP_PRIVACY_EXCLUDED'], ['UpdraftController', 'Controller', 'UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED']]) {
+    const t = project.targets?.[name];
+    const file = `Config/Generated/Privacy/${dir}/PrivacyInfo.xcprivacy`;
+    if (!(t?.sources ?? []).some((s) => s.path === file && s.optional === true)) problems.push(`${name}: the account privacy manifest ${file} is not an optional source`);
+    if (t?.settings?.base?.EXCLUDED_SOURCE_FILE_NAMES !== `$(${variable})`) problems.push(`${name}: EXCLUDED_SOURCE_FILE_NAMES must be $(${variable})`);
+    if (vars[variable] !== '*/Config/Generated/Privacy/*') problems.push(`Accounts.default.xcconfig: ${variable} must leave out the generated manifest`);
   }
   return problems;
 }

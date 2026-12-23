@@ -424,12 +424,12 @@ test('ios accounts: project.yml names the entitlements through the committed def
 test('ios accounts: ios-accounts.mjs writes values only for an app whose block exists, Sign in with Apple only to a generated copy, and nothing without a file', async () => {
   const { buildFiles, entitlementsCopy, APPLE_ENTITLEMENT, PRIVATE_GROUP } = await import('../../scripts/native/ios-accounts.mjs');
   const { validateAccountsConfig } = await import('../../scripts/accounts-config.mjs');
-  const app = await iosFile('Config/App.entitlements'), controller = await iosFile('Config/Controller.entitlements');
+  const app = await iosFile('Config/App.entitlements'), controller = await iosFile('Config/Controller.entitlements'), privacyManifest = await iosFile('Shared/PrivacyInfo.xcprivacy');
   const raw = { schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off',
     ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', guide: { googleClientId: '100000000002-iosguidefake1.apps.googleusercontent.com', apple: true }, controller: { apple: true } } };
   const v = validateAccountsConfig(structuredClone(raw));
   assert.ok(v.ok, JSON.stringify(v.errors));
-  const out = buildFiles(v.config, { appEntitlements: app, controllerEntitlements: controller });
+  const out = buildFiles(v.config, { appEntitlements: app, controllerEntitlements: controller, privacyManifest });
   assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_GOOGLE_CLIENT_ID = 100000000002-iosguidefake1\.apps\.googleusercontent\.com$/m);
   assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_CONTROLLER_GOOGLE_CLIENT_ID = $/m, 'email and Apple only for the controller');
   assert.match(out.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_APPLE = YES$/m);
@@ -441,12 +441,12 @@ test('ios accounts: ios-accounts.mjs writes values only for an app whose block e
   assert.equal(entitlementsCopy(out.generated['App.entitlements'], { privateGroup: true, apple: true }), out.generated['App.entitlements'], 'idempotent');
   // an app with no block gets no value at all
   const guideOnly = structuredClone(raw); delete guideOnly.ios.controller;
-  const g = buildFiles(validateAccountsConfig(guideOnly).config, { appEntitlements: app, controllerEntitlements: controller });
+  const g = buildFiles(validateAccountsConfig(guideOnly).config, { appEntitlements: app, controllerEntitlements: controller, privacyManifest });
   assert.ok(!/CONTROLLER/.test(g.xcconfig), 'the controller is built with no accounts');
-  assert.deepEqual(Object.keys(g.generated), ['App.entitlements']);
+  assert.deepEqual(Object.keys(g.generated), ['App.entitlements', 'Privacy/Guide/PrivacyInfo.xcprivacy']);
   // email and password only: no Apple entitlement for the controller, no copy at all
   const emailOnly = structuredClone(raw); emailOnly.ios.guide = { apple: false }; emailOnly.ios.controller = { apple: false };
-  const e = buildFiles(validateAccountsConfig(emailOnly).config, { appEntitlements: app, controllerEntitlements: controller });
+  const e = buildFiles(validateAccountsConfig(emailOnly).config, { appEntitlements: app, controllerEntitlements: controller, privacyManifest });
   assert.ok(!e.generated['App.entitlements'].includes(APPLE_ENTITLEMENT)); assert.equal(e.generated['Controller.entitlements'], undefined);
   assert.match(e.xcconfig, /^UPDRAFT_ACCOUNT_GUIDE_APPLE = $/m);
   // App Review 4.8: Google without Apple never gets here
@@ -462,12 +462,16 @@ test('ios accounts: the script end to end in a scratch folder: no file writes no
   try {
     await mkdir(path.join(dir, 'Config'), { recursive: true });
     for (const n of ['App.entitlements', 'Controller.entitlements']) await cp(path.join(IOS_DIR, 'Config', n), path.join(dir, 'Config', n));
+    await mkdir(path.join(dir, 'Shared'));
+    await cp(path.join(IOS_DIR, 'Shared/PrivacyInfo.xcprivacy'), path.join(dir, 'Shared/PrivacyInfo.xcprivacy'));
     const cfg = path.join(dir, 'accounts.json');
     await writeFile(cfg, JSON.stringify({ schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off', ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', guide: { apple: false } } }));
     let r = spawnSync(process.execPath, [script, `--config=${cfg}`, `--ios=${dir}`], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.ok((await readFile(path.join(dir, 'Config/Accounts.xcconfig'), 'utf8')).includes('UPDRAFT_ACCOUNT_GUIDE_PROJECT_ID = updraft-fake-1'));
-    assert.deepEqual(await readdir(path.join(dir, 'Config/Generated')), ['App.entitlements']);
+    assert.deepEqual((await readdir(path.join(dir, 'Config/Generated'))).sort(), ['App.entitlements', 'Privacy']);
+    assert.ok((await readFile(path.join(dir, 'Config/Generated/Privacy/Guide/PrivacyInfo.xcprivacy'), 'utf8')).includes('NSPrivacyCollectedDataTypeEmailAddress'));
+    assert.equal(await readFile(path.join(dir, 'Shared/PrivacyInfo.xcprivacy'), 'utf8'), await readFile(path.join(IOS_DIR, 'Shared/PrivacyInfo.xcprivacy'), 'utf8'), 'the committed manifest is not rewritten');
     // a placeholder, a secret or a missing file is refused and writes nothing new
     await writeFile(cfg, JSON.stringify({ schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off', ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', clientSecret: 'x', guide: { apple: false } } }));
     r = spawnSync(process.execPath, [script, `--config=${cfg}`, `--ios=${dir}`], { encoding: 'utf8' });
@@ -488,4 +492,71 @@ test('ios resources: AccountKit carries the common-password list, copied from sh
   const plan = await planAccountKit();
   assert.deepEqual([...plan.keys()], ['common-passwords.json']);
   assert.ok(plan.get('common-passwords.json').equals(await readFile(path.join(IOS_DIR, 'Packages/AccountKit/Sources/AccountKit/Resources/common-passwords.json'))));
+});
+
+// docs/ACCOUNTS-SPEC.md 12.9: an account build declares the email address, the user id and the name as collected; every other build keeps the
+// committed manifest. The variant is generated next to the other account outputs and the app target swaps the two with EXCLUDED_SOURCE_FILE_NAMES.
+const COLLECTED = ['NSPrivacyCollectedDataTypeEmailAddress', 'NSPrivacyCollectedDataTypeUserID', 'NSPrivacyCollectedDataTypeName'];
+const APP_PRIVACY = [['Updraft', 'UPDRAFT_APP_PRIVACY_EXCLUDED', 'Config/Generated/Privacy/Guide/PrivacyInfo.xcprivacy'],
+  ['UpdraftController', 'UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED', 'Config/Generated/Privacy/Controller/PrivacyInfo.xcprivacy']];
+// Xcode's rule for a pattern with a slash: fnmatch over the whole path
+const excluded = (pattern, file) => new RegExp(`^${pattern.replace(/[.]/g, '\\.').replace(/\*/g, '.*')}$`).test(`/repo/ios/${file}`);
+
+function checkVariant(xml, committed) {
+  const block = xml.match(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array>([\s\S]*?)<\/array>\s*<key>NSPrivacyAccessedAPITypes/)?.[1] ?? '';
+  const entries = [...block.matchAll(/<dict>([\s\S]*?<\/array>\s*)<\/dict>/g)].map((m) => m[1]);
+  assert.deepEqual(entries.map((e) => e.match(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>([^<]+)</)?.[1]), COLLECTED);
+  for (const e of entries) {
+    assert.match(e, /<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>/);
+    assert.match(e, /<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>/);
+    assert.match(e, /<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array>\s*<string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string>\s*<\/array>/);
+  }
+  // nothing else differs: tracking stays off, the required-reason APIs stay declared
+  assert.equal(xml.replace(/(<key>NSPrivacyCollectedDataTypes<\/key>\s*)<array>[\s\S]*?<\/array>(\s*<key>NSPrivacyAccessedAPITypes)/, '$1<array/>$2'), committed);
+}
+
+test('ios accounts (12.9): a configured app gets a manifest declaring email, user id and name, an app without accounts gets none', async () => {
+  const { buildFiles } = await import('../../scripts/native/ios-accounts.mjs');
+  const { validateAccountsConfig } = await import('../../scripts/accounts-config.mjs');
+  const inputs = { appEntitlements: await iosFile('Config/App.entitlements'), controllerEntitlements: await iosFile('Config/Controller.entitlements'), privacyManifest: await iosFile('Shared/PrivacyInfo.xcprivacy') };
+  const raw = { schema: 1, projectId: 'updraft-fake-1', requireSignIn: false, secondFactor: 'off', ios: { apiKey: 'AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey', guide: { apple: false }, controller: { apple: false } } };
+  for (const apps of [['guide', 'controller'], ['guide'], ['controller']]) {
+    const c = structuredClone(raw);
+    for (const a of ['guide', 'controller']) if (!apps.includes(a)) delete c.ios[a];
+    const out = buildFiles(validateAccountsConfig(c).config, inputs);
+    for (const [target, variable, file] of APP_PRIVACY) {
+      const app = target === 'Updraft' ? 'guide' : 'controller';
+      const rel = file.replace('Config/Generated/', '');
+      if (!apps.includes(app)) { assert.equal(out.generated[rel], undefined, `${target}: no variant`); assert.ok(!out.xcconfig.includes(variable)); continue; }
+      checkVariant(out.generated[rel], inputs.privacyManifest);
+      const value = out.xcconfig.match(new RegExp(`^${variable} = (.+)$`, 'm'))?.[1];
+      assert.ok(value, `${variable} is set`);
+      assert.ok(excluded(value, 'Shared/PrivacyInfo.xcprivacy') && !excluded(value, file), 'the account build keeps the variant and drops the committed file');
+    }
+  }
+  assert.throws(() => buildFiles(validateAccountsConfig(structuredClone(raw)).config, { ...inputs, privacyManifest: '<plist/>' }), /privacy manifest/);
+});
+
+test('ios accounts (12.9): a build without a configuration keeps the committed manifest, and only the two apps can swap it', async () => {
+  const p = await fresh(), vars = xcconfigDefaults();
+  for (const [target, variable, file] of APP_PRIVACY) {
+    const t = p.targets[target];
+    assert.ok(t.sources.some((s) => s.path === 'Shared'), 'the committed manifest is still a source');
+    assert.deepEqual(t.sources.find((s) => s.path === file), { path: file, optional: true });
+    assert.equal(t.settings.base.EXCLUDED_SOURCE_FILE_NAMES, `$(${variable})`);
+    assert.ok(excluded(vars[variable], file) && !excluded(vars[variable], 'Shared/PrivacyInfo.xcprivacy'), `${target}: the default drops only the generated file`);
+  }
+  for (const [name, t] of Object.entries(p.targets)) if (!APP_PRIVACY.some(([n]) => n === name)) assert.ok(!JSON.stringify(t).includes('Privacy/'), name);
+  assert.deepEqual(await check4(p), []);
+  // the validator notices a swap that would not happen
+  const q = await fresh();
+  delete q.targets.Updraft.settings.base.EXCLUDED_SOURCE_FILE_NAMES;
+  assert.ok((await check4(q)).some((m) => m.includes('Updraft: EXCLUDED_SOURCE_FILE_NAMES')));
+  const r = await fresh();
+  r.targets.UpdraftController.sources = r.targets.UpdraftController.sources.filter((s) => !s.path.includes('Privacy/'));
+  assert.ok((await check4(r)).some((m) => m.includes('UpdraftController: the account privacy manifest')));
+  // an optional source is only excused when it is a generated one
+  const o = await fresh();
+  o.targets.Updraft.sources.push({ path: 'Nope', optional: true });
+  assert.equal((await check1(o)).length, 1);
 });

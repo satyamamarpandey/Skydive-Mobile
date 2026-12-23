@@ -81,6 +81,7 @@ export function createAccountStore({
   let refreshP = null;
   let initP = null;
   let writeChain = Promise.resolve();
+  let epoch = 0; // moves whenever the session is emptied
   const listeners = new Set();
 
   const snapshot = () => Object.freeze({
@@ -93,31 +94,51 @@ export function createAccountStore({
   const event = (name) => { try { onEvent(name); } catch { /* the log is best-effort */ } };
 
   // ---------- sealed persistence (4.2) ----------
+  const queue = (job) => (writeChain = writeChain.then(job, job));
   function persist() {
-    const job = async () => {
+    return queue(async () => {
       if (!rt || !uid) return;
       await kv.put(SEALED_KEY, await vault.seal({ rt, uid }));
       await kv.put(META_KEY, { v: 1, email, emailVerified, providers: [...providers], createdAt, lastCheck, ...(existing ? { existing: { createdAt: existing.createdAt, used: [...existing.used] } } : {}) });
-    };
-    writeChain = writeChain.then(job, job);
-    return writeChain;
+    });
   }
 
   function dropMemory() {
     rt = null; uid = null; idToken = null; idExp = 0; email = ''; emailVerified = false; providers = []; createdAt = null;
     lastCheck = 0; recentAuth = null; existing = null; status = 'SignedOut';
+    refreshP = null; // a refresh of the old session is not the answer for a new one
+    epoch += 1;
   }
 
-  async function wipeStorage() {
+  const gone = () => ({ ok: false, code: rt ? 'generic' : 'signedOut' });
+
+  /** An answer to a request made before the session was emptied is dropped: it signs nobody in and ends no newer session. */
+  async function ask(request) {
+    const at = epoch;
+    const r = await request;
+    return epoch === at ? r : { ok: false, kind: 'gone' };
+  }
+
+  /** False when somebody signed out while the old session was ending: then nothing new is taken in. */
+  async function replaceSession() {
+    const done = localSignOut();
+    const at = epoch;
+    await done;
+    return epoch === at;
+  }
+
+  /** Queued behind writes already on their way, so a late one cannot put the session back. */
+  const wipeStorage = () => queue(async () => {
     try { await vault.destroy(); } catch { /* nothing to destroy */ }
     try { await kv.delete(SEALED_KEY); } catch { /* nothing to delete */ }
     try { await kv.delete(META_KEY); } catch { /* nothing to delete */ }
-  }
+  });
 
   /** Local sign-out: works offline, never waits for the network (AC3). */
   async function localSignOut(name = 'account.signout') {
     const was = status !== 'SignedOut';
     dropMemory();
+    try { pending?.remove(); } catch { /* no sessionStorage: there is no flow to clear */ } // 3.7
     emit();
     await wipeStorage();
     if (was) event(name);
@@ -145,6 +166,7 @@ export function createAccountStore({
   }
 
   function mapFailure(r, { password = false } = {}) {
+    if (r.kind === 'gone') return gone();
     if (r.kind === 'network') return { ok: false, code: 'network' };
     if (r.kind === 'server') return { ok: false, code: 'network' };
     if (r.kind === 'bad') return { ok: false, code: 'generic' };
@@ -192,9 +214,12 @@ export function createAccountStore({
   // ---------- refresh (single flight, 4.1) ----------
   async function doRefresh() {
     if (!rt) return { ok: false, code: 'signedOut' };
+    const token = rt;
+    const at = epoch;
     let last = { ok: false, code: 'network' };
     for (let attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt++) {
-      const r = await api.refresh(rt);
+      const r = await ask(api.refresh(token));
+      if (r.kind === 'gone') return gone();
       if (r.ok) {
         const d = r.data;
         const got = adopt({ localId: d.user_id, idTokenValue: d.id_token, refreshToken: d.refresh_token });
@@ -208,10 +233,16 @@ export function createAccountStore({
       last = mapFailure(r);
       if (r.kind === 'rejected') return last; // a 4xx that is not definitive: not worth repeating
       if (attempt < REFRESH_ATTEMPTS) await sleep(Math.round((300 + random() * 700) * attempt));
+      if (epoch !== at) return gone(); // the old token is not sent again
     }
     return last;
   }
-  const refreshNow = () => (refreshP ||= doRefresh().finally(() => { refreshP = null; }));
+  function refreshNow() {
+    if (refreshP) return refreshP;
+    const p = doRefresh().finally(() => { if (refreshP === p) refreshP = null; });
+    refreshP = p;
+    return p;
+  }
 
   /** A valid ID token, renewed when under 5 minutes remain; null when signed out or the service cannot be reached. */
   async function freshIdToken() {
@@ -223,9 +254,10 @@ export function createAccountStore({
 
   /** accounts:lookup -> facts about the account. Updates emailVerified and the provider list. */
   async function lookup() {
+    const at = epoch;
     const tok = await freshIdToken();
     if (!tok) return { ok: false, code: rt ? 'network' : 'signedOut' };
-    const r = await api.lookup(tok);
+    const r = await ask(api.lookup(tok));
     if (!r.ok) {
       if (r.kind === 'rejected' && r.code === 'USER_NOT_FOUND') { await localSignOut(); return { ok: false, code: 'signedOut' }; }
       return mapFailure(r);
@@ -240,6 +272,7 @@ export function createAccountStore({
     createdAt = Number.isFinite(made) && made > 0 ? made : createdAt;
     setStatusFromFacts();
     await persist().catch(() => {}); // storage trouble must not break a flow that already worked
+    if (epoch !== at) return gone();
     emit();
     return { ok: true, emailVerified, providers: [...providers], createdAt };
   }
@@ -252,12 +285,14 @@ export function createAccountStore({
     /** Loads the sealed session. A blob that will not open (tampered, key gone) signs out and wipes (T-TOKEN). Never throws. */
     init() {
       initP ||= (async () => {
+        const at = epoch;
         let sealed;
         try { sealed = await kv.get(SEALED_KEY); } catch { return snapshot(); } // storage unreadable: stay signed out, wipe nothing
         if (!sealed) return snapshot();
         const obj = await vault.open(sealed);
         let meta = null;
         try { meta = await kv.get(META_KEY); } catch { meta = null; }
+        if (epoch !== at) return snapshot(); // signed out while the session was being read
         if (!obj || !tokenOk(obj.rt) || typeof obj.uid !== 'string' || !obj.uid) { await wipeStorage(); return snapshot(); }
         rt = obj.rt;
         uid = obj.uid;
@@ -294,7 +329,7 @@ export function createAccountStore({
         if (!e.ok) return { ok: false, code: e.reason };
         const p = checkPassword(password, { email: addr, policyMin });
         if (!p.ok) return { ok: false, code: p.reason, ...(p.min ? { min: p.min } : {}) };
-        const r = await api.signUp({ email: addr, password });
+        const r = await ask(api.signUp({ email: addr, password }));
         if (!latch.held()) return { ok: false, code: 'latch' }; // AC7: a result is accepted only while the screen is open
         if (!r.ok) {
           const m = mapFailure(r, { password: true });
@@ -302,7 +337,7 @@ export function createAccountStore({
           return m;
         }
         limiter.recordPasswordSuccess();
-        if (rt) await localSignOut(); // a new account replaces the old session; the screens only offer sign-up when signed out
+        if (rt && !(await replaceSession())) return gone(); // a new account replaces the old session; the screens only offer sign-up when signed out
         const got = adopt({ localId: r.data.localId, idTokenValue: r.data.idToken, refreshToken: r.data.refreshToken });
         if (!got.ok) { dropMemory(); return { ok: false, code: 'generic' }; }
         email = typeof email === 'string' && email ? email : addr;
@@ -311,11 +346,14 @@ export function createAccountStore({
         createdAt = now();
         status = 'Pending';
         recentAuth = { at: now(), uid };
+        const mine = epoch;
         try { await persist(); } catch { await localSignOut(); return { ok: false, code: 'generic' }; }
-        await rememberSeen(uid);
+        await rememberSeen(r.data.localId);
+        if (epoch !== mine) return gone();
         event('account.signin');
         emit();
         const mail = await sendVerificationInner();
+        if (epoch !== mine) return gone();
         return { ok: true, mailSent: mail.ok };
       });
     },
@@ -328,7 +366,7 @@ export function createAccountStore({
         const addr = String(rawEmail ?? '').trim();
         const e = checkEmail(addr);
         if (!e.ok || typeof password !== 'string' || password === '') return { ok: false, code: e.ok ? 'credentials' : e.reason };
-        const r = await api.signInWithPassword({ email: addr, password });
+        const r = await ask(api.signInWithPassword({ email: addr, password }));
         if (!latch.held()) return { ok: false, code: 'latch' };
         if (!r.ok) {
           const m = mapFailure(r, { password: true });
@@ -337,18 +375,21 @@ export function createAccountStore({
         }
         if (typeof r.data.mfaPendingCredential === 'string') return { ok: false, code: 'mfa' }; // 3.8: refused politely, nothing kept
         limiter.recordPasswordSuccess();
-        if (rt && r.data.localId !== uid) await localSignOut(); // another account on top of this one: the old session ends first
+        if (rt && r.data.localId !== uid && !(await replaceSession())) return gone(); // another account on top of this one: the old session ends first
         uid = null;
         const got = adopt({ localId: r.data.localId, idTokenValue: r.data.idToken, refreshToken: r.data.refreshToken });
         if (!got.ok) { dropMemory(); return { ok: false, code: 'generic' }; }
         providers = ['password'];
         setStatusFromFacts();
         recentAuth = { at: now(), uid };
+        const mine = epoch;
         try { await persist(); } catch { await localSignOut(); return { ok: false, code: 'generic' }; }
-        await rememberSeen(uid);
+        await rememberSeen(r.data.localId);
+        if (epoch !== mine) return gone();
         event('account.signin');
         emit();
         await lookup(); // best effort: providers, creation date, a verified flag newer than the token's
+        if (epoch !== mine) return gone();
         return { ok: true, verified: emailVerified };
       });
     },
@@ -408,7 +449,7 @@ export function createAccountStore({
         if (!rt) return { ok: false, code: 'signedOut' };
         if (!providers.includes('password')) return { ok: false, code: 'noPassword' };
         if (typeof password !== 'string' || password === '') return { ok: false, code: 'credentials' };
-        const r = await api.signInWithPassword({ email, password });
+        const r = await ask(api.signInWithPassword({ email, password }));
         if (!latch.held()) return { ok: false, code: 'latch' };
         if (!r.ok) {
           const m = mapFailure(r, { password: true });
@@ -444,7 +485,7 @@ export function createAccountStore({
         if (!p.ok) return { ok: false, code: p.reason, ...(p.min ? { min: p.min } : {}) };
         const tok = await freshIdToken();
         if (!tok) return { ok: false, code: rt ? 'network' : 'signedOut' };
-        const r = await api.changePassword({ idToken: tok, password: newPassword });
+        const r = await ask(api.changePassword({ idToken: tok, password: newPassword }));
         if (!r.ok) return mapFailure(r, { password: true });
         const got = adopt({ localId: r.data.localId, idTokenValue: r.data.idToken, refreshToken: r.data.refreshToken }); // the old pair is dead (R15)
         if (!got.ok) { await localSignOut(); return { ok: false, code: 'generic' }; }
@@ -503,7 +544,7 @@ export function createAccountStore({
           if (next) record.next = next;
           record.sessionId = b64u(randomBytes(32));
         } catch { return { ok: false, code: 'google' }; }
-        const r = await api.createAuthUri({ continueUri: redirectUri, sessionId: record.sessionId });
+        const r = await ask(api.createAuthUri({ continueUri: redirectUri, sessionId: record.sessionId }));
         if (!r.ok) return mapFailure(r);
         const checked = checkAuthUri(r.data, { sessionId: record.sessionId, redirectUri });
         if (!checked.ok) { pending.remove(); return { ok: false, code: 'google' }; }
@@ -547,7 +588,7 @@ export function createAccountStore({
         if (!cb.searchParams.get('code') || !state) return drop;
         const tok = rec.intent === 'link' ? await freshIdToken() : null;
         if (rec.intent === 'link' && !tok) return { ok: false, code: rt ? 'network' : 'signedOut', next };
-        const r = await api.signInWithIdp({ requestUri: cb.href, sessionId: rec.sessionId, ...(tok ? { idToken: tok } : {}) });
+        const r = await ask(api.signInWithIdp({ requestUri: cb.href, sessionId: rec.sessionId, ...(tok ? { idToken: tok } : {}) }));
         if (!latch.held()) return { ok: false, code: 'latch' }; // AC7: accepted only while a screen holds the latch
         if (!r.ok) {
           const m = mapFailure(r);
@@ -557,26 +598,33 @@ export function createAccountStore({
         const d = r.data;
         if (d.needConfirmation === true) return { ok: false, code: 'needConfirmation', next }; // 3.4 step 1: never link automatically; the response is discarded
         if (typeof d.mfaPendingCredential === 'string') return { ok: false, code: 'mfa', next }; // 3.8
-        if (rec.intent === 'signin' && rt && d.localId !== uid) await localSignOut();
+        if (rec.intent === 'signin' && rt && d.localId !== uid && !(await replaceSession())) return gone();
         if (rec.intent === 'signin') uid = null;
         const got = adopt({ localId: d.localId, idTokenValue: d.idToken, refreshToken: d.refreshToken });
         if (!got.ok) { if (rec.intent === 'signin') dropMemory(); return { ok: false, code: got.code === 'mismatch' ? 'mismatch' : 'generic', next }; }
         // oauthAccessToken, oauthIdToken, rawUserInfo, names and photo are never read; the profile fields are removed at the service (12.9)
+        const mine = epoch;
         const seenBefore = await hasSeen(uid);
-        const isNew = d.isNewUser === true;
+        if (epoch !== mine) return gone();
+        const isNew = d.isNewUser === true; // absent counts as an existing account
         if (!providers.includes('google.com')) providers = [...providers, 'google.com'];
         setStatusFromFacts();
         recentAuth = { at: now(), uid };
-        if (rec.intent === 'signin') existing = null;
+        // 3.4 step 4: stored before the calls below, so a page that goes away cannot lose it (the id counts as seen from here on)
+        const notice = rec.intent === 'signin' && !isNew && !seenBefore;
+        if (rec.intent === 'signin') existing = notice ? { createdAt: null, used: ['google.com'] } : null;
         try { await persist(); } catch { await localSignOut(); return { ok: false, code: 'generic', next }; }
+        if (epoch !== mine) return gone();
         await rememberSeen(uid);
+        if (epoch !== mine) return gone();
         if (rec.intent === 'signin') event('account.signin');
         emit();
         await api.dropProfile(idToken); // best effort: the result is not needed
         const l = await lookup(); // providers, creation date, a verified flag newer than the token's
-        if (rec.intent === 'signin' && !isNew && !seenBefore && status !== 'SignedOut') {
-          existing = { createdAt: l.ok ? createdAt : null, used: ['google.com'] };
-          try { await persist(); } catch { /* the notice stays in memory for this page load */ }
+        if (epoch !== mine) return gone();
+        if (notice && existing && l.ok) { // null when already answered
+          existing = { createdAt, used: ['google.com'] };
+          await persist().catch(() => {});
           emit();
         }
         return { ok: true, intent: rec.intent, next, isNew, existing: !!existing };
@@ -607,7 +655,7 @@ export function createAccountStore({
         if (!store.hasRecentAuth()) return { ok: false, code: 'reauth' };
         const tok = await freshIdToken();
         if (!tok) return { ok: false, code: rt ? 'network' : 'signedOut' };
-        const r = await api.unlink({ idToken: tok, providerIds: [providerId] });
+        const r = await ask(api.unlink({ idToken: tok, providerIds: [providerId] }));
         if (!r.ok) return mapFailure(r);
         const l = await lookup();
         return l.ok ? { ok: true } : l;
@@ -627,7 +675,7 @@ export function createAccountStore({
         if (!p.ok) return { ok: false, code: p.reason, ...(p.min ? { min: p.min } : {}) };
         const tok = await freshIdToken();
         if (!tok) return { ok: false, code: rt ? 'network' : 'signedOut' };
-        const r = await api.addPassword({ idToken: tok, email, password });
+        const r = await ask(api.addPassword({ idToken: tok, email, password }));
         if (!r.ok) return mapFailure(r, { password: true });
         const got = adopt({ localId: r.data.localId, idTokenValue: r.data.idToken, refreshToken: r.data.refreshToken });
         if (!got.ok) { await localSignOut(); return { ok: false, code: 'generic' }; }
