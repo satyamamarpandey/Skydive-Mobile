@@ -106,7 +106,7 @@ export async function check3(project) {
   const idVar = '$(UPDRAFT_BUNDLE_ID)';
   if (!project.settings?.base?.UPDRAFT_BUNDLE_ID) problems.push('settings.base.UPDRAFT_BUNDLE_ID is not set');
   const group = `group.${idVar}.guide`;
-  const keychain = `$(AppIdentifierPrefix)${idVar.replace('$(UPDRAFT_BUNDLE_ID)', '$(UPDRAFT_BUNDLE_ID)')}.shared`;
+  const keychain = `$(AppIdentifierPrefix)${idVar}.shared`;
   const shipped = ['Updraft', 'UpdraftBroadcast', 'UpdraftShare', 'UpdraftWidgets'];
   for (const name of shipped) {
     const b = project.targets?.[name]?.settings?.base ?? {};

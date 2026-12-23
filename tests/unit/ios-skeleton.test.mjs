@@ -262,8 +262,11 @@ test('ios validate check 6 (phase I14): only the controller app has Bluetooth, a
 });
 
 test('workflow lint (check 7): the line that made ios.yml invalid is rejected, the repaired file and every workflow are accepted', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const old = execFileSync('git', ['show', '0fedb79:.github/workflows/ios.yml'], { cwd: new URL('../..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  // The line exactly as it was; rebuilt from today's file because a shallow checkout (CI) does not have the old commit.
+  const { readFileSync } = await import('node:fs');
+  const now = readFileSync(new URL('../../.github/workflows/ios.yml', import.meta.url), 'utf8');
+  const old = now.replace('simulated pointer, board and broadcast - move planner', 'simulated pointer, board and broadcast: move planner');
+  assert.notEqual(old, now, 'the repaired line is still there to break');
   assert.match(old, /name: ControllerKit tests \(swift test; the Hands over/);
   assert.ok(lintYamlStrict(old).some((m) => m.includes('": "')), 'the strict check names the unquoted ": "');
   assert.ok((await check5(old)).some((m) => m.includes('not valid YAML')), 'check 5 now fails on the old file');
