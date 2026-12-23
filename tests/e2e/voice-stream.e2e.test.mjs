@@ -164,7 +164,8 @@ test('Settings: the two switches are on by default, are saved, and turning strea
   assert.equal(await page.isChecked('#s-early-open'), true);
   await page.uncheck('#s-early-open');
   await page.click('#s-save');
-  await page.waitForFunction(() => !document.getElementById('settings').open);
+  // The settings are read on the dialog's `close` event, which runs after `open` has already turned false.
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('updraft.settings.v2') || '{}').earlyOpen === false);
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('updraft.settings.v2')));
   assert.equal(s.stream, true);
   assert.equal(s.earlyOpen, false);
