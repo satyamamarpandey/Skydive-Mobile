@@ -65,6 +65,8 @@ public struct SessionSnapshot: Equatable, Sendable {
     public var needsAcknowledgement = false
     /// The audio session is needed while the session runs and while the last words are spoken.
     public var audioNeeded = false
+
+    public init() {}
 }
 
 /// The newest annotated picture, kept in memory only for the in-app replay and dropped when the session ends.

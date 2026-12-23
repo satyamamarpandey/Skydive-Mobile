@@ -1,4 +1,5 @@
 import AVFoundation
+import BridgeKit
 import ControllerKit
 import Foundation
 import GateKit
