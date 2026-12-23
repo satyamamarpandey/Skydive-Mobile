@@ -45,7 +45,7 @@ test('CI: every `uses:` is pinned to a 40-hex SHA; top-level permissions are rea
     for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, `${f}: ${u}`);
     assert.match(y, /^permissions:\n  contents: read$/m, `${f} top-level permissions`);
     const writes = [...y.matchAll(/^\s+([a-z-]+): write$/gm)].map((m) => m[1]);
-    const allowed = { 'codeql.yml': ['security-events'], 'scorecard.yml': ['security-events'], 'release.yml': ['contents'] };
+    const allowed = { 'codeql.yml': ['security-events'], 'release.yml': ['contents'] };
     for (const w of writes) assert.ok((allowed[f] || []).includes(w), `${f} grants ${w}: write`);
   }
   const ci = await read('.github/workflows/ci.yml');
@@ -93,7 +93,7 @@ test('P2-16: scan.yml runs ZAP on dist for PRs and weekly, observatory only with
   assert.match(scan, /ignored\.has\(String\(a\.pluginid\)\)/, 'the threshold step honours rules.tsv');
   const sc = await read('.github/workflows/scorecard.yml');
   assert.match(sc, /schedule:/);
-  assert.match(sc, /security-events: write/);
+  assert.doesNotMatch(sc, /security-events/, 'it uploads nothing, so it gets no write permission');
   const rel = await read('.github/workflows/release.yml');
   assert.match(rel, /tags:\n\s+- 'v\*'/);
   assert.match(rel, /npm ci --ignore-scripts/);
@@ -142,12 +142,11 @@ test('CI: Linux workflows run on a push to the default branch (any name) and by 
   assert.match(ios, /^  workflow_dispatch:$/m);
   assert.match(ios, /^  pull_request:$/m);
   assert.match(await readFile(`${dir}/scan.yml`, 'utf8'), /^  workflow_dispatch:$/m);
-  assert.match(await readFile(`${dir}/scorecard.yml`, 'utf8'), /-e ENABLE_SARIF=1/);
+  assert.match(await readFile(`${dir}/scorecard.yml`, 'utf8'), /--format=json --show-details > scorecard\.json/);
   const cq = await readFile(`${dir}/codeql.yml`, 'utf8');
   assert.match(cq, /^      actions: read$/m);
   assert.match(cq, /upload: \$\{\{ vars\.CODE_SCANNING_UPLOAD == 'true' && 'always' \|\| 'never' \}\}/);
   assert.match(cq, /Fail on any finding/);
-  assert.match(await readFile(`${dir}/scorecard.yml`, 'utf8'), /if: \$\{\{ vars\.CODE_SCANNING_UPLOAD == 'true' \}\}/);
 });
 
 test('CI: every workflow passes the strict YAML check (no unquoted ": ", duplicate keys, tabs)', async () => {
