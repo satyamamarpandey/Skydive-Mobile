@@ -69,7 +69,11 @@ final class BroadcastFrameProvider: FrameProvider, @unchecked Sendable {
         guard let luma = FrameLuma.luma(from: image, seq: n, atMs: at),
               let table = try? reader.table(image, level: level, languages: plan.codes) else { return }
         let f = ScreenFrame(luma: luma, table: table)
-        lock.lock(); newestFrame = f; lock.unlock()
+        // An account screen may have opened while this frame was being read (the OCR takes a while): it is dropped here, not kept for later (AC12).
+        lock.lock()
+        if discarding { lock.unlock(); return }
+        newestFrame = f
+        lock.unlock()
         onFrame?(f)
     }
 

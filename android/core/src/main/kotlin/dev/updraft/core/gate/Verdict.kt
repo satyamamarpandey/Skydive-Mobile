@@ -14,8 +14,9 @@ import kotlinx.serialization.json.put
 
 /** How a command is carried out (`mode` in the PWA, spec 4.14). A mode never grants anything; it can only narrow. */
 enum class Mode(val id: String) {
-    /** Plan every action and run none of them. The default: an unset mode is a dry run. */
+    /** Plan every action and run none of them. The default of the `full` flavor (an unset mode is a dry run there); a rehearsal, and the app says so in words. */
     DRY_RUN("dry-run"),
+    /** Carry actions out through the gates. In the `play` flavor this is "Do what I say": the person's own commands act and a model's never do (7.7). */
     DRIVE("drive"),
 
     /** Shows and never acts: every acting verb is refused in code. */

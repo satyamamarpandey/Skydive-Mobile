@@ -139,6 +139,11 @@ final class DriveCoordinator: ObservableObject {
         account?.onAudit = { [audit, clock] code in audit.record(AuditEntry(t: clock.nowMs, kind: "account", outcome: "done", code: code, desc: "")) }
         account?.beforeHold.append { [weak self] in self?.accountScreenWillOpen() }
         account?.heldChanged.append { [weak self] held in self?.accountHeld(held) }
+        // The account's daily check is skipped while a run is active (ACCOUNTS-SPEC 3.7): for this app that is a drive run or an open microphone too.
+        if let account {
+            let guideActive = account.runActive
+            account.runActive = { [weak self] in guideActive() || self?.runTask != nil || self?.clauseDriver != nil }
+        }
     }
 
     // MARK: account screens
@@ -272,7 +277,8 @@ final class DriveCoordinator: ObservableObject {
     /// gate, the confirmation and the Actor. A clause heard before the end of the sentence runs only if it is on the early list and the gate says
     /// plainly "run"; otherwise it waits for the end of the sentence. Whatever is not a local command goes to the model as one task.
     func listenForCommand(mode: DriveMode) {
-        guard clauseDriver == nil, runTask == nil, guide.settings.value.voiceOn else { return }
+        // not while an account screen is open (or in the 2 s after a sign-in step): the microphone stays closed then (ACCOUNTS-SPEC 5 item 3)
+        guard clauseDriver == nil, runTask == nil, !actionHold.isHeld, guide.settings.value.voiceOn else { return }
         languageTag.value = guide.language.localizer.tag
         speechLangTag.value = currentSpeechTag()
         guard let session = session(for: mode) else { return }
@@ -292,9 +298,29 @@ final class DriveCoordinator: ObservableObject {
             let d = SpeechRecognizerController.decision(speechTag: tag, networkAllowed: guide.settings.value.networkSpeechAllowed)
             guard d == .onDevice || d == .network else { stopListeningForCommand(); return }
             do { try recognizer.start(speechTag: tag, onDevice: d == .onDevice) } catch { stopListeningForCommand(); return }
-            driver.listen(generation: recognizer.generation)
+            // R4: Updraft may still be speaking (an answer goes on after its run ended, and nothing stops the voice when listening is closed and
+            // opened again by two taps). A new driver knows nothing of that speech, so it is told here and starts tainted: what the microphone
+            // hears first is then never cut into steps or sent to the model as the person's words.
+            let own = ownVoiceAudible
+            driver.listen(generation: recognizer.generation, speaking: own)
+            if own, !speaker.isSpeaking {
+                // only the 600 ms after the last word are left: no `onFinished` will come to lift the taint, so it is lifted when they are over
+                let wait = max(0, speakingUntil - Date().timeIntervalSince1970 * 1000)
+                Task { @MainActor [weak self, weak driver] in
+                    try? await Task.sleep(for: .milliseconds(Int(wait) + 1))
+                    guard let self, let driver, self.clauseDriver === driver, !self.ownVoiceAudible else { return }
+                    driver.speaking(false)
+                }
+            }
             driver.startTicker()
         }
+    }
+
+    /// Updraft's own voice is in the air: the synthesiser is speaking, or its last word ended less than 600 ms ago (`speakingUntil` is infinite
+    /// while a sentence is being spoken and is set to "now + 600" by `onFinished`).
+    private var ownVoiceAudible: Bool {
+        if speaker.isSpeaking { return true }
+        return speakingUntil.isFinite && Date().timeIntervalSince1970 * 1000 < speakingUntil
     }
 
     func stopListeningForCommand() {

@@ -93,6 +93,16 @@ class AccountController(
         scope.launch { session.dailyCheck() }
     }
 
+    /**
+     * The app left the screen (AC9): a re-authentication counts only in the foreground session it was made in, so a phone that was put down with the Account
+     * screen open asks again before a deletion, a password change, a link or an unlink. Not while the Google sheet is up: that sheet is this flow's own step
+     * and may cover the app for as long as the person needs.
+     */
+    fun onBackground() {
+        if (CREDENTIAL_REQUEST in latch.reasons()) return
+        session.forgetRecentAuth()
+    }
+
     /** A screen of the account flow is composed: the whole agent stops, then the latch is held until [leave]. */
     fun enter(start: AcctScreen? = null) {
         if (handle == null) {
@@ -316,4 +326,9 @@ class AccountController(
 
     /** "Use another address" of the Pending screen: the pending account is deleted after the password is typed again, then sign-up opens. */
     fun useAnotherAddress() { requireFresh(AcctNext.ANOTHER_ADDRESS) }
+
+    private companion object {
+        /** The reason of the latch handle the session holds while the Google sheet is up (`AccountSession.google`). */
+        const val CREDENTIAL_REQUEST = "credential"
+    }
 }

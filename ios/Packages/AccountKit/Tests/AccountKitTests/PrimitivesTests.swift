@@ -68,6 +68,21 @@ final class PrimitivesTests: XCTestCase {
         XCTAssertEqual(AccountConfig(info: info(["UpdraftAccountRequireSignIn": "true"]), bundleId: guideBundle)?.requireSignIn, true)
     }
 
+    /// 4.2 (security review): the sealed session needs a Keychain group that is named and is not the one the share extension reads.
+    func testTheSessionIsSealedOnlyInANamedGroupThatIsNotTheSharedOne() {
+        let shared = "TEAMFAKE00.dev.updraft.ios.shared"
+        func cfg(_ group: String?) -> AccountConfig { AccountConfig(projectId: testProject, apiKey: testApiKey, googleClientId: nil, apple: false, requireSignIn: false, bundleId: guideBundle, keychainGroup: group)! }
+        XCTAssertFalse(cfg(nil).sealsPrivately(sharedGroup: shared), "no group named: the Keychain would choose the app's first group, the shared one in the guide")
+        XCTAssertFalse(cfg("").sealsPrivately(sharedGroup: shared))
+        XCTAssertFalse(cfg(shared).sealsPrivately(sharedGroup: shared))
+        XCTAssertFalse(cfg(shared).sealsPrivately(sharedGroup: " \(shared)\n"))
+        XCTAssertTrue(cfg("TEAMFAKE00.dev.updraft.ios").sealsPrivately(sharedGroup: shared))
+        XCTAssertTrue(cfg("TEAMFAKE00.dev.updraft.ios").sealsPrivately(sharedGroup: ""), "a build with no shared group at all still has its own")
+        // from the Info.plist the same way: an empty key is no group
+        let info: [String: Any] = ["UpdraftAccountProjectId": testProject, "UpdraftAccountApiKey": testApiKey, "UpdraftAccountKeychainGroup": " "]
+        XCTAssertEqual(AccountConfig(info: info, bundleId: guideBundle)?.sealsPrivately(sharedGroup: shared), false)
+    }
+
     func testHostsAreFixedAndTheCheckIsStrict() {
         XCTAssertEqual(AuthHosts.all, ["identitytoolkit.googleapis.com", "securetoken.googleapis.com", "oauth2.googleapis.com"])
         XCTAssertTrue(AuthHosts.isAllowed("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=x"))

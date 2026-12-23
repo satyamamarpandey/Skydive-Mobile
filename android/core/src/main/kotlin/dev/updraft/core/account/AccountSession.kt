@@ -93,6 +93,12 @@ class AccountSession(
     private val initLock = Mutex()
     @Volatile private var initialised = false
 
+    /**
+     * Counts the times this session was emptied (a sign-out, a deletion, a definitive failure). An answer of the service that was asked for before the count
+     * moved belongs to a session that is gone: it is dropped, it never signs the person back in and it never signs a newer session out.
+     */
+    @Volatile private var epoch = 0L
+
     private fun snapshot() = AccountState(
         status = status, email = email, emailVerified = emailVerified, providers = providers, createdAt = createdAt, busy = busy.get(),
         passwordMin = AccountRules.effectiveMinLength(policyMin), existing = existing,
@@ -134,6 +140,7 @@ class AccountSession(
     private fun dropMemory() {
         rt = null; uid = null; idToken = null; idExp = 0; email = ""; emailVerified = false; providers = emptyList(); createdAt = null
         lastCheck = 0; recentAuthAt = -1; recentAuthUid = null; existing = null; status = AccountStatus.SIGNED_OUT
+        epoch++
     }
 
     /** Local sign-out: works offline and never waits for the network (AC3). Also clears Google's own state on this phone (3.7). */
@@ -242,6 +249,9 @@ class AccountSession(
         }
     }
 
+    /** The answer for a request whose session ended while it was on its way (see [epoch]). Nothing of that answer is kept. */
+    private fun gone(): AccountResult = AccountResult.fail(if (rt != null) Code.GENERIC else Code.SIGNED_OUT)
+
     private fun needLatch(): AccountResult? = if (latch.held()) null else AccountResult.fail(Code.LATCH)
 
     private fun waitPassword(): AccountResult? {
@@ -252,9 +262,12 @@ class AccountSession(
     // ---------- refresh (single flight, 4.1) ----------
     private suspend fun doRefresh(): AccountResult {
         val token = rt ?: return AccountResult.fail(Code.SIGNED_OUT)
+        val at = epoch
         var last = AccountResult.fail(Code.NETWORK)
         for (attempt in 1..REFRESH_ATTEMPTS) {
-            when (val r = api.refresh(token)) {
+            val r = api.refresh(token)
+            if (epoch != at) return gone() // signed out (or another account signed in) while the refresh was on its way: its answer is nobody's
+            when (r) {
                 is ApiResult.Ok -> {
                     val d = r.data
                     val bad = adopt(d.str("user_id"), d.str("id_token"), d.str("refresh_token"))
@@ -294,7 +307,10 @@ class AccountSession(
     /** `accounts:lookup`: facts about the account. Updates the verified flag and the provider list. */
     private suspend fun lookup(): AccountResult {
         val tok = freshIdToken() ?: return AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)
-        when (val r = api.lookup(tok)) {
+        val at = epoch
+        val r = api.lookup(tok)
+        if (epoch != at) return gone()
+        when (r) {
             is ApiResult.Fail -> {
                 if (r.kind == ApiResult.Kind.REJECTED && r.code == "USER_NOT_FOUND") { localSignOut(); return AccountResult.fail(Code.SIGNED_OUT) }
                 return mapFailure(r)
@@ -541,7 +557,9 @@ class AccountSession(
         val p = AccountRules.checkPassword(newPassword, email, policyMin)
         if (!p.ok) return@exclusive ruleFailure(p)
         val tok = freshIdToken() ?: return@exclusive AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)
+        val at = epoch
         val r = api.changePassword(tok, newPassword)
+        if (epoch != at) return@exclusive gone()
         if (r is ApiResult.Fail) return@exclusive mapFailure(r, password = true)
         val d = (r as ApiResult.Ok).data
         if (adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken")) != null) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) } // the old pair is dead (R15)
@@ -590,6 +608,7 @@ class AccountSession(
         }
         val startedAt = clock.now()
         val startUid = uid
+        val at = epoch
         val nonce = b64u(randomBytes(32))
         val own = latch.acquire("credential")
         val cred = try {
@@ -604,7 +623,7 @@ class AccountSession(
         if (!latch.hasLiveOther(own)) return@exclusive AccountResult.fail(Code.LATCH) // AC7: the screen that asked is gone
         val age = clock.now() - startedAt
         if (age > FLOW_MAX_AGE_MS || age < -60_000) return@exclusive AccountResult.fail(Code.GOOGLE)
-        if (uid != startUid) return@exclusive AccountResult.fail(Code.GOOGLE) // another account was signed in meanwhile
+        if (uid != startUid || epoch != at) return@exclusive AccountResult.fail(Code.GOOGLE) // signed out, or another account signed in, meanwhile
         val googleToken = when (cred) {
             GoogleCredentialResult.Cancelled -> return@exclusive AccountResult.fail(Code.CANCELLED)
             GoogleCredentialResult.Unavailable, GoogleCredentialResult.Failed -> return@exclusive AccountResult.fail(Code.GOOGLE)
@@ -615,6 +634,7 @@ class AccountSession(
         val link = if (intent == GoogleIntent.LINK) (freshIdToken() ?: return@exclusive AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)) else null
         val r = api.signInWithGoogle(googleToken, link)
         if (!latch.hasLiveOther(null)) return@exclusive AccountResult.fail(Code.LATCH) // AC7
+        if (epoch != at) return@exclusive AccountResult.fail(Code.GOOGLE) // a sign-out while the answer was on its way: the answer is dropped
         if (r is ApiResult.Fail) {
             if (r.code == "EMAIL_EXISTS") return@exclusive AccountResult.fail(if (intent == GoogleIntent.LINK) Code.LINKED_ELSEWHERE else Code.NEED_CONFIRMATION)
             return@exclusive mapFailure(r)
@@ -636,14 +656,17 @@ class AccountSession(
         if ("google.com" !in providers) providers = providers + "google.com"
         setStatusFromFacts()
         markRecentAuth()
-        if (intent == GoogleIntent.SIGN_IN) existing = null
+        // 3.4 step 4: the notice is part of the first sealed record of this sign-in, so that a process that ends before the lookup below answers
+        // (a slow network, the app swiped away) cannot lose it: the id is remembered as seen from here on and the notice would never be shown again.
+        val notice = intent == GoogleIntent.SIGN_IN && !isNew && !seenBefore
+        if (intent == GoogleIntent.SIGN_IN) existing = if (notice) ExistingNotice(null, listOf("google.com")) else null
         try { persist() } catch (_: TokenStoreException) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) }
         rememberSeen(id)
         event(if (intent == GoogleIntent.SIGN_IN) AccountEvents.SIGN_IN else AccountEvents.LINK)
         publish()
         idToken?.let { api.dropProfile(it) } // best effort: the result is not needed
         val l = lookup() // providers, creation date, a verified flag newer than the token's
-        if (intent == GoogleIntent.SIGN_IN && !isNew && !seenBefore && status != AccountStatus.SIGNED_OUT) {
+        if (notice && epoch == at && status != AccountStatus.SIGNED_OUT) {
             existing = ExistingNotice(if (l.ok) createdAt else null, listOf("google.com"))
             persistQuiet()
             publish()
@@ -690,7 +713,9 @@ class AccountSession(
         val p = AccountRules.checkPassword(password, email, policyMin)
         if (!p.ok) return@exclusive ruleFailure(p)
         val tok = freshIdToken() ?: return@exclusive AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)
+        val at = epoch
         val r = api.addPassword(tok, email, password)
+        if (epoch != at) return@exclusive gone()
         if (r is ApiResult.Fail) return@exclusive mapFailure(r, password = true)
         val d = (r as ApiResult.Ok).data
         if (adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken")) != null) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) }

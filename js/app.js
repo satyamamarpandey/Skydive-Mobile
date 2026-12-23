@@ -566,11 +566,15 @@ async function start() {
     if (on) { stopAll(); voice.stop(); } // sign-out and a failed refresh end listening before the wall shows (7.1)
   }
   accountsReady.catch(() => null).then((ctl) => {
-    document.documentElement.classList.remove('account-wait'); // set by the boot module while a requireSignIn build decides
-    if (!ctl) return;
+    const decided = () => document.documentElement.classList.remove('account-wait'); // set by the boot module while a requireSignIn build decides
+    if (!ctl) { decided(); return; }
+    // The controller arrives while a Google callback may still be in flight (its latch is already held): from here on the page
+    // obeys the latch, so no run and no listening can start while a sign-in result is being accepted (AC7, AC8).
     acct = ctl;
-    ctl.latch.onChange((held) => { if (held) { stopAll(); voice.stop(); } }); // 5: a run is stopped, the microphone is closed; it does not reopen by itself
-    ctl.onWall(applyWall);
+    const onHeld = (held) => { if (held) { stopAll(); voice.stop(); } }; // 5: a run is stopped, the microphone is closed; it does not reopen by itself
+    ctl.latch.onChange(onHeld);
+    onHeld(ctl.latch.held());
+    Promise.resolve(ctl.settled?.()).catch(() => {}).then(() => { decided(); ctl.onWall(applyWall); }); // the wall is decided once the callback is
   });
 
   // ---------- ask box, mic, chips ----------

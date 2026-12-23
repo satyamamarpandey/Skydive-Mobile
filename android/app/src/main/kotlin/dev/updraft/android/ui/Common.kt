@@ -57,6 +57,9 @@ fun ScreenFrame(
                 Column(Modifier.weight(1f)) { UHeading(title) }
                 trailing?.invoke()
             }
+            // What the app has to tell the person (the microphone is not allowed, speech is not available, a run could not start): on every screen and
+            // above the scrolling part, so that it is never said to a screen that does not show it.
+            ULiveLine(c.announcement)
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

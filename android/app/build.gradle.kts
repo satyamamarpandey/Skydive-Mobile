@@ -54,8 +54,8 @@ android {
         applicationId = "dev.updraft.android"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
         // ACCOUNTS-SPEC 6.3: all empty / false without a configuration (AC4).
         buildConfigField("String", "ACCOUNT_PROJECT_ID", "\"${if (accountsOn) accountsField("projectId") else ""}\"")
         buildConfigField("String", "ACCOUNT_API_KEY", "\"${if (accountsOn) accountsField("apiKey") else ""}\"")

@@ -477,6 +477,32 @@ class StreamControllerTest {
     }
 
     @Test
+    fun inThePlayFlavorASentenceThatIsNoLocalCommandAtAllGoesThroughTheOneDoorAsAWhole() {
+        // "run Tidy" (a spoken workflow) is not a clause of the stream grammar: with nothing of the sentence done it is the person's request as a
+        // whole and reaches the host as one utterance, the way it would with streaming off; no prelude, and no not-understood answer from here.
+        val r = StreamRig(play = true)
+        r.listen()
+        r.say("run Tidy")
+        r.engine.final("run Tidy")
+        r.advance(200)
+        assertEquals(listOf("run Tidy"), r.targets.runs.map { it.second })
+        assertTrue(r.ui.notUnderstood.isEmpty())
+        assertEquals(listOf<List<String>?>(), r.targets.preludes)
+    }
+
+    @Test
+    fun inThePlayFlavorASentenceTheHostCannotTakeIsStillSaidToBeNotUnderstood() {
+        val r = StreamRig(play = true)
+        r.targets.refuseStart = true
+        r.listen()
+        r.say("turn on wifi")
+        r.engine.final("turn on wifi")
+        r.advance(200)
+        assertTrue(r.targets.runs.isEmpty())
+        assertEquals(listOf("turn on wifi"), r.ui.notUnderstood)
+    }
+
+    @Test
     fun theOneShotMicrophoneStaysOpenForTheSentenceAndClosesWhenEverythingIsDone() {
         val r = StreamRig(origin = ListenOrigin.ASK_MIC)
         r.listen()

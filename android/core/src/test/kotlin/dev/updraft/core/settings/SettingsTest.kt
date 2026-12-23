@@ -109,10 +109,73 @@ class SettingsTest {
         assertEquals(AskLevel.WHEN_IT_MATTERS, SettingsSanitizer.sanitize(obj("""{"askLevel":"matters"}""")).askLevel)
     }
 
-    @Test fun thePlayFlavorCannotStoreDrive() {
-        assertEquals(Mode.DRIVE, SettingsSanitizer.sanitize(obj("""{"mode":"drive"}""")).mode)
-        assertEquals(Mode.DRY_RUN, SettingsSanitizer.sanitize(obj("""{"mode":"drive"}"""), allowDrive = false).mode)
+    @Test fun fullKeepsDryRunAsItsDefaultAndEveryStoredModeAsItIs() {
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.sanitize(obj("{}")).mode)
         assertEquals(Mode.DRY_RUN, SettingsSanitizer.sanitize(obj("""{"mode":"banana"}""")).mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.sanitize(obj("""{"mode":"drive"}""")).mode)
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.sanitize(obj("""{"mode":"dry-run"}""")).mode)
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.load(null).settings.mode)
+        assertFalse(SettingsSanitizer.load("""{"schema":1,"mode":"dry-run"}""").migrated)
+    }
+
+    @Test fun theActingModeOfThePlayFlavorIsNeverReadAsModelPlannedDriveByTheFullFlavor() {
+        // Both flavors share the application id and the file: `play` installed, then `full` installed over it.
+        val play = SettingsSanitizer.encode(SettingsSanitizer.defaults(modelPlannedDrive = false))!!
+        val inFull = SettingsSanitizer.load(play)
+        assertEquals("a default of play is not a choice of model-planned Drive", Mode.DRY_RUN, inFull.settings.mode)
+        assertTrue("written back at once", inFull.migrated)
+        assertEquals(0, inFull.settings.modeRev)
+        val chosenInPlay = SettingsSanitizer.encode(SettingsSanitizer.load("""{"mode":"drive","modeRev":1}""", modelPlannedDrive = false).settings)!!
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.load(chosenInPlay).settings.mode)
+        // Drive chosen in `full` is a choice and stays, however often it is read.
+        val chosen = SettingsSanitizer.encode(inFull.settings.copy(mode = Mode.DRIVE))!!
+        for (i in 1..3) {
+            val l = SettingsSanitizer.load(chosen)
+            assertEquals(Mode.DRIVE, l.settings.mode)
+            assertFalse(l.migrated)
+        }
+        // Guide and Dry-run mean the same in both flavors and are kept.
+        assertEquals(Mode.GUIDE, SettingsSanitizer.load("""{"mode":"guide","modeRev":1}""").settings.mode)
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.load("""{"mode":"dry-run","modeRev":1}""").settings.mode)
+        // And back in `play`, what `full` stored as Drive is only ever the person's own commands (7.7).
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load(chosen, modelPlannedDrive = false).settings.mode)
+    }
+
+    @Test fun thePlayFlavorStartsInTheActingModeAndNeverInventsAnotherDefault() {
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load(null, modelPlannedDrive = false).settings.mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load("", modelPlannedDrive = false).settings.mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load("not json", modelPlannedDrive = false).settings.mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.sanitize(obj("{}"), modelPlannedDrive = false).mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.sanitize(obj("""{"mode":"banana"}"""), modelPlannedDrive = false).mode)
+        assertEquals(MODE_REV, SettingsSanitizer.defaults(false).modeRev)
+        assertEquals("the settings of a newer app are left alone and the defaults are the flavor's", Mode.DRIVE, SettingsSanitizer.load("""{"schema":99}""", modelPlannedDrive = false).settings.mode)
+    }
+
+    @Test fun anOldPlayFileThatHoldsDryRunMovesToTheActingModeOnceAndALaterChoiceIsKept() {
+        val old = SettingsSanitizer.load("""{"schema":1,"onboarded":true,"mode":"dry-run"}""", modelPlannedDrive = false)
+        assertEquals(Mode.DRIVE, old.settings.mode)
+        assertTrue("the caller is told to write it", old.migrated)
+        assertEquals(MODE_REV, old.settings.modeRev)
+        // what was written back reads as it is
+        val written = SettingsSanitizer.encode(old.settings)!!
+        val again = SettingsSanitizer.load(written, modelPlannedDrive = false)
+        assertEquals(Mode.DRIVE, again.settings.mode)
+        assertFalse(again.migrated)
+        // the person then chooses Dry-run on purpose: it is kept, however often it is read
+        val chosen = SettingsSanitizer.encode(old.settings.copy(mode = Mode.DRY_RUN))!!
+        for (i in 1..3) {
+            val l = SettingsSanitizer.load(chosen, modelPlannedDrive = false)
+            assertEquals(Mode.DRY_RUN, l.settings.mode)
+            assertFalse(l.migrated)
+        }
+        // a Guide of an old file was a choice
+        assertEquals(Mode.GUIDE, SettingsSanitizer.load("""{"mode":"guide"}""", modelPlannedDrive = false).settings.mode)
+        assertFalse(SettingsSanitizer.load("""{"mode":"guide"}""", modelPlannedDrive = false).migrated)
+        // a garbage revision is no revision: the old default still moves
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load("""{"mode":"dry-run","modeRev":"1"}""", modelPlannedDrive = false).settings.mode)
+        assertEquals(Mode.DRIVE, SettingsSanitizer.load("""{"mode":"dry-run","modeRev":-3}""", modelPlannedDrive = false).settings.mode)
+        // and the flavor `full` never moves anything
+        assertEquals(Mode.DRY_RUN, SettingsSanitizer.load("""{"mode":"dry-run"}""").settings.mode)
     }
 
     @Test fun numbersAreClampedAndTagsComeFromTheFixedLists() {

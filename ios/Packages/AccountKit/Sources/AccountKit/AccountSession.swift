@@ -620,15 +620,23 @@ public final class AccountSession {
         try? await api.dropProfileFields(idToken: t.idToken)                                // data minimisation: names and photo address
         var existing = false
         let neverHeld = !hasHeld(r.localId)
-        if r.isNewUser == false, neverHeld {                                                  // step 4
+        // step 4. "Not a new account" is `isNewUser` false OR absent: the live service leaves a false boolean out of its JSON, so asking for an
+        // explicit false would never show the notice that warns the victim of a pre-hijack (3.6 cases A, A2, G).
+        if r.isNewUser != true, neverHeld {
+            // The notice does not depend on the lookup going through: a failed one (a bad connection at this moment) leaves the date and the other
+            // methods unknown, and the notice still says the account was there before. The account is remembered as held just below, so a notice
+            // dropped here would never be shown again.
+            var methods = [providerId]
+            var createdAtMs: Double?
             if let rec = try? await api.lookup(idToken: t.idToken), rec.localId == r.localId {
                 var once = Set<String>()
-                let methods = rec.providerIds.filter { once.insert($0).inserted }          // one line per method, in the order the service lists them
-                providerIds = methods.isEmpty ? providerIds : methods
+                let listed = rec.providerIds.filter { once.insert($0).inserted }           // one line per method, in the order the service lists them
+                if !listed.isEmpty { methods = listed; providerIds = listed }
                 emailVerified = rec.emailVerified
-                notice = ExistingAccountNotice(createdAtMs: rec.createdAtMs, methods: methods.map { .init(providerId: $0, usedHere: $0 == providerId) })
-                existing = true
+                createdAtMs = rec.createdAtMs
             }
+            notice = ExistingAccountNotice(createdAtMs: createdAtMs, methods: methods.map { .init(providerId: $0, usedHere: $0 == providerId) })
+            existing = true
         }
         remember(r.localId)
         saveDisplay()

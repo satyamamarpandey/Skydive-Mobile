@@ -94,7 +94,14 @@ final class FakeIdentity: AuthTransport, @unchecked Sendable {
     // MARK: transport
 
     private func err(_ message: String, _ status: Int = 400) -> AuthResponse { AuthResponse(status: status, body: jsonData(["error": ["code": status, "message": message]])) }
-    private func ok(_ o: [String: Any]) -> AuthResponse { AuthResponse(status: 200, body: jsonData(o)) }
+    /// The live service writes its answers the proto3 way: a boolean that is false is left out. So an existing account's `signInWithIdp` answer has no
+    /// `isNewUser` key at all. Off by default so the older tests keep the explicit `false` they were written against.
+    var omitsFalseBooleans = false
+    private func ok(_ o: [String: Any]) -> AuthResponse {
+        var o = o
+        if omitsFalseBooleans { for (k, v) in o { if let n = v as? NSNumber, CFGetTypeIDIsBool(n), !n.boolValue { o[k] = nil } } }
+        return AuthResponse(status: 200, body: jsonData(o))
+    }
 
     func send(_ r: AuthRequest) async throws -> AuthResponse { try handle(r) }
 

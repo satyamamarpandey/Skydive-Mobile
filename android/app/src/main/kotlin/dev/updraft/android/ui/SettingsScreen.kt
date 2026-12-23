@@ -33,7 +33,7 @@ fun SettingsScreen(c: AppController) {
 
         USubheading(c.t("ui.mode.label"))
         for (m in c.availableModes) {
-            UChoice(c.t("ui.mode.${m.id}"), s.mode == m, { c.setMode(m) }, detail = c.t("n.mode.${m.id}.title"))
+            UChoice(c.modeLabel(m), s.mode == m, { c.setMode(m) }, detail = c.modeDetail(m))
         }
 
         USubheading(c.t("n.settings.askLevel"))

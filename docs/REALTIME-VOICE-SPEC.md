@@ -291,8 +291,16 @@ tone, and the caption says which part failed. Running later parts on a screen th
 3. If a tail exists:
    - `full`: one model run. Its task is the **whole final transcript** (the person's own words, so `containedIn` and the cross-app rule mean what
      they mean today), with a prelude (6.3) listing what was already done so the planner continues instead of starting over.
-   - `play`: no run. The caption and one catalog sentence say that the part was not understood ("I did: open Settings. I can't do this part here:
-     ..."), with the tail text shown, not spoken, when the app in front may not be read.
+   - `play`, in its acting mode *Do what I say*: no run. The caption and the answer card say that the part was not understood ("I did: open
+     Calendar. I can't do this part here: ..."), with the tail text shown, never spoken, and not shown when the app in front may not be read. Because
+     the person spoke, one catalog sentence is also said aloud (the not-understood sentence of NATIVE-APPS-SPEC 4.14 when nothing ran). In Guide and
+     Dry-run `play` has a model that explains or rehearses (it never acts), so there the tail goes to the host as any spoken request does, without a
+     prelude, and is answered in the words of that mode.
+   - Every clause runs in the mode the person chose (NATIVE-APPS-SPEC 4.14): in Guide a clause is never streamed, in Dry-run a streamed clause is
+     deferred (its verdict is a simulation) and is rehearsed at the final. A clause that ends with an outcome (a refusal, a rehearsal, nothing to do,
+     a failure) is told with the same catalog sentences as any run, after the run is released; a deferred clause is told nothing, because nothing
+     happened yet. A sentence dropped because nothing can start (no service, the notice not agreed to, an account screen open) is told why, not only
+     with the failure tone.
    - web: as `full` on the practice phone, by the existing `run()`.
 4. A single-clause utterance is exactly today's `handle()`.
 

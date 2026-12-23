@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="How to delete an Updraft account and the data the Updraft Android app holds.">
+<title>Delete your Updraft account and data</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<img src="icon.png" alt="" width="44" height="44">
+<span class="name">Updraft</span>
+<nav aria-label="Pages"><a href="index.html">About</a><a href="privacy.html">Privacy</a><a href="delete-account.html">Delete account</a></nav>
+</header>
+<main>
+
+<h1>Delete your Updraft account and data</h1>
+<p>This page is for the Updraft app for Android, published by {{DEVELOPER_NAME}}. Effective {{EFFECTIVE_DATE}}.</p>
+
+<h2>If your copy of Updraft has no Account item</h2>
+<p>Your copy does not offer accounts. The developer holds no data about you, so there is nothing to delete on our side. To remove what the app holds on your phone, do any of these:</p>
+<ul>
+<li>In Updraft, use <strong>Revoke all</strong>, <strong>Withdraw consent</strong> for a provider, remove a saved key, and delete the activity log and workflows.</li>
+<li>In Android, open Settings, Apps, Updraft, Storage, then clear storage.</li>
+<li>Uninstall Updraft. This removes everything it holds.</li>
+</ul>
+
+<h2>If you created an Updraft account</h2>
+<h3>In the app</h3>
+<ol>
+<li>Open Updraft, then Settings, then Account.</li>
+<li>Choose <strong>Delete account</strong>.</li>
+<li>Confirm who you are again, with your password or with Google. This protects you if someone else holds your unlocked phone.</li>
+<li>Updraft deletes the account and shows &ldquo;Your account was deleted.&rdquo;</li>
+</ol>
+<h3>By email, if you cannot open the app</h3>
+<p>Send an email to {{CONTACT_EMAIL}} from the address the account uses, with the subject &ldquo;Delete my Updraft account&rdquo;. We never ask for your password. We delete the account as soon as we can, and within 30 days at the latest.</p>
+
+<h2>What is deleted</h2>
+<ul>
+<li>The account record in Google Firebase Authentication: your email address, the random account identifier, your sign-in methods and the sign-in times.</li>
+<li>Sessions on your other devices end within about an hour, or at their next refresh.</li>
+</ul>
+
+<h2>What is not affected</h2>
+<ul>
+<li>Everything on your phone: settings, permissions, workflows, activity log and saved keys. Updraft never copied them to the developer. See section 2 of the <a href="privacy.html">privacy policy</a> for how to remove them.</li>
+<li>Data you sent to a model or voice provider you chose. That provider keeps it under its own policy, so ask it to delete it.</li>
+<li>Google may keep technical logs and backup copies for a limited time under its own terms.</li>
+</ul>
+<p>You may create a new account later. Nothing in Updraft depends on having one.</p>
+
+</main>
+<footer>
+<p>Updraft for Android. Published by {{DEVELOPER_NAME}}. Contact: {{CONTACT_EMAIL}}.</p>
+<p>This site uses no cookies, no scripts, no analytics and loads nothing from other sites.</p>
+</footer>
+</body>
+</html>

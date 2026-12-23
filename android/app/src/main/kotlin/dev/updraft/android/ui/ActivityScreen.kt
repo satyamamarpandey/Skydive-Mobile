@@ -21,6 +21,5 @@ fun ActivityScreen(c: AppController) {
             UButton(c.t(if (all) "apps.activity.fewer" else "apps.activity.all"), onClick = { all = !all }, kind = ButtonKind.TEXT)
             UButton(c.t("apps.activity.clear"), onClick = { c.clearActivity() }, kind = ButtonKind.TEXT)
         }
-        ULiveLine(c.announcement)
     }
 }

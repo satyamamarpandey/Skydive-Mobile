@@ -31,6 +31,14 @@ val THEMES = listOf("auto", "dark", "light", "contrast")
 val KNOWN_NOTICES = listOf("keys-remembered", "vault-unavailable")
 
 /**
+ * The revision of the meaning of the stored `mode`. Revision 1 is the `play` flavor's acting mode ("Do what I say", stored as `drive`) becoming that
+ * flavor's default: a `play` file written before it (revision 0) holds `dry-run` only because that was the one default there was, so it moves to
+ * the acting mode once; a file at revision 1 keeps whatever the person chose, Dry-run included. Only `play` writes the revision (`full` writes 0), so
+ * `full` can tell a `drive` that `play` stored and never takes it for a choice of model-planned Drive.
+ */
+const val MODE_REV = 1
+
+/**
  * How often the app asks before acting (docs/NATIVE-APPS-SPEC.md 6.3). The *Hands-free session* is not a setting: it is time-bound,
  * started by touch with the device credential and gone after a reboot, so it can never be stored or restored from a file.
  */
@@ -63,6 +71,8 @@ data class Settings(
     /** Use the on-device model (A15) for what its role allows. Nothing happens unless the setting exists (a runtime and a verified pack) and the person switched it on. */
     val useOffline: Boolean = false,
     val mode: Mode = Mode.DRY_RUN,
+    /** [MODE_REV] once the mode has been through the one migration of the `play` flavor; see [MODE_REV]. */
+    val modeRev: Int = 0,
     val askLevel: AskLevel = AskLevel.WHEN_IT_MATTERS,
     val uiLocale: String = "",
     val speechLang: String = "",
@@ -124,6 +134,7 @@ data class Settings(
         put("realtimeProvider", realtimeProvider)
         put("useOffline", useOffline)
         put("mode", mode.id)
+        put("modeRev", modeRev)
         put("askLevel", askLevel.id)
         put("uiLocale", uiLocale)
         put("speechLang", speechLang)
@@ -149,7 +160,7 @@ data class Settings(
 }
 
 /** The result of reading the file. [newer]: a newer app wrote it, so it must be left alone (never overwritten). */
-class LoadedSettings(val settings: Settings, val newer: Boolean)
+class LoadedSettings(val settings: Settings, val newer: Boolean, val migrated: Boolean = false)
 
 object SettingsSanitizer {
     private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
@@ -161,10 +172,18 @@ object SettingsSanitizer {
      * The sanitiser: run on every load, whatever wrote the file (the ported rules of js/store.js `sanitize`).
      * Only string values survive; an unknown provider falls back to the offline demo; a stored address is only ever a valid
      * HTTPS address (custom) or a local-network address shape (lan); consent survives only for the exact host it was given for;
-     * a key is never read. [allowDrive] is false in the `play` flavor, where model-planned Drive does not exist (N6).
+     * a key is never read.
+     *
+     * [modelPlannedDrive] is false in the `play` flavor (N6). There the stored `drive` is the acting mode "Do what I say" (the person's own commands act, a
+     * model never does, 7.7), it is the default, and a file from before that existed (no [MODE_REV]) holding `dry-run` moves to it once.
      */
-    fun sanitize(raw: JsonElement?, allowDrive: Boolean = true): Settings {
-        val o = raw.obj() ?: return Settings()
+    fun sanitize(raw: JsonElement?, modelPlannedDrive: Boolean = true): Settings = sanitized(raw, modelPlannedDrive).first
+
+    /** The settings of a fresh install of the flavor: Dry-run in `full`, the acting mode in `play`. */
+    fun defaults(modelPlannedDrive: Boolean = true): Settings = if (modelPlannedDrive) Settings() else Settings(mode = Mode.DRIVE, modeRev = MODE_REV)
+
+    private fun sanitized(raw: JsonElement?, modelPlannedDrive: Boolean): Pair<Settings, Boolean> {
+        val o = raw.obj() ?: return defaults(modelPlannedDrive) to false
         val provider = ProviderId.of(o["provider"].str()) ?: ProviderId.DEMO
         val models = LinkedHashMap<String, String>()
         o["models"].obj()?.forEach { (k, v) ->
@@ -192,9 +211,21 @@ object SettingsSanitizer {
         val stable = o["stableMs"].num()?.let { Math.min(STABLE_MAX_MS.toDouble(), Math.max(STABLE_MIN_MS.toDouble(), Math.round(it).toDouble())).toInt() } ?: STABLE_MS
         val askRaw = o["askLevel"]
         val ask = if (askRaw == null) AskLevel.WHEN_IT_MATTERS else AskLevel.of(askRaw.str()) ?: AskLevel.EVERY_ACTION // garbage fails closed
-        val mode = (Mode.of(o["mode"].str()) ?: Mode.DRY_RUN).let { if (it == Mode.DRIVE && !allowDrive) Mode.DRY_RUN else it }
+        val storedRev = o["modeRev"].num()?.let { if (it == Math.rint(it) && it >= 0 && it <= MODE_REV) it.toInt() else 0 } ?: 0
+        val stored = Mode.of(o["mode"].str())
+        // The two flavors share one application id and one file. A `drive` the `play` flavor wrote (it alone writes the revision) means "Do what I say"
+        // and may be nothing more than that flavor's default: read by `full` it would be model-planned Drive that nobody chose, so there it is a dry run.
+        val fromPlay = modelPlannedDrive && storedRev >= MODE_REV && stored == Mode.DRIVE
+        val migrate = (!modelPlannedDrive && storedRev < MODE_REV && stored == Mode.DRY_RUN) || fromPlay
+        val mode = when {
+            fromPlay -> Mode.DRY_RUN
+            modelPlannedDrive -> stored ?: Mode.DRY_RUN
+            migrate -> Mode.DRIVE
+            else -> stored ?: Mode.DRIVE
+        }
         val base = Settings(
-            provider = provider, models = models, baseUrls = urls, azure = AzureSettings(resource, azureHost), mode = mode, askLevel = ask,
+            provider = provider, models = models, baseUrls = urls, azure = AzureSettings(resource, azureHost), mode = mode,
+            modeRev = if (modelPlannedDrive) 0 else MODE_REV, askLevel = ask,
             realtimeProvider = dev.updraft.core.realtime.RealtimeProviderId.of(o["realtimeProvider"].str())?.id ?: "",
             useOffline = o["useOffline"].bool() == true,
             uiLocale = o["uiLocale"].str()?.takeIf { it in Catalogs.SUPPORTED } ?: "",
@@ -232,16 +263,17 @@ object SettingsSanitizer {
             val host = try { HostRules.resolve(base.copy(provider = p).providerConfig()).host } catch (_: ProviderException) { null }
             if (host != null && host == given) consented[k] = given
         }
-        return base.copy(consented = consented)
+        return base.copy(consented = consented) to migrate
     }
 
     /** Reads the file's text. Anything unreadable is the defaults; a newer schema is the defaults and [LoadedSettings.newer]. */
-    fun load(text: String?, allowDrive: Boolean = true): LoadedSettings {
-        if (text.isNullOrBlank()) return LoadedSettings(Settings(), false)
-        val v = try { Json.parseToJsonElement(text) } catch (_: Exception) { return LoadedSettings(Settings(), false) }
+    fun load(text: String?, modelPlannedDrive: Boolean = true): LoadedSettings {
+        if (text.isNullOrBlank()) return LoadedSettings(defaults(modelPlannedDrive), false)
+        val v = try { Json.parseToJsonElement(text) } catch (_: Exception) { return LoadedSettings(defaults(modelPlannedDrive), false) }
         val schema = (v as? JsonObject)?.get("schema").num()
-        if (schema != null && schema > SETTINGS_SCHEMA) return LoadedSettings(Settings(), true)
-        return LoadedSettings(sanitize(v, allowDrive), false)
+        if (schema != null && schema > SETTINGS_SCHEMA) return LoadedSettings(defaults(modelPlannedDrive), true)
+        val (settings, migrated) = sanitized(v, modelPlannedDrive)
+        return LoadedSettings(settings, false, migrated)
     }
 
     /** The text to write, or null when [existing] was written by a newer app (never overwrite what a newer version wrote). */

@@ -89,6 +89,9 @@ interface VoiceUi {
 
     /** The part of the sentence that is not a local command (`play` has no planner): shown, never spoken. [done] are the lines that did run. */
     fun notUnderstood(text: String, done: List<String>, refer: Boolean) {}
+
+    /** A sentence could not be taken because the service, the account or a call holds ([reason], as R12 names it): the person is told why, never left with a tone alone. */
+    fun held(reason: String) {}
 }
 
 /** The notices of the live caption. They carry no text. */
@@ -566,7 +569,19 @@ class VoiceController(
             is StreamEvent.State -> ui.state(e.s)
             is StreamEvent.Commit -> return commit(e)
             is StreamEvent.Tail -> return tail(e)
-            is StreamEvent.NotUnderstood -> { ui.notUnderstood(e.text, e.done, e.refer); earcons.play(Earcon.FAILED) }
+            is StreamEvent.NotUnderstood -> {
+                // `play`: nothing of the sentence ran and it is no local command at all ("run Tidy", "save what I just did as Reader", "take a screenshot",
+                // or a request nothing here can do). It is the person's own request as a whole, so it goes through the one door as a sentence said with
+                // streaming off would (R11: a raw span of their words), where a spoken workflow or screenshot starts and anything else is answered in
+                // words by the host. Only when that door is shut is the not-understood answer given here.
+                if (e.done.isEmpty() && !e.refer && targets.startRun(Utterance.spoken(e.text))) {
+                    guarding = true
+                    earcons.play(Earcon.HEARD)
+                } else {
+                    ui.notUnderstood(e.text, e.done, e.refer)
+                    earcons.play(Earcon.FAILED)
+                }
+            }
             is StreamEvent.Control -> {
                 control(if (e.c == "stop") Spoken.STOP else Spoken.CANCEL)
                 pendingClause = null
@@ -582,7 +597,7 @@ class VoiceController(
                 "tainted" -> discarded++
                 "busy" -> ui.note(StreamNote.BUSY)
                 // The sentence could not be taken: a run of another origin is going (silent, as it always was), or the service, the account or a call holds (said, as a start that failed is)
-                "held" -> if (lastHold != null && lastHold != "confirm" && lastHold != "run") earcons.play(Earcon.FAILED)
+                "held" -> if (lastHold != null && lastHold != "confirm" && lastHold != "run") { earcons.play(Earcon.FAILED); ui.held(lastHold!!) }
             }
             is StreamEvent.RevisedAfterRun -> { perf.record(VoiceStage.REVISED_AFTER_RUN, 1); ui.note(StreamNote.REVISED_AFTER_RUN) }
             is StreamEvent.Cancel -> if (e.why == "failed") ui.note(StreamNote.CLAUSE_FAILED)

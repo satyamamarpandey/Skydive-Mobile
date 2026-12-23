@@ -105,11 +105,36 @@ class RunUi(
     private val speakScreen: (text: String, more: Boolean) -> Unit = { _, _ -> },
     /** A dictation opened (true) or ended (false), 5.6. */
     private val onDictation: (Boolean) -> Unit = {},
+    /** A sentence of the app's own catalog, in the language in use, for a [key] the agent named; null when the catalog has none. */
+    private val catalog: (String) -> String? = { null },
+    /**
+     * Spoken when the person spoke the request or turned spoken replies on. Only Updraft's own sentences go here, nothing a model or a screen wrote: the
+     * catalog's, and the announcement of a device action (its fixed words around the person's own: [announce]).
+     */
+    private val speakCatalog: (String) -> Unit = {},
+    /** Spoken only when the person turned spoken replies on (and `read` allows it): text a model or a screen may have supplied. */
     private val speakSay: (String) -> Unit,
 ) : AgentUi {
     override fun say(text: String, key: String?) {
+        val own = key?.let(catalog)
+        if (own != null) {
+            // "There is no number 9 on the screen", "Numbers are on": the app's own words, shown in the answer card and heard by a person who spoke.
+            events.each { it.say(own) }
+            speakCatalog(own)
+            return
+        }
         events.each { it.say(text) }
         speakSay(text)
+    }
+
+    /**
+     * A hand-off or a clock action ran (docs/PHONE-COVERAGE-SPEC.md 5.4 G9, 5.11): shown, and said aloud to a person who spoke. Not through [speakSay]: that door
+     * needs "speak replies" and `read` on the app in front, and after a hand-off the app in front is the one that was just opened, so the one sentence that
+     * tells the person a voice opened something would almost never be heard.
+     */
+    override fun announce(text: String) {
+        events.each { it.say(text) }
+        speakCatalog(text)
     }
 
     override fun read(reading: dev.updraft.core.agent.ScreenReading) { speakScreen(reading.text, reading.more) }

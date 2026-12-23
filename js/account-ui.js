@@ -124,7 +124,10 @@ export async function startAccounts(account, { doc = document, loc = location, w
   });
   await store.init();
   const ui = mountAccountUi({ store, mount, doc, win, google: account.web.google === true && !!sessionPending(win), requireSignIn: account.requireSignIn === true, wallMount: doc.getElementById('account-wall-mount') });
-  if (callback) await ui.handleCallback(callback); // 9.3 step 5: the record was removed by js/account-boot.js, the latch is taken here before anything is sent
+  // 9.3 step 5: the record was removed by js/account-boot.js. The latch is taken at once, inside this call and before anything is
+  // sent, and the answer is NOT awaited here: the page gets the controller (and with it the latch) while the sign-in request is
+  // still in flight, so nothing can start in that window (AC8). The page waits for `settled()` before it decides about the wall.
+  if (callback) ui.handleCallback(callback);
   return ui;
 }
 
@@ -141,6 +144,8 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
   let reauthNext = 'delete'; // where a re-authentication leads
   const wallListeners = new Set();
   let wallOn = false;
+  let settled = Promise.resolve(); // resolves when a Google callback handed to this page has been dealt with (at once when there is none)
+  const leaving = new Set(); // { hold, restore } of a sign-in start that sent the page to Google from the choice or the wall
 
   // ---------- the Settings entry ----------
   function renderMount() {
@@ -486,7 +491,11 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
    * The copy of the address and the removed record come from js/account-boot.js. The latch is held here before anything is
    * sent (AC7) and for 2 s after the result is on screen, so a late tap cannot land on it (5).
    */
-  async function handleCallback(cb) {
+  function handleCallback(cb) {
+    settled = completeCallback(cb).catch(() => {}); // the latch is held before this line returns
+    return settled;
+  }
+  async function completeCallback(cb) {
     const hold = latch.acquire('google-return');
     try {
       const r = await store.completeGoogle(cb);
@@ -506,6 +515,7 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
   // ---------- the onboarding choice (7): three choices of equal weight ----------
   /** Resolves 'none' when nothing was shown, else what the person chose. Never shown when requireSignIn is on (the wall does that job). */
   async function offerChoice() {
+    await settled; // a sign-in that is coming back from Google is decided first: the choice is never shown on top of it
     if (requireSignIn || doc.getElementById('account-choice')) return 'none';
     if (store.state().status !== 'SignedOut' || (await store.choice()) === 'skip') return 'none';
     return new Promise((resolve) => {
@@ -540,9 +550,9 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
       const hold = latch.acquire('google-start'); // the request is a sign-in surface: held from the click until the page leaves or it fails (5)
       const r = await store.beginGoogle({ intent: 'signin' });
       busy = false;
-      if (r.ok) { win.location.assign(r.authUri); return; }
-      hold.release();
-      for (const x of [b, ...others()]) x.disabled = false;
+      const restore = () => { hold.release(); for (const x of [b, ...others()]) x.disabled = false; };
+      if (r.ok) { leaving.add(restore); win.location.assign(r.authUri); return; } // the page leaves; if it is shown again as it was left, `pageshow` below lets go
+      restore();
       err.textContent = failureText(r);
     } });
     return b;
@@ -585,12 +595,20 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
     if (win.document.visibilityState === 'hidden') store.forgetRecentAuth();
     else store.dailyCheck().catch(() => {});
   });
-  win.addEventListener('pageshow', (e) => { if (e.persisted && dialog.open) render(); }); // back from Google: the buttons were left off
+  win.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    // back from Google with no answer (the document is shown again as it was left): a start from the choice or the wall lets go of
+    // the latch and its buttons work again; otherwise the latch would stay held, and every run refused, until a reload
+    for (const restore of [...leaving]) { leaving.delete(restore); try { restore(); } catch { /* the button is gone */ } }
+    if (dialog.open) render(); // the buttons of the dialog were left off
+  });
   renderMount();
   renderWall();
   store.dailyCheck().catch(() => {});
   return {
     store, dialog, open, latch, handleCallback, offerChoice, requireSignIn, google,
+    /** Resolves when a Google callback handed to this page has been dealt with; at once when there was none. Never rejects. */
+    settled: () => settled,
     /** fn(true|false) now and on every change of the wall (the page hides and shows its task controls). */
     onWall(fn) { wallListeners.add(fn); try { fn(wallOn); } catch { /* ignore */ } return () => wallListeners.delete(fn); },
     wallOn: () => wallOn,

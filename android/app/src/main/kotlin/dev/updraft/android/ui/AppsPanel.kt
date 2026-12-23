@@ -53,7 +53,6 @@ fun AppsPanel(c: AppController, firstRun: Boolean = false, focus: String? = null
         },
     ) {
         UBody(c.t("n.apps.intro"))
-        ULiveLine(c.announcement)
 
         if (firstRun) {
             Card(Modifier.fillMaxWidth()) {

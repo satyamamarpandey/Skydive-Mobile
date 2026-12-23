@@ -151,6 +151,47 @@ final class GoogleFlowTests: XCTestCase {
         XCTAssertNil(h.fake.users[attacker.localId], "every old refresh token now ends in USER_NOT_FOUND")
     }
 
+    /// Security review: Identity Toolkit leaves a false boolean out of its JSON, so for an account that already existed the answer has no `isNewUser` key.
+    /// The notice of 3.4 step 4 is the only thing that tells the victim of a pre-hijack that the account was there before them: it must not depend on the key
+    /// being spelled out. (Android and the web read "not true"; the iPhone read "equal to false" and showed nothing against the live service.)
+    func testThePrehijackNoticeIsShownWhenTheServiceLeavesIsNewUserOut() async {
+        let h = Harness()
+        h.fake.omitsFalseBooleans = true
+        _ = h.fake.createUser(email: "victim@gmail.com", password: "attackers own passphrase 1", verified: true)
+        await AEq(await h.googleFlow(sub: "g-victim", email: "victim@gmail.com"), .success(.signedIn(existingAccountNotice: true)))
+        guard let notice = h.session.notice else { return XCTFail("an account this install never held, and that was not just created, gets the notice") }
+        XCTAssertEqual(notice.methods, [.init(providerId: "password", usedHere: false), .init(providerId: "google.com", usedHere: true)])
+        // Apple, the other federated way in, takes the same path
+        let h2 = Harness()
+        h2.fake.omitsFalseBooleans = true
+        _ = h2.fake.createUser(email: "victim@example.com", password: "attackers own passphrase 1", verified: true)
+        await AEq(await h2.appleFlow(sub: "a-victim", email: "victim@example.com"), .success(.signedIn(existingAccountNotice: true)))
+        XCTAssertNotNil(h2.session.notice)
+        // and a brand-new account still gets none
+        let h3 = Harness()
+        h3.fake.omitsFalseBooleans = true
+        await AEq(await h3.googleFlow(sub: "g-new", email: "new.person@gmail.com"), .success(.signedIn(existingAccountNotice: false)))
+        XCTAssertNil(h3.session.notice)
+    }
+
+    /// Security review: the notice must not depend on one more request going through. When `lookup` fails (a bad connection at that moment) the account
+    /// is still one this install never held and that already existed: the notice says so with what is known, as Android and the web do. Without it
+    /// the account would be remembered as "held here" and the warning would never be shown again.
+    func testThePrehijackNoticeIsShownEvenWhenTheLookupFails() async {
+        let h = Harness()
+        _ = h.fake.createUser(email: "victim@gmail.com", password: "attackers own passphrase 1", verified: true)
+        h.fake.fail("v1/accounts:lookup", status: 503, message: "UNAVAILABLE", times: 1)
+        await AEq(await h.googleFlow(sub: "g-victim", email: "victim@gmail.com"), .success(.signedIn(existingAccountNotice: true)))
+        guard let notice = h.session.notice else { return XCTFail("the notice was lost with the failed lookup") }
+        XCTAssertNil(notice.createdAtMs, "the date is not known")
+        XCTAssertEqual(notice.methods, [.init(providerId: "google.com", usedHere: true)], "only the method just used is known")
+        XCTAssertTrue(h.session.state.isSignedIn)
+        // the Account screen's own lookup then lists every method the account has
+        guard case .success(let rec) = await h.session.loadAccount() else { return XCTFail("lookup") }
+        XCTAssertEqual(rec.providerIds, ["password", "google.com"])
+        XCTAssertNotNil(h.session.notice, "and the notice stays until the person answers it")
+    }
+
     func testCaseA2TheVictimVerifiedTheAttackersAccountShowsBothMethodsWithPasswordNotSetHere() async {
         let h = Harness()
         h.fake.createUser(email: "victim@gmail.com", password: "attackers own passphrase 1", verified: true)

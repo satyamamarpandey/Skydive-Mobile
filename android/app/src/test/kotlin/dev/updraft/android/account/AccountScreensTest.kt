@@ -71,6 +71,8 @@ class AccountScreensTest {
     @Test fun theChoiceOfOnboardingHasThreeButtonsOfEqualWeightAndTheGoogleOneOnlyWhereThereIsASheet() {
         val s = setup(onboarded = false)
         s.rig.controller.onboardingNext(); s.rig.controller.onboardingNext(); s.rig.controller.onboardingNext(); s.rig.controller.closeApps()
+        assertEquals(Dest.Onboarding(OnboardStep.MODE), s.rig.controller.dest)
+        s.rig.controller.onboardingNext()
         assertEquals(Dest.Onboarding(OnboardStep.ACCOUNT), s.rig.controller.dest)
         val h = ComposeHarness { UpdraftApp(s.rig.controller) }
         assertLabelled(h, "choice")
@@ -85,6 +87,8 @@ class AccountScreensTest {
     @Test fun anUnverifiedAddressDoesNotHoldTheOptionalOnboardingStepAndRequireSignInDoesHoldIt() {
         val s = setup(onboarded = false)
         s.rig.controller.onboardingNext(); s.rig.controller.onboardingNext(); s.rig.controller.onboardingNext(); s.rig.controller.closeApps()
+        assertEquals(Dest.Onboarding(OnboardStep.MODE), s.rig.controller.dest)
+        s.rig.controller.onboardingNext()
         val h = ComposeHarness { UpdraftApp(s.rig.controller) }
         s.acct.controller.show(AcctScreen.SIGN_UP); h.idle()
         s.acct.controller.signUp("person@example.com", FX_PW); s.acct.settle(); h.idle()

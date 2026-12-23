@@ -77,3 +77,28 @@ public enum SpeechInputPolicy {
         return networkAllowed ? .network : .needsDisclosure
     }
 }
+
+/// How much the synthesiser still has to say, counted across every `speak` call. The app's speech output calls `queued` when it hands chunks to
+/// the synthesiser, `finishedOne` for each chunk spoken to its end and `stopped` when speech is cut off. `finishedOne` answers true only for the
+/// last chunk of everything that was queued: that is the one moment "Updraft has stopped speaking" is true. Counting per call instead (the newest
+/// call's chunks only) would say so while an earlier sentence is still being spoken, and from then on Updraft's own voice would be read as the
+/// person's: a spoken stop, a confirmation number, a clause of the voice layer (docs/REALTIME-VOICE-SPEC.md R4; NATIVE-APPS-SPEC 6.4 rule 5).
+public struct SpeechTally: Equatable, Sendable {
+    public private(set) var remaining = 0
+    public init() {}
+
+    public var isSpeaking: Bool { remaining > 0 }
+
+    /// `chunks` more were handed to the synthesiser, behind whatever it is still saying.
+    public mutating func queued(_ chunks: Int) { remaining += max(0, chunks) }
+
+    /// One chunk was spoken to its end. True when nothing is left to say.
+    public mutating func finishedOne() -> Bool {
+        guard remaining > 0 else { return false }
+        remaining -= 1
+        return remaining == 0
+    }
+
+    /// Speech was cut off (a stop, an interruption): nothing is left, and no "finished" follows.
+    public mutating func stopped() { remaining = 0 }
+}

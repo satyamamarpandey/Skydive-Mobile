@@ -13,7 +13,20 @@ final class AccountTests: XCTestCase {
 
     func fakeInfo() -> [String: Any] {
         ["UpdraftAccountProjectId": "updraft-fake-1", "UpdraftAccountApiKey": "AIzaFakeKeyFakeKeyFakeKeyFakeKeyFakeKey",
-         "UpdraftAccountGoogleClientId": "100000000002-iosguidefake1.apps.googleusercontent.com", "UpdraftAccountApple": "YES", "UpdraftAccountRequireSignIn": ""]
+         "UpdraftAccountGoogleClientId": "100000000002-iosguidefake1.apps.googleusercontent.com", "UpdraftAccountApple": "YES", "UpdraftAccountRequireSignIn": "",
+         "UpdraftAccountKeychainGroup": "TEAMFAKE00.dev.updraft.ios"]
+    }
+
+    // 4.2 (security review): no account object exists unless the build named a Keychain group for it, and never when that group is the one the share extension reads
+    func testThereIsNoAccountWithoutAPrivateKeychainGroup() {
+        var none = fakeInfo(); none["UpdraftAccountKeychainGroup"] = ""
+        XCTAssertNil(AccountEnvironment(info: none, bundleId: "dev.updraft.ios", defaults: InMemoryKeyValueStore()), "the Keychain's default group is the shared one in the guide")
+        let shared = (info("UpdraftKeychainGroup") as? String) ?? ""
+        if !shared.isEmpty {
+            var same = fakeInfo(); same["UpdraftAccountKeychainGroup"] = shared
+            XCTAssertNil(AccountEnvironment(info: same, bundleId: "dev.updraft.ios", defaults: InMemoryKeyValueStore()), "the session is never sealed where an extension can read it")
+        }
+        XCTAssertNotNil(AccountEnvironment(info: fakeInfo(), bundleId: "dev.updraft.ios", defaults: InMemoryKeyValueStore()))
     }
 
     // T-ABSENT

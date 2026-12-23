@@ -70,6 +70,11 @@ class MainActivity : ComponentActivity() {
         controller.onResume()
     }
 
+    override fun onStop() {
+        controller.onStop()
+        super.onStop()
+    }
+
     /**
      * A touch that reached this window through another app's window is dropped (tapjacking). Every switch that widens what Updraft may do, and every
      * start by touch (Run of a workflow, Talk live, Record, Download), is a touch in this activity: it counts only when the person could see what they

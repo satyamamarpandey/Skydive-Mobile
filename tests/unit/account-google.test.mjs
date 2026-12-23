@@ -440,3 +440,26 @@ test('the fake clock and the store agree: a store built on another clock still d
   clock.advance(10 * MIN + 1);
   assert.deepEqual(await env.store.completeGoogle({ url, record }), { ok: false, code: 'dropped' });
 });
+
+test('T-STATE (security review): an authUri without a state is refused, and a pending record without one never lets a callback through', async () => {
+  const redirectUri = 'https://app.updraft-fake.test/';
+  const sessionId = 'S'.repeat(43);
+  const noState = `https://accounts.google.com/o/oauth2/auth?client_id=c&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code`;
+  assert.equal(checkAuthUri({ sessionId, authUri: noState }, { sessionId, redirectUri }).ok, false, 'no state: nothing on our side would bind the answer to this request');
+  assert.equal(checkAuthUri({ sessionId, authUri: `${noState}&state=` }, { sessionId, redirectUri }).ok, false, 'an empty state');
+  assert.equal(checkAuthUri({ sessionId, authUri: `${noState}&state=${'s'.repeat(513)}` }, { sessionId, redirectUri }).ok, false, 'an oversized state');
+  // a record that carries no state (the shape such an authUri used to leave behind): a callback with any code and any state,
+  // which is what a hostile link is, is dropped before anything is sent; it is not left to the service to refuse it
+  const env = fresh();
+  env.fake.google.signInAs(acct());
+  const b = await env.store.beginGoogle();
+  const url = env.fake.google.visit(b.authUri);
+  const rec = JSON.parse(env.pending.get());
+  delete rec.state;
+  env.pending.remove();
+  const before = env.fake.requests.length;
+  assert.deepEqual(await env.store.completeGoogle({ url, record: JSON.stringify(rec) }), { ok: false, code: 'dropped' });
+  assert.deepEqual(await env.store.completeGoogle({ url: `${redirectUri}?code=attacker-code&state=attacker-state`, record: JSON.stringify(rec) }), { ok: false, code: 'dropped' });
+  assert.equal(env.fake.requests.length, before, 'nothing was sent');
+  assert.equal(env.store.state().status, 'SignedOut');
+});

@@ -1,0 +1,24 @@
+Updraft te permite manejar tu teléfono con la voz, solo en las apps que elijas.
+
+Di lo que quieres: abrir ajustes, desplazarte hacia abajo, mostrar números, tocar el 3 o volver. Updraft hace el toque que tú habrías hecho. Guarda como flujo de trabajo una secuencia que repites y ejecútala por su nombre.
+
+Tú decides qué puede hacer
+
+• Cada app empieza desactivada. Activas una app a la vez y, para cada una, lo que Updraft puede hacer en ella.
+• Las apps bancarias, de pagos, de contraseñas y de ajustes se tratan como sensibles: siguen desactivadas hasta que las actives con tu bloqueo de pantalla, y Updraft pregunta antes de cada acción en ellas. Nunca lee ni escribe una contraseña y nunca toca los diálogos de permisos del sistema.
+• Pregunta antes de enviar un mensaje, pagar, llamar o borrar. Solo un toque real en Permitir, o el número que aparece en pantalla, cuenta como un sí. Si inicias con tu bloqueo de pantalla una sesión opcional de manos libres con tiempo limitado, deja de preguntar por enviar, llamar y borrar hasta que termine, pero sigue preguntando por pagos e inicios de sesión.
+• Detener siempre está a un gesto de distancia: presiona dos veces bajar volumen, di “detente” o usa la notificación o el mosaico de ajustes rápidos.
+• No actúa mientras el teléfono está bloqueado o la pantalla apagada.
+
+Tus datos siguen siendo tuyos
+
+• Sin cuenta, sin publicidad, sin analítica, sin informes de fallos. El desarrollador no recibe nada.
+• La voz se reconoce en el teléfono, salvo que actives el reconocedor de red.
+• Las funciones opcionales que usan un modelo (explicar una pantalla, Guía, voz en vivo) envían el texto de la pantalla al proveedor que elegiste, con tu propia clave y solo mientras las usas. Si lo activas, también puede enviarse una imagen de la pantalla. La voz en vivo además transmite el audio de tu micrófono a ese proveedor. En esta versión el modelo puede explicar, señalar y dibujar, pero no puede tocar ni escribir por ti.
+• Una clave que guardas se sella con Android Keystore (respaldado por hardware si el teléfono lo tiene) y ninguna copia de seguridad la incluye.
+
+También puedes pedir una captura de pantalla (después de activar la captura de pantalla en Updraft) o grabar la pantalla hasta 30 segundos. Android te pregunta antes de cada grabación. El archivo queda privado en tu teléfono hasta que lo compartas o lo borres.
+
+Importante: Updraft usa la API de accesibilidad de Android para leer los nombres y el texto de los controles en las apps que permites, y para tocar, escribir y desplazarse en ellas cuando se lo pides. Te lo explica y te pide tu acuerdo antes de pedirte que actives el servicio. Puedes elegir “Ahora no” y seguir usando el resto de la app.
+
+Los comandos de voz funcionan en 14 idiomas: inglés, árabe, bengalí, alemán, español, francés, hindi, indonesio, japonés, portugués, ruso, turco, urdu y chino. Las palabras que existen solo en esta app se muestran en inglés hasta que se traduzcan, y algunos idiomas están marcados como beta. Las funciones que usan un modelo necesitan tu propia clave de un proveedor de modelos que elijas.

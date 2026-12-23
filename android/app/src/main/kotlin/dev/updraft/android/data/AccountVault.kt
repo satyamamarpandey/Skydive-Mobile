@@ -31,6 +31,10 @@ class AccountVault(
             throw TokenStoreException(corrupt = false) // cannot happen for a key with no user authentication; if it does, nothing is wiped
         } catch (e: VaultException) {
             throw TokenStoreException(corrupt = isCorrupt(e))
+        } catch (_: RuntimeException) {
+            // A keystore that fails in a way of its own (a ProviderException of the device's keystore, for one) is "not readable for now": the session stays
+            // signed out for this start and nothing is wiped. It must never end the process: Stop, Revoke all and the settings live in it (AC3).
+            throw TokenStoreException(corrupt = false)
         }
         val rt = m[RT]
         val uid = m[UID]
@@ -39,7 +43,7 @@ class AccountVault(
     }
 
     override fun writeSession(s: StoredSession) {
-        try { sealed.save(mapOf(RT to s.refreshToken, UID to s.uid)) } catch (_: VaultException) { throw TokenStoreException(corrupt = false) }
+        try { sealed.save(mapOf(RT to s.refreshToken, UID to s.uid)) } catch (_: VaultException) { throw TokenStoreException(corrupt = false) } catch (_: RuntimeException) { throw TokenStoreException(corrupt = false) }
     }
 
     override fun readMeta(): String? = meta.read()
@@ -51,7 +55,7 @@ class AccountVault(
 
     /** The sealed file and its key (so that a copied file is useless from now on) and the display data. */
     override fun wipeSession() {
-        try { sealed.wipe() } finally { meta.delete() }
+        try { sealed.wipe() } catch (_: RuntimeException) { throw TokenStoreException(corrupt = false) } finally { meta.delete() }
     }
 
     companion object {

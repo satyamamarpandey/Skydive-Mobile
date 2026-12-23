@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Updraft lets you operate an Android phone with your voice, only in the apps you choose.">
+<title>Updraft: control your phone by voice</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<img src="icon.png" alt="" width="44" height="44">
+<span class="name">Updraft</span>
+<nav aria-label="Pages"><a href="index.html">About</a><a href="privacy.html">Privacy</a><a href="delete-account.html">Delete account</a></nav>
+</header>
+<main>
+
+<h1>Control your phone with your voice.</h1>
+<p class="lead">Updraft is an Android app that makes the touches you ask for, by voice, only in the apps you allow, and asks you first before anything risky.</p>
+
+<h2>What it does</h2>
+<p>Say what you want, for example &ldquo;open Notes&rdquo;, &ldquo;scroll down&rdquo;, &ldquo;show numbers&rdquo;, &ldquo;click 3&rdquo; or &ldquo;go back&rdquo;. Updraft makes the touch you would have made. A sequence you repeat can be saved as a workflow and run by name.</p>
+<ul>
+<li>Voice commands in 14 languages: English, Arabic, Bengali, German, Spanish, French, Hindi, Indonesian, Japanese, Portuguese, Russian, Turkish, Urdu and Chinese.</li>
+<li>Numbered labels on the screen, so you can say &ldquo;click&rdquo; and a number.</li>
+<li>Saved workflows: a list of steps written by you, run only when you say so.</li>
+<li>A screenshot when you ask, after you switch screen capture on in Updraft, and screen recordings of up to 30 seconds. Android asks you before every recording.</li>
+<li>Optional features that use a model you choose, with your own key: explaining a screen, a guide that points and draws, and live voice conversation. These features send your request and the text on the screen of the apps you allowed to that provider, a picture of the screen if you switch that on, and, for live voice, your microphone audio. In the version on Google Play the model can explain and point. It cannot tap or type for you.</li>
+</ul>
+
+<h2>You stay in charge</h2>
+<ul>
+<li>Every app starts off. You turn on one app at a time and choose what Updraft may do in it.</li>
+<li>Banking, payment, password and settings apps are treated as sensitive: they stay off unless you turn them on with your screen lock, and Updraft then asks before every action in them. Updraft never reads or types a password and never touches the system&rsquo;s own permission dialogs.</li>
+<li>It asks before it sends, pays, calls or deletes. An optional timed hands-free session that you start with your screen lock skips that question for sending, calling, deleting and attaching, never for payments, sign-ins or sensitive apps.</li>
+<li>Stop is one move away: volume down twice, the word &ldquo;stop&rdquo;, the notification or the quick-settings tile.</li>
+<li>It does nothing while the phone is locked or the screen is off.</li>
+</ul>
+
+<h2>Accessibility permission</h2>
+<p>Updraft uses Android&rsquo;s Accessibility API to read the names and text of controls in the apps you permit and to tap, type and scroll in them when you ask. Before it asks you to switch the service on, it explains this inside the app and asks for your agreement. You can choose &ldquo;Not now&rdquo; and still use the rest of the app.</p>
+
+<h2>Your data</h2>
+<p>Updraft has no advertising, no analytics and no crash reporting, and the developer runs no server that receives your phone&rsquo;s data. Details, including what is sent to the model provider you choose and what an optional account stores, are in the <a href="privacy.html">privacy policy</a>.</p>
+
+<div class="note">
+<p><strong>Honest limits.</strong> Updraft can misunderstand a command, and an app can change its screen after Updraft has read it. No software can promise to be free of every flaw. That is why it asks before risky actions and why Stop is always available.</p>
+</div>
+
+<h2>Contact</h2>
+<p>Questions, privacy requests and security reports: {{CONTACT_EMAIL}}.</p>
+
+</main>
+<footer>
+<p>Updraft for Android. Published by {{DEVELOPER_NAME}}. Contact: {{CONTACT_EMAIL}}.</p>
+<p>This site uses no cookies, no scripts, no analytics and loads nothing from other sites.</p>
+</footer>
+</body>
+</html>

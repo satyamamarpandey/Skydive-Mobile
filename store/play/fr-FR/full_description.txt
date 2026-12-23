@@ -1,0 +1,24 @@
+Updraft vous permet de commander votre téléphone à la voix, uniquement dans les applications que vous choisissez.
+
+Dites ce que vous voulez : ouvrir les réglages, faire défiler vers le bas, afficher les numéros, toucher le 3 ou revenir en arrière. Updraft fait le geste que vous auriez fait. Enregistrez une séquence que vous répétez comme workflow et lancez-la par son nom.
+
+Vous décidez ce qu'il peut faire
+
+• Chaque application est désactivée au départ. Vous activez une application à la fois et, pour chacune, ce qu'Updraft peut y faire.
+• Les applications bancaires, de paiement, de mots de passe et de réglages sont traitées comme sensibles : elles restent désactivées tant que vous ne les activez pas avec votre verrouillage d'écran, et Updraft y demande avant chaque action. Il ne lit ni ne saisit jamais un mot de passe et ne touche jamais aux boîtes de dialogue d'autorisation du système.
+• Il demande avant d'envoyer un message, de payer, d'appeler ou de supprimer. Seul un vrai toucher sur Autoriser, ou le numéro affiché à l'écran, vaut oui. Si vous lancez avec votre verrouillage d'écran une session mains libres facultative et limitée dans le temps, il ne demande plus rien pour envoyer, appeler et supprimer jusqu'à la fin du délai, mais il demande toujours pour les paiements et les connexions.
+• L'arrêt est toujours à un geste : appuyez deux fois sur volume bas, dites « stop », ou utilisez la notification ou la tuile des réglages rapides.
+• Il n'agit pas lorsque le téléphone est verrouillé ou l'écran éteint.
+
+Vos données restent les vôtres
+
+• Pas de compte, pas de publicité, pas d'analyse d'usage, pas de rapport de plantage. Le développeur ne reçoit rien.
+• La voix est reconnue sur le téléphone, sauf si vous activez la reconnaissance par le réseau.
+• Les fonctions facultatives qui utilisent un modèle (expliquer un écran, Guide, voix en direct) envoient le texte de l'écran au fournisseur que vous avez choisi, avec votre propre clé et seulement pendant que vous les utilisez. Si vous l'activez, une image de l'écran peut aussi être envoyée. La voix en direct transmet en plus le son de votre micro à ce fournisseur. Dans cette version, le modèle peut expliquer, montrer et dessiner, mais il ne peut ni toucher ni saisir à votre place.
+• Une clé que vous enregistrez est scellée avec l'Android Keystore (adossé au matériel si le téléphone le permet), et aucune sauvegarde ne la contient.
+
+Vous pouvez aussi demander une capture d'écran (après avoir activé la capture d'écran dans Updraft) ou enregistrer l'écran jusqu'à 30 secondes. Android demande avant chaque enregistrement. Le fichier reste privé sur votre téléphone jusqu'à ce que vous le partagiez ou le supprimiez.
+
+Important : Updraft utilise l'API d'accessibilité d'Android pour lire les noms et le texte des commandes dans les applications que vous autorisez, et pour y toucher, saisir et faire défiler quand vous le demandez. Il l'explique et demande votre accord avant de vous inviter à activer le service. Vous pouvez choisir « Pas maintenant » et continuer à utiliser le reste de l'application.
+
+Les commandes vocales fonctionnent en 14 langues : anglais, arabe, bengali, allemand, espagnol, français, hindi, indonésien, japonais, portugais, russe, turc, ourdou et chinois. Les mots propres à cette application restent en anglais tant qu'ils ne sont pas traduits, et certaines langues sont marquées bêta. Les fonctions qui utilisent un modèle demandent votre propre clé auprès d'un fournisseur de modèles de votre choix.

@@ -44,6 +44,17 @@ fun WelcomeScreen(c: AppController) {
     }
 }
 
+/** The last question of onboarding, asked plainly: which mode to start in (Dry-run changes nothing, and a person must know that before choosing it). */
+@Composable
+fun ModeScreen(c: AppController) {
+    ScreenFrame(c, c.t("n.onboard.mode.title")) {
+        UBody(c.t("n.onboard.mode.body"))
+        for (m in c.availableModes) UChoice(c.modeLabel(m), c.settings.mode == m, { c.setMode(m) }, detail = c.modeDetail(m))
+        UBody(c.t("n.onboard.mode.later"))
+        UButton(c.t("n.onboard.mode.start"), onClick = { c.onboardingNext() }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
 @Composable
 fun OnboardingScreen(c: AppController, step: OnboardStep) {
     when (step) {
@@ -51,6 +62,7 @@ fun OnboardingScreen(c: AppController, step: OnboardStep) {
         OnboardStep.DISCLOSURE -> DisclosureScreen(c)
         OnboardStep.PROVIDER -> ProviderScreen(c, onboarding = true)
         OnboardStep.APPS -> AppsPanel(c, firstRun = true)
+        OnboardStep.MODE -> ModeScreen(c)
         OnboardStep.ACCOUNT -> AccountOnboardingScreen(c)
     }
 }

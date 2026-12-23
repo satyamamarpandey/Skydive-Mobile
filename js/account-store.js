@@ -507,7 +507,7 @@ export function createAccountStore({
         if (!r.ok) return mapFailure(r);
         const checked = checkAuthUri(r.data, { sessionId: record.sessionId, redirectUri });
         if (!checked.ok) { pending.remove(); return { ok: false, code: 'google' }; }
-        if (checked.state) record.state = checked.state;
+        record.state = checked.state; // always present: checkAuthUri refuses an authUri without one
         try { pending.set(JSON.stringify(record)); } catch { return { ok: false, code: 'google' }; } // no sessionStorage: no Google flow
         return { ok: true, authUri: r.data.authUri };
       });
@@ -529,13 +529,13 @@ export function createAccountStore({
         if (!isObj(rec) || rec.v !== 1 || !INTENTS.has(rec.intent) || typeof rec.sessionId !== 'string' || rec.sessionId.length < 32 || rec.sessionId.length > 128) return drop;
         if (!Number.isFinite(rec.startedAt) || t - rec.startedAt > FLOW_MAX_AGE_MS || t < rec.startedAt - 60000) return drop;
         if (rec.next !== undefined && !NEXT_ALLOWED.has(rec.next)) return drop;
-        if (rec.state !== undefined && (typeof rec.state !== 'string' || !rec.state)) return drop;
+        if (typeof rec.state !== 'string' || !rec.state) return drop; // a record without our state cannot bind a callback to this request (AC7)
         let cb;
         try { cb = new URL(String(url)); } catch { return drop; }
         if (!redirectUri || `${cb.origin}${cb.pathname}` !== redirectUri || cb.hash !== '' || cb.username || cb.password) return drop;
         for (const k of CALLBACK_FORBIDDEN) if (cb.searchParams.has(k)) return drop; // the implicit flow is never accepted (Appendix A is not this spec)
         const state = cb.searchParams.get('state');
-        if (rec.state !== undefined && state !== rec.state) return drop;
+        if (state !== rec.state) return drop;
         const linkish = rec.intent !== 'signin';
         if (linkish) {
           if (!rt || !uid || typeof rec.uid !== 'string' || typeof rec.salt !== 'string') return drop;

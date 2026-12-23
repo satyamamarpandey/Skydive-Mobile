@@ -149,6 +149,12 @@ class RunResult(
      * system surface Updraft does not read. Nothing was read or done there, and Home was not pressed.
      */
     var handedOff: Boolean = false,
+    /** Nothing the loop could carry out came of the request: it was no instant command or number, and the model (when there was one) wrote no command and no answer. The host tells the person (7.7). */
+    var unmatched: Boolean = false,
+    /** A Dry-run planned steps and changed nothing. The host says so in words (a rehearsal is not a result). */
+    var rehearsal: Boolean = false,
+    /** The code of the last refusal that did not end the run with a permission block (for example `unresolved`: a name that matched no control); empty when none. */
+    var refusalCode: String = "",
 )
 
 /** The screen of the person's phone: everything the loop shows. Defaults do nothing. */
@@ -170,6 +176,14 @@ interface AgentUi {
     fun state(state: String, label: String) {}
     fun step(info: StepInfo) {}
     fun say(text: String, key: String? = null) {}
+
+    /**
+     * A device action ran (docs/PHONE-COVERAGE-SPEC.md 5.4 G9, 5.11): "Opening the dialer with 555 0100", "Alarm at 7:30 in the morning". [text] is Updraft's own
+     * sentence around the person's own words (the number, the place) and the name of the app that was opened; nothing a screen showed and nothing a model wrote is
+     * in it. The host says it aloud to a person who spoke, whatever "speak replies" says and whichever app is in front: it is how the person hears that a voice,
+     * perhaps not theirs, just opened something. A screen that only shows what is said may leave the default.
+     */
+    fun announce(text: String) { say(text) }
     fun answer(text: String) {}
     fun done(result: RunResult) {}
     fun error(message: String) {}
@@ -221,6 +235,7 @@ private class TurnState {
     var ran = 0
     var failed: String? = null
     var lastRefusal = ""
+    var lastRefusalCode = ""
     var declined = false
 
     /** A hand-off or a system surface was shown for the person to use: the run is over. */
@@ -304,6 +319,9 @@ class Agent(
     @Volatile private var confirmBox: CompletableDeferred<ConfirmOutcome>? = null
 
     private var mode = Mode.DRIVE
+
+    /** A command of this run was only simulated (a Dry-run). */
+    private var simulated = false
     private var task = ""
     private var spoken = true
     private var intent: String? = null
@@ -484,6 +502,12 @@ class Agent(
      */
     @Volatile private var pendingPrelude: List<String> = emptyList()
 
+    /**
+     * The sentence of this run was taken as dictation (5.6): its words are the person's text for the field in front, not a request. Nothing of it is kept
+     * (no follow-up memory, which the next model run is sent, and no "last run" that could be saved as a workflow), and it never goes on to a model.
+     */
+    @Volatile private var dictatedRun = false
+
     /** Whether the request being started was spoken (the typed one runs a web address; a spoken one asks). The string overload below, used by tests only, counts as spoken: the stricter answer. */
     @Volatile private var pendingSpoken = true
 
@@ -513,11 +537,13 @@ class Agent(
         touched = false
         lookNext = false
         confirms = 0
+        simulated = false
         firstTokenMs = ArrayList()
         turnsDone = 0
         commandsDone = 0
         streaming = streamed
         streamDeferred = false
+        dictatedRun = false
         lastLocalLines = null
         val result = RunResult()
         val earlier = memory?.turns().orEmpty()
@@ -545,6 +571,9 @@ class Agent(
 
             val screen0 = view(raw0, currentPolicy())
             if (streamed && (raw0.kind != ScreenKind.PHONE || mode == Mode.GUIDE)) { result.deferred = true; return result }
+            // R12 (docs/REALTIME-VOICE-SPEC.md): while the phone rings or is in a call (the caller's voice can be in the room, G11), or the account hold is held,
+            // nothing runs before the end of the sentence. The clause waits; at the final it is an ordinary run with every rule of a call.
+            if (streamed && phoneBusy() != null) { result.deferred = true; return result }
             var instantText: String? = null
             var dictated: DictTurn.Type? = null
             if (raw0.kind == ScreenKind.PHONE && mode != Mode.GUIDE) {
@@ -552,12 +581,13 @@ class Agent(
                 if (native && !streamed && dictation.isOpen) {
                     when (val d = dictationTurn(taskText, raw0, screen0)) {
                         is DictTurn.Done -> {
+                            dictatedRun = true
                             if (d.say.isNotEmpty()) ui.say(d.say, d.key)
                             result.instant = true
                             result.summary = "done"
                             return end(result)
                         }
-                        is DictTurn.Type -> { instantText = d.lines; dictated = d }
+                        is DictTurn.Type -> { instantText = d.lines; dictated = d; dictatedRun = true }
                         DictTurn.Carry -> Unit
                     }
                 }
@@ -623,7 +653,8 @@ class Agent(
                 }
                 if (streamDeferred) { result.instant = false; result.deferred = true; return result }
                 dictated?.let { dictationAfter(it) }
-                if (streamed && touched) { result.ok = false; result.summary = "stopped: the screen was touched"; return end(result) } // never on to the model
+                // Never on to the model: a streamed clause waits for its sentence, and dictated words are text, not a request (5.6).
+                if ((streamed || dictated != null) && touched) { result.ok = false; result.summary = "stopped: the screen was touched"; return end(result) }
                 if (!touched) {
                     summarise(result)
                     result.commands = commandsDone
@@ -727,16 +758,19 @@ class Agent(
                     if (prose.isNotEmpty()) ui.say(prose)
                     result.summary = if (prose.isNotEmpty()) "answered" else "the model wrote no commands"
                     result.ok = prose.isNotEmpty()
+                    result.unmatched = prose.isEmpty()
                     break
                 }
                 // B2: every command that reached the gate was refused.
                 if (turn.ran == 0 && turn.refused > 0) {
                     result.ok = false
                     result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+                    result.refusalCode = turn.lastRefusalCode
                     break
                 }
                 // Nothing on screen changed (Dry-run, Guide, or a turn that only talked): another turn would see the same screen.
                 if (!(turn.looked && mode == Mode.DRIVE) && (mode != Mode.DRIVE || turn.acted == 0)) {
+                    result.rehearsal = mode == Mode.DRY_RUN
                     result.summary = if (mode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "finished"
                     break
                 }
@@ -763,7 +797,7 @@ class Agent(
             turnJob = null
             recording = false
             streaming = false
-            if (ran.isNotEmpty()) last = LastRun(taskText, ran.toList())
+            if (ran.isNotEmpty() && !dictatedRun) last = LastRun(taskText, ran.toList()) // 5.6: a dictated segment is not kept after it is typed
             runningFlag.set(false)
         }
     }
@@ -1026,6 +1060,7 @@ class Agent(
                 // Nothing ran and nothing was refused: the person touched the screen (a pause). After Resume the same step is made again on the new screen.
                 if (++retries > MAX_STEP_RETRIES) return stopWith("Step $no: the screen kept changing, so the workflow stopped.")
             }
+            result.rehearsal = runMode == Mode.DRY_RUN
             result.summary = if (runMode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "Workflow done."
             result.turns = 0
             result.commands = commandsDone
@@ -1108,14 +1143,17 @@ class Agent(
         if (turn.ran == 0 && turn.refused > 0) {
             result.ok = false
             result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+            result.refusalCode = turn.lastRefusalCode
             return
         }
+        result.rehearsal = mode == Mode.DRY_RUN
         result.summary = if (mode == Mode.DRY_RUN) "dry run: nothing was changed" else "done"
     }
 
     private fun end(result: RunResult): RunResult {
         if (blocked != null) return blockedResult(result)
-        if (!workflowRun) memory?.record(task, result.summary, notes)
+        if (simulated) result.rehearsal = true // something was planned and nothing done: say so, whatever the model wrote as its last word
+        if (!workflowRun && !dictatedRun) memory?.record(task, result.summary, notes) // 5.6: dictated words are never what a later model run is reminded of
         setState(if (result.ok) "done" else "paused", if (result.ok) "" else "Stopped")
         ui.done(result)
         return result
@@ -1212,11 +1250,13 @@ class Agent(
             turn.results.add("${cmd.raw}: refused (${decision.reason})")
             turn.refused++
             turn.lastRefusal = decision.reason
+            turn.lastRefusalCode = decision.code
             if (cmd.verb in MUTATING) rec("refused")
             if (decision.code.startsWith("perm:")) block(decision) // D5: a permission refusal ends the run
             return
         }
         if (decision is Verdict.Simulate) {
+            simulated = true
             setState("working", "Dry run")
             if (point != null) { overlay?.moveTo(point.first, point.second, "would tap", fly); overlay?.pulse() }
             step("planned", decision.reason, decision)
@@ -1397,13 +1437,14 @@ class Agent(
                 val pkg = r.target.orEmpty()
                 val enabled = pkg.isNotEmpty() && currentPolicy()?.appEnabled(pkg) == true
                 val label = if (pkg.isEmpty() || pkg == "android") "that app" else surface.registry.label(pkg)
-                ui.say(if (enabled) handOff.announce.orEmpty() else "${handOff.announce.orEmpty()}. Opened $label. It is not switched on for Updraft, so the rest is yours.")
+                // G9, 5.11: announced as a device action (the host says it aloud to a person who spoke), never offered like a model's reply.
+                ui.announce(if (enabled) handOff.announce.orEmpty() else "${handOff.announce.orEmpty()}. Opened $label. It is not switched on for Updraft, so the rest is yours.")
                 turn.handedOff = true
                 turn.done = "handed off"
                 return
             }
             rec(if (r.ok) "ran" else "failed", confirmed)
-            if (r.ok && clockCall != null) clockCall.announce?.let { ui.say(it) }
+            if (r.ok && clockCall != null) clockCall.announce?.let { ui.announce(it) }
             if (streaming && !r.ok) turn.failed = "stopped: ${r.text.ifEmpty { "the step failed" }}" // a streamed clause that did not land ends the sentence's queue (6.1)
             // Backstop: the front app must be the home screen or a permitted app. A device action enters nothing: whatever is in front stays there.
             if (isPhone && v != Verb.DEVICE) {

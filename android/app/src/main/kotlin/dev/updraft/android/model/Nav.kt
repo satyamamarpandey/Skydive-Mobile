@@ -19,7 +19,7 @@ sealed interface Dest {
     data object Account : Dest
 }
 
-enum class OnboardStep { WELCOME, DISCLOSURE, PROVIDER, APPS, ACCOUNT }
+enum class OnboardStep { WELCOME, DISCLOSURE, PROVIDER, APPS, MODE, ACCOUNT }
 
 /** A refusal the person should see, with the one thing they can do about it: open the panel. There is no "allow" here (D5, D6). */
 data class BlockedInfo(val message: String, val app: String?)

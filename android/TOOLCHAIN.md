@@ -85,7 +85,7 @@ Row 2 (AGP 8.13.2 on the installed Gradle 8.14.3) was **not needed**: row 1 buil
   `RecordedScreens` (JSON to fakes); plus `policy/DeviceWorld.kt` (the immutable snapshot: `DeviceRegistry` from A6, permissions, launchers).
   In `:app`, package `dev.updraft.android.service`: `AndroidUiNode`/`AndroidUiWindows` (thin wrappers), `AndroidScreenState`, `HomeLookup`,
   `ServicePlans`/`EventGate`/`ServiceCore` (state machine), `WorldFeed` (what the panel and the stored file give the service), `ServiceHost`.
-* **Recorded screens** are in `android/screens/` (46 synthetic trees, `context.json` = the phone, `golden/*.table.txt` = the expected tables).
+* **Recorded screens** are in `android/screens/` (85 synthetic trees: the 46 of A16 and the 39 of the coverage phases C0b1 and C0b2; `context.json` = the phone, `golden/*.table.txt` = the expected tables).
   `UPDRAFT_UPDATE_GOLDENS=1 ./gradlew :core:test --tests '*RecordedScreensTest*'` rewrites the goldens; read the diff.
 * `shared/data/app-profiles.json` is new and hand-kept (spec 4.3: curated risk ids of a few messengers). `:core` copies it like
   `sensitive-packages.json`. `export-shared.mjs` does not touch it (its header lists the hand-kept files; this one is not in that comment).

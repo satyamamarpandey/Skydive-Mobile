@@ -7,7 +7,7 @@ The native phone controller: an accessibility service that reads the screen of t
 | Flavor | What it does | Where it goes |
 |---|---|---|
 | `full` | Everything, including model-planned Drive: a model you choose may plan a run, step by step, through the same gates, the confirmation pill and the kill switch | Outside Google Play (your own site or a release page) |
-| `play` | Deterministic control only: instant commands in 14 languages, number labels ("show numbers", "click 3"), pointer, saved workflows, screenshots and recording, and Guide / dry-run where a model explains and draws but cannot cause an action | Google Play, with the prominent disclosure and the declaration (`release/PROMINENT-DISCLOSURE.md`) |
+| `play` | Deterministic control only: instant commands in 14 languages, number labels ("show numbers", "click 3"), pointer, saved workflows, screenshots and recording, all of which act on the person's own words in the default mode "Do what I say"; Guide and Dry-run, where a model explains and draws but cannot cause an action (a model never acts in this flavor) | Google Play, with the prominent disclosure and the declaration (`release/PROMINENT-DISCLOSURE.md`) |
 
 The only code difference is `ModelDriveSession` (`app/src/full`). Both share one application id, so install one at a time, signed with the same key.
 
@@ -41,7 +41,7 @@ $ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs <signed apk>
 
 ## What is checked where
 
-* Unit tests (`:core` on the JVM, `:app` with Robolectric) include the golden parity replay of the web app's rules, the injection suite (46 recorded screens in 14 languages, a scripted hostile model, both flavors), the self-test, and scans for logging, exported components, permissions and dependencies.
+* Unit tests (`:core` on the JVM, `:app` with Robolectric) include the golden parity replay of the web app's rules, the injection suite (85 recorded screens in 14 languages, a scripted hostile model, both flavors), the self-test, and scans for logging, exported components, permissions and dependencies.
 * `release/INVARIANT-TESTS.md` maps each invariant A1 to A15 to tests. `docs/DEVICE-TEST-CHECKLIST.md` lists everything that needs a phone; none of it has been run on one.
 * On a phone, the app replays a 300-case subset of the golden tests on first launch, after an app update and after an OS update. If one fails, nothing acts and Diagnostics names the failed functions.
 

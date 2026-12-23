@@ -77,8 +77,13 @@ public final class ClauseDriver: @unchecked Sendable {
     // MARK: what the app tells the driver (all of these return at once; the work is done in order)
 
     /// Listening was opened by a touch. A new `ClauseStream` is made, with the apps as they are now.
-    public func listen(generation: Int) {
+    ///
+    /// `speaking`: Updraft's own voice is in the air at this moment (an answer that goes on after its run ended, or the 600 ms after it). A new stream
+    /// knows nothing of what was said to the one before it, so the app says it here, in the same step: the first recognition starts tainted (R4), and
+    /// nothing of it is cut, committed or sent to the model. `speaking(false)` lifts it, as for speech that starts while listening.
+    public func listen(generation: Int, speaking: Bool = false) {
         enqueue(.listen, gen: generation, reset: true)
+        if speaking { enqueue(.speaking(true), gen: nil) }      // behind the listen, so it taints the recognition the new stream just opened
     }
 
     public func partial(_ text: String, generation: Int, unstableFrom: Int? = nil) { enqueue(.partial(text, unstableFrom: unstableFrom), gen: generation) }

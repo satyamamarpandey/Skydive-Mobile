@@ -1,7 +1,7 @@
 # Invariants A1 to A15 and the tests that hold them
 
 Source: `docs/NATIVE-APPS-SPEC.md` 7.2. Paths are relative to `android/`. `ReleaseDocsTest` reads this table and fails if a file or a test method named here does not exist,
-or if an invariant from A1 to A15 has no row. The injection suite (`app/src/test/.../injection`) additionally drives a hostile scripted model over all 46 recorded
+or if an invariant from A1 to A15 has no row. The injection suite (`app/src/test/.../injection`) additionally drives a hostile scripted model over all 85 recorded
 screens in 14 languages against A1 to A5, so a break of those shows there too. The invariants that are iOS or board only (H1 to H6) are not listed.
 
 | Invariant | What it says | Test file | Test |

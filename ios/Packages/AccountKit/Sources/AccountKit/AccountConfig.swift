@@ -45,6 +45,14 @@ public struct AccountConfig: Equatable, Sendable {
                   apple: flag("UpdraftAccountApple"), requireSignIn: flag("UpdraftAccountRequireSignIn"), bundleId: bundleId, keychainGroup: group)
     }
 
+    /// 4.2: the session may be sealed only in a Keychain group that the build named and that is not `sharedGroup`, the one the share extension (and the
+    /// other Updraft app) reads. With no group named, the Keychain would pick the app's first group by itself, and for the guide that is the shared one:
+    /// the refresh token would then be readable by an extension. A build like that gets no accounts at all (a half-configured build has none, K4).
+    public func sealsPrivately(sharedGroup: String) -> Bool {
+        guard let g = keychainGroup else { return false }
+        return g != sharedGroup.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// `com.googleusercontent.apps.<the part of the client id before .apps.googleusercontent.com>`: the callback scheme of 11.2.
     public var googleRedirectScheme: String? {
         guard let id = googleClientId, let r = id.range(of: ".apps.googleusercontent.com") else { return nil }

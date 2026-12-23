@@ -257,14 +257,25 @@ class KeysAndSettingsTest {
         assertEquals("dark", rig.controller.settings.theme)
     }
 
-    @Test fun thePlayFlavorOffersNoDriveAndALoadedDriveBecomesADryRun() = runTest(UnconfinedTestDispatcher()) {
+    @Test fun thePlayFlavorsDriveIsTheActingModeAndAnOldInstallsDryRunMovesToItOnce() = runTest(UnconfinedTestDispatcher()) {
         val play = Rig(scope = this, modelPlannedDrive = false, settingsStore = MemoryTextStore("""{"schema":1,"onboarded":true,"mode":"drive"}""")).controller
-        assertEquals(listOf(Mode.DRY_RUN, Mode.GUIDE), play.availableModes)
+        assertEquals(listOf(Mode.DRIVE, Mode.DRY_RUN, Mode.GUIDE), play.availableModes)
+        assertEquals(Mode.DRIVE, play.settings.mode)
+        assertEquals("Do what I say", play.modeLabel(Mode.DRIVE))
+        play.setMode(Mode.DRY_RUN)
         assertEquals(Mode.DRY_RUN, play.settings.mode)
-        play.setMode(Mode.DRIVE)
-        assertEquals(Mode.DRY_RUN, play.settings.mode)
+
+        val oldStore = MemoryTextStore("""{"schema":1,"onboarded":true,"mode":"dry-run"}""")
+        val old = Rig(scope = this, modelPlannedDrive = false, settingsStore = oldStore).controller
+        assertEquals("the one default there was moves to the acting mode", Mode.DRIVE, old.settings.mode)
+        assertTrue("and it is written at once", oldStore.text.orEmpty().contains("\"modeRev\":1") && oldStore.text.orEmpty().contains("\"drive\""))
+        old.setMode(Mode.DRY_RUN)
+        assertEquals("a later choice is kept", Mode.DRY_RUN, Rig(scope = this, modelPlannedDrive = false, settingsStore = oldStore).controller.settings.mode)
+
         val full = Rig(scope = this, modelPlannedDrive = true).controller
-        assertTrue(Mode.DRIVE in full.availableModes)
+        assertEquals(listOf(Mode.DRY_RUN, Mode.DRIVE, Mode.GUIDE), full.availableModes)
+        assertEquals("the full flavor keeps Dry-run as its default", Mode.DRY_RUN, full.settings.mode)
+        assertEquals("Drive", full.modeLabel(Mode.DRIVE))
         full.setMode(Mode.DRIVE)
         assertEquals(Mode.DRIVE, full.settings.mode)
     }

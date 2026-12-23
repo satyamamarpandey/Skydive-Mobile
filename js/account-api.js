@@ -62,8 +62,11 @@ export function checkAuthUri(data, { sessionId, redirectUri }) {
   const p = u.searchParams;
   if (u.protocol !== 'https:' || u.hostname !== GOOGLE_AUTH_HOST || u.port !== '' || u.username || u.password || !u.pathname.startsWith('/o/oauth2/')) return { ok: false };
   if (p.get('redirect_uri') !== redirectUri || p.get('response_type') !== 'code') return { ok: false };
+  // `state` is what ties the answer that comes back to this request on OUR side (AC7): an authUri without one would leave that to
+  // the service alone, and any callback with a code would be sent on. No state, or an oversized one: not our flow.
   const state = p.get('state');
-  return { ok: true, state: typeof state === 'string' && state && state.length <= 512 ? state : null };
+  if (typeof state !== 'string' || !state || state.length > 512) return { ok: false };
+  return { ok: true, state };
 }
 
 /**

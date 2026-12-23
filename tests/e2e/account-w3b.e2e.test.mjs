@@ -99,8 +99,9 @@ srcTest('W4 T-STATE (page): a callback replayed, unsolicited, or answered after 
     callback = fake.google.visit(route.request().url());
     return route.fulfill({ status: 302, headers: { location: callback } });
   });
+  await o.page.evaluate(() => { window.__old = true; }); // a marker of the document that is about to be left: without it this wait can be answered by the page that has not left yet (its dialog is open too), before Google was visited
   await o.page.click('#account-google');
-  await o.page.waitForFunction(() => document.body.dataset.ready === '1' && document.querySelector('#account-dialog')?.open);
+  await o.page.waitForFunction(() => !window.__old && document.body.dataset.ready === '1' && document.querySelector('#account-dialog')?.open, null, { timeout: 15000 });
   assert.ok(callback.includes('code='));
   const before = fake.requests.length;
   await o.page.goto('about:blank');
@@ -456,5 +457,74 @@ srcTest('T-OFFLINE (web, wall on): with the sign-in service hanging forever, sig
   await page.click('#s-save');
   assert.ok(Date.now() - t0 < 5000, 'no account request is on any of these paths');
   assert.deepEqual(fake.requests.filter((r) => /signIn|signUp|lookup|token/.test(r.key)), [], 'nothing was sent');
+  await o.context.close();
+});
+
+// ---------- security review: the latch while the page comes back from Google (AC7, AC8, section 5) ----------
+
+srcTest('T-LATCH (web, Google return): while the answer to the callback is awaited the latch is held and the page obeys it: no run, no microphone', async () => {
+  const fake = fakeFor(google);
+  const o = await openFake(google, fake);
+  o.fake = fake;
+  await viaSettings(o.page);
+  fake.google.signInAs(acct());
+  // the sign-in request of the callback hangs until the test lets it go: the window in which a result is being accepted
+  let release;
+  const held = new Promise((r) => { release = r; });
+  let asked = false;
+  await o.context.route((url) => url.hostname === 'identitytoolkit.googleapis.com' && url.pathname.endsWith('accounts:signInWithIdp'), async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    asked = true;
+    await held;
+    return route.fallback();
+  });
+  await o.page.evaluate(() => { window.__old = true; });
+  await o.page.click('#account-google');
+  await o.page.waitForFunction(() => !window.__old && document.body.dataset.ready === '1', null, { timeout: 15000 });
+  for (let i = 0; i < 200 && !asked; i++) await o.page.waitForTimeout(50);
+  assert.equal(asked, true, 'the callback was accepted and its sign-in request is in flight');
+  await fakeMic(o.page);
+  await o.page.evaluate(() => { window.__runs = 0; const real = window.updraft.agent.run.bind(window.updraft.agent); window.updraft.agent.run = (...a) => { window.__runs += 1; return real(...a); }; });
+  const steps = await o.page.locator('#steps').innerHTML();
+  // every entry point of the page, as in T-LATCH: none may start anything while the latch is held
+  await o.page.evaluate(() => window.updraft.run('scroll down'));
+  await o.page.evaluate(() => { const f = document.getElementById('ask-form'); document.getElementById('ask').value = 'open settings'; f.requestSubmit(); });
+  await o.page.evaluate(() => document.getElementById('mic').click());
+  await o.page.waitForTimeout(200);
+  assert.equal(await o.page.evaluate(() => window.__runs), 0, 'no run starts while a sign-in result is being accepted');
+  assert.equal(await o.page.evaluate(() => window.__rec.length), 0, 'the microphone does not open');
+  assert.equal(await o.page.locator('#steps').innerHTML(), steps);
+  release();
+  await dialogOpen(o.page);
+  assert.equal(await text(o.page, '#account-title'), 'Account', 'the sign-in still completes and its screen is shown');
+  assert.equal(await o.page.evaluate(() => window.__runs), 0);
+  assert.deepEqual(o.errors, []);
+  fake.assertClean();
+  await o.context.close();
+});
+
+srcTest('W4 back from Google without an answer (the document is shown again as it was left): the start lets go of the latch and the choices work again', async () => {
+  const fake = fakeFor(google);
+  const o = await openFake(google, fake, { settings: null });
+  const { page } = o;
+  // Google answers 204: the navigation never commits and the document stays, which is what a page restored from the
+  // back-forward cache looks like from the inside (Playwright switches that cache off, so `pageshow` is sent by hand below)
+  await o.context.route((url) => url.hostname === 'accounts.google.com', (route) => route.fulfill({ status: 204 }));
+  await page.waitForSelector('#welcome[open]');
+  await page.click('#welcome button[value=later]');
+  await page.click('#apps-done');
+  await page.waitForSelector('#account-choice[open]');
+  await page.click('#account-choice #account-google', { noWaitAfter: true });
+  await page.waitForFunction(() => document.querySelector('#account-choice-skip')?.disabled === true);
+  for (let i = 0; i < 100 && !fake.requests.some((r) => r.key === 'accounts:createAuthUri'); i++) await page.waitForTimeout(50);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.waitForTimeout(100);
+  assert.deepEqual(await page.locator('#account-choice button').evaluateAll((bs) => bs.map((b) => b.disabled)), [false, false, false], 'the three choices can be used again');
+  await page.click('#account-choice-skip');
+  await page.waitForFunction(() => !document.querySelector('#account-choice'));
+  // the latch is free again: a task runs
+  await page.evaluate(() => window.updraft.run('scroll down'));
+  assert.ok(await page.evaluate(() => document.getElementById('steps').children.length) > 0, 'a run starts once the sign-in start is over');
   await o.context.close();
 });

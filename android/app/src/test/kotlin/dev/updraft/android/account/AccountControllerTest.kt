@@ -222,6 +222,9 @@ class AccountControllerTest {
         c.onboardingNext(); c.onboardingNext(); c.onboardingNext()
         assertEquals(Dest.Onboarding(OnboardStep.APPS), c.dest)
         c.closeApps()
+        // The question of which mode to start in (0.1.1) comes first; the optional account choice is still the last step.
+        assertEquals(Dest.Onboarding(OnboardStep.MODE), c.dest)
+        c.onboardingNext()
         assertEquals(Dest.Onboarding(OnboardStep.ACCOUNT), c.dest)
         assertFalse(c.settings.onboarded)
         a.controller.skip()
@@ -238,6 +241,8 @@ class AccountControllerTest {
         c.onboardingNext(); c.onboardingNext(); c.onboardingNext()
         assertEquals(Dest.Onboarding(OnboardStep.APPS), c.dest)
         c.closeApps()
+        assertEquals("the onboarding of 0.1.1: the mode question, then Home, with no account step", Dest.Onboarding(OnboardStep.MODE), c.dest)
+        c.onboardingNext()
         assertEquals(Dest.Home, c.dest)
     }
 

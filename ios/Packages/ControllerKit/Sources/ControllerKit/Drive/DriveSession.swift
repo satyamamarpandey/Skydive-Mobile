@@ -428,7 +428,10 @@ public final class DriveSession: @unchecked Sendable {
                     if turn.done != nil || turn.count >= Self.maxCommandsPerTurn { break }
                 }
             }
-            lock.lock(); turnTask = job; lock.unlock()
+            // A stop that arrived after this turn's stop check and before this line found no turn to cancel. It is looked for again here, under the
+            // same lock `stop` takes: whichever of the two came first, the turn is cancelled and does not wait for a model that may say nothing (R5).
+            lock.lock(); turnTask = job; let stopAsked = stopReason != nil; lock.unlock()
+            if stopAsked || shouldStop { job.cancel() }
             do { try await job.value } catch is CancellationError {
                 lock.lock(); let dropped = discard && stopReason == nil; lock.unlock()
                 if !dropped { throw CancellationError() }

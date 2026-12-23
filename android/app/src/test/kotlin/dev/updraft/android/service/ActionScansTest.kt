@@ -48,7 +48,14 @@ class ActionScansTest {
     }
 
     @Test fun theActuatorsAreBuiltOnlyWhereTheServiceIsWired() {
-        assertEquals(setOf("ServiceHost.kt", "ActionExecutor.kt"), files("androidActuators("))
+        // The Android actuators are made in the one file that names every OS seam of the service (OsSeams.kt); the host gets them only through that seam.
+        assertEquals(setOf("OsSeams.kt", "ActionExecutor.kt"), files("androidActuators("))
+        assertEquals(setOf("ServiceHost.kt"), files("seams.actuators("))
+        // The seams are replaced only by a test: no shipped source assigns them, so the shipped app always has the Android classes.
+        val assigns = File("src").walkTopDown().filter { it.isFile && it.extension == "kt" && !it.path.replace('\\', '/').contains("/test") }
+            .filter { Regex("""\bseams\s*=[^=]""").containsMatchIn(it.readText().lines().filterNot { l -> l.contains("var seams: OsSeams = OsSeams()") || l.contains("private val seams: ServiceSeams = ") }.joinToString("\n")) }
+            .map { it.name }.toList()
+        assertEquals(emptyList<String>(), assigns)
         assertEquals(setOf("ActionExecutor.kt"), files("AndroidGestures(", "AndroidGlobals(", "AndroidAppLauncher(", "AndroidKeyInput("))
     }
 

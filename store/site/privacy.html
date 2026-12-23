@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="What the Updraft Android app keeps on your phone, what it sends and to whom, and how to delete it.">
+<title>Updraft privacy policy</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<img src="icon.png" alt="" width="44" height="44">
+<span class="name">Updraft</span>
+<nav aria-label="Pages"><a href="index.html">About</a><a href="privacy.html">Privacy</a><a href="delete-account.html">Delete account</a></nav>
+</header>
+<main>
+
+<h1>Privacy policy</h1>
+<p>Effective {{EFFECTIVE_DATE}}. This policy covers the Updraft app for Android and this website. The app is published by {{DEVELOPER_NAME}}, who is the person responsible for your data. Contact: {{CONTACT_EMAIL}}.</p>
+
+<div class="note">
+<p><strong>In short.</strong> Updraft works without an account. Your keys, permissions, workflows, activity log, screen content and speech stay on your phone, except what you choose to send, during a task you start, to the model or voice provider you picked, with your own key. There is no advertising, no analytics and no crash reporting. If your copy of the app offers an optional account, only the account record described in section 4 goes to the developer&rsquo;s sign-in service.</p>
+</div>
+
+<h2>1. Does my copy have accounts?</h2>
+<p>Look in the app under Settings. If there is an item called <strong>Account</strong>, your copy offers optional accounts and section 4 applies to you if you create one. If there is no such item, your copy has no accounts: nothing in section 4 happens, and the developer receives nothing from you. Everything else in this policy applies to both.</p>
+
+<h2>2. What stays on your phone</h2>
+<p>These are kept in the app&rsquo;s private storage and are never sent to the developer:</p>
+<ul>
+<li>Your settings, the apps you allowed and what Updraft may do in each, and your saved workflows.</li>
+<li>Your activity log: up to 1,000 recent entries. An entry says what was done and when, for example which app was opened or the name of the button that was tapped (at most 40 characters of the name). It does not contain text you typed or dictated, and it is never sent anywhere. You can clear it in the app.</li>
+<li>Your provider API keys. A key stays in memory unless you choose &ldquo;Remember this key on this device&rdquo;. A remembered key is sealed with the Android Keystore (hardware-backed where the phone has it) and is excluded from backups. The app turns Android backup off, so keys and settings do not leave the phone through a backup.</li>
+<li>Speech. It is recognised on the phone, held in memory only and never stored by Updraft, unless you switch on the network recogniser or live voice (section 3).</li>
+<li>Screenshots and recordings you ask for. A screenshot is taken only after you switch screen capture on in Updraft, and Android asks you before every recording. A recording has no sound. The files stay in private storage until you share or delete them, and are deleted automatically a few minutes after sharing or after ten minutes. These files are never sent to a model.</li>
+<li>Spoken replies. If you let Updraft speak its replies, the words go to the text-to-speech engine installed on your phone. That engine belongs to your phone, not to Updraft.</li>
+</ul>
+<p>To protect against copied files and backups, keys are sealed. This does not protect them from a phone whose operating system is already compromised.</p>
+
+<h2>3. What leaves your phone, only because you chose it</h2>
+<p>Updraft has no server of its own that receives your data. Apart from the optional sign-in service in section 4, it contacts only the following, and only when you set them up and start a task:</p>
+<ul>
+<li><strong>The model provider you choose</strong>, with your own key, for features that use a model (explaining a screen, the guide, a dry run of a plan). It receives your request, the names of the controls on the screen of apps you allowed (and their text where you allowed reading), and occasionally a picture of the screen, only while the task runs and only if the screenshot switch is on. Password fields, secure windows, protected system screens and Updraft&rsquo;s own windows are never read for the model. Apps you marked or that Updraft treats as sensitive are never sent as a picture. The provider&rsquo;s own privacy policy governs what it does with this. Every provider request uses HTTPS. The one exception is a server on your own private network whose address you type yourself and consent to.</li>
+<li><strong>Live voice</strong>, off until you choose a live voice provider, enter its key and agree to its separate consent screen. Then your microphone audio and the text on the screen stream to that provider while the conversation runs. It ends when you say stop, touch the screen, lock the phone, or after 30 minutes, or after 10 minutes without speech.</li>
+<li><strong>The network speech recogniser</strong>, off by default. When you switch it on, the phone&rsquo;s own speech service may send your audio to its provider. That service belongs to your phone&rsquo;s operating system, not to Updraft.</li>
+</ul>
+<p>Without any of these, and without an account, nothing about your use of Updraft leaves the phone.</p>
+<p>A provider you choose may be in another country and may keep what it receives for as long as its own policy says. Updraft cannot delete data from a provider for you. Read the provider&rsquo;s policy before you agree in the app, where Updraft shows the provider&rsquo;s address and what will be sent before the first request.</p>
+
+<h2>4. Optional account (only if your copy has an Account item)</h2>
+<p>Updraft works without an account. If you choose to create one, the following happens:</p>
+<ul>
+<li>Your email address, a random account identifier, the sign-in method you used (password or Google) and the times you signed in are stored by Google Firebase Authentication in the developer&rsquo;s Google Cloud project. Google also processes your IP address when the app talks to it.</li>
+<li>If you sign in with Google, Google tells Firebase your email address and possibly your name and picture. Updraft asks Firebase to discard the name and picture and never shows them.</li>
+<li>If you use a password, it is sent to Google over HTTPS. The developer never sees it.</li>
+<li>Google sends verification and password-reset emails for the account on the developer&rsquo;s behalf.</li>
+<li>While you are signed in, the app contacts Google about once a day to check that the account still exists.</li>
+<li>The developer can see, in the Firebase console, the list of accounts: email address, sign-in method, identifier and dates. Nobody can see your password.</li>
+<li>The account does not sync or back up anything and does not unlock anything. Your API keys, permissions, workflows, activity log, screen content and speech never go to the developer or to Firebase, signed in or not.</li>
+<li>The record is kept until you delete the account. Google may keep its own technical logs under its own terms.</li>
+</ul>
+<p>You can delete the account in the app (Settings, Account, Delete account) or from the page <a href="delete-account.html">Delete your account</a>. Deletion removes the record from Firebase.</p>
+
+<h2>5. What Updraft does not do</h2>
+<ul>
+<li>No advertising, no advertising identifier, no tracking across apps, no sale of data.</li>
+<li>No analytics and no crash reporting. Release builds write no logs.</li>
+<li>No access to your contacts, messages, call log, location or files. The app does not ask for those permissions.</li>
+<li>No reading of apps you have not allowed, and no reading or typing of passwords.</li>
+</ul>
+
+<h2>6. Permissions the app asks for</h2>
+<div class="scroll"><table>
+<thead><tr><th>Permission</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Accessibility service</td><td>The core feature: reading the controls of the apps you allow, and tapping, typing and scrolling in them when you ask. It is also used to take the screenshot you ask for and to notice volume down pressed twice, which stops Updraft. The app explains this and asks for your agreement first. It reads nothing until you have agreed.</td></tr>
+<tr><td>Internet</td><td>Requests to the provider you chose, and to the sign-in service if you made an account.</td></tr>
+<tr><td>Microphone, and a foreground service of type microphone</td><td>Speech recognition and live voice, started by your touch. Audio is not stored.</td></tr>
+<tr><td>Foreground service of type media projection</td><td>Screen recording that you ask for, after Android&rsquo;s own consent dialog each time.</td></tr>
+<tr><td>Notifications</td><td>The notification shown while Updraft is active, with its Stop button.</td></tr>
+<tr><td>Biometric or screen lock</td><td>Asking for your screen lock before a hands-free session and, if you turn it on, before using saved keys.</td></tr>
+<tr><td>Vibration</td><td>Declared in the app&rsquo;s manifest for a haptic cue on a confirmation. The current version does not use it.</td></tr>
+</tbody></table></div>
+
+<h2>7. Your choices and rights</h2>
+<ul>
+<li>On the phone: &ldquo;Revoke all&rdquo; turns every permission off; &ldquo;Withdraw consent&rdquo; for a provider stops sending to it; you can remove a saved key; the activity log and workflows can be deleted; uninstalling removes everything the app holds.</li>
+<li>Account: delete it as described in section 4 and on the <a href="delete-account.html">deletion page</a>.</li>
+<li>Depending on where you live you may have the right to ask what the developer holds about you, to have it corrected or deleted, and to complain to a data protection authority. The developer holds personal data only if you made an account. Write to {{CONTACT_EMAIL}} and the request will be answered.</li>
+<li>Data you sent to a model or voice provider is held by that provider under its own policy. Ask that provider to delete it.</li>
+</ul>
+
+<h2>8. Children</h2>
+<p>Updraft is not directed at children and the developer does not knowingly collect data from children.</p>
+
+<h2>9. This website</h2>
+<p>This website uses no cookies, no scripts, no analytics and no resources from other sites. The company that hosts it may keep ordinary server logs, including IP addresses, under its own terms.</p>
+
+<h2>10. Changes</h2>
+<p>If this policy changes, the effective date above changes. If the text the app shows before the Accessibility service is switched on changes, the app asks for your agreement again before it reads anything.</p>
+
+<h2>11. Contact</h2>
+<p>{{CONTACT_EMAIL}}</p>
+
+</main>
+<footer>
+<p>Updraft for Android. Published by {{DEVELOPER_NAME}}. Contact: {{CONTACT_EMAIL}}.</p>
+<p>This site uses no cookies, no scripts, no analytics and loads nothing from other sites.</p>
+</footer>
+</body>
+</html>

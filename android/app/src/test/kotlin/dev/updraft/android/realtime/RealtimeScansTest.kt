@@ -71,7 +71,7 @@ class RealtimeScansTest {
 
     @Test fun theMicrophoneButtonsRefuseWhileALiveConversationHasTheMicrophone() {
         val v = src("dev/updraft/android/voice/VoiceRuntime.kt")
-        assertTrue(v.indexOf("container.realtime.active") in 0 until v.indexOf("onDevice.prefetch(tag())\n        return when (controller"))
+        assertTrue(v.indexOf("container.realtime.active") in 0 until v.indexOf("prefetchOnDevice()\n        return when (controller"))
     }
 
     @Test fun theKeyIsReadFromTheControllerAtStartAndNeverStored() {

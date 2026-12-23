@@ -48,6 +48,9 @@ final class AccountEnvironment: ObservableObject {
 
     init?(info: [String: Any], bundleId: String, defaults: KeyValueStore) {
         guard let config = AccountConfig(info: info, bundleId: bundleId) else { return nil }
+        // 4.2: the session is sealed in a group the build named and that is not the one the share extension reads. With no group the Keychain would
+        // choose the app's first group itself, which for the guide is the shared one: such a build has no accounts rather than a readable refresh token.
+        guard config.sealsPrivately(sharedGroup: SharedIdentity.keychainGroup) else { return nil }
         self.config = config
         let latch = AuthLatch(nowMs: { Date().timeIntervalSince1970 * 1000 })
         self.latch = latch
@@ -145,6 +148,9 @@ final class AccountEnvironment: ObservableObject {
 
     /// The app came to the front: the daily check (3.7), never during a run, never awaited by the UI.
     func appBecameActive() {
+        // The marker the broadcast reads lasts 15 s and is refreshed by a timer of this process, which does not run while iOS has the app suspended.
+        // Coming back with an account screen still open, the marker is written again before anything else, not up to 5 s later (AC12).
+        if latch.isHeld { for f in heldChanged { f(true) } }
         if session.state == .signedOut { session.restore() }       // a Keychain that was locked at launch is read again now
         let active = runActive()
         Task { @MainActor [weak self] in await self?.session.dailyCheckIfDue(runActive: active) }

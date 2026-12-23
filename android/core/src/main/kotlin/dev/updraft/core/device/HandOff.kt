@@ -46,7 +46,7 @@ sealed interface HandOff : LaunchCall {
     /** The typed fields, in order, as strings (the coverage fixture compares them). Never put in the audit log. */
     val slots: Map<String, String>
 
-    /** Only `device web`: when the utterance was spoken, it asks first (rule 8 of 5.3). */
+    /** `device web`, and a `device search` for words that read as a web address: when the utterance was spoken, it asks first (rule 8 of 5.3). */
     val spokenConfirms: Boolean get() = false
 
     override val announce: String? get() = plain
@@ -76,6 +76,9 @@ sealed interface HandOff : LaunchCall {
     data class Search(val query: String) : HandOff {
         override val id get() = "search"
         override val slots get() = mapOf("query" to query)
+
+        /** Words that read as a web address may be opened, not searched, by the browser that takes them: spoken, they ask first like `device web` (rule 8). */
+        override val spokenConfirms get() = Slots.readsAsAddress(query)
         override val line get() = "device search ${quote(query)}"
         override val plain get() = "Searching the web for $query"
     }

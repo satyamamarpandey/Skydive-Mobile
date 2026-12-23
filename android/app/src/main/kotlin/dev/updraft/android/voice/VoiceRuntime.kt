@@ -51,12 +51,12 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     private val main = Handler(Looper.getMainLooper())
     val perf = VoicePerf()
     val permit = StartPermit()
-    private val source = AndroidAudioSource(context)
+    private val source = container.seams.voice?.source ?: AndroidAudioSource(context)
     override val hub = AudioHub(source)
-    private val onDevice by lazy { PlatformSpeechEngine(context, onDevice = true) }
-    private val network by lazy { PlatformSpeechEngine(context, onDevice = false) }
-    private val earcons by lazy { AndroidEarcons() }
-    private val tts by lazy { AndroidTts(context) }
+    private val onDevice by lazy { container.seams.voice?.onDevice ?: PlatformSpeechEngine(context, onDevice = true) }
+    private val network by lazy { container.seams.voice?.network ?: PlatformSpeechEngine(context, onDevice = false) }
+    private val earcons by lazy { container.seams.voice?.earcons ?: AndroidEarcons() }
+    private val tts by lazy { container.seams.voice?.tts ?: AndroidTts(context) }
 
     private val speaker: Speaker by lazy {
         Speaker(tts, lang = { tag() }, rate = { container.settings().speechRate }, perf = perf, splitter = AndroidSentences, onSpeaking = { on -> main.post { controller.onSpeaking(on) } })
@@ -69,10 +69,22 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
             container.host?.confirmations()?.voice(text, langs) ?: ConfirmationController.VoiceResult.NONE
         override fun cancelConfirmation(): Boolean = container.host?.confirmations()?.cancel(CancelCause.USER) == true
         override fun stop() { container.host?.stopRun() }
-        override fun startRun(u: Utterance): Boolean = container.host?.start(u) == true
+        override fun startRun(u: Utterance): Boolean {
+            val host = hostOrSay() ?: return false
+            return host.start(u)
+        }
 
         /** The tail of a sentence whose first parts already ran (REALTIME-VOICE-SPEC 6.3): the same door, with what was done. */
-        override fun startRun(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude?): Boolean = container.host?.start(u, prelude) == true
+        override fun startRun(u: Utterance, prelude: dev.updraft.core.agent.RunPrelude?): Boolean {
+            val host = hostOrSay() ?: return false
+            return host.start(u, prelude)
+        }
+
+        /**
+         * The service's link, or null after saying why there is none: control is off, and the person spoke and nothing could listen (a bare failure tone
+         * says nothing). With the switch on and no service, "turn on control" would point at a switch that is already on.
+         */
+        private fun hostOrSay(): HostLink? = container.host ?: run { announce(noServiceText()); null }
 
         /** One clause of a sentence still being spoken (REALTIME-VOICE-SPEC 6.3): the same door as [startRun]; its end comes back on the main thread. */
         override fun startClause(u: Utterance, streamed: Boolean, ended: (deferred: Boolean, ok: Boolean) -> Unit): ClauseStart {
@@ -86,7 +98,8 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
         override fun dictating(): Boolean = container.host?.dictating() == true
 
         /** R12: with no service connected nothing can start; otherwise the host's own reasons (no world, the account hold, a call). */
-        override fun holdReason(): String? = container.host?.holdReason() ?: "service"
+        // Not `host?.holdReason() ?: "service"`: that would read "nothing holds" (null) as "no service" and drop every sentence while the service is up.
+        override fun holdReason(): String? { val host = container.host ?: return "service"; return host.holdReason() }
     }
 
     /** The apps the person permitted, for tier B (an `open` before the end of the sentence needs a name that is exactly one permitted, non-sensitive app). */
@@ -117,7 +130,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
                 WakeSettings(s.wakeWord, s.wakeThreshold, s.wakeScreenOff)
             },
             { ready }, { controller.busy },
-            ListenOpener { main.post { if (ready) { onDevice.prefetch(tag()); controller.start(ListenOrigin.WAKE_WORD) } } },
+            ListenOpener { main.post { if (ready) { prefetchOnDevice(); controller.start(ListenOrigin.WAKE_WORD) } } },
         )
     }
 
@@ -144,8 +157,13 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     fun voiceSettings(): VoiceSettings {
         val s = container.settings()
         return VoiceLanguage.settings(s.speechLang, s.uiLocale, deviceTags(), s.networkRecognizer, s.stableMs)
-            .copy(stream = s.streamVoice, earlyOpen = s.earlyOpen, play = dev.updraft.android.BuildConfig.FLAVOR == "play", tickTone = s.streamTone)
+            // `play` has no planner for the tail only in its acting mode, "Do what I say" (docs/NATIVE-APPS-SPEC.md 7.7): there a model's plan is never carried out,
+            // so the tail is said to be not understood. In Guide and Dry-run the tail goes to the host as any spoken request does, where a model may explain or
+            // rehearse (it never acts) and the host tells the outcome in the words of that mode.
+            .copy(stream = s.streamVoice, earlyOpen = s.earlyOpen, play = !dev.updraft.android.Flavor.MODEL_PLANNED_DRIVE && s.mode == dev.updraft.core.gate.Mode.DRIVE, tickTone = s.streamTone)
     }
+
+    private fun prefetchOnDevice() { (onDevice as? PlatformSpeechEngine)?.prefetch(tag()) }
 
     fun tag(): String = voiceSettings().tag
     fun grammarLangs(): List<String> = voiceSettings().langs
@@ -240,7 +258,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private fun begin(origin: ListenOrigin): MicOutcome {
         if (container.realtime.active) return MicOutcome.LIVE_BUSY // the microphone is in a live conversation
-        onDevice.prefetch(tag())
+        prefetchOnDevice()
         return when (controller.start(origin)) {
             StartOutcome.STARTED, StartOutcome.ALREADY -> MicOutcome.STARTED
             StartOutcome.LANGUAGE_UNAVAILABLE -> MicOutcome.LANGUAGE_UNAVAILABLE
@@ -267,7 +285,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     fun serviceUp(on: Boolean) {
         ready = on
         if (on) {
-            onDevice.prefetch(tag())
+            prefetchOnDevice()
             startPump()
             startTicker()
             main.post { answerLive(true) }
@@ -294,7 +312,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private fun startTicker() { main.removeCallbacks(tick); main.postDelayed(tick, TICK_MS) }
 
-    fun shutdown() { if (spokenOnce) tts.shutdown(); earcons.release() }
+    fun shutdown() { if (spokenOnce) (tts as? AndroidTts)?.shutdown(); (earcons as? AndroidEarcons)?.release() }
 
     // ----- VoiceUi: forwarded to the screen that is listening -----
 
@@ -357,7 +375,27 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
         paintCaption()
         main.postDelayed(clearCaption, CAPTION_CLEAR_MS * 4)
         container.runEvents.each { it.answer(shown) }
-        if (container.settings().speakReplies) announce(s.t("n.voice.cannotHere"))
+        // The sentence was spoken, so its outcome is said aloud (as the host does for any spoken request): catalog sentences only, never the words that were heard.
+        announce(s.t(if (done.isEmpty() && !refer) "n.run.cantDoPlay" else if (refer) "n.voice.refer" else "n.voice.cannotHere"))
+    }
+
+    /** R12: the sentence was dropped because nothing could start. The person spoke, so they hear and see why. */
+    override fun held(reason: String) {
+        val s = container.overlayStrings()
+        val text = when (reason) {
+            "latch" -> s.t("n.account.latch.blocked")
+            "service" -> noServiceText()
+            else -> s.t("n.run.refused")
+        }
+        container.runEvents.each { it.answer(text) }
+        announce(text)
+    }
+
+    /** Why nothing can act: control is off, the service is not running, the notice was not agreed to, or the safety check has not passed. */
+    private fun noServiceText(): String {
+        val s = container.overlayStrings()
+        if (container.host == null) return s.t(if (container.controlSwitchedOn()) "n.run.serviceDown" else "n.run.controlOff")
+        return s.t(if (!container.disclosureAgreed()) "n.run.needsDisclosure" else "n.run.notReady")
     }
 
     private companion object {

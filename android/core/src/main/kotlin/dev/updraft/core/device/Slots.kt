@@ -32,6 +32,24 @@ object Slots {
     }
 
     /**
+     * True when [text] reads as a web address although it has no scheme: one word that starts with `www.`, or whose part before any path, query, port or user
+     * part is a dotted name with a letters-only ending of at least two letters ("evil.example", "evil.example/login"). A browser that is handed such words as a
+     * search may open the site instead of searching for it, which would be the spoken web address of rule 8 by another road: a spoken `device search` for them
+     * asks first, exactly as `device web` does ([HandOff.Search.spokenConfirms]). Words with a space in them are a search and nothing else.
+     */
+    fun readsAsAddress(text: String): Boolean {
+        val t = text.trim().lowercase(Locale.ROOT)
+        if (t.isEmpty() || t.any { it.isWhitespace() }) return false
+        if (t.startsWith("www.") && t.length > 4) return true
+        val name = t.substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@').substringBefore(':')
+        val labels = name.split('.')
+        if (labels.size < 2 || labels.any { it.isEmpty() }) return false
+        if (!labels.all { l -> l.all { it.isLetterOrDigit() || it == '-' } && !l.startsWith('-') && !l.endsWith('-') }) return false
+        val last = labels.last()
+        return last.length >= 2 && last.all { it.isLetter() }
+    }
+
+    /**
      * A number to put in a dialer or a message: ASCII digits and single spaces, at most one `+` and only first, 3 to 20 characters, at least three
      * digits. `*` and `#` are refused (carrier codes), so are letters and every other mark.
      */

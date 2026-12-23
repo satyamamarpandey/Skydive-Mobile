@@ -18,7 +18,7 @@ Facts checked on 2026-12-19 are marked **(verified)** with the source. Everythin
 | N3 | **Data is never hand-ported.** Risk words, confusables, instant grammars, catalogs, prompts and Unicode range tables are exported from `js/` to `shared/data/` by a script | One source of truth |
 | N4 | **Golden parity tests**: every ported function is checked against outputs recorded from the JS implementation while the existing `tests/unit` suites run | Kotlin and Swift must behave as JS does, provably |
 | N5 | Android `compileSdk`/`targetSdk` **37** (platform package `platforms;android-37.2`), `minSdk` **31** | 37.2 is the newest stable platform (verified, section 1.2) |
-| N6 | Android has **two flavors**: `full` (model-planned Drive) and `play` (deterministic control only) | Google Play prohibits autonomous planning through the Accessibility API for apps that are not accessibility tools (verified, section 7.7) |
+| N6 | Android has **two flavors**: `full` (model-planned Drive) and `play` (deterministic control only: the person's own commands act, a model never does) | Google Play prohibits autonomous planning through the Accessibility API for apps that are not accessibility tools (verified, section 7.7) |
 | N7 | `isAccessibilityTool` is **false** | Honest, and it makes the OS hide `accessibilityDataSensitive` views from Updraft. The owner may change it only with Play's approval |
 | N8 | The AccessibilityService is **dormant by default**: it asks the OS for no events unless the user is talking to Updraft or a run is active, and when active only for permitted packages | Least privilege enforced by the OS, not by our code |
 | N9 | Element table first; a screenshot only when the table is not enough | Speed and privacy |
@@ -532,9 +532,18 @@ All new acting forms are in `MUTATING`; none is in `GUIDE_VERBS`.
 |---|---|---|---|
 | Dry-run | model view | planned and shown in the pill, none run | "would ask first" |
 | Drive (`full` flavor) | model view | through gate, deviceGate, Actor | asks per 6.3 |
+| Do what I say (`play` flavor, stored as `drive`) | none: the model stream is empty | the person's own instant commands, numbers, workflows, device actions and hand-offs (PHONE-COVERAGE-SPEC 5, `Origin.USER` only) and the local clauses of a sentence still being spoken (REALTIME-VOICE-SPEC), through gate, deviceGate, Actor | asks per 6.3 |
 | Guide | model view, a frame when 4.12 allows | refused in code; the model points and draws on the ink layer over the real app | n/a |
 
-Instant commands, numbers and workflows are available in every mode except that acting ones are refused in Guide, as in the PWA.
+Instant commands, numbers and workflows are available in every mode except that acting ones are refused in Guide, as in the PWA, and only simulated in Dry-run.
+
+**Defaults and what a mode says.** `full` starts in Dry-run and `play` starts in *Do what I say* (the stored `mode` is `drive` in both; only the words differ, `ModeText`). A Dry-run command is a rehearsal and says so in words ("That was only a rehearsal: nothing was tapped"), and while the mode is Dry-run the Home screen shows a card saying nothing will be tapped, with one button that switches to the acting mode. Onboarding ends with a question that asks plainly which mode to start in. The stored settings carry `modeRev`: a `play` file without it that holds `dry-run` (the only default there was) moves to *Do what I say* once; a file with `modeRev` 1 keeps whatever was chosen, Dry-run included. Only `play` writes `modeRev` 1 (`full` writes 0). The flavors share one application id and one file, so when `full` reads a `drive` that `play` stored it starts in Dry-run: the default of `play` is never taken for a choice of model-planned Drive.
+
+**A request that nothing can carry out is never answered with silence.** When a request is no instant command and no number, and the model is not asked (*Do what I say*, or no provider), or writes nothing, the person gets a visible sentence, spoken when they spoke or turned spoken replies on: in `play` "I can't do that in this version. Try ...", without a provider "I can't do that without an AI provider ...". A refusal says what to switch on (no app allowed yet, that app not allowed, a permission missing); a spoken request while control is off or before the disclosure was agreed gets the same kind of sentence, not only a tone.
+
+**What a sentence promises is true in the mode it is said in.** A plan a model wrote in a `play` Dry-run is answered with "that was only the AI's plan ... the AI never taps for you", never with "switch the mode to make it happen". In Guide a request that is not answered says that Guide never taps and names the acting mode; it never says that simple commands work without a provider, because in Guide they do not. "Run <name>" said aloud follows the mode like any other spoken command: carried out in the acting mode, rehearsed in Dry-run, not run in Guide. Only the "Run now" button of the workflow screen runs a workflow whatever the mode, and the Dry-run card says so.
+
+**Nothing is said to a screen that does not show it.** The app's status line (microphone not allowed, speech not available, a run that could not start) is part of every screen's frame, above the scrolling part, and is cleared when the person goes back. A phone with no on-device recogniser (every phone before Android 13) is told to switch on the network recogniser or to type, not to install a language. When the accessibility switch is on and the service is not running, the answer and a card on Home say so and open the system's accessibility screen; when the switch is on and the notice was never agreed to, Home shows the way to the notice.
 
 ### 4.15 Offline model (phase A15)
 
@@ -775,9 +784,9 @@ Consequences (decision N6):
 | Flavor | Contains | Distribution |
 |---|---|---|
 | `full` | Everything in this spec, including model-planned Drive | Outside Play (the owner's site or a release page), or Play **only if** Google accepts Updraft as an accessibility tool |
-| `play` | Instant commands, numbers, pointer and labels, workflows (static, human-defined), Guide and Dry-run with a model (the model explains and draws; it cannot cause an action), realtime voice limited the same way, screenshots and recording | Google Play as a non-accessibility-tool with disclosure and declaration |
+| `play` | Instant commands, numbers, pointer and labels, workflows (static, human-defined) that **act** on the person's own words in the mode *Do what I say* (its default), Guide and Dry-run with a model (the model explains and draws; it cannot cause an action), realtime voice limited the same way, screenshots and recording | Google Play as a non-accessibility-tool with disclosure and declaration |
 
-The difference is one class: `ModelDriveSession` exists only in `src/full`. In `play` the mode list has no model-planned Drive and a unit test proves no code path leads from model output to `ActionExecutor` (the `play` Actor accepts commands only from `InstantMatcher`, `LabelSession` and `WorkflowRunner`).
+The difference is one class: `ModelDriveSession` exists only in `src/full`. In `play` the stored mode `drive` is not model-planned Drive: it is *Do what I say*, which acts on what the person says or types and nothing else, and two independent layers keep a model out of it. First, in that mode the stream the agent reads is empty (`DeviceSession`), so the model is not even asked. Second, the surface's `NativeDeviceGate` refuses any acting command whose origin is the model unless it is only simulated (`mode:no-model-drive`). A unit test proves no code path leads from model output to `ActionExecutor` (the `play` Actor accepts commands only from the person's own words: `InstantMatcher`, `DeviceMatcher`, `LabelSession`, the local clauses of `ClauseStream` and `WorkflowRunner`), and the journey tests of both flavors prove that what the person says reaches the OS and that what a model writes does not.
 
 Whether Updraft can honestly be an accessibility tool (hands-free phone use for people with motor impairments is a real accessibility need) is the owner's decision with Google, not a build flag to flip quietly. Until Google approves, `isAccessibilityTool` stays false in both flavors.
 
@@ -1182,7 +1191,7 @@ Total for firmware and controller: at least 378 new tests. F1 can start any time
 | Wake word | 4.7 (needs the owner's model) | Siri phrase via App Shortcuts | same |
 | 13 languages + English, RTL | catalogs, grammars and risk words from `shared/data` | catalogs | + risk words and grammars (I10) |
 | Per-app permissions with capabilities | section 6 (verified by package) | per-provider consent only | declared apps (9.4), blocked screens |
-| Dry-run, Drive, Guide | 4.14 (`play`: no model-planned Drive) | Guide only | all three |
+| Dry-run, Drive, Guide | 4.14 (`play`: "Do what I say" instead of model-planned Drive) | Guide only | all three |
 | Spoken replies with barge-in | 4.8 | 8.3 | same |
 | Encrypted key vault | Keystore, StrongBox when present | Keychain | Keychain |
 | Risk gate | ported, plus `deviceGate` | Guide branch | full port (I10) plus OCR `deviceGate` |
