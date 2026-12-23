@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The version of the prominent disclosure text (spec 7.7). A test ties it to the text, so a changed text must change this. */
-const val DISCLOSURE_VERSION: Int = 2
+const val DISCLOSURE_VERSION: Int = 3
 
 /** What the controller needs from the outside: storage, the OS, the vault. All of it is replaceable by a fake. */
 class Env(

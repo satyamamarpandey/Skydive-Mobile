@@ -12,7 +12,7 @@ Anda yang menentukan apa yang boleh dilakukan
 
 Data Anda tetap milik Anda
 
-• Tanpa akun, tanpa iklan, tanpa analitik, tanpa laporan error. Pengembang tidak menerima apa pun.
+• Tanpa iklan, tanpa analitik, tanpa laporan error. Akun bersifat opsional: Updraft berfungsi tanpanya. Jika Anda membuat akun, alamat email dan detail login Anda disimpan oleh Google Firebase Authentication; dengan login Google, Google juga dapat meneruskan nama dan foto Anda, yang diminta Updraft untuk dibuang. Tidak ada isi ponsel Anda yang dikirim ke pengembang.
 • Ucapan dikenali di ponsel kecuali Anda mengaktifkan pengenal jaringan.
 • Fitur opsional yang memakai model (menjelaskan layar, Panduan, suara langsung) mengirim teks layar ke penyedia pilihan Anda, dengan kunci Anda sendiri, hanya selama Anda memakainya. Jika Anda mengaktifkannya, gambar layar juga dapat dikirim. Suara langsung juga mengirimkan audio mikrofon Anda ke penyedia itu. Pada versi ini model dapat menjelaskan, menunjuk, dan menggambar, tetapi tidak dapat mengetuk atau mengetik untuk Anda.
 • Kunci yang Anda simpan disegel dengan Android Keystore (didukung perangkat keras jika ponsel memilikinya), dan tidak ada cadangan yang membawanya.

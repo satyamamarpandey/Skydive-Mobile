@@ -12,7 +12,7 @@ Neler yapabileceğine siz karar verirsiniz
 
 Verileriniz sizde kalır
 
-• Hesap yok, reklam yok, analiz yok, çökme raporu yok. Geliştirici hiçbir şey almaz.
+• Reklam yok, analiz yok, çökme raporu yok. Hesap isteğe bağlıdır: Updraft hesapsız da çalışır. Hesap oluşturursanız e-posta adresiniz ve oturum açma bilgileriniz Google Firebase Authentication'da saklanır; Google ile oturum açarsanız Google adınızı ve resminizi de iletebilir, Updraft bunların silinmesini ister. Telefonunuzdaki hiçbir şey geliştiriciye gönderilmez.
 • Ağ tanıyıcısını açmazsanız konuşma telefonda tanınır.
 • Model kullanan isteğe bağlı özellikler (ekranı açıklama, Rehber, canlı ses) ekran metnini, yalnızca onları kullandığınız sürece, kendi anahtarınızla seçtiğiniz sağlayıcıya gönderir. Bunu açarsanız ekranın bir görüntüsü de gönderilebilir. Canlı ses ayrıca mikrofonunuzun sesini bu sağlayıcıya aktarır. Bu sürümde model açıklayabilir, işaret edebilir ve çizebilir; sizin yerinize dokunamaz veya yazamaz.
 • Kaydettiğiniz bir anahtar Android Keystore ile mühürlenir (telefon destekliyorsa donanım desteklidir) ve hiçbir yedek onu taşımaz.

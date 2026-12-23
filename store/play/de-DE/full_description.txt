@@ -12,7 +12,7 @@ Sie entscheiden, was erlaubt ist
 
 Ihre Daten bleiben bei Ihnen
 
-• Kein Konto, keine Werbung, keine Analyse, keine Absturzberichte. Der Entwickler erhält nichts.
+• Keine Werbung, keine Analyse, keine Absturzberichte. Ein Konto ist freiwillig: Updraft funktioniert auch ohne. Wenn du eines anlegst, werden deine E-Mail-Adresse und Anmeldedaten bei Google Firebase Authentication gespeichert; bei der Anmeldung mit Google kann Google auch deinen Namen und dein Bild übermitteln, die Updraft löschen lässt. Nichts von deinem Telefon wird an den Entwickler gesendet.
 • Sprache wird auf dem Handy erkannt, außer Sie schalten die Netzwerk-Spracherkennung ein.
 • Optionale Funktionen mit einem Modell (Bildschirm erklären, Guide, Live-Sprache) senden Bildschirmtext nur während der Nutzung und mit Ihrem eigenen Schlüssel an den von Ihnen gewählten Anbieter. Wenn Sie es einschalten, kann auch ein Bild des Bildschirms gesendet werden. Live-Sprache überträgt außerdem den Ton Ihres Mikrofons an diesen Anbieter. In dieser Version kann das Modell erklären, zeigen und zeichnen. Es kann nicht für Sie tippen.
 • Ein gespeicherter Schlüssel wird mit dem Android Keystore versiegelt (hardwaregestützt, wenn das Handy das bietet), und kein Backup enthält ihn.

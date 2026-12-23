@@ -12,7 +12,7 @@ Tú decides qué puede hacer
 
 Tus datos siguen siendo tuyos
 
-• Sin cuenta, sin publicidad, sin analítica, sin informes de fallos. El desarrollador no recibe nada.
+• Sin publicidad, sin analítica, sin informes de fallos. La cuenta es opcional: Updraft funciona sin ella. Si creas una, Google Firebase Authentication guarda tu dirección de correo y los datos de inicio de sesión; si inicias sesión con Google, Google también puede enviar tu nombre y foto, que Updraft pide descartar. Nada de lo que hay en tu teléfono se envía al desarrollador.
 • La voz se reconoce en el teléfono, salvo que actives el reconocedor de red.
 • Las funciones opcionales que usan un modelo (explicar una pantalla, Guía, voz en vivo) envían el texto de la pantalla al proveedor que elegiste, con tu propia clave y solo mientras las usas. Si lo activas, también puede enviarse una imagen de la pantalla. La voz en vivo además transmite el audio de tu micrófono a ese proveedor. En esta versión el modelo puede explicar, señalar y dibujar, pero no puede tocar ni escribir por ti.
 • Una clave que guardas se sella con Android Keystore (respaldado por hardware si el teléfono lo tiene) y ninguna copia de seguridad la incluye.

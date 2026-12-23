@@ -8,13 +8,15 @@ consent to the current text (`DISCLOSURE_VERSION`), also when the service was sw
 
 **Before Updraft can control this phone**
 
-**What it is used for.** Updraft uses Android's Accessibility API to read the names and text of the controls on the screen, in the apps you permit, and to tap, type and scroll in them when you ask. If you switch them on in This phone, it also changes the volume, controls playback and turns the torch on and off, when you ask.
+**What it is used for.** Updraft uses Android's Accessibility API to read the names and text of the controls on the screen, in the apps you permit, and to tap, type and scroll in them when you ask. If you switch them on in This phone, it also changes the volume, controls playback, turns the torch on and off, sets alarms and timers, shows the notifications, quick settings and recent apps, locks the phone, opens other apps with your words filled in, and answers or ends a call, when you ask.
 
 **What data it can see.** The content of the screen of the apps you permit, only while a task you started is running.
 
 **Where it goes.** Only to the model provider you choose, with your own key, during that task. Speech is recognised on this phone unless you switch on the network recogniser.
 
-**What it never does.** Nothing is collected by the developer. Nothing is read in apps you have not permitted. Passwords are never read or typed. It always asks you before it sends, pays, calls or deletes.
+**What it never does** (a build with no accounts configured). Nothing is collected by the developer. Nothing is read in apps you have not permitted. Passwords are never read or typed. It asks you before it sends, pays, calls or deletes. A timed hands-free session, which only you can start with your screen lock, stops asking about some of these until it ends, but never about paying.
+
+**What it never does** (a build with accounts configured, which is the build going to Play; it replaces the paragraph above). Your phone's content is never collected by the developer. If you create an account, your email address and sign-in details are kept by Google Firebase Authentication; with Google sign-in, Google may also pass your name and picture, which Updraft asks Firebase to discard. Nothing is read in apps you have not permitted. Passwords are never read or typed. It asks you before it sends, pays, calls or deletes. A timed hands-free session, which only you can start with your screen lock, stops asking about some of these until it ends, but never about paying.
 
 Buttons: **Agree and continue** and **Not now**. "Not now" leaves a working app (settings, the other screens); the disclosure is shown again when the
 person asks Updraft to take control.
@@ -31,16 +33,17 @@ the strings in `en.json`, so the two cannot drift apart.
 * **`play` flavor (the one for Play):** deterministic control only: instant commands, numbered labels, pointer, saved workflows (a static, human-written
   script). A model may explain or draw on the screen; no path leads from model output to an action (tested: `ActionScansTest` and `KillSurfacesTest` scan the
   sources, and `InjectionSuiteTest.inThePlayFlavorTheSameModelActsOnNothingAnywhere` runs the hostile model against the play build).
+* **Device controls through the API** (each group off until the person turns it on in This phone): show the notifications, quick settings and recent apps, go back to the previous app, split the screen, lock the phone, and answer or end a call (global actions), only for the person's own words.
 * **Data accessed through the API:** names, text and positions of controls in the apps the person permitted, only during a task the person started.
   Never password fields, never a window the OS reports as secure, never a protected surface (system dialogs, Updraft's own windows).
-* **Where it goes:** to the model provider the person chose with their own key, only during that task. Nothing to the developer.
+* **Where it goes:** to the model provider the person chose with their own key, only during that task. No screen content goes to the developer. The optional account (email, sign-in details) is separate from the API: it never carries anything the service reads.
 * **Safety limits (each tested):** dormant by default; no events requested without a run; text-changed and notification events never requested; the
   person's confirmation (a real touch, or the unspoken number) before send, pay, call, delete and credentials; kill switch in one command (volume down
   twice, the notification, the tile, spoken "stop").
 
 ## Video for the Play review (what to record)
 
-1. Fresh install, first launch: the welcome screen, then the prominent disclosure, with its text readable.
+1. Fresh install, first launch: the welcome screen, then the prominent disclosure, with its text readable, including the sentence about the optional account (record the build you upload).
 2. Tap **Not now**: the app still works (settings, apps list); then ask for control and see the disclosure again.
 3. Tap **Agree and continue**: the system Accessibility settings screen opens; turn Updraft on; return.
 4. Allow one app; say "open settings" is refused for a protected app and "open <that app>" works.

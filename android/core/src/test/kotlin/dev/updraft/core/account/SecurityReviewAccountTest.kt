@@ -1,5 +1,9 @@
 package dev.updraft.core.account
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -124,5 +128,98 @@ class SecurityReviewAccountTest {
         assertEquals(listOf("google.com"), restarted.existing!!.used)
         // and the finished flow still names the creation date
         assertNotNull(s.state.value.existing!!.createdAt)
+    }
+
+    // ----- sign-up, sign-in and the writes that follow them -----
+
+    @Test fun aSignInAnsweredAfterASignOutIsNotAdopted() = runBlocking {
+        fake.createUser("person@example.com", PW, verified = true)
+        signOutWhen("accounts:signInWithPassword")
+        assertFalse(s.signIn("person@example.com", PW).ok)
+        assertSignedOutForGood()
+        assertEquals(emptyList<String>(), env.events)
+    }
+
+    @Test fun aSignUpAnsweredAfterASignOutIsNotAdoptedAndSendsNoMail() = runBlocking {
+        signOutWhen("accounts:signUp")
+        assertFalse(s.signUp("person@example.com", PW).ok)
+        assertSignedOutForGood()
+        assertEquals(emptyList<String>(), env.events)
+        assertTrue(fake.outbox.isEmpty())
+    }
+
+    @Test fun aSignOutDuringTheRequestsAfterASignInOrSignUpIsNotReportedAsASuccess() = runBlocking {
+        fake.createUser("person@example.com", PW, verified = true)
+        signOutWhen("accounts:lookup")
+        assertFalse(s.signIn("person@example.com", PW).ok)
+        assertSignedOutForGood()
+        signOutWhen("accounts:sendOobCode")
+        assertFalse(s.signUp("other@example.com", PW).ok)
+        assertSignedOutForGood()
+    }
+
+    @Test fun aNoticeAnsweredWhileTheLookupIsOnItsWayDoesNotComeBack() = runBlocking {
+        fake.createUser("victim@gmail.com", "attackers own passphrase 1", verified = false)
+        var done = false
+        env.srv.onRequest = { r -> if (!done && r.op() == "accounts:lookup") { done = true; runBlocking { s.acknowledgeExisting() } } }
+        env.port.answers.add(FakePort.Answer(sub = "g-victim", email = "victim@gmail.com"))
+        val r = s.google(GoogleIntent.SIGN_IN)
+        assertTrue(r.ok)
+        assertTrue("the lookup was made", done)
+        assertFalse(r.existing)
+        assertNull(s.state.value.existing)
+        assertNull("nor after a restart", AccountEnv(env.srv, env.store, mono = env.mono).session.init().existing)
+    }
+
+    /** A store that lets the test act in the middle of one of its calls. */
+    private class HookStore(val inner: MemoryTokenStore = MemoryTokenStore()) : TokenStore by inner {
+        var beforeWrite: (() -> Unit)? = null
+        var afterReadMeta: (() -> Unit)? = null
+        var beforeReadSeen: (() -> Unit)? = null
+        private fun once(hook: (() -> Unit)?, clear: () -> Unit) { if (hook != null) { clear(); hook() } }
+        override fun writeSession(s: StoredSession) { once(beforeWrite) { beforeWrite = null }; inner.writeSession(s) }
+        override fun readMeta(): String? { val read = inner.readMeta(); once(afterReadMeta) { afterReadMeta = null }; return read }
+        override fun readSeen(): String? { once(beforeReadSeen) { beforeReadSeen = null }; return inner.readSeen() }
+    }
+
+    private fun sessionOn(store: TokenStore) = AccountSession(env.config, env.srv.api, store, env.latch, env.limiter, env.clock, env.port, io = Dispatchers.Unconfined)
+
+    /** A sign-out that starts now and does not make the caller wait for it. */
+    private fun signOutNow(session: AccountSession) { CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) { session.signOut() } }
+
+    @Test fun aWriteAlreadyOnItsWayCannotPutTheSessionBackAfterTheWipe() = runBlocking {
+        fake.createUser("person@example.com", PW, verified = true)
+        val store = HookStore()
+        val session = sessionOn(store)
+        store.beforeWrite = { signOutNow(session) }
+        assertFalse(session.signIn("person@example.com", PW).ok)
+        assertEquals(AccountStatus.SIGNED_OUT, session.state.value.status)
+        assertNull(store.inner.session)
+        assertNull(store.inner.meta)
+    }
+
+    @Test fun aSignOutWhileTheSealedSessionIsBeingReadIsFinal() = runBlocking {
+        signedIn()
+        val store = HookStore(env.store)
+        val session = sessionOn(store)
+        store.afterReadMeta = { signOutNow(session) }
+        val st = session.init()
+        assertEquals(AccountStatus.SIGNED_OUT, st.status)
+        assertEquals("", st.email)
+        assertNull(session.idToken())
+        assertNull(store.inner.session)
+    }
+
+    @Test fun aGoogleSignInEndedWhileTheSeenListIsReadLeavesNoNoticeBehind() = runBlocking {
+        fake.createUser("victim@gmail.com", "attackers own passphrase 1", verified = false)
+        val store = HookStore()
+        val session = sessionOn(store)
+        store.beforeReadSeen = { signOutNow(session) }
+        env.port.answers.add(FakePort.Answer(sub = "g-victim", email = "victim@gmail.com"))
+        assertFalse(session.google(GoogleIntent.SIGN_IN).ok)
+        assertEquals(AccountStatus.SIGNED_OUT, session.state.value.status)
+        assertNull(session.state.value.existing)
+        assertNull(store.inner.session)
+        assertNull("not remembered: the next sign-in still shows the notice", store.inner.seen)
     }
 }

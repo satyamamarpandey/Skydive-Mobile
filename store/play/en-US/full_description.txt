@@ -2,23 +2,29 @@ Updraft lets you operate your phone with your voice, only in the apps you choose
 
 Say what you want: “open Notes”, “scroll down”, “show numbers”, “click 3”, “go back”. Updraft makes the touch you would have made. Save a sequence you repeat as a workflow and run it by name.
 
+New in this version
+
+• Optional sign-in with email or Google. It only identifies you; nothing syncs or unlocks. Delete the account in the app (Settings, Account, Delete account) or at https://updraft-app-741697.web.app/delete-account
+• It can act while you are still speaking on safe steps: scroll, back, home, numbers, opening an allowed app. The rest waits. You can turn this off.
+• Phone controls you say or type in English, each group off until you turn it on in This phone: volume and playback; torch; alarms and timers; notifications, recent apps and lock; settings pages, dialer, map or camera; a text or email drafted for you to send (the draft step sends and calls nothing); answering (it always asks) or ending a call.
+
 You decide what it can do
 
 • Every app starts off. You turn on one app at a time, and for each app what Updraft may do there.
-• Banking, payment, password and settings apps are treated as sensitive: they stay off unless you turn them on with your screen lock, and Updraft then asks before every action in them. It never reads or types a password and never touches the system's own permission dialogs.
+• Banking, payment, password and settings apps are treated as sensitive: they stay off unless you turn them on with your screen lock, and Updraft then asks before every action in them. It never reads or types a password or touches system permission dialogs.
 • It asks before it sends a message, pays, calls or deletes. Only a real touch on Allow, or the number shown on screen, says yes. If you start an optional timed hands-free session with your screen lock, it stops asking for sending, calling, deleting and attaching until the time is up, but it still asks for payments, sign-ins and anything in a sensitive app.
 • Stop is always one move away: press volume down twice, say “stop”, or use the notification or the quick-settings tile.
 • It does not act while the phone is locked or the screen is off.
 
 Your data stays yours
 
-• No account, no advertising, no analytics, no crash reporting. The developer receives nothing.
-• Speech is recognised on the phone unless you switch on the network recogniser. Phones on Android 12 have no built-in offline recogniser: turn on the network recogniser there, or type.
+• No advertising, no analytics, no crash reporting. An account is optional: Updraft works without one. If you create one, your email address and sign-in details are kept by Google Firebase Authentication; with Google sign-in, Google may also pass your name and picture, which Updraft asks to have discarded. Nothing on your phone is sent to the developer.
+• Speech is recognised on the phone unless you switch on the network recogniser. Android 12 has no built-in offline recogniser: turn that on there, or type.
 • Optional features that use a model (explaining a screen, Guide, live voice) send screen text to the provider you chose, with your own key, only while you use them. If you switch it on, a picture of the screen can go too. Live voice also streams your microphone audio to that provider. In this version the model can explain, point and draw. It cannot tap or type for you.
 • A key you save is sealed with the Android Keystore (hardware-backed where the phone has it), and no backup carries it.
 
 You can also say “take a screenshot” (after you switch screen capture on in Updraft) or record the screen for up to 30 seconds. Android asks you before every recording. The file stays private on your phone until you share or delete it.
 
-Important: Updraft uses Android's Accessibility API to read the names and text of controls in the apps you permit, and to tap, type and scroll in them when you ask. It explains this and asks for your agreement before it asks you to switch the service on. You can choose “Not now” and still use the rest of the app.
+Important: Updraft uses Android's Accessibility API to read the names and text of controls in the apps you permit, and to tap, type and scroll in them when you ask, and, if you switch those controls on, to show system screens, lock the phone and answer or end a call. It explains this and asks for your agreement before it asks you to switch the service on. You can choose “Not now” and still use the rest of the app.
 
-Voice commands work in 14 languages: English, Arabic, Bengali, German, Spanish, French, Hindi, Indonesian, Japanese, Portuguese, Russian, Turkish, Urdu and Chinese. Words that exist only in this app are shown in English until they are translated, and some languages are marked beta. Features that use a model need your own key from a model provider you choose.
+Voice commands work in 14 languages: English, Arabic, Bengali, German, Spanish, French, Hindi, Indonesian, Japanese, Portuguese, Russian, Turkish, Urdu and Chinese. App-only words may show in English; some languages are beta. Features that use a model need your own key from a model provider you choose.

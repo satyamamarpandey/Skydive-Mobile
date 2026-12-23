@@ -4,6 +4,7 @@ import dev.updraft.android.ui.ComposeHarness
 import dev.updraft.android.ui.UpdraftApp
 import dev.updraft.core.voice.Earcon
 import org.junit.Test
+import dev.updraft.android.model.AppController
 import dev.updraft.android.model.Dest
 import dev.updraft.android.model.OnboardStep
 import dev.updraft.core.act.Acted
@@ -58,14 +59,26 @@ abstract class FirstUseJourneyBase {
         c.closeApps()
         assertEquals("the last question of onboarding is which mode to start in", Dest.Onboarding(OnboardStep.MODE), c.dest)
         if (c.settings.mode != mode) c.setMode(mode)
-        c.onboardingNext()
+        answerTheModeQuestion(c)
         assertEquals(Dest.Home, c.dest)
         assertTrue(c.settings.onboarded)
     }
 
+    /**
+     * Past the mode question. A build with accounts may then offer the optional sign-in (only once the sealed session has been read, which this
+     * JVM does on another thread), and the first day skips it. A build without accounts has no such step: the caller still asserts Home.
+     */
+    private fun answerTheModeQuestion(c: AppController) {
+        c.onboardingNext()
+        if (c.dest != Dest.Onboarding(OnboardStep.ACCOUNT)) return
+        assertNotNull("only a build with accounts has this step", c.account)
+        c.account?.skip()
+        c.onboardingNext()
+    }
+
     protected fun ready(r: JourneyRig, allowChat: Boolean = true, mode: Mode = Mode.DRIVE) {
         onboardUpToApps(r)
-        if (allowChat) allowChatAndFinish(r, mode) else { r.controller.closeApps(); if (r.controller.settings.mode != mode) r.controller.setMode(mode); r.controller.onboardingNext() }
+        if (allowChat) allowChatAndFinish(r, mode) else { r.controller.closeApps(); if (r.controller.settings.mode != mode) r.controller.setMode(mode); answerTheModeQuestion(r.controller) }
         r.connectService()
         r.awaitWorld()
         assertTrue("Home now shows the ask box", r.controller.accessibilityOn)
@@ -376,7 +389,7 @@ abstract class FirstUseJourneyBase {
         val c = r.controller
         c.onboardingNext()
         c.declineDisclosure()
-        c.onboardingNext(); c.closeApps(); c.onboardingNext()
+        c.onboardingNext(); c.closeApps(); answerTheModeQuestion(c)
         assertEquals(Dest.Home, c.dest)
         r.connectService() // switched on in the phone's settings by hand
         val h = ComposeHarness { UpdraftApp(c) }
@@ -463,6 +476,8 @@ abstract class FirstUseJourneyBase {
         ready(r)
         r.grantMicrophone()
         r.say("scroll down and go back")
+        // Two clauses are two runs: wait for the second one, not only for the first to end.
+        r.await("both clauses have run") { r.log().size >= 2 }
         assertEquals(r.log().toString(), 2, r.log().size)
         assertTrue(r.log().first(), r.log().first().startsWith("SCROLL_DOWN on"))
         assertEquals(back.toString(), r.log().last())
@@ -537,6 +552,8 @@ abstract class FirstUseJourneyBase {
         for (m in r.controller.availableModes) assertNotNull(choice(m), h.find(choice(m)))
         h.click(choice(Mode.GUIDE))
         h.click(r.t("n.onboard.mode.start"))
+        // A build with accounts then offers the optional sign-in: the person's own button leaves it.
+        if (r.controller.dest == Dest.Onboarding(OnboardStep.ACCOUNT)) h.click(r.t("account.skip"))
         assertEquals(Dest.Home, r.controller.dest)
         assertEquals(Mode.GUIDE, r.controller.settings.mode)
     }

@@ -205,6 +205,31 @@ Phone model and Android: `________`  Flavor and build: `________`  Tester: `____
 | D16.5 | One flavor at a time | Installing `full` over `play` (same application id and key) or the reverse keeps the settings and re-runs the self-test. Without the same key the install is refused | | |
 | D16.6 | Key and signing | `apksigner verify --print-certs` shows the owner's certificate and not the debug one on every release APK; the SHA-256 in the release notes equals `sha256sum` of the file | | |
 
+### Accounts (Android, build with `config/accounts.json`; none of this has run against a real project)
+
+| # | Check | Expected | Pass/Fail | Phone |
+|---|---|---|---|---|
+| DA.1 | Disclosure with accounts | The last block says the phone's content is never collected, and names the email address and Google Firebase. A phone that had agreed to the earlier text is asked again. A build without the configuration shows no sentence about accounts and no Account item anywhere | | |
+| DA.2 | Skip | Onboarding ends with "Continue with Google", "Use email", "Continue without an account". Skipping leaves every feature working; nothing contacts the sign-in service (check with a traffic log) | | |
+| DA.3 | Email | Create an account, open the verification mail, "I have verified", sign out, sign in, reset the password | | |
+| DA.4 | Google | "Continue with Google" opens the system sheet and signs in, on the release APK as distributed (the Play App Signing SHA-1 is registered). On a phone without Play services the app says to use email | | |
+| DA.5 | Delete | Settings, Account, Delete account asks who you are again and deletes; the user is gone in the Firebase console. The public page https://updraft-app-741697.web.app/delete-account opens and its placeholders are filled in | | |
+| DA.6 | Capture and control | With an account screen open, a screenshot or recording is blank there, a spoken or typed command does nothing, and Stop still works | | |
+| DA.7 | Offline | Signed in, airplane mode: Stop, permissions, the log and instant commands work | | |
+
+### New voice features (both flavors; check `play`)
+
+| # | Check | Expected | Pass/Fail | Phone |
+|---|---|---|---|---|
+| DV.1 | Acting while speaking | Say "scroll down and then go back" slowly: the scroll happens before you finish. A send, a type or a tap waits for the end. With "Act while I am still speaking" off nothing is cut into steps | | |
+| DV.2 | Opening early | "open <allowed app> and scroll down": the app opens while you speak; a sensitive or ambiguous app does not. With "Open apps while I am still speaking" off it waits | | |
+| DV.3 | Switches off | With every group of This phone off, "turn on the torch" and "set a timer for one minute" do nothing and say which switch is off | | |
+| DV.4 | Sound, torch, clock | With the groups on: volume up and down, mute, pause, torch on and off, set a timer and an alarm, stop a ringing alarm | | |
+| DV.5 | System screens | Notifications, quick settings, recent apps, previous app, split screen, lock | | |
+| DV.6 | Drafts | a settings page (for example Wi-Fi), the dialer with a number, a map, the camera, a text and an email draft: each opens filled in and nothing is called, sent or saved | | |
+| DV.7 | Calls | A ringing call: "answer" asks first, also inside a hands-free session; "hang up" ends the call | | |
+| DV.8 | Languages | The device phrases above are English only; in another language they are not understood and nothing happens | | |
+
 ### Findings
 
 List every **fail** with the phone, the row, what happened and a screen recording or `adb logcat` excerpt (check it for private text first). Fixes go through the normal change process.

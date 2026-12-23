@@ -150,7 +150,8 @@ class AccountSession(
         dropMemory()
         publish()
         withContext(NonCancellable) {
-            try { disk { store.wipeSession() } } catch (_: TokenStoreException) { /* nothing to wipe */ }
+            // behind any write already on its way (the lock is fair), so that a late one cannot put the session back
+            try { persistLock.withLock { disk { store.wipeSession() } } } catch (_: TokenStoreException) { /* nothing to wipe */ }
             try { withTimeoutOrNull(CLEAR_TIMEOUT_MS) { google.clear() } } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Play services may be gone */ }
         }
         if (was) event(name)
@@ -252,6 +253,13 @@ class AccountSession(
     /** The answer for a request whose session ended while it was on its way (see [epoch]). Nothing of that answer is kept. */
     private fun gone(): AccountResult = AccountResult.fail(if (rt != null) Code.GENERIC else Code.SIGNED_OUT)
 
+    /** Ends the old session before a new one is taken in; false when somebody signed out while that was on its way: then nothing new is taken in. */
+    private suspend fun replaceSession(): Boolean {
+        val expected = epoch + 1 // the move this sign-out makes itself
+        localSignOut()
+        return epoch == expected
+    }
+
     private fun needLatch(): AccountResult? = if (latch.held()) null else AccountResult.fail(Code.LATCH)
 
     private fun waitPassword(): AccountResult? {
@@ -265,6 +273,7 @@ class AccountSession(
         val at = epoch
         var last = AccountResult.fail(Code.NETWORK)
         for (attempt in 1..REFRESH_ATTEMPTS) {
+            if (epoch != at) return gone() // the old token is not sent again
             val r = api.refresh(token)
             if (epoch != at) return gone() // signed out (or another account signed in) while the refresh was on its way: its answer is nobody's
             when (r) {
@@ -274,6 +283,7 @@ class AccountSession(
                     if (bad != null) { localSignOut(); return AccountResult.fail(Code.SIGNED_OUT) }
                     setStatusFromFacts()
                     persistQuiet()
+                    if (epoch != at) return gone()
                     publish()
                     return AccountResult.OK
                 }
@@ -325,6 +335,7 @@ class AccountSession(
                 u.str("createdAt")?.toLongOrNull()?.takeIf { it > 0 }?.let { createdAt = it }
                 setStatusFromFacts()
                 persistQuiet()
+                if (epoch != at) return gone()
                 publish()
                 return AccountResult.OK
             }
@@ -337,6 +348,7 @@ class AccountSession(
     suspend fun init(): AccountState = initLock.withLock {
         if (initialised) return@withLock snapshot()
         initialised = true
+        val at = epoch // a sign-out while the record is being read is final: nothing of it is taken in
         val sealed = try {
             disk { store.readSession() }
         } catch (e: TokenStoreException) {
@@ -347,10 +359,12 @@ class AccountSession(
             withContext(NonCancellable) { try { disk { store.wipeSession() } } catch (_: TokenStoreException) { /* nothing to wipe */ } }
             return@withLock snapshot()
         }
+        val rawMeta = try { disk { store.readMeta() } } catch (_: TokenStoreException) { null }
+        if (epoch != at) return@withLock snapshot()
         rt = sealed.refreshToken
         uid = sealed.uid
         try {
-            val meta = disk { store.readMeta() }?.let { Json.parseToJsonElement(it).jsonObject }
+            val meta = rawMeta?.let { Json.parseToJsonElement(it).jsonObject }
             if (meta != null) {
                 email = meta.str("email") ?: ""
                 emailVerified = (meta["emailVerified"] as? JsonPrimitive)?.booleanOrNull == true
@@ -363,8 +377,6 @@ class AccountSession(
             }
         } catch (_: RuntimeException) {
             // meta is display data: a bad one is dropped, the session stays
-        } catch (_: TokenStoreException) {
-            // the same
         }
         setStatusFromFacts()
         publish()
@@ -393,6 +405,7 @@ class AccountSession(
         if (!e.ok) return@exclusive ruleFailure(e)
         val p = AccountRules.checkPassword(password, addr, policyMin)
         if (!p.ok) return@exclusive ruleFailure(p)
+        var at = epoch
         val r = api.signUp(addr, password)
         if (!latch.held()) return@exclusive AccountResult.fail(Code.LATCH) // AC7: a result is accepted only while the screen is open
         if (r is ApiResult.Fail) {
@@ -402,8 +415,13 @@ class AccountSession(
         }
         val d = (r as ApiResult.Ok).data
         limiter.recordPasswordSuccess()
-        if (rt != null) localSignOut() // a new account replaces the old session; the screens only offer sign-up when signed out
-        if (adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken")) != null) { dropMemory(); publish(); return@exclusive AccountResult.fail(Code.GENERIC) }
+        if (epoch != at) return@exclusive gone() // signed out while the answer was on its way: it is dropped
+        if (rt != null) { // a new account replaces the old session; the screens only offer sign-up when signed out
+            if (!replaceSession()) return@exclusive gone()
+            at = epoch
+        }
+        val localId = d.str("localId")
+        if (localId == null || adopt(localId, d.str("idToken"), d.str("refreshToken")) != null) { dropMemory(); publish(); return@exclusive AccountResult.fail(Code.GENERIC) }
         if (email.isEmpty()) email = addr
         emailVerified = false
         providers = listOf("password")
@@ -411,10 +429,12 @@ class AccountSession(
         status = AccountStatus.PENDING
         markRecentAuth()
         try { persist() } catch (_: TokenStoreException) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) }
-        rememberSeen(uid!!)
+        rememberSeen(localId)
+        if (epoch != at) return@exclusive gone()
         event(AccountEvents.SIGN_IN)
         publish()
         val mail = sendVerificationInner()
+        if (epoch != at) return@exclusive gone()
         AccountResult(mailSent = mail.ok)
     }
 
@@ -424,6 +444,7 @@ class AccountSession(
         val addr = rawEmail.trim()
         val e = AccountRules.checkEmail(addr)
         if (!e.ok || password.isEmpty()) return@exclusive if (e.ok) AccountResult.fail(Code.CREDENTIALS) else ruleFailure(e)
+        var at = epoch
         val r = api.signInWithPassword(addr, password)
         if (!latch.held()) return@exclusive AccountResult.fail(Code.LATCH)
         if (r is ApiResult.Fail) {
@@ -434,17 +455,24 @@ class AccountSession(
         val d = (r as ApiResult.Ok).data
         if (d["mfaPendingCredential"] is JsonPrimitive) return@exclusive AccountResult.fail(Code.MFA) // 3.8: refused politely, nothing kept
         limiter.recordPasswordSuccess()
-        if (rt != null && d.str("localId") != uid) localSignOut() // another account on top of this one: the old session ends first
+        if (epoch != at) return@exclusive gone() // signed out while the answer was on its way: it is dropped
+        val localId = d.str("localId")
+        if (rt != null && localId != uid) { // another account on top of this one: the old session ends first
+            if (!replaceSession()) return@exclusive gone()
+            at = epoch
+        }
         uid = null
-        if (adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken")) != null) { dropMemory(); publish(); return@exclusive AccountResult.fail(Code.GENERIC) }
+        if (localId == null || adopt(localId, d.str("idToken"), d.str("refreshToken")) != null) { dropMemory(); publish(); return@exclusive AccountResult.fail(Code.GENERIC) }
         providers = listOf("password")
         setStatusFromFacts()
         markRecentAuth()
         try { persist() } catch (_: TokenStoreException) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) }
-        rememberSeen(uid!!)
+        rememberSeen(localId)
+        if (epoch != at) return@exclusive gone()
         event(AccountEvents.SIGN_IN)
         publish()
         lookup() // best effort: providers, creation date, a verified flag newer than the token's
+        if (epoch != at) return@exclusive gone()
         AccountResult(verified = emailVerified)
     }
 
@@ -500,15 +528,16 @@ class AccountSession(
         if (w.dayLimit) return AccountResult.fail(Code.DAY_LIMIT, waitMs = w.waitMs)
         if (w.waitMs > 0) return AccountResult.fail(Code.WAIT, waitMs = w.waitMs)
         val tok = freshIdToken() ?: return AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)
+        val at = epoch
         val r = api.sendVerifyEmail(tok)
         if (r is ApiResult.Fail) {
             if (r.kind == ApiResult.Kind.NETWORK || r.kind == ApiResult.Kind.SERVER) return AccountResult.fail(Code.NETWORK)
             limiter.recordEmail(MailKind.VERIFY)
             if (r.code == "TOO_MANY_ATTEMPTS_TRY_LATER") return AccountResult.fail(if (r.quota) Code.QUOTA else Code.TOO_MANY)
-            return AccountResult.fail(Code.GENERIC)
+            return if (epoch != at) gone() else AccountResult.fail(Code.GENERIC)
         }
-        limiter.recordEmail(MailKind.VERIFY)
-        return AccountResult.OK
+        limiter.recordEmail(MailKind.VERIFY) // the mail went out, whoever is signed in by now
+        return if (epoch != at) gone() else AccountResult.OK
     }
 
     private fun markRecentAuth() { recentAuthAt = clock.now(); recentAuthUid = uid }
@@ -519,6 +548,7 @@ class AccountSession(
         if (rt == null) return@exclusive AccountResult.fail(Code.SIGNED_OUT)
         if ("password" !in providers) return@exclusive AccountResult.fail(Code.NO_PASSWORD)
         if (password.isEmpty()) return@exclusive AccountResult.fail(Code.CREDENTIALS)
+        val at = epoch
         val r = api.signInWithPassword(email, password)
         if (!latch.held()) return@exclusive AccountResult.fail(Code.LATCH)
         if (r is ApiResult.Fail) {
@@ -527,12 +557,14 @@ class AccountSession(
             return@exclusive m
         }
         val d = (r as ApiResult.Ok).data
+        if (epoch != at) return@exclusive gone()
         if (d["mfaPendingCredential"] is JsonPrimitive) return@exclusive AccountResult.fail(Code.MFA)
         if (d.str("localId") != uid) return@exclusive AccountResult.fail(Code.MISMATCH) // another account: nothing is taken from it
         limiter.recordPasswordSuccess()
         if (adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken")) != null) return@exclusive AccountResult.fail(Code.GENERIC)
         markRecentAuth()
         persistQuiet()
+        if (epoch != at) return@exclusive gone()
         publish()
         AccountResult.OK
     }
@@ -566,6 +598,7 @@ class AccountSession(
         limiter.recordPasswordSuccess()
         markRecentAuth()
         persistQuiet()
+        if (epoch != at) return@exclusive gone()
         publish()
         AccountResult.OK
     }
@@ -576,13 +609,15 @@ class AccountSession(
         if (rt == null) return@exclusive AccountResult.fail(Code.SIGNED_OUT)
         if (!hasRecentAuth()) return@exclusive AccountResult.fail(Code.REAUTH)
         val tok = freshIdToken() ?: return@exclusive AccountResult.fail(if (rt != null) Code.OFFLINE else Code.SIGNED_OUT)
-        val r = api.deleteAccount(tok)
+        val at = epoch
+        val r = api.deleteAccount(tok) // the person asked for it: a sign-out meanwhile does not call it off
         if (r is ApiResult.Fail) {
             if (r.kind == ApiResult.Kind.NETWORK || r.kind == ApiResult.Kind.SERVER) return@exclusive AccountResult.fail(Code.OFFLINE)
             if (r.code == "CREDENTIAL_TOO_OLD_LOGIN_AGAIN") { forgetRecentAuth(); return@exclusive AccountResult.fail(Code.REAUTH) }
             if (r.code != "USER_NOT_FOUND") return@exclusive mapFailure(r)
         }
-        localSignOut(AccountEvents.DELETED)
+        // The account is gone at the service either way. When the session ended meanwhile there is nothing left to end here, only the fact to record.
+        if (epoch == at) localSignOut(AccountEvents.DELETED) else event(AccountEvents.DELETED)
         AccountResult.OK
     }
 
@@ -608,7 +643,7 @@ class AccountSession(
         }
         val startedAt = clock.now()
         val startUid = uid
-        val at = epoch
+        var at = epoch
         val nonce = b64u(randomBytes(32))
         val own = latch.acquire("credential")
         val cred = try {
@@ -642,7 +677,10 @@ class AccountSession(
         val d = (r as ApiResult.Ok).data
         if ((d["needConfirmation"] as? JsonPrimitive)?.booleanOrNull == true) return@exclusive AccountResult.fail(Code.NEED_CONFIRMATION) // 3.4 step 1: never link automatically; the response is discarded
         if (d["mfaPendingCredential"] is JsonPrimitive) return@exclusive AccountResult.fail(Code.MFA) // 3.8
-        if (intent == GoogleIntent.SIGN_IN && rt != null && d.str("localId") != uid) localSignOut()
+        if (intent == GoogleIntent.SIGN_IN && rt != null && d.str("localId") != uid) {
+            if (!replaceSession()) return@exclusive AccountResult.fail(Code.GOOGLE)
+            at = epoch
+        }
         if (intent == GoogleIntent.SIGN_IN) uid = null
         val bad = adopt(d.str("localId"), d.str("idToken"), d.str("refreshToken"))
         if (bad != null) {
@@ -652,6 +690,7 @@ class AccountSession(
         // oauthAccessToken, oauthIdToken, rawUserInfo, names and photo are never read; the profile fields are removed at the service (12.9)
         val id = uid!!
         val seenBefore = hasSeen(id)
+        if (epoch != at) return@exclusive gone()
         val isNew = (d["isNewUser"] as? JsonPrimitive)?.booleanOrNull == true
         if ("google.com" !in providers) providers = providers + "google.com"
         setStatusFromFacts()
@@ -661,14 +700,19 @@ class AccountSession(
         val notice = intent == GoogleIntent.SIGN_IN && !isNew && !seenBefore
         if (intent == GoogleIntent.SIGN_IN) existing = if (notice) ExistingNotice(null, listOf("google.com")) else null
         try { persist() } catch (_: TokenStoreException) { localSignOut(); return@exclusive AccountResult.fail(Code.GENERIC) }
+        if (epoch != at) return@exclusive gone() // before the id counts as seen: the next sign-in still shows the notice
         rememberSeen(id)
+        if (epoch != at) return@exclusive gone()
         event(if (intent == GoogleIntent.SIGN_IN) AccountEvents.SIGN_IN else AccountEvents.LINK)
         publish()
         idToken?.let { api.dropProfile(it) } // best effort: the result is not needed
+        if (epoch != at) return@exclusive gone()
         val l = lookup() // providers, creation date, a verified flag newer than the token's
-        if (notice && epoch == at && status != AccountStatus.SIGNED_OUT) {
+        if (epoch != at) return@exclusive gone()
+        if (notice && existing != null) { // null when the person answered it while the lookup was on its way
             existing = ExistingNotice(if (l.ok) createdAt else null, listOf("google.com"))
             persistQuiet()
+            if (epoch != at) return@exclusive gone()
             publish()
         }
         AccountResult(isNew = isNew, existing = existing != null)
@@ -697,7 +741,9 @@ class AccountSession(
         if (providers.size <= 1) return@exclusive AccountResult.fail(Code.LAST_METHOD)
         if (!hasRecentAuth()) return@exclusive AccountResult.fail(Code.REAUTH)
         val tok = freshIdToken() ?: return@exclusive AccountResult.fail(if (rt != null) Code.NETWORK else Code.SIGNED_OUT)
+        val at = epoch
         val r = api.unlink(tok, listOf(providerId))
+        if (epoch != at) return@exclusive gone()
         if (r is ApiResult.Fail) return@exclusive mapFailure(r)
         event(AccountEvents.LINK)
         lookup()
@@ -723,6 +769,7 @@ class AccountSession(
         markRecentAuth()
         event(AccountEvents.LINK)
         lookup() // best effort: the provider list
+        if (epoch != at) return@exclusive gone()
         AccountResult.OK
     }
 

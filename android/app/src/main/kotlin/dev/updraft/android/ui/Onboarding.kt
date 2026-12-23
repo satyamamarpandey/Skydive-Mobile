@@ -12,7 +12,7 @@ import dev.updraft.android.model.AppController
 import dev.updraft.android.model.OnboardStep
 
 /** The prominent disclosure (docs/NATIVE-APPS-SPEC.md 7.7): what, which data, where it goes, what never happens; two buttons. */
-val DISCLOSURE_KEYS: List<String> = listOf("n.disclosure.title", "n.disclosure.use", "n.disclosure.data", "n.disclosure.where", "n.disclosure.never")
+fun disclosureNeverKey(accounts: Boolean): String = if (accounts) "n.disclosure.neverAccounts" else "n.disclosure.never"
 
 @Composable
 fun DisclosureScreen(c: AppController) {
@@ -26,7 +26,8 @@ fun DisclosureScreen(c: AppController) {
                 USubheading(c.t("n.disclosure.whereHead"))
                 UBody(c.t("n.disclosure.where"))
                 USubheading(c.t("n.disclosure.neverHead"))
-                UBody(c.t("n.disclosure.never"))
+                // The sentence about the account only in a build that has accounts (docs/ACCOUNTS-SPEC.md 12.9, AC4).
+                UBody(c.t(disclosureNeverKey(c.account != null)))
             }
         }
         UBody(c.t("n.disclosure.notNowHint"))

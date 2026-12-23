@@ -12,7 +12,7 @@ Vous décidez ce qu'il peut faire
 
 Vos données restent les vôtres
 
-• Pas de compte, pas de publicité, pas d'analyse d'usage, pas de rapport de plantage. Le développeur ne reçoit rien.
+• Pas de publicité, pas d'analyse d'usage, pas de rapport de plantage. Le compte est facultatif : Updraft fonctionne sans. Si vous en créez un, Google Firebase Authentication conserve votre adresse e-mail et les informations de connexion ; avec la connexion Google, Google peut aussi transmettre votre nom et votre photo, qu'Updraft demande de supprimer. Rien de ce qui est sur votre téléphone n'est envoyé au développeur.
 • La voix est reconnue sur le téléphone, sauf si vous activez la reconnaissance par le réseau.
 • Les fonctions facultatives qui utilisent un modèle (expliquer un écran, Guide, voix en direct) envoient le texte de l'écran au fournisseur que vous avez choisi, avec votre propre clé et seulement pendant que vous les utilisez. Si vous l'activez, une image de l'écran peut aussi être envoyée. La voix en direct transmet en plus le son de votre micro à ce fournisseur. Dans cette version, le modèle peut expliquer, montrer et dessiner, mais il ne peut ni toucher ni saisir à votre place.
 • Une clé que vous enregistrez est scellée avec l'Android Keystore (adossé au matériel si le téléphone le permet), et aucune sauvegarde ne la contient.

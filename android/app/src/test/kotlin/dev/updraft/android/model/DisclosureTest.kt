@@ -109,10 +109,20 @@ class DisclosureTest {
     @Test fun theDisclosureVersionIsTiedToItsText() {
         // Change a word of the disclosure and this fails: bump DISCLOSURE_VERSION and the recorded hash together, so everybody is asked again.
         val en = NativeStrings.english
-        val keys = listOf("n.disclosure.title", "n.disclosure.useHead", "n.disclosure.use", "n.disclosure.dataHead", "n.disclosure.data", "n.disclosure.whereHead", "n.disclosure.where", "n.disclosure.neverHead", "n.disclosure.never")
+        val keys = listOf("n.disclosure.title", "n.disclosure.useHead", "n.disclosure.use", "n.disclosure.dataHead", "n.disclosure.data", "n.disclosure.whereHead", "n.disclosure.where", "n.disclosure.neverHead", "n.disclosure.never", "n.disclosure.neverAccounts")
         val text = keys.joinToString("\n") { (en.getValue(it) as dev.updraft.core.i18n.Entry.Text).value }
         val hash = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
         assertEquals("disclosure text changed: bump DISCLOSURE_VERSION and update this hash", RECORDED.getValue(DISCLOSURE_VERSION), hash)
+    }
+
+    @Test fun onlyABuildWithAccountsSaysWhatAnAccountKeeps() {
+        val i = NativeStrings.create()
+        val without = i.t(dev.updraft.android.ui.disclosureNeverKey(false))
+        val with = i.t(dev.updraft.android.ui.disclosureNeverKey(true))
+        assertTrue(without.startsWith("Nothing is collected by the developer."))
+        assertFalse(without.lowercase().contains("account"))
+        assertFalse(with.contains("Nothing is collected by the developer"))
+        for (w in listOf("phone's content is never collected", "email address", "Google Firebase", "name and picture", "apps you have not permitted", "never about paying")) assertTrue(w, with.contains(w))
     }
 
     @Test fun theDisclosureNamesWhatTheSpecRequires() {
@@ -165,6 +175,8 @@ class DisclosureTest {
             1 to "b1919dc1288d90a6b2c2cb15a25207f12c8c0fa4547e82cbe7e45906d8b9a7b7",
             // version 2 (phase C3): one sentence naming the controls of This phone (docs/PHONE-COVERAGE-SPEC.md 5.2 rule 4)
             2 to "1f84b845b0bf818d8da948f0164a91db5ddebe9dda214e29c16dbc0235314a71",
+            // version 3 (phase AC9): every group of This phone in "use"; the hands-free exception in "never"; the account variant, hashed with the rest
+            3 to "3d56b1a720dd0ca94c603afb4f4030925b7fc79310275ef2ac3341a6b60a695e",
         )
     }
 }

@@ -2,7 +2,7 @@
 
 Basis: the code and the manifest at this commit (version `0.1.0`, `play` flavor), and Google's public help page for the form as read on 2026-12-23. The wording and order of the Play form can change; the owner checks each question against the live form. Nothing here was submitted to Google. Items marked **[OWNER]** can only be decided by the owner.
 
-The form has two builds of answers below: **A. today's build (no accounts)** and **B. a build with optional accounts** (`docs/ACCOUNTS-SPEC.md` 12.9). Submit A until a build with accounts is released, then replace it with B in the same release.
+**The build about to go to Play has optional accounts (email and Google), so submit section B** (`docs/ACCOUNTS-SPEC.md` 12.9), which is section A plus the changes listed there. Section A alone is only true for a build with no `config/accounts.json`. Check that the file was in place when you built the bundle.
 
 ## What "collected" means on this form, and why A is answered Yes
 
@@ -15,7 +15,7 @@ Read on Google's Play Console Help page "Provide information for Google Play's D
 
 So the earlier reading in `android/release/DATA-SAFETY.md` ("collected: no") does not match Google's definition and must not be used. `android/release/DATA-SAFETY.md` should be corrected in the same sense; it was not changed here because this work is limited to the `store/` folder.
 
-## A. Today's build: no accounts
+## A. Base answers (complete only for a build with no accounts)
 
 ### A.1 Data collection and security
 
@@ -55,9 +55,9 @@ Not collected, leave unticked: Location, Financial info, Health and fitness, Con
 
 `https://<site host>/privacy.html` **[OWNER]** after hosting `store/site/` and replacing the placeholders.
 
-## B. A build with optional accounts (Firebase Authentication)
+## B. This release: optional accounts (Firebase Authentication)
 
-Everything in A stays as it is. Changes, from `docs/ACCOUNTS-SPEC.md` 12.9.
+Everything in A stays as it is, except the rows below, which replace A's. Changes, from `docs/ACCOUNTS-SPEC.md` 12.9.
 
 ### B.1 Data collection and security
 
@@ -66,7 +66,7 @@ Everything in A stays as it is. Changes, from `docs/ACCOUNTS-SPEC.md` 12.9.
 | 1 | Does your app collect or share any of the required user data types? | **Yes** |
 | 2 | Is all of the user data collected by your app encrypted in transit? | **Yes** (Identity Toolkit and Secure Token over TLS; provider requests as in A) |
 | 3 | Which methods of account creation does your app support? | **Username and password** and **OAuth** (Google). Not "other". Leave "Username and password" ticked only while email sign-up is offered. |
-| 4 | Do you provide a way for users to request that their data be deleted? | **Yes**. In-app: Settings, Account, Delete account. Web link: the URL of `store/site/delete-account.html` once hosted **[OWNER]**. Play wants the link to name the app and the developer and to say what is deleted and what is kept: the page does. |
+| 4 | Do you provide a way for users to request that their data be deleted? | **Yes**. In-app: Settings, Account, Delete account. Web link: `https://updraft-app-741697.web.app/delete-account` (public). Play wants the link to name the app and the developer and to say what is deleted and what is kept: `store/site/delete-account.html` does; **[OWNER]** open the public page and check that its developer name, contact address and date are filled in. |
 | 5 | Can users request deletion of some data without deleting the account? | **No** (there is no partial data; the record is deleted whole) |
 
 ### B.2 Data types
@@ -88,7 +88,7 @@ Things the owner decides **[OWNER]**:
 ## What the Console also asks that is not on this form
 
 * **Advertising ID declaration** (App content): the app does not use it. The merged manifest has no `AD_ID` permission, and `ManifestSurfaceTest` fails the build if one appears. Answer **No**.
-* **Account deletion** (App content, for apps with accounts): B only; use the same URL as B.1 item 4.
+* **Account deletion** (App content, for apps with accounts): `https://updraft-app-741697.web.app/delete-account`, the same URL as B.1 item 4.
 
 ## Permissions in the manifest, for the reviewer's questions
 

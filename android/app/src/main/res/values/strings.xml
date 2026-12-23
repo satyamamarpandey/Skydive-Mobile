@@ -3,5 +3,5 @@
     <string name="app_name">Updraft</string>
     <string name="tile_label">Updraft</string>
     <string name="a11y_summary">Lets Updraft read the controls on the screen and tap, type and scroll when you ask it to.</string>
-    <string name="a11y_description">Updraft reads the names of the controls on the screen of the apps you allow, and acts on them only when you give a command by voice or touch. It asks before anything that sends, pays or deletes. Nothing is collected by the developer.</string>
+    <string name="a11y_description">Updraft reads the names of the controls on the screen of the apps you allow, and acts on them only when you give a command by voice or touch. It asks before anything that sends, pays or deletes, except where you started a timed hands-free session; paying is always asked. Your screen, speech and keys are never collected by the developer.</string>
 </resources>

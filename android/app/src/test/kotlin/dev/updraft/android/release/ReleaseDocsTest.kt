@@ -47,7 +47,7 @@ class ReleaseDocsTest {
 
     @Test fun theDisclosureDocumentHoldsTheExactTextOfTheScreen() {
         val d = File(android, "release/PROMINENT-DISCLOSURE.md").readText()
-        for (k in listOf("title", "use", "data", "where", "never", "agree", "notNow", "useHead", "dataHead", "whereHead", "neverHead")) {
+        for (k in listOf("title", "use", "data", "where", "never", "neverAccounts", "agree", "notNow", "useHead", "dataHead", "whereHead", "neverHead")) {
             val text = strings.getValue("n.disclosure.$k").jsonPrimitive.content
             assertTrue("n.disclosure.$k", d.contains(text))
         }

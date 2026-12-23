@@ -1,6 +1,6 @@
 # Google Play listing (the `play` flavor)
 
-Character limits are Play's. Text is English; translate the same statements for the other store languages, keeping every claim as it is.
+This is the text for the release with optional accounts. The store folder (`store/play/`) holds the files that are uploaded. Character limits are Play's. Text is English; translate the same statements for the other store languages, keeping every claim as it is.
 
 ## Title (30)
 
@@ -21,21 +21,34 @@ Three modes, chosen by you. "Do what I say" (the default) carries out your own c
 screen says so. "Guide" lets an AI model you connect explain what is on the screen and point at it, and never taps. In no mode does an AI model tap,
 type or scroll for you. If you say something Updraft cannot do, it tells you what to try.
 
+New in this version.
+* Optional sign-in with email or Google. An account only identifies you: it does not sync, back up or unlock anything. Delete it in Settings, Account,
+  or at https://updraft-app-741697.web.app/delete-account
+* It can act while you are still speaking: safe steps such as scrolling, going back or home, showing numbers or opening an app you allowed. Everything
+  else waits until you stop. You can turn this off.
+* Phone controls you say or type in English, each group off until you turn it on in This phone: volume and playback, torch, alarms and timers,
+  notifications, recent apps and lock, settings pages, dialer, map or camera, a text or email drafted for you to send yourself, and answering (it
+  always asks) or ending a call.
+
 You decide what it can do.
 * It starts with no permissions. You turn on one app at a time, and for each app what Updraft may do there: read, tap, type, send.
 * Banking, payment, password and system apps are protected. Updraft never reads or types a password and never touches the system's own dialogs.
-* Before it sends a message, pays, calls or deletes, it asks you, and only a real touch on Allow or the number shown on screen says yes.
+* Before it sends a message, pays, calls or deletes, it asks you, and only a real touch on Allow or the number shown on screen says yes. A timed
+  hands-free session that you start with your screen lock stops asking about some of these until it ends, but never about paying.
 * A stop is always one move away: press volume down twice, say "stop", or use the notification or the quick-settings tile.
 * It does nothing while the phone is locked or the screen is off.
 
 Your data stays yours.
-* No account, no advertising, no analytics, no crash reporting. The developer receives nothing.
+* No advertising, no analytics, no crash reporting. An account is optional. If you create one, your email address and sign-in details are kept by
+  Google Firebase Authentication; with Google sign-in, Google may also pass your name and picture, which Updraft asks to have discarded. Nothing on
+  your phone is sent to the developer.
 * Speech is recognised on the phone unless you switch on a network recogniser. Phones without on-device recognition (Android 12) need that switch
   for voice; typing commands works on every phone.
 * If you ask Updraft to explain or describe a screen with a model, the screen text goes only to the provider you chose, with your own key, during that task.
 * Keys are sealed by the phone's hardware-backed storage and never leave it, and no backup carries them.
 
-Important: Updraft uses Android's Accessibility API to read the names and text of controls and to tap, type and scroll on your behalf. It explains
+Important: Updraft uses Android's Accessibility API to read the names and text of controls and to tap, type and scroll on your behalf and, for the
+controls you switch on, to show system screens, lock the phone and answer or end a call. It explains
 this and asks for your agreement before it asks you to switch the service on, and you can say "Not now" and still use the rest of the app.
 
 Works in 14 languages for commands: English, Arabic, Bengali, German, Spanish, French, Hindi, Indonesian, Japanese, Portuguese, Russian, Turkish,
@@ -55,7 +68,7 @@ Not directed at children. No user-generated content, no ads, no purchases.
 
 ## Release notes (500)
 
-Fixes commands doing nothing. The new default mode, "Do what I say", carries out what you say or type: scroll down, open an app, go back, show numbers, click a number. Dry-run now says on the Home screen that nothing is tapped, onboarding asks which mode to start in, and a request Updraft cannot do gets a spoken and written answer. No AI model ever taps for you.
+Optional sign-in with email or Google (the app works without it). It can act while you are still speaking on safe steps. Phone controls you switch on: volume, torch, alarms and timers, system screens, settings pages, drafts you send yourself, answering or ending calls (English).
 
 ## What not to claim
 

@@ -47,4 +47,4 @@ $ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs <signed apk>
 
 ## Privacy in one paragraph
 
-No account, no analytics, no crash reporting, no logging in release builds. The developer receives nothing. Screen text, speech and screenshots go only to the provider you choose, with your own key, during a task you start. Keys are sealed in the Android Keystore and excluded from backups. `release/DATA-SAFETY.md` has the Play answers.
+No analytics, no crash reporting, no logging in release builds. An account is optional and exists only in a build configured for it (`config/accounts.json`); such a build keeps the email address and sign-in details of people who create one in Google Firebase Authentication. A build without the configuration has no account and the developer receives nothing. Screen text, speech and screenshots go only to the provider you choose, with your own key, during a task you start. Keys are sealed in the Android Keystore and excluded from backups. `release/DATA-SAFETY.md` has the Play answers.

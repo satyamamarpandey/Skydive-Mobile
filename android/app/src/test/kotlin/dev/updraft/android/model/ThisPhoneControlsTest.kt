@@ -63,7 +63,7 @@ class ThisPhoneControlsTest {
         val i = dev.updraft.core.i18n.NativeStrings.create()
         val use = i.t("n.disclosure.use").lowercase()
         assertTrue(use, use.contains("this phone") && use.contains("volume") && use.contains("torch"))
-        assertEquals(2, DISCLOSURE_VERSION)
+        assertEquals(3, DISCLOSURE_VERSION)
     }
 
     @Test fun theCardHasWordsForEveryGroup() {
