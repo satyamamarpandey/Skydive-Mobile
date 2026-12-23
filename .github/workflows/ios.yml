@@ -6,6 +6,7 @@ name: iOS
 # Nothing is signed, nothing is uploaded, and the token can only read the repository.
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -65,7 +66,7 @@ jobs:
       - name: BridgeKit tests (swift test; the HID bridge protocol, session, pairing and reconnect against a fake peripheral, with the shared vectors)
         working-directory: ios/Packages/BridgeKit
         run: swift test
-      - name: ControllerKit tests (swift test; the Hands over a simulated pointer, board and broadcast: move planner, click sequence, typing ladder)
+      - name: ControllerKit tests (swift test; the Hands over a simulated pointer, board and broadcast - move planner, click sequence, typing ladder)
         working-directory: ios/Packages/ControllerKit
         run: swift test
       - name: Install XcodeGen (pinned, checksum verified)
@@ -106,6 +107,7 @@ jobs:
             | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 200
       - name: Build the controller app and its extensions and run its tests (simulator, no signing)
         working-directory: ios
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild test \
