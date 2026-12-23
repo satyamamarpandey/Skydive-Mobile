@@ -466,7 +466,9 @@ async function start() {
     });
   }
 
+  let applyPendingSettings = () => {};
   async function run(text, { mode: forcedMode, intent = null, streamed = false, append = false } = {}) {
+    applyPendingSettings();
     const task = String(text || '').trim();
     if (!task || agent.running) return;
     if (latchHeld()) return; // an account screen is open: nothing starts (docs/ACCOUNTS-SPEC.md 5, AC8)
@@ -587,6 +589,7 @@ async function start() {
   ask.addEventListener('input', autoGrow);
   const warm = createWarmup();
   const warmNow = () => {
+    applyPendingSettings();
     const p = settings.provider;
     warm({ provider: p, base: settings.baseUrls[p] || '', consentedHost: settings.consented[p], saveData: !!navigator.connection?.saveData });
   };
@@ -676,6 +679,7 @@ async function start() {
   /** Would the gate let this clause run now, with no question and no model? Only 'run' lets it start before the end of the sentence (R2). */
   function streamVerdict(text) {
     try {
+      applyPendingSettings();
       if (surface !== 'phone' || settings.mode !== 'drive' || agent.running || latchHeld()) return 'defer';
       const p = settings.provider;
       // a run that would first ask something (consent to a provider, a passkey) is never started from a partial
@@ -1264,9 +1268,18 @@ async function start() {
     renderDiagnostics();
     $('s-voice-hint').textContent = '';
     fillSettings();
+    settingsPending = true;
     $('settings').showModal();
   });
-  $('settings').addEventListener('close', () => { readSettings(); });
+  // The sheet's close event comes a task after Done or Esc, and a key press can be handled before it: whatever starts first applies
+  // the sheet, so no task goes to the provider or server it just replaced (S2: consent is asked about the host the task will use).
+  let settingsPending = false;
+  applyPendingSettings = () => {
+    if (!settingsPending || $('settings').open) return;
+    settingsPending = false;
+    readSettings();
+  };
+  $('settings').addEventListener('close', applyPendingSettings);
   // "Forget keys" also removes the passkey lock: say so, but only while a lock is set.
   const showForgetLock = () => { $('s-forget-lock').hidden = !settings.passkey; };
   $('s-forget').addEventListener('click', async () => {

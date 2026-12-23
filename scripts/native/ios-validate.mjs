@@ -7,7 +7,8 @@
 //   2 graph      every dependency and scheme entry names a target or package that project.yml defines; no cycles
 //   3 identity   one App Group in every entitlements file; the Keychain group in the app and the share extension; every
 //                bundle id derives from UPDRAFT_BUNDLE_ID; extension plists name their extension point; purpose strings exist
-//   4 privacy    PrivacyInfo.xcprivacy is built into every shipped bundle, declares no tracking and no collected data
+//   4 privacy    PrivacyInfo.xcprivacy is built into every shipped bundle, declares no tracking and no collected data, and is the only
+//                manifest any target takes as a source; an account build's manifest is copied over it by a post-build script
 //   5 workflow   .github/workflows/ios.yml is self-consistent: macOS runner, read-only token, every action pinned by a full
 //                commit SHA, runs xcodegen and xcodebuild test and swift test, and names scripts and folders that exist
 //   6 submission the guide app is submittable on its own (phase I9): the submission pages exist and quote the purpose strings,
@@ -15,7 +16,7 @@
 //                the iOS section of the device checklist exists
 //   7 workflows  every workflow in .github/workflows passes a strict YAML check (the rules GitHub's parser enforces, such as no unquoted ": " in a plain scalar) and has the structure GitHub requires
 
-import { readFile, access } from 'node:fs/promises';
+import { readFile, readdir, access } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,11 +66,7 @@ export function referencedPaths(project) {
   const out = [];
   for (const [name, p] of Object.entries(project.packages ?? {})) if (p.path) out.push({ what: `package ${name}`, rel: p.path });
   for (const [name, t] of Object.entries(project.targets ?? {})) {
-    for (const s of t.sources ?? []) {
-      // a build output of scripts/native/ios-accounts.mjs, git-ignored and absent from a checkout; no other source may be missing
-      if (s.optional === true && s.path.startsWith('Config/Generated/')) continue;
-      out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
-    }
+    for (const s of t.sources ?? []) out.push({ what: `${name} source`, rel: typeof s === 'string' ? s : s.path });
     const b = t.settings?.base ?? {};
     for (const k of ['INFOPLIST_FILE', 'CODE_SIGN_ENTITLEMENTS']) if (b[k]) out.push({ what: `${name} ${k}`, rel: resolveSetting(b[k]) });
   }
@@ -180,14 +177,51 @@ export async function check4(project) {
     const paths = (project.targets?.[name]?.sources ?? []).map((s) => (typeof s === 'string' ? s : s.path));
     if (!paths.some((p) => p === 'Shared' || p === 'Shared/PrivacyInfo.xcprivacy')) problems.push(`${name}: PrivacyInfo.xcprivacy is not part of the bundle`);
   }
-  // the account variant (docs/ACCOUNTS-SPEC.md 12.9): each app bundles exactly one of the two, chosen by the committed build setting
-  const vars = xcconfigDefaults();
-  for (const [name, dir, variable] of [['Updraft', 'Guide', 'UPDRAFT_APP_PRIVACY_EXCLUDED'], ['UpdraftController', 'Controller', 'UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED']]) {
+  problems.push(...(await privacySourceProblems(project)));
+  // the account variant (docs/ACCOUNTS-SPEC.md 12.9): never a source; copied over the bundled manifest after the resources, when it exists
+  for (const [name, dir] of [['Updraft', 'Guide'], ['UpdraftController', 'Controller']]) {
     const t = project.targets?.[name];
-    const file = `Config/Generated/Privacy/${dir}/PrivacyInfo.xcprivacy`;
-    if (!(t?.sources ?? []).some((s) => s.path === file && s.optional === true)) problems.push(`${name}: the account privacy manifest ${file} is not an optional source`);
-    if (t?.settings?.base?.EXCLUDED_SOURCE_FILE_NAMES !== `$(${variable})`) problems.push(`${name}: EXCLUDED_SOURCE_FILE_NAMES must be $(${variable})`);
-    if (vars[variable] !== '*/Config/Generated/Privacy/*') problems.push(`Accounts.default.xcconfig: ${variable} must leave out the generated manifest`);
+    const scripts = (t?.postBuildScripts ?? []).map((s) => String(s.script ?? '').trim());
+    if (!scripts.includes(accountPrivacyScript(dir))) problems.push(`${name}: no post-build script copies the account privacy manifest of ${dir} over the bundled one`);
+    if (t?.settings?.base?.ENABLE_USER_SCRIPT_SANDBOXING !== 'NO') problems.push(`${name}: ENABLE_USER_SCRIPT_SANDBOXING must be NO for the privacy manifest script`);
+  }
+  return problems;
+}
+
+/** The one post-build script an app may use to put its account privacy manifest into the bundle. */
+export function accountPrivacyScript(dir) {
+  return [
+    `manifest="$SRCROOT/Config/Generated/Privacy/${dir}/PrivacyInfo.xcprivacy"`,
+    'if [ -f "$manifest" ]; then cp "$manifest" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/PrivacyInfo.xcprivacy"; fi',
+  ].join('\n');
+}
+
+// Two sources that each bring a PrivacyInfo.xcprivacy make Xcode fail with "Multiple commands produce", and EXCLUDED_SOURCE_FILE_NAMES does not
+// prevent it in the generated project. So a target may take one only, the committed one, whether named or found inside a source folder; no source
+// may reach into or around Config/Generated/Privacy, whose files are absent from a checkout.
+async function privacySourceProblems(project) {
+  const problems = [];
+  const name = 'PrivacyInfo.xcprivacy';
+  const committed = `Shared/${name}`;
+  const generatedDir = 'Config/Generated/Privacy';
+  const within = (p, dir) => dir === '.' || p === dir || p.startsWith(`${dir}/`);
+  const manifestsIn = async (rel) => {
+    if (path.posix.basename(rel) === name) return [rel];
+    const entries = await readdir(path.join(IOS, rel), { withFileTypes: true }).catch(() => []);
+    const found = await Promise.all(entries.map((e) => (e.isDirectory() || e.name === name ? manifestsIn(path.posix.join(rel, e.name)) : [])));
+    return found.flat();
+  };
+  for (const [target, t] of Object.entries(project.targets ?? {})) {
+    let count = 0;
+    for (const s of t.sources ?? []) {
+      const rel = path.posix.normalize(typeof s === 'string' ? s : s.path).replace(/\/$/, '');
+      if (within(rel, generatedDir) || within(generatedDir, rel)) { problems.push(`${target}: source ${rel} takes in a second PrivacyInfo source (${generatedDir})`); continue; }
+      for (const file of await manifestsIn(rel)) {
+        if (file !== committed) problems.push(`${target}: ${file} is a second PrivacyInfo source; only ${committed} may be one`);
+        else count += 1;
+      }
+    }
+    if (count > 1) problems.push(`${target}: ${committed} is a source ${count} times, a second PrivacyInfo source`);
   }
   return problems;
 }
@@ -243,7 +277,6 @@ export const CONTROLLER_TARGETS = ['UpdraftController', 'UpdraftControllerBroadc
 export async function swiftImports(dir) {
   const out = [];
   const walk = async (d) => {
-    const { readdir } = await import('node:fs/promises');
     for (const e of await readdir(d, { withFileTypes: true }).catch(() => [])) {
       const f = path.join(d, e.name);
       if (e.isDirectory()) await walk(f);

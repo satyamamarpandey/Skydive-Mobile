@@ -23,9 +23,4 @@ UPDRAFT_ACCOUNT_CONTROLLER_KEYCHAIN_GROUP =
 UPDRAFT_APP_ENTITLEMENTS = Config/App.entitlements
 UPDRAFT_CONTROLLER_ENTITLEMENTS = Config/Controller.entitlements
 
-// which privacy manifest each app leaves out of its bundle (EXCLUDED_SOURCE_FILE_NAMES): by default the generated one, so Shared/PrivacyInfo.xcprivacy
-// (nothing collected) ships. An account build flips it (docs/ACCOUNTS-SPEC.md 12.9).
-UPDRAFT_APP_PRIVACY_EXCLUDED = */Config/Generated/Privacy/*
-UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED = */Config/Generated/Privacy/*
-
 #include? "Accounts.xcconfig"

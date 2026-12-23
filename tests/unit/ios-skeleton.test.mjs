@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdtemp, mkdir, writeFile, rm, readdir, cp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { voiceLayerProblems, accountLayerProblems, accountBuildProblems, resolveSetting, xcconfigDefaults, swiftImports, validate, loadProject, check1, check2, check3, check4, check5, check6, check7, workflowProblems, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
+import { voiceLayerProblems, accountLayerProblems, accountBuildProblems, resolveSetting, xcconfigDefaults, swiftImports, validate, loadProject, check1, check2, check3, check4, check5, check6, check7, workflowProblems, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS, accountPrivacyScript } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
 import { parseYaml, lintYamlStrict } from '../../scripts/native/lib/mini-yaml.mjs';
 
@@ -495,12 +495,10 @@ test('ios resources: AccountKit carries the common-password list, copied from sh
 });
 
 // docs/ACCOUNTS-SPEC.md 12.9: an account build declares the email address, the user id and the name as collected; every other build keeps the
-// committed manifest. The variant is generated next to the other account outputs and the app target swaps the two with EXCLUDED_SOURCE_FILE_NAMES.
+// committed manifest. The variant is generated next to the other account outputs and a post-build script of the app target copies it over the bundled one.
 const COLLECTED = ['NSPrivacyCollectedDataTypeEmailAddress', 'NSPrivacyCollectedDataTypeUserID', 'NSPrivacyCollectedDataTypeName'];
-const APP_PRIVACY = [['Updraft', 'UPDRAFT_APP_PRIVACY_EXCLUDED', 'Config/Generated/Privacy/Guide/PrivacyInfo.xcprivacy'],
-  ['UpdraftController', 'UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED', 'Config/Generated/Privacy/Controller/PrivacyInfo.xcprivacy']];
-// Xcode's rule for a pattern with a slash: fnmatch over the whole path
-const excluded = (pattern, file) => new RegExp(`^${pattern.replace(/[.]/g, '\\.').replace(/\*/g, '.*')}$`).test(`/repo/ios/${file}`);
+const APP_PRIVACY = [['Updraft', 'Guide'], ['UpdraftController', 'Controller']];
+const variant = (dir) => `Config/Generated/Privacy/${dir}/PrivacyInfo.xcprivacy`;
 
 function checkVariant(xml, committed) {
   const block = xml.match(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array>([\s\S]*?)<\/array>\s*<key>NSPrivacyAccessedAPITypes/)?.[1] ?? '';
@@ -524,39 +522,78 @@ test('ios accounts (12.9): a configured app gets a manifest declaring email, use
     const c = structuredClone(raw);
     for (const a of ['guide', 'controller']) if (!apps.includes(a)) delete c.ios[a];
     const out = buildFiles(validateAccountsConfig(c).config, inputs);
-    for (const [target, variable, file] of APP_PRIVACY) {
-      const app = target === 'Updraft' ? 'guide' : 'controller';
-      const rel = file.replace('Config/Generated/', '');
-      if (!apps.includes(app)) { assert.equal(out.generated[rel], undefined, `${target}: no variant`); assert.ok(!out.xcconfig.includes(variable)); continue; }
+    for (const [target, dir] of APP_PRIVACY) {
+      const rel = variant(dir).replace('Config/Generated/', '');
+      assert.ok(!out.xcconfig.includes('PRIVACY'), 'no build setting chooses the manifest');
+      if (!apps.includes(dir.toLowerCase())) { assert.equal(out.generated[rel], undefined, `${target}: no variant`); continue; }
       checkVariant(out.generated[rel], inputs.privacyManifest);
-      const value = out.xcconfig.match(new RegExp(`^${variable} = (.+)$`, 'm'))?.[1];
-      assert.ok(value, `${variable} is set`);
-      assert.ok(excluded(value, 'Shared/PrivacyInfo.xcprivacy') && !excluded(value, file), 'the account build keeps the variant and drops the committed file');
     }
   }
   assert.throws(() => buildFiles(validateAccountsConfig(structuredClone(raw)).config, { ...inputs, privacyManifest: '<plist/>' }), /privacy manifest/);
 });
 
-test('ios accounts (12.9): a build without a configuration keeps the committed manifest, and only the two apps can swap it', async () => {
+test('ios accounts (12.9): the committed manifest is the only manifest source, and only the two apps have the copying script', async () => {
   const p = await fresh(), vars = xcconfigDefaults();
-  for (const [target, variable, file] of APP_PRIVACY) {
+  for (const [target, dir] of APP_PRIVACY) {
     const t = p.targets[target];
-    assert.ok(t.sources.some((s) => s.path === 'Shared'), 'the committed manifest is still a source');
-    assert.deepEqual(t.sources.find((s) => s.path === file), { path: file, optional: true });
-    assert.equal(t.settings.base.EXCLUDED_SOURCE_FILE_NAMES, `$(${variable})`);
-    assert.ok(excluded(vars[variable], file) && !excluded(vars[variable], 'Shared/PrivacyInfo.xcprivacy'), `${target}: the default drops only the generated file`);
+    assert.ok(t.sources.some((s) => s.path === 'Shared'), 'the committed manifest is a source');
+    assert.equal(t.settings.base.EXCLUDED_SOURCE_FILE_NAMES, undefined);
+    assert.equal(t.settings.base.ENABLE_USER_SCRIPT_SANDBOXING, 'NO');
+    assert.deepEqual(t.postBuildScripts.map((s) => [s.script.trim(), s.basedOnDependencyAnalysis]), [[accountPrivacyScript(dir), false]]);
   }
-  for (const [name, t] of Object.entries(p.targets)) if (!APP_PRIVACY.some(([n]) => n === name)) assert.ok(!JSON.stringify(t).includes('Privacy/'), name);
+  for (const [name, t] of Object.entries(p.targets)) {
+    assert.ok(!t.sources.some((s) => s.path.includes('Generated')), name);
+    if (!APP_PRIVACY.some(([n]) => n === name)) assert.ok(!JSON.stringify(t).includes('Privacy/'), name);
+  }
+  assert.ok(!Object.keys(vars).some((k) => k.includes('PRIVACY')));
   assert.deepEqual(await check4(p), []);
-  // the validator notices a swap that would not happen
+  // the validator notices a copy that would not happen
   const q = await fresh();
-  delete q.targets.Updraft.settings.base.EXCLUDED_SOURCE_FILE_NAMES;
-  assert.ok((await check4(q)).some((m) => m.includes('Updraft: EXCLUDED_SOURCE_FILE_NAMES')));
+  delete q.targets.Updraft.postBuildScripts;
+  assert.ok((await check4(q)).some((m) => m.startsWith('Updraft: no post-build script')));
   const r = await fresh();
-  r.targets.UpdraftController.sources = r.targets.UpdraftController.sources.filter((s) => !s.path.includes('Privacy/'));
-  assert.ok((await check4(r)).some((m) => m.includes('UpdraftController: the account privacy manifest')));
-  // an optional source is only excused when it is a generated one
+  delete r.targets.UpdraftController.settings.base.ENABLE_USER_SCRIPT_SANDBOXING;
+  assert.ok((await check4(r)).some((m) => m.startsWith('UpdraftController: ENABLE_USER_SCRIPT_SANDBOXING')));
+  // no source may be missing, optional or not
   const o = await fresh();
-  o.targets.Updraft.sources.push({ path: 'Nope', optional: true });
+  o.targets.Updraft.sources.push({ path: 'Config/Generated/Nope', optional: true });
   assert.equal((await check1(o)).length, 1);
+});
+
+test('ios validate check 4: a second PrivacyInfo source is refused, however it gets in', async () => {
+  for (const [target, source] of [
+    ['Updraft', { path: variant('Guide'), optional: true }],
+    ['UpdraftController', { path: variant('Controller'), optional: true }],
+    ['Updraft', { path: 'Config' }], // a folder that holds the generated manifests in an account checkout
+    ['UpdraftShare', { path: 'Elsewhere/PrivacyInfo.xcprivacy' }],
+    ['UpdraftShare', { path: 'Shared' }], // the committed one a second time
+  ]) {
+    const p = await fresh();
+    p.targets[target].sources.push(source);
+    const problems = await check4(p);
+    assert.ok(problems.some((m) => m.startsWith(`${target}: `) && m.includes('second PrivacyInfo source')), `${source.path}: ${problems.join('\n')}`);
+  }
+});
+
+test('ios accounts (12.9): the post-build script replaces the bundled manifest only when the generated one exists', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const p = await fresh();
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'updraft privacy '));
+  try {
+    for (const [target, name] of APP_PRIVACY) {
+      const src = path.join(dir, target, 'src'), bundle = path.join(dir, target, 'build', 'X.app');
+      await mkdir(bundle, { recursive: true });
+      await mkdir(path.dirname(path.join(src, variant(name))), { recursive: true });
+      const bundled = path.join(bundle, 'PrivacyInfo.xcprivacy');
+      await writeFile(bundled, 'committed');
+      const run = () => spawnSync('/bin/sh', ['-c', p.targets[target].postBuildScripts[0].script], { encoding: 'utf8', env: { SRCROOT: src, TARGET_BUILD_DIR: path.join(dir, target, 'build'), UNLOCALIZED_RESOURCES_FOLDER_PATH: 'X.app' } });
+      let r = run();
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(await readFile(bundled, 'utf8'), 'committed');
+      await writeFile(path.join(src, variant(name)), 'account');
+      r = run();
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(await readFile(bundled, 'utf8'), 'account');
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

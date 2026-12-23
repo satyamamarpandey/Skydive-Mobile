@@ -60,9 +60,6 @@ targets:
     sources:
       - path: App
       - path: Shared
-      # exists only after scripts/native/ios-accounts.mjs; replaces Shared/PrivacyInfo.xcprivacy in an account build (docs/ACCOUNTS-SPEC.md 12.9)
-      - path: Config/Generated/Privacy/Guide/PrivacyInfo.xcprivacy
-        optional: true
     dependencies:
       - package: GuideCore
       - package: AccountKit
@@ -76,10 +73,20 @@ targets:
         INFOPLIST_FILE: Config/App.Info.plist
         # Config/App.entitlements unless an owner's account build generated a copy (Config/Accounts.default.xcconfig)
         CODE_SIGN_ENTITLEMENTS: $(UPDRAFT_APP_ENTITLEMENTS)
-        EXCLUDED_SOURCE_FILE_NAMES: $(UPDRAFT_APP_PRIVACY_EXCLUDED)
+        # the post-build script below reads and writes without declared files: declaring the bundle's manifest as its output would be a second
+        # producer of that file ("Multiple commands produce"), and declaring the generated one as an input would require it to exist
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+    # an account build only (the file exists after scripts/native/ios-accounts.mjs): its manifest replaces the bundled Shared/PrivacyInfo.xcprivacy,
+    # before the bundle is signed (docs/ACCOUNTS-SPEC.md 12.9)
+    postBuildScripts:
+      - name: Account privacy manifest
+        basedOnDependencyAnalysis: false
+        script: |
+          manifest="$SRCROOT/Config/Generated/Privacy/Guide/PrivacyInfo.xcprivacy"
+          if [ -f "$manifest" ]; then cp "$manifest" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/PrivacyInfo.xcprivacy"; fi
 
   UpdraftBroadcast:
     type: app-extension
@@ -165,8 +172,6 @@ targets:
       - path: Controller
       - path: ControllerApp
       - path: ControllerShared
-      - path: Config/Generated/Privacy/Controller/PrivacyInfo.xcprivacy
-        optional: true
     dependencies:
       - package: GuideCore
       - package: GateKit
@@ -181,10 +186,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller
         INFOPLIST_FILE: Config/Controller.Info.plist
         CODE_SIGN_ENTITLEMENTS: $(UPDRAFT_CONTROLLER_ENTITLEMENTS)
-        EXCLUDED_SOURCE_FILE_NAMES: $(UPDRAFT_CONTROLLER_PRIVACY_EXCLUDED)
+        # the post-build script below reads and writes without declared files: declaring the bundle's manifest as its output would be a second
+        # producer of that file ("Multiple commands produce"), and declaring the generated one as an input would require it to exist
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+    # an account build only (the file exists after scripts/native/ios-accounts.mjs): its manifest replaces the bundled Shared/PrivacyInfo.xcprivacy,
+    # before the bundle is signed (docs/ACCOUNTS-SPEC.md 12.9)
+    postBuildScripts:
+      - name: Account privacy manifest
+        basedOnDependencyAnalysis: false
+        script: |
+          manifest="$SRCROOT/Config/Generated/Privacy/Controller/PrivacyInfo.xcprivacy"
+          if [ -f "$manifest" ]; then cp "$manifest" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/PrivacyInfo.xcprivacy"; fi
 
   UpdraftControllerBroadcast:
     type: app-extension

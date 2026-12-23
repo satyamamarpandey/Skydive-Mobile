@@ -160,6 +160,36 @@ test('consent is bound to the host: a new server URL asks again, and Esc sends n
   await context.close();
 });
 
+test('a task started right after Done uses the new server, before the sheet\'s close event (S2)', async () => {
+  // The dialog's close event comes a task after Done. A key press can be handled in between (input runs ahead of it when the page
+  // is busy): the task must still go to the server just saved, and so be asked about, never to the one it replaced.
+  const bodies = [];
+  const { page, context } = await open(browser, srv.url, { settings: settingsBlob({ provider: 'custom', models: { custom: 'm' }, baseUrls: { custom: 'http://localhost:1234/v1' }, consented: { custom: 'localhost:1234' } }) });
+  await routeModel(context, 'http://localhost:1234/**', ['done "ok"\n'], bodies);
+  await routeModel(context, 'http://127.0.0.1:1235/**', ['done "ok"\n'], bodies);
+  await page.click('#settings-btn');
+  await page.fill('#s-base', 'http://127.0.0.1:1235/v1');
+  const seen = await page.evaluate(() => {
+    let closed = false;
+    document.getElementById('settings').addEventListener('close', () => { closed = true; }, { once: true });
+    document.getElementById('s-save').click(); // Done: the sheet closes, its close event is still queued
+    document.getElementById('ask').value = 'hello again';
+    document.getElementById('ask-form').requestSubmit(); // what Enter in the ask box does
+    return { closed, consent: document.getElementById('consent').open, text: document.getElementById('consent-text').textContent };
+  });
+  assert.equal(seen.closed, false, 'the task must start before the close event for this test to mean anything');
+  assert.equal(seen.consent, true, 'a new host asks first');
+  assert.match(seen.text, /127\.0\.0\.1:1235/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('consent').open);
+  await page.waitForTimeout(300);
+  assert.deepEqual(bodies.map((b) => b.url), [], 'nothing was sent to either server');
+  const s = await readSettings(page);
+  assert.equal(s.baseUrls.custom, 'http://127.0.0.1:1235/v1');
+  assert.equal(s.consented.custom, 'localhost:1234');
+  await context.close();
+});
+
 test('settings: a key typed for one provider survives switching providers (B3)', async () => {
   const { page, context } = await open(browser, srv.url);
   await page.click('#settings-btn');
