@@ -17,6 +17,10 @@ Updraft lets you operate your phone with your voice, and only in the apps you ch
 Say what you want: "open settings", "scroll down", "show numbers", "click 3", "go back". Updraft makes the touch you would have made. Record a
 sequence you repeat as a workflow and run it by name.
 
+Three modes, chosen by you. "Do what I say" (the default) carries out your own commands. "Dry-run" only rehearses: nothing is tapped, and the Home
+screen says so. "Guide" lets an AI model you connect explain what is on the screen and point at it, and never taps. In no mode does an AI model tap,
+type or scroll for you. If you say something Updraft cannot do, it tells you what to try.
+
 You decide what it can do.
 * It starts with no permissions. You turn on one app at a time, and for each app what Updraft may do there: read, tap, type, send.
 * Banking, payment, password and system apps are protected. Updraft never reads or types a password and never touches the system's own dialogs.
@@ -26,7 +30,8 @@ You decide what it can do.
 
 Your data stays yours.
 * No account, no advertising, no analytics, no crash reporting. The developer receives nothing.
-* Speech is recognised on the phone unless you switch on a network recogniser.
+* Speech is recognised on the phone unless you switch on a network recogniser. Phones without on-device recognition (Android 12) need that switch
+  for voice; typing commands works on every phone.
 * If you ask Updraft to explain or describe a screen with a model, the screen text goes only to the provider you chose, with your own key, during that task.
 * Keys are sealed by the phone's hardware-backed storage and never leave it, and no backup carries them.
 
@@ -50,8 +55,7 @@ Not directed at children. No user-generated content, no ads, no purchases.
 
 ## Release notes (500)
 
-First release. Voice control of the apps you allow, numbered labels, workflows, hands-free sessions, a stop in one move, and a safety self-test that
-runs on your phone after every update.
+Fixes commands doing nothing. The new default mode, "Do what I say", carries out what you say or type: scroll down, open an app, go back, show numbers, click a number. Dry-run now says on the Home screen that nothing is tapped, onboarding asks which mode to start in, and a request Updraft cannot do gets a spoken and written answer. No AI model ever taps for you.
 
 ## What not to claim
 

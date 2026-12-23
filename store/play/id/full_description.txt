@@ -1,0 +1,24 @@
+Updraft memungkinkan Anda mengoperasikan ponsel dengan suara, hanya di aplikasi yang Anda pilih.
+
+Ucapkan yang Anda mau: buka pengaturan, gulir ke bawah, tampilkan nomor, ketuk nomor 3, atau kembali. Updraft melakukan sentuhan yang akan Anda lakukan. Simpan urutan yang sering diulang sebagai alur kerja dan jalankan dengan menyebut namanya.
+
+Anda yang menentukan apa yang boleh dilakukan
+
+• Setiap aplikasi awalnya mati. Anda mengaktifkan satu aplikasi per kali, dan untuk tiap aplikasi menentukan apa yang boleh dilakukan Updraft di sana.
+• Aplikasi perbankan, pembayaran, kata sandi, dan setelan diperlakukan sebagai sensitif: tetap nonaktif sampai Anda mengaktifkannya dengan kunci layar, dan Updraft bertanya sebelum setiap tindakan di dalamnya. Updraft tidak pernah membaca atau mengetik kata sandi dan tidak pernah menyentuh dialog izin milik sistem.
+• Updraft bertanya sebelum mengirim pesan, membayar, menelepon, atau menghapus. Hanya sentuhan nyata pada Izinkan, atau nomor yang tampil di layar, yang dianggap ya. Jika Anda memulai sesi bebas genggam opsional dengan batas waktu memakai kunci layar, Updraft berhenti bertanya soal mengirim, menelepon, dan menghapus sampai waktunya habis, tetapi tetap bertanya soal pembayaran dan masuk akun.
+• Berhenti selalu hanya satu gerakan: tekan volume turun dua kali, ucapkan “berhenti”, atau gunakan notifikasi atau ubin pengaturan cepat.
+• Updraft tidak bertindak saat ponsel terkunci atau layar mati.
+
+Data Anda tetap milik Anda
+
+• Tanpa akun, tanpa iklan, tanpa analitik, tanpa laporan error. Pengembang tidak menerima apa pun.
+• Ucapan dikenali di ponsel kecuali Anda mengaktifkan pengenal jaringan.
+• Fitur opsional yang memakai model (menjelaskan layar, Panduan, suara langsung) mengirim teks layar ke penyedia pilihan Anda, dengan kunci Anda sendiri, hanya selama Anda memakainya. Jika Anda mengaktifkannya, gambar layar juga dapat dikirim. Suara langsung juga mengirimkan audio mikrofon Anda ke penyedia itu. Pada versi ini model dapat menjelaskan, menunjuk, dan menggambar, tetapi tidak dapat mengetuk atau mengetik untuk Anda.
+• Kunci yang Anda simpan disegel dengan Android Keystore (didukung perangkat keras jika ponsel memilikinya), dan tidak ada cadangan yang membawanya.
+
+Anda juga dapat meminta tangkapan layar (setelah mengaktifkan tangkapan layar di Updraft) atau merekam layar hingga 30 detik. Android bertanya sebelum setiap perekaman. Berkasnya tetap privat di ponsel Anda sampai Anda membagikan atau menghapusnya.
+
+Penting: Updraft memakai API Aksesibilitas Android untuk membaca nama dan teks kontrol di aplikasi yang Anda izinkan, dan untuk mengetuk, mengetik, dan menggulir di sana saat Anda memintanya. Updraft menjelaskannya dan meminta persetujuan Anda sebelum meminta Anda mengaktifkan layanan. Anda dapat memilih “Nanti” dan tetap memakai bagian aplikasi lainnya.
+
+Perintah suara bekerja dalam 14 bahasa: Inggris, Arab, Bengali, Jerman, Spanyol, Prancis, Hindi, Indonesia, Jepang, Portugis, Rusia, Turki, Urdu, dan Mandarin. Kata yang hanya ada di aplikasi ini tampil dalam bahasa Inggris sampai diterjemahkan, dan beberapa bahasa bertanda beta. Fitur yang memakai model memerlukan kunci Anda sendiri dari penyedia model pilihan Anda.

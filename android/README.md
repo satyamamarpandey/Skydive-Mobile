@@ -7,7 +7,7 @@ The native phone controller: an accessibility service that reads the screen of t
 | Flavor | What it does | Where it goes |
 |---|---|---|
 | `full` | Everything, including model-planned Drive: a model you choose may plan a run, step by step, through the same gates, the confirmation pill and the kill switch | Outside Google Play (your own site or a release page) |
-| `play` | Deterministic control only: instant commands in 14 languages, number labels ("show numbers", "click 3"), pointer, saved workflows, screenshots and recording, and Guide / dry-run where a model explains and draws but cannot cause an action | Google Play, with the prominent disclosure and the declaration (`release/PROMINENT-DISCLOSURE.md`) |
+| `play` | Deterministic control only: instant commands in 14 languages, number labels ("show numbers", "click 3"), pointer, saved workflows, screenshots and recording, all of which act on the person's own words in the default mode "Do what I say"; Guide and Dry-run, where a model explains and draws but cannot cause an action (a model never acts in this flavor) | Google Play, with the prominent disclosure and the declaration (`release/PROMINENT-DISCLOSURE.md`) |
 
 The only code difference is `ModelDriveSession` (`app/src/full`). Both share one application id, so install one at a time, signed with the same key.
 

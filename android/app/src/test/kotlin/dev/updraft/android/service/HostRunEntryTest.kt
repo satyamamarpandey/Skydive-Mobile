@@ -74,6 +74,23 @@ class HostRunEntryTest {
         c.destroy()
     }
 
+    /** The outcome is said after the run has been released: an answer to it, given at once, starts the next run instead of being dropped. */
+    @Test fun aCommandGivenAsSoonAsTheOutcomeIsSaidIsNotDropped() {
+        agree()
+        val c = Robolectric.buildService(UpdraftAccessibilityService::class.java).create()
+        c.get().onServiceConnected()
+        awaitWorld()
+        val accepted = CopyOnWriteArrayList<Boolean>()
+        container.runEvents.add(object : RunListener {
+            override fun answer(text: String) { if (accepted.isEmpty()) accepted.add(container.host!!.start(Utterance.typed("go back"))) }
+        })
+        assertTrue(container.host!!.start(Utterance.typed("please do a somersault")))
+        val until = System.nanoTime() + 8_000_000_000L
+        while (accepted.isEmpty() && System.nanoTime() < until) Thread.sleep(5)
+        assertEquals(listOf(true), accepted.toList())
+        c.destroy()
+    }
+
     @Test fun theAgentsMatcherIsSharedWithTheEarlyCommandsOnceARunHasBeenBuilt() {
         agree()
         val c = Robolectric.buildService(UpdraftAccessibilityService::class.java).create()

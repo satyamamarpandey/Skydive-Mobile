@@ -69,8 +69,23 @@ class RunEvents {
 }
 
 /** The agent's window to the screens and to speech: replies go to the answer card and, when the person turned it on, are spoken. Never carries a choice to the agent (D6). */
-class RunUi(private val events: RunEvents, private val speakSay: (String) -> Unit) : AgentUi {
+class RunUi(
+    private val events: RunEvents,
+    /** A sentence of the app's own catalog, in the language in use, for a [key] the agent named; null when the catalog has none. */
+    private val catalog: (String) -> String? = { null },
+    /** Spoken when the person spoke the request or turned spoken replies on. Only catalog sentences go here, nothing a model or a screen wrote. */
+    private val speakCatalog: (String) -> Unit = {},
+    /** Spoken only when the person turned spoken replies on (and `read` allows it): text a model or a screen may have supplied. */
+    private val speakSay: (String) -> Unit,
+) : AgentUi {
     override fun say(text: String, key: String?) {
+        val own = key?.let(catalog)
+        if (own != null) {
+            // "There is no number 9 on the screen", "Numbers are on": the app's own words, shown in the answer card and heard by a person who spoke.
+            events.each { it.say(own) }
+            speakCatalog(own)
+            return
+        }
         events.each { it.say(text) }
         speakSay(text)
     }

@@ -1,0 +1,24 @@
+O Updraft permite operar o celular com a voz, apenas nos apps que você escolher.
+
+Diga o que quer: abrir as configurações, rolar para baixo, mostrar números, tocar no 3 ou voltar. O Updraft faz o toque que você faria. Salve como fluxo de trabalho uma sequência que você repete e execute pelo nome.
+
+Você decide o que ele pode fazer
+
+• Cada app começa desativado. Você ativa um app por vez e, para cada um, o que o Updraft pode fazer nele.
+• Apps de banco, de pagamento, de senhas e de configurações são tratados como sensíveis: ficam desativados até você ativá-los com o seu bloqueio de tela, e o Updraft pergunta antes de cada ação neles. O Updraft nunca lê nem digita uma senha e nunca toca nas caixas de diálogo de permissão do sistema.
+• Ele pergunta antes de enviar uma mensagem, pagar, ligar ou apagar. Só um toque real em Permitir, ou o número mostrado na tela, vale como sim. Se você iniciar, com o bloqueio de tela, uma sessão opcional de mãos livres com tempo limitado, ele deixa de perguntar sobre enviar, ligar e apagar até o tempo acabar, mas continua perguntando sobre pagamentos e logins.
+• Parar está sempre a um gesto de distância: pressione duas vezes diminuir volume, diga “parar” ou use a notificação ou o bloco de configurações rápidas.
+• Ele não age com o celular bloqueado ou a tela desligada.
+
+Seus dados continuam seus
+
+• Sem conta, sem publicidade, sem análises, sem relatórios de falhas. O desenvolvedor não recebe nada.
+• A fala é reconhecida no celular, a menos que você ative o reconhecedor de rede.
+• Os recursos opcionais que usam um modelo (explicar uma tela, Guia, voz ao vivo) enviam o texto da tela ao provedor que você escolheu, com a sua própria chave e só enquanto você os usa. Se você ativar essa opção, uma imagem da tela também pode ser enviada. A voz ao vivo também transmite o áudio do seu microfone a esse provedor. Nesta versão o modelo pode explicar, apontar e desenhar, mas não pode tocar nem digitar por você.
+• Uma chave que você salva é selada com o Android Keystore (com respaldo de hardware quando o celular tem) e nenhum backup a leva.
+
+Você também pode pedir uma captura de tela (depois de ativar a captura de tela no Updraft) ou gravar a tela por até 30 segundos. O Android pergunta antes de cada gravação. O arquivo fica privado no seu celular até você compartilhar ou apagar.
+
+Importante: o Updraft usa a API de acessibilidade do Android para ler os nomes e o texto dos controles nos apps que você permite e para tocar, digitar e rolar neles quando você pede. Ele explica isso e pede a sua concordância antes de pedir que você ative o serviço. Você pode escolher “Agora não” e continuar usando o resto do app.
+
+Os comandos de voz funcionam em 14 idiomas: inglês, árabe, bengali, alemão, espanhol, francês, hindi, indonésio, japonês, português, russo, turco, urdu e chinês. Palavras que existem só neste app aparecem em inglês até serem traduzidas, e alguns idiomas estão marcados como beta. Os recursos que usam um modelo exigem a sua própria chave de um provedor de modelos de sua escolha.

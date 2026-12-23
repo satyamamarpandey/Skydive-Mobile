@@ -64,7 +64,7 @@ const val DISCLOSURE_VERSION: Int = 1
 /** What the controller needs from the outside: storage, the OS, the vault. All of it is replaceable by a fake. */
 class Env(
     val ownPackage: String,
-    /** `Flavor.MODEL_PLANNED_DRIVE`: false in `play`, which has no Drive mode (N6). */
+    /** `Flavor.MODEL_PLANNED_DRIVE`: false in `play`, where the acting mode is the person's own commands only and never a model's plan (N6, 7.7). */
     val modelPlannedDrive: Boolean,
     val settingsStore: TextStore,
     val deviceStore: TextStore,
@@ -87,6 +87,8 @@ class Env(
     val onWorld: (DeviceRegistry, Permissions) -> Unit = { _, _ -> },
     /** The one way a run starts from a screen (A14): the ask box turns what was typed into an [Utterance] and calls this. False when no run could start. */
     val startRun: (Utterance) -> Boolean = { false },
+    /** Whether the accessibility service is connected in this process right now. The system's switch can be on while it is not (the service crashed or was stopped by the phone). */
+    val serviceConnected: () -> Boolean = { true },
     /** Voice of this process (A10); null in a build or a test that has none. */
     val voice: VoicePort? = null,
     val runEvents: RunEvents? = null,
@@ -164,6 +166,9 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         private set
     var restrictedHelp: Boolean by mutableStateOf(false)
         private set
+    /** A request failed because the switch is on in the system's settings but the service is not running: Home says so and how to get it back. */
+    var serviceDown: Boolean by mutableStateOf(false)
+        private set
     private var awaitingEnable = false
 
     // ----- keys -----
@@ -178,6 +183,8 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         val loaded = SettingsSanitizer.load(env.settingsStore.read(), env.modelPlannedDrive)
         settingsReadOnly = loaded.newer
         settings = loaded.settings
+        // A `play` install from before the acting mode existed moves to it once; written now, so a later choice of Dry-run is a choice and stays.
+        if (loaded.migrated && !settingsReadOnly) commitSettings(settings)
         applyLocale()
         val state = DeviceStateCodec.decode(env.deviceStore.read())
         userSensitive = state.userSensitive
@@ -213,7 +220,21 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         }
     }
 
-    val availableModes: List<Mode> get() = if (env.modelPlannedDrive) Mode.entries else Mode.entries.filter { it != Mode.DRIVE }
+    /** The modes to choose from, in the order they are shown. In `play` the acting mode comes first: it is what the app is for and its default. */
+    val availableModes: List<Mode> get() = if (env.modelPlannedDrive) Mode.entries else listOf(Mode.DRIVE, Mode.DRY_RUN, Mode.GUIDE)
+
+    val modePlay: Boolean get() = !env.modelPlannedDrive
+    fun modeLabel(m: Mode): String = ModeText.label(strings, m, env.modelPlannedDrive)
+    fun modeDetail(m: Mode): String = ModeText.detail(strings, m, env.modelPlannedDrive)
+
+    /** The name of the mode that acts, in this flavor's words (the button of the Dry-run card). */
+    val actingModeLabel: String get() = modeLabel(Mode.DRIVE)
+
+    /** While the mode is Dry-run nothing is tapped; Home says so and offers the way out. */
+    val dryRunNotice: Boolean get() = settings.mode == Mode.DRY_RUN
+
+    /** The card's button: switch to the mode that acts (a tap of the person; the same setting as in Settings). */
+    fun switchToActing() = setMode(Mode.DRIVE)
 
     fun setMode(mode: Mode) {
         if (mode !in availableModes) return
@@ -275,11 +296,13 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun back(): Boolean {
         if (dest is Dest.Onboarding || backStack.isEmpty()) return false
         dest = backStack.removeAt(backStack.size - 1)
+        announcement = "" // the line is shown on every screen: what was said about the screen that was left does not follow the person back
         return true
     }
 
     private fun goRoot(to: Dest) {
         backStack.clear()
+        announcement = ""
         dest = to
     }
 
@@ -292,7 +315,8 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
                 dest = Dest.Onboarding(OnboardStep.APPS)
                 if (permissions.scannedAt == null) scan(silent = true)
             }
-            OnboardStep.APPS -> finishOnboarding()
+            OnboardStep.APPS -> dest = Dest.Onboarding(OnboardStep.MODE)
+            OnboardStep.MODE -> finishOnboarding()
         }
     }
 
@@ -301,9 +325,9 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         goRoot(Dest.Home)
     }
 
-    /** The panel's "Done". The first close ends onboarding (docs/ARCHITECTURE.md 6.3 step 4). */
+    /** The panel's "Done". The first close moves on to the last question of onboarding, which mode to start in (docs/ARCHITECTURE.md 6.3 step 4). */
     fun closeApps() {
-        if (!settings.onboarded) finishOnboarding() else if (!back()) goRoot(Dest.Home)
+        if (!settings.onboarded) onboardingNext() else if (!back()) goRoot(Dest.Home)
     }
 
     // =========================================================================================================
@@ -348,6 +372,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     fun onResume() {
         refreshHandsFree()
         accessibilityOn = env.system.accessibilityEnabled()
+        if (!accessibilityOn || env.serviceConnected()) serviceDown = false
         if (accessibilityOn) {
             awaitingEnable = false
             restrictedHelp = false
@@ -549,12 +574,13 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
 
     private fun saveDevice(next: Permissions) {
         permissions = next
-        env.onWorld(registry, next)
         try {
             env.deviceStore.write(DeviceStateCodec.encode(next, userSensitive))
         } catch (_: java.io.IOException) {
             // keep the state for this run
         }
+        // After the file: a service that reads the file at this moment (its first load) must not find the old state after this snapshot was published.
+        env.onWorld(registry, next)
     }
 
     private fun log(app: String, on: Boolean, desc: String) {
@@ -766,12 +792,17 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     /** The Send button of the ask box. The screen turns the typed text into an [Utterance] (A14: only the screens and the voice code may); this starts the run. True when it started. */
     fun submitAsk(u: Utterance): Boolean {
         if (u.text.isEmpty()) return false
+        answer = ""
         if (!env.startRun(u)) {
-            announce(t("n.run.notStarted"))
+            // The host may have said why (needs agreement, not ready) in the answer card already: keep that, else the general sentence.
+            if (answer.isEmpty()) {
+                // The switch is on and nothing answers: the service is not running. "Turn on control first" would send the person to a switch that is already on.
+                serviceDown = accessibilityOn && !env.serviceConnected()
+                if (serviceDown) showAnswer(t("n.run.serviceDown")) else announce(t("n.run.notStarted"))
+            }
             return false
         }
         askText = ""
-        answer = ""
         return true
     }
 
@@ -833,7 +864,17 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     private val voiceUi = object : VoiceUi {
         override fun listening(on: Boolean) { this@AppController.listening = on }
         override fun partial(text: String) { askText = text.take(ASK_MAX) }
-        override fun unavailable(tag: String, availability: Availability) { announce(t("n.voice.langUnavailable", "name" to tag)) }
+        override fun unavailable(tag: String, availability: Availability) {
+            // UNSUPPORTED: this phone has no on-device recogniser at all (every phone before Android 13, and some after), so "install the language" would
+            // be advice nobody can follow. The way there is the network recogniser's switch, or typing.
+            announce(
+                when {
+                    availability != Availability.UNSUPPORTED -> t("n.voice.langUnavailable", "name" to tag)
+                    settings.networkRecognizer -> t("n.voice.noRecognizer")
+                    else -> t("n.voice.unsupported")
+                },
+            )
+        }
         override fun failed(error: SpeechError) {
             announce(t(if (error == SpeechError.DENIED) "n.voice.denied" else "n.voice.error"))
         }
@@ -842,6 +883,8 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
     private val runListener = object : RunListener {
         override fun running(on: Boolean) { markRunning(on) }
         override fun answer(text: String) { showAnswer(text) }
+        // What the agent says (the numbers are on, there is no such number, a model's plain reply) is shown too, not only spoken: with spoken replies off it would be lost.
+        override fun say(text: String) { if (text.isNotBlank()) showAnswer(text) }
         override fun error(message: String) { announce(t("n.run.failed")) }
         override fun blocked(b: Blocked) { blocked = BlockedInfo(b.reason, b.app) }
     }

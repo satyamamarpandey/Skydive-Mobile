@@ -1,0 +1,24 @@
+Updraft, telefonunuzu sesinizle kullanmanızı sağlar; yalnızca seçtiğiniz uygulamalarda.
+
+İstediğinizi söyleyin: ayarları aç, aşağı kaydır, numaraları göster, 3'e dokun veya geri git. Updraft sizin yapacağınız dokunuşu yapar. Tekrarladığınız bir diziyi iş akışı olarak kaydedip adıyla çalıştırabilirsiniz.
+
+Neler yapabileceğine siz karar verirsiniz
+
+• Her uygulama kapalı başlar. Uygulamaları tek tek açarsınız ve her uygulama için Updraft'ın orada neler yapabileceğini belirlersiniz.
+• Bankacılık, ödeme, parola ve ayarlar uygulamaları hassas sayılır: ekran kilidinizle açmadığınız sürece kapalı kalır ve Updraft bu uygulamalarda her işlemden önce sorar. Updraft hiçbir zaman parola okumaz veya yazmaz, sistemin izin iletişim kutularına dokunmaz.
+• Mesaj göndermeden, ödeme yapmadan, aramadan veya silmeden önce size sorar. Yalnızca İzin ver'e gerçek bir dokunuş ya da ekranda gösterilen numara evet sayılır. Ekran kilidinizle süreli, isteğe bağlı bir eller serbest oturum başlatırsanız, süre dolana kadar gönderme, arama ve silme için sormaz; ödemeler ve oturum açma için yine sorar.
+• Durdurmak her zaman tek hareket uzağınızda: sesi kısma tuşuna iki kez basın, “dur” deyin veya bildirimi ya da hızlı ayarlar kutucuğunu kullanın.
+• Telefon kilitliyken veya ekran kapalıyken işlem yapmaz.
+
+Verileriniz sizde kalır
+
+• Hesap yok, reklam yok, analiz yok, çökme raporu yok. Geliştirici hiçbir şey almaz.
+• Ağ tanıyıcısını açmazsanız konuşma telefonda tanınır.
+• Model kullanan isteğe bağlı özellikler (ekranı açıklama, Rehber, canlı ses) ekran metnini, yalnızca onları kullandığınız sürece, kendi anahtarınızla seçtiğiniz sağlayıcıya gönderir. Bunu açarsanız ekranın bir görüntüsü de gönderilebilir. Canlı ses ayrıca mikrofonunuzun sesini bu sağlayıcıya aktarır. Bu sürümde model açıklayabilir, işaret edebilir ve çizebilir; sizin yerinize dokunamaz veya yazamaz.
+• Kaydettiğiniz bir anahtar Android Keystore ile mühürlenir (telefon destekliyorsa donanım desteklidir) ve hiçbir yedek onu taşımaz.
+
+Ayrıca ekran görüntüsü aldırabilir (Updraft'ta ekran yakalamayı açtıktan sonra) veya ekranı 30 saniyeye kadar kaydedebilirsiniz. Android her kayıttan önce size sorar. Dosya, siz paylaşana veya silene kadar telefonunuzda özel kalır.
+
+Önemli: Updraft, izin verdiğiniz uygulamalardaki denetimlerin adlarını ve metnini okumak, siz istediğinizde orada dokunmak, yazmak ve kaydırmak için Android'in Erişilebilirlik API'sini kullanır. Hizmeti açmanızı istemeden önce bunu açıklar ve onayınızı ister. “Şimdi değil” seçeneğini seçip uygulamanın geri kalanını kullanmaya devam edebilirsiniz.
+
+Sesli komutlar 14 dilde çalışır: İngilizce, Arapça, Bengalce, Almanca, İspanyolca, Fransızca, Hintçe, Endonezce, Japonca, Portekizce, Rusça, Türkçe, Urduca ve Çince. Yalnızca bu uygulamaya ait sözcükler çevrilene kadar İngilizce görünür ve bazı diller beta olarak işaretlidir. Model kullanan özellikler, seçtiğiniz bir model sağlayıcısından aldığınız kendi anahtarınızı gerektirir.

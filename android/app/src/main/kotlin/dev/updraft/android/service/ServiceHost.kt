@@ -3,7 +3,10 @@ package dev.updraft.android.service
 import android.accessibilityservice.AccessibilityService
 import android.os.Handler
 import android.os.HandlerThread
+import dev.updraft.android.AndroidServiceSeams
 import dev.updraft.android.AppContainer
+import dev.updraft.android.ServiceSeams
+import dev.updraft.android.model.ModeText
 import dev.updraft.android.overlay.PanelOpener
 import dev.updraft.android.overlay.OverlayCallbacks
 import dev.updraft.android.overlay.OverlayHost
@@ -62,7 +65,12 @@ import kotlinx.coroutines.launch
  * of phase A8 (the `actor` thread, the OS actuators and the [DeviceSurface] that the planner loop is given) and, since A9, the overlay, the
  * confirmation and the kill switch. Started by `onServiceConnected`, stopped by `onDestroy`.
  */
-class ServiceHost(private val service: AccessibilityService, private val container: AppContainer) : HostLink {
+class ServiceHost internal constructor(
+    private val service: AccessibilityService,
+    private val container: AppContainer,
+    /** Where the host reads and does through the OS: the Android classes, or the fakes of a test (the one place a test may stand in for the phone). */
+    private val seams: ServiceSeams = container.seams.service ?: AndroidServiceSeams,
+) : HostLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val thread = HandlerThread("updraft-reader").also { it.start() }
     private val actorThread = Executors.newSingleThreadExecutor { r -> Thread(r, "updraft-actor") }
@@ -73,8 +81,8 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     /** Windows the OS reported as secure by refusing a screenshot (the window info does not carry `FLAG_SECURE`). */
     val secure = SecureWindows()
 
-    private val windows = AndroidUiWindows(service, size = { displaySize(service) }, secureProbe = secure::isSecure)
-    private val screenState = AndroidScreenState(service)
+    private val windows = seams.windows(service, secure::isSecure)
+    private val screenState = seams.screenState(service)
 
     private fun strings(): I18n = container.overlayStrings()
 
@@ -171,15 +179,15 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      * passes false, and a command the model wrote is then never carried out (7.7).
      */
     internal fun surface(ask: () -> AskLevel, modelMayAct: Boolean): DeviceSurface = DeviceSurface(
-        reader, windows, { container.worldFeed.world }, screenState, androidActuators(service, gestures), ask, modelMayAct, secure = secure,
+        reader, windows, { container.worldFeed.world }, screenState, seams.actuators(service, gestures), ask, modelMayAct, secure = secure,
         shots = screenshots, inkWindows = overlay::inkWindowIds, safetyOk = container.safetyCheck::actingAllowed,
     )
 
     /** Pictures of the screen for `DeviceSurface.image` (the model's frame, after its rules) and `userShot` (the person's own command), 4.12. */
-    private val screenshots = AndroidScreenshots(
+    private val screenshots = seams.screenshots(
         service,
-        hideInk = { visible -> overlay.setInkVisible(visible) },
-        mask = { id -> dev.updraft.core.act.FrameMasks.of(windows.windows(), id, windows.displaySize(), overlay.inkWindowIds(), service.packageName) },
+        { visible -> overlay.setInkVisible(visible) },
+        { id -> dev.updraft.core.act.FrameMasks.of(windows.windows(), id, windows.displaySize(), overlay.inkWindowIds(), service.packageName) },
     )
 
     /**
@@ -227,9 +235,17 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     private val runSession = java.util.concurrent.atomic.AtomicReference<DeviceSession?>(null)
     private val starting = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    private val runUi: AgentUi = RunUi(container.runEvents) { text ->
-        if (container.settings().speakReplies) container.voice.speakSay(text, readAllowed())
-    }
+    /** Where the request that is being handled came from: what it asks to be told aloud depends on whether the person spoke. */
+    @Volatile private var lastSource: dev.updraft.core.agent.UtteranceSource? = null
+
+    private fun spokenBack(): Boolean = lastSource == dev.updraft.core.agent.UtteranceSource.VOICE || container.settings().speakReplies
+
+    private val runUi: AgentUi = RunUi(
+        container.runEvents,
+        speakSay = { text -> if (container.settings().speakReplies) container.voice.speakSay(text, readAllowed()) },
+        catalog = { key -> strings().t(key).takeIf { it != key } },
+        speakCatalog = { text -> if (spokenBack()) container.announce(text) },
+    )
 
     private fun runConfig(): RunConfig {
         val s = container.settings()
@@ -252,12 +268,19 @@ class ServiceHost(private val service: AccessibilityService, private val contain
     }
 
     override fun start(u: Utterance): Boolean {
-        if (runActive || container.worldFeed.world == null) return false
+        if (runActive) return false
+        if (container.worldFeed.world == null) { tell(notReadyText(), u); return false }
         // "Take a screenshot" is the person's own command and is not a task: it never reaches the planner or a model (4.12).
         if (UserScreenshotCommand.matches(u.text, container.voice.grammarLangs())) return screenshot()
         // "Run <name>" and "save what I just did as <name>": the person's voice only (4.11). A workflow never starts from anything else.
         when (val w = WorkflowVoice.match(u) { container.workflows.list() }) {
-            is SpokenWorkflow.Start -> return startWorkflow(w.start)
+            // A mode only narrows (4.14): "run <name>" said while the mode is Dry-run or Guide is rehearsed, as any other spoken command is.
+            is SpokenWorkflow.Start -> return when (container.settings().mode) {
+                Mode.DRIVE -> startWorkflow(w.start)
+                Mode.DRY_RUN -> startWorkflow(w.start, dryRun = true)
+                // Guide never taps, and that holds for a workflow started by voice too.
+                Mode.GUIDE -> { tell(strings().t("n.run.guideNeverActs", mapOf("mode" to actingLabel())), u); container.voice.onRunEnded(); true }
+            }
             is SpokenWorkflow.NeedsInputs -> return say(strings().t("n.wf.voiceNeedsInputs", mapOf("name" to w.workflow.name)))
             is SpokenWorkflow.ImportedByTouch -> return say(strings().t("n.wf.voiceImported", mapOf("name" to w.workflow.name)))
             is SpokenWorkflow.Save -> return saveLastRun(w.name)
@@ -265,39 +288,104 @@ class ServiceHost(private val service: AccessibilityService, private val contain
         }
         if (!starting.compareAndSet(false, true)) return false
         val s = container.settings()
+        lastSource = u.source
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
         val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
         scope.launch(actorDispatcher) {
             try {
-                sess.run(u, s.mode)
+                // Released before the person is told the outcome: whatever they say in answer to it must start, not be dropped.
+                val r = try { sess.run(u, s.mode) } finally { starting.set(false) }
+                report(u, s.mode, r)
             } catch (t: Throwable) {
                 runUi.error(t.message.orEmpty())
-            } finally {
-                starting.set(false)
             }
         }
         return true
     }
 
+    /** Why a run cannot start while there is no world: the person has not agreed to the notice, or the phone's safety check has not passed. */
+    private fun notReadyText(): String = strings().t(if (!container.disclosureAgreed()) "n.run.needsDisclosure" else "n.run.notReady")
+
+    /**
+     * What the person is told when a run ends without anything to see. A request is never answered with silence: a refusal says what to switch on, a
+     * request nothing could carry out says what can be said instead, and a Dry-run says it was only a rehearsal. Fixed catalog sentences, shown in
+     * the answer card and spoken when the person spoke (or turned spoken replies on); nothing of it comes from a model or a screen.
+     */
+    private fun report(u: Utterance?, mode: Mode, r: dev.updraft.core.agent.RunResult) {
+        val t = strings()
+        val text = when {
+            r.blocked != null -> blockedText(r.blocked!!)
+            r.unmatched -> unmatchedText(mode)
+            // In `play` a plan a model wrote can never be carried out, in any mode: do not promise that switching the mode would do it.
+            r.rehearsal && !flavorModelDrives && u != null && !r.instant -> t.t("n.run.rehearsalPlan")
+            r.rehearsal -> t.t("n.run.rehearsal", mapOf("mode" to actingLabel()))
+            r.refusalCode == "unresolved" -> t.t("n.run.notFound")
+            r.refusalCode == "mode:guide" -> t.t("n.run.guideNeverActs", mapOf("mode" to actingLabel()))
+            r.refusalCode.startsWith("mode:") -> t.t("n.run.refused")
+            // The person's own "no" on a confirmation, a Stop and an answer are not failures.
+            !r.ok && r.summary != "stopped" && r.summary != "answered" && !r.summary.startsWith("cancelled") -> t.t("n.run.didNotWork")
+            else -> null
+        } ?: return
+        tell(text, u)
+    }
+
+    private fun blockedText(b: dev.updraft.core.agent.Blocked): String {
+        val t = strings()
+        val w = container.worldFeed.world
+        val anyAllowed = w != null && w.permissions.enabledIds(w.registry.ids).isNotEmpty()
+        return when {
+            b.code == "perm:app" && !anyAllowed -> t.t("n.run.noAppsAllowed")
+            b.code == "perm:app" -> t.t("n.run.appNotAllowed")
+            b.code == "perm:protected" || b.code == "perm:secure-screen" -> t.t("n.run.protected")
+            b.code.startsWith("perm:") && b.code != "perm:policy" -> t.t("n.run.needsPermission")
+            else -> t.t("n.run.refused")
+        }
+    }
+
+    private fun unmatchedText(mode: Mode): String {
+        val t = strings()
+        if (!flavorModelDrives && mode == Mode.DRIVE) return t.t("n.run.cantDoPlay")
+        val hasModel = container.modelSource?.invoke() != null
+        // Guide never matches an instant command (it never acts), so "simple commands work without a provider" would be untrue there.
+        if (mode == Mode.GUIDE) return if (hasModel) t.t("n.run.cantDo") else t.t("n.run.guideNoProvider", mapOf("mode" to actingLabel()))
+        return t.t(if (hasModel) "n.run.cantDo" else "n.run.noProvider")
+    }
+
+    private val flavorModelDrives: Boolean get() = dev.updraft.android.Flavor.MODEL_PLANNED_DRIVE
+
+    /** The name of the mode that acts, in this flavor's words. */
+    private fun actingLabel(): String = ModeText.label(strings(), Mode.DRIVE, flavorModelDrives)
+
+    /** Shows a sentence in the answer card and says it aloud when the person spoke the request or turned spoken replies on. */
+    private fun tell(text: String, u: Utterance?) {
+        if (u != null) lastSource = u.source
+        runUi.answer(text)
+        if (spokenBack()) container.announce(text)
+    }
+
     private fun say(text: String): Boolean {
         runUi.answer(text)
         if (container.settings().speakReplies) container.announce(text)
+        // No run follows, so nothing else will end a one-shot microphone that "a run started" kept open.
+        container.voice.onRunEnded()
         return true
     }
 
     override fun startWorkflow(s: WorkflowStart, dryRun: Boolean): Boolean {
         if (runActive || container.worldFeed.world == null) return false
         if (!starting.compareAndSet(false, true)) return false
+        // Whether the outcome is said aloud follows how this workflow was started, not how some earlier request was made.
+        lastSource = if (s.source == dev.updraft.core.workflow.WorkflowStartSource.VOICE) dev.updraft.core.agent.UtteranceSource.VOICE else dev.updraft.core.agent.UtteranceSource.TYPED
         container.voice.cancelSpeech(BargeIn.NEW_TASK)
         val sess = try { session() } catch (t: RuntimeException) { starting.set(false); return false }
         scope.launch(actorDispatcher) {
             try {
-                // A workflow is the person's own deterministic script: it runs in Drive (spec 4.11) in both flavors, or as a dry run when asked.
-                sess.runWorkflow(s, if (dryRun) Mode.DRY_RUN else Mode.DRIVE)
+                // A workflow is the person's own deterministic script: it runs in Drive (spec 4.11) in both flavors, or as a dry run when asked
+                // (the Dry run button, or a spoken start while the mode does not act).
+                val r = try { sess.runWorkflow(s, if (dryRun) Mode.DRY_RUN else Mode.DRIVE) } finally { starting.set(false) }
+                report(null, if (dryRun) Mode.DRY_RUN else Mode.DRIVE, r)
             } catch (t: Throwable) {
                 runUi.error(t.message.orEmpty())
-            } finally {
-                starting.set(false)
             }
         }
         return true
@@ -344,6 +432,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
                 runUi.error("")
             } finally {
                 starting.set(false)
+                container.voice.onRunEnded() // not a run: nothing else ends the one-shot microphone this command kept open
             }
         }
         return true

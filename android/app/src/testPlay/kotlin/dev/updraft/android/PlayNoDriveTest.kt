@@ -26,26 +26,28 @@ class PlayNoDriveTest {
     private fun rig(settings: String = """{"schema":1,"onboarded":true,"mode":"drive"}""") =
         Rig(scope = TestScope(UnconfinedTestDispatcher()), settingsStore = MemoryTextStore(settings), modelPlannedDrive = Flavor.MODEL_PLANNED_DRIVE)
 
-    @Test fun theSettingsScreenOffersDryRunAndGuideOnly() {
+    @Test fun theSettingsScreenOffersTheActingModeDryRunAndGuideAndNoModelPlannedDrive() {
         val r = rig()
         val h = ComposeHarness { UpdraftApp(r.controller) }
         r.controller.navigate(Dest.Settings)
         h.idle()
+        assertNotNull(h.nodes().firstOrNull { it.label()?.startsWith("Do what I say") == true })
         assertNotNull(h.nodes().firstOrNull { it.label()?.startsWith("Dry-run") == true })
         assertNotNull(h.nodes().firstOrNull { it.label()?.startsWith("Guide") == true })
-        assertEquals(null, h.nodes().firstOrNull { it.label()?.startsWith("Drive") == true })
+        assertEquals("nothing here is called Drive: no model plans here", null, h.nodes().firstOrNull { it.label()?.startsWith("Drive") == true })
         assertFalse(h.texts().any { it.startsWith("Drive") })
-        assertEquals(listOf(Mode.DRY_RUN, Mode.GUIDE), r.controller.availableModes)
+        assertEquals(listOf(Mode.DRIVE, Mode.DRY_RUN, Mode.GUIDE), r.controller.availableModes)
     }
 
-    @Test fun aSavedDriveModeBecomesADryRunAndDriveCannotBeSelected() {
+    @Test fun theStoredDriveIsTheActingModeWhichActsOnThePersonsWordsAndIsNamedForThat() {
         val r = rig()
-        assertEquals(Mode.DRY_RUN, r.controller.settings.mode)
-        r.controller.setMode(Mode.DRIVE)
-        assertEquals(Mode.DRY_RUN, r.controller.settings.mode)
-        r.controller.setTheme("dark")
-        assertFalse(r.settingsStore.text.orEmpty().contains("\"drive\""))
+        assertEquals(Mode.DRIVE, r.controller.settings.mode)
+        assertEquals("Do what I say", r.controller.modeLabel(Mode.DRIVE))
+        assertFalse("the words never promise a model that acts", r.controller.modeDetail(Mode.DRIVE).contains("plan", ignoreCase = true))
+        r.controller.setMode(Mode.DRY_RUN)
         assertTrue(r.settingsStore.text.orEmpty().contains("\"dry-run\""))
+        r.controller.setMode(Mode.DRIVE)
+        assertTrue(r.settingsStore.text.orEmpty().contains("\"drive\""))
     }
 
     @Test fun theContainerWiresTheFlagFromTheFlavor() {
@@ -54,9 +56,14 @@ class PlayNoDriveTest {
         assertFalse(AppContainer(ctx).env().modelPlannedDrive)
     }
 
-    @Test fun noScreenOrControllerCodeNamesTheDriveModeOutsideTheFlagAndTheModeList() {
+    @Test fun noModelPlannedDriveClassIsInThePlayFlavorAndTheScreensNameTheActingModeOnlyThroughItsWords() {
+        val play = File("src/play").walkTopDown().filter { it.extension == "kt" }.toList()
+        for (f in play) assertFalse(f.name, f.readText().contains("ModelDriveSession.create") || f.readText().contains("modelDrives = true") || f.readText().contains("modelMayAct = true"))
+        assertFalse(File("src/play").walkTopDown().any { it.name == "ModelDriveSession.kt" })
+        assertTrue(File("src/full/kotlin/dev/updraft/android/service/ModelDriveSession.kt").exists())
         val ui = File("src/main/kotlin/dev/updraft/android/ui").walkTopDown().filter { it.extension == "kt" }
         for (f in ui) assertTrue(f.name, !f.readText().contains("Mode.DRIVE"))
+        for (f in ui) assertTrue(f.name, !f.readText().contains("modelDrives"))
         assertTrue(File("src/play/kotlin/dev/updraft/android/Flavor.kt").readText().contains("MODEL_PLANNED_DRIVE: Boolean = false"))
     }
 }

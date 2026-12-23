@@ -126,6 +126,12 @@ class RunResult(
     var commands: Int = 0,
     var instant: Boolean = false,
     var blocked: Blocked? = null,
+    /** Nothing the loop could carry out came of the request: it was no instant command or number, and the model (when there was one) wrote no command and no answer. The host tells the person (7.7). */
+    var unmatched: Boolean = false,
+    /** A Dry-run planned steps and changed nothing. The host says so in words (a rehearsal is not a result). */
+    var rehearsal: Boolean = false,
+    /** The code of the last refusal that did not end the run with a permission block (for example `unresolved`: a name that matched no control); empty when none. */
+    var refusalCode: String = "",
 )
 
 /** The screen of the person's phone: everything the loop shows. Defaults do nothing. */
@@ -184,6 +190,7 @@ private class TurnState {
     var ran = 0
     var failed: String? = null
     var lastRefusal = ""
+    var lastRefusalCode = ""
     var declined = false
 
     /** `look` was written: another turn is needed to deliver the frame. */
@@ -237,6 +244,9 @@ class Agent(
     @Volatile private var confirmBox: CompletableDeferred<ConfirmOutcome>? = null
 
     private var mode = Mode.DRIVE
+
+    /** A command of this run was only simulated (a Dry-run). */
+    private var simulated = false
     private var task = ""
     private var intent: String? = null
     private var kind = ScreenKind.PHONE
@@ -367,6 +377,7 @@ class Agent(
         touched = false
         lookNext = false
         confirms = 0
+        simulated = false
         firstTokenMs = ArrayList()
         turnsDone = 0
         commandsDone = 0
@@ -521,16 +532,19 @@ class Agent(
                     if (prose.isNotEmpty()) ui.say(prose)
                     result.summary = if (prose.isNotEmpty()) "answered" else "the model wrote no commands"
                     result.ok = prose.isNotEmpty()
+                    result.unmatched = prose.isEmpty()
                     break
                 }
                 // B2: every command that reached the gate was refused.
                 if (turn.ran == 0 && turn.refused > 0) {
                     result.ok = false
                     result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+                    result.refusalCode = turn.lastRefusalCode
                     break
                 }
                 // Nothing on screen changed (Dry-run, Guide, or a turn that only talked): another turn would see the same screen.
                 if (!(turn.looked && mode == Mode.DRIVE) && (mode != Mode.DRIVE || turn.acted == 0)) {
+                    result.rehearsal = mode == Mode.DRY_RUN
                     result.summary = if (mode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "finished"
                     break
                 }
@@ -819,6 +833,7 @@ class Agent(
                 // Nothing ran and nothing was refused: the person touched the screen (a pause). After Resume the same step is made again on the new screen.
                 if (++retries > MAX_STEP_RETRIES) return stopWith("Step $no: the screen kept changing, so the workflow stopped.")
             }
+            result.rehearsal = runMode == Mode.DRY_RUN
             result.summary = if (runMode == Mode.DRY_RUN) "dry run: planned $commandsDone steps, changed nothing" else "Workflow done."
             result.turns = 0
             result.commands = commandsDone
@@ -900,13 +915,16 @@ class Agent(
         if (turn.ran == 0 && turn.refused > 0) {
             result.ok = false
             result.summary = if (turn.lastRefusal.isNotEmpty()) "blocked: ${turn.lastRefusal}" else "nothing could run"
+            result.refusalCode = turn.lastRefusalCode
             return
         }
+        result.rehearsal = mode == Mode.DRY_RUN
         result.summary = if (mode == Mode.DRY_RUN) "dry run: nothing was changed" else "done"
     }
 
     private fun end(result: RunResult): RunResult {
         if (blocked != null) return blockedResult(result)
+        if (simulated) result.rehearsal = true // something was planned and nothing done: say so, whatever the model wrote as its last word
         if (!workflowRun) memory?.record(task, result.summary, notes)
         setState(if (result.ok) "done" else "paused", if (result.ok) "" else "Stopped")
         ui.done(result)
@@ -993,11 +1011,13 @@ class Agent(
             turn.results.add("${cmd.raw}: refused (${decision.reason})")
             turn.refused++
             turn.lastRefusal = decision.reason
+            turn.lastRefusalCode = decision.code
             if (cmd.verb in MUTATING) rec("refused")
             if (decision.code.startsWith("perm:")) block(decision) // D5: a permission refusal ends the run
             return
         }
         if (decision is Verdict.Simulate) {
+            simulated = true
             setState("working", "Dry run")
             if (point != null) { overlay?.moveTo(point.first, point.second, "would tap", fly); overlay?.pulse() }
             step("planned", decision.reason, decision)

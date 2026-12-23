@@ -39,6 +39,20 @@ fun HomeScreen(c: AppController) {
                 USubheading(c.t(if (c.accessibilityOn) "n.home.controlOn" else "n.home.controlOff"))
                 UBody(c.t(if (c.accessibilityOn) "n.home.controlOnBody" else "n.home.controlOffBody"))
                 if (!c.accessibilityOn) UButton(c.t("n.home.turnOn"), onClick = { c.requestControl() }, modifier = Modifier.fillMaxWidth())
+                // The switch was turned on in the phone's settings without the notice being agreed to: nothing can act, and this is the way to the notice.
+                if (c.accessibilityOn && !c.hasDisclosureConsent) {
+                    UBody(c.t("n.home.needsAgreement"))
+                    UButton(c.t("n.home.readNotice"), onClick = { c.requestControl() }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        if (c.serviceDown) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    USubheading(c.t("n.serviceDown.title"))
+                    UBody(c.t("n.run.serviceDown"))
+                    UButton(c.t("n.serviceDown.open"), onClick = { c.requestControl() }, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
         if (c.restrictedHelp) {
@@ -57,8 +71,10 @@ fun HomeScreen(c: AppController) {
         }
         val provider = Catalog.spec(c.settings.provider).label
         UBody(c.t("n.home.provider", "provider" to provider))
-        UBody(c.t("n.home.mode", "mode" to c.t("ui.mode.${c.settings.mode.id}")))
+        UBody(c.t("n.home.mode", "mode" to c.modeLabel(c.settings.mode)))
         UBody(c.t("n.home.apps", "count" to c.policy.enabledIds(c.permissions).size))
+        if (c.policy.enabledIds(c.permissions).isEmpty()) UBody(c.t("n.home.noApps"))
+        if (c.dryRunNotice) DryRunCard(c)
         if (c.accessibilityOn) AskBox(c)
         if (c.answer.isNotEmpty()) AnswerView(c, c.answer)
         if (c.liveAvailable) LiveCard(c)
@@ -67,6 +83,18 @@ fun HomeScreen(c: AppController) {
         if (c.workflows.available) UButton(c.t("n.wf.open"), onClick = { c.workflows.open() }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("n.home.activity"), onClick = { c.navigate(Dest.Activity) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
         UButton(c.t("settings.title"), onClick = { c.navigate(Dest.Settings) }, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.TONAL)
+    }
+}
+
+/** While the mode is Dry-run nothing is tapped. Said where the person looks first, with the one button that changes it (the same setting as in Settings). */
+@Composable
+fun DryRunCard(c: AppController) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            USubheading(c.t("n.dryrun.title"))
+            UBody(c.t("n.dryrun.body"))
+            UButton(c.t("n.dryrun.switch", "mode" to c.actingModeLabel), onClick = { c.switchToActing() }, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

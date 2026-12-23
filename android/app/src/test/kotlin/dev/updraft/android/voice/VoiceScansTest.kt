@@ -85,7 +85,7 @@ class VoiceScansTest {
 
     @Test fun theRunSideIsReachedOnlyThroughTheHostLinkAndTheUtteranceType() {
         val rt = code(File("src/main/kotlin/dev/updraft/android/voice/VoiceRuntime.kt").readText())
-        assertTrue(rt.contains("host?.start(u)"))
+        assertTrue(rt.contains("host.start(u)"))
         assertFalse(rt.contains("Utterance.spoken") || rt.contains("Utterance.typed"))
         val impls = sources.filter { Regex("""class\s+\w+[^{]*\)\s*:\s*HostLink\b""").containsMatchIn(code(it.readText())) }.map { rel(it) }
         assertEquals(listOf("dev/updraft/android/service/ServiceHost.kt"), impls)

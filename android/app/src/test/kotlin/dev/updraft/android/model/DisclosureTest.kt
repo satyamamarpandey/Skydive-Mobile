@@ -17,7 +17,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DisclosureTest {
     private fun onboarded(rig: Rig) = rig.controller.apply {
-        onboardingNext(); onboardingNext(); onboardingNext(); onboardingNext()
+        onboardingNext(); onboardingNext(); onboardingNext(); onboardingNext(); onboardingNext()
     }
 
     @Test fun theSystemScreenIsNeverOpenedBeforeTheDisclosureWasAgreedTo() = runTest(UnconfinedTestDispatcher()) {
@@ -90,6 +90,9 @@ class DisclosureTest {
         c.onboardingNext(); c.onboardingNext(); c.onboardingNext()
         assertEquals(Dest.Onboarding(OnboardStep.APPS), c.dest)
         c.closeApps()
+        assertEquals("the last question: which mode to start in", Dest.Onboarding(OnboardStep.MODE), c.dest)
+        assertFalse(SettingsSanitizer.load(rig.settingsStore.text).settings.onboarded)
+        c.onboardingNext()
         assertEquals(Dest.Home, c.dest)
         assertTrue(SettingsSanitizer.load(rig.settingsStore.text).settings.onboarded)
         assertEquals(Dest.Home, Rig(scope = this, settingsStore = rig.settingsStore).controller.dest)

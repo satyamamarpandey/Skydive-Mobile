@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.emptyFlow
  * What the model may do depends on how the session was built, not on a setting. A session made by [DeviceSessions.standard] (every
  * flavor) lets the model explain, point, draw and plan a dry run, and nothing it writes can reach the executor: in Drive the stream the
  * agent reads from is empty, and the surface's `deviceGate` refuses a model-written action (two independent layers, 7.7). Only
- * `ModelDriveSession` of the `full` flavor builds one with [modelDrives].
+ * `ModelDriveSession` of the `full` flavor builds one with [modelDrives]. In the `play` flavor Drive is the mode "Do what I say": the person's own
+ * instant commands, numbers and workflows act (they carry `Origin.USER`), and the empty stream is what keeps a model out of it.
  */
 class DeviceSession internal constructor(
     val surface: DeviceSurface,

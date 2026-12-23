@@ -62,6 +62,9 @@ const val AUDIT_RING: Int = 1000
  * state in `filesDir`, the sealed key file in `noBackupFilesDir`. [actions] is set by the activity that is on screen.
  */
 class AppContainer(private val context: Context) {
+    /** Where the app touches the OS. Replaced only by a test, before anything else of the container is used; the shipped app uses the Android classes. */
+    internal var seams: OsSeams = OsSeams()
+
     @Volatile var actions: SystemActions = object : SystemActions {
         override fun openAccessibilitySettings() = Unit
         override fun openAppInfo() = Unit
@@ -69,7 +72,7 @@ class AppContainer(private val context: Context) {
 
     /** The one file of the permission state, shared by the panel and the service. */
     val deviceStore: FileTextStore by lazy { FileTextStore(File(context.filesDir, "permissions.json")) }
-    val scanner: AppScanner by lazy { PackageManagerScanner(context.packageManager) }
+    val scanner: AppScanner by lazy { seams.scanner ?: PackageManagerScanner(context.packageManager) }
     private val rules: SensitiveRules by lazy { SensitiveRules.load() }
 
     /**
@@ -84,7 +87,7 @@ class AppContainer(private val context: Context) {
     /** What the service reads about the phone; the panel publishes to it after every change (spec 3.2). */
     val worldFeed: WorldFeed by lazy {
         WorldFeed(
-            context.packageName, rules, HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed,
+            context.packageName, rules, seams.launchers ?: HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed,
             safe = safetyCheck::actingAllowed,
         )
     }
@@ -165,7 +168,10 @@ class AppContainer(private val context: Context) {
     private val settingsStore: FileTextStore by lazy { FileTextStore(File(context.filesDir, "settings.json")) }
 
     /** Read from the stored settings each time the world is published: the answer is the file's, never a cached yes. */
-    private fun disclosureAgreed(): Boolean =
+    /** The system's accessibility switch for Updraft, read now. It can be on while no service is connected. */
+    internal fun controlSwitchedOn(): Boolean = (seams.system ?: AndroidSystemStatus(context)).accessibilityEnabled()
+
+    internal fun disclosureAgreed(): Boolean =
         SettingsSanitizer.load(settingsStore.read(), Flavor.MODEL_PLANNED_DRIVE).settings.disclosureVersion == DISCLOSURE_VERSION
 
     private fun vaultFor(locked: Boolean): KeyVault {
@@ -181,11 +187,12 @@ class AppContainer(private val context: Context) {
         audit = auditLog,
         vaultFor = ::vaultFor,
         scanner = scanner,
-        credential = FrameworkCredential(context),
-        system = AndroidSystemStatus(context),
+        credential = seams.credential ?: FrameworkCredential(context),
+        system = seams.system ?: AndroidSystemStatus(context),
         actions = object : SystemActions {
             override fun openAccessibilitySettings() = actions.openAccessibilitySettings()
             override fun openAppInfo() = actions.openAppInfo()
+            override fun requestMicrophone() = actions.requestMicrophone()
         },
         rules = rules,
         onWorld = worldFeed::publish,
@@ -195,6 +202,7 @@ class AppContainer(private val context: Context) {
         revokeAll = { followUp.clear(); UpdraftAccessibilityService.controls?.kill?.revoke() ?: handsFree.revoke(); capture.abort() },
         handsFree = handsFree,
         startRun = { u -> host?.start(u) == true },
+        serviceConnected = { host != null },
         voice = voice,
         capture = capture,
         runEvents = runEvents,

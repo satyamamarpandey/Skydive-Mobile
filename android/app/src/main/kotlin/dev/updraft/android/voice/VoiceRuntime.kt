@@ -49,12 +49,12 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     private val main = Handler(Looper.getMainLooper())
     val perf = VoicePerf()
     val permit = StartPermit()
-    private val source = AndroidAudioSource(context)
+    private val source = container.seams.voice?.source ?: AndroidAudioSource(context)
     override val hub = AudioHub(source)
-    private val onDevice by lazy { PlatformSpeechEngine(context, onDevice = true) }
-    private val network by lazy { PlatformSpeechEngine(context, onDevice = false) }
-    private val earcons by lazy { AndroidEarcons() }
-    private val tts by lazy { AndroidTts(context) }
+    private val onDevice by lazy { container.seams.voice?.onDevice ?: PlatformSpeechEngine(context, onDevice = true) }
+    private val network by lazy { container.seams.voice?.network ?: PlatformSpeechEngine(context, onDevice = false) }
+    private val earcons by lazy { container.seams.voice?.earcons ?: AndroidEarcons() }
+    private val tts by lazy { container.seams.voice?.tts ?: AndroidTts(context) }
 
     private val speaker: Speaker by lazy {
         Speaker(tts, lang = { tag() }, rate = { container.settings().speechRate }, perf = perf, splitter = AndroidSentences, onSpeaking = { on -> main.post { controller.onSpeaking(on) } })
@@ -67,7 +67,16 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
             container.host?.confirmations()?.voice(text, langs) ?: ConfirmationController.VoiceResult.NONE
         override fun cancelConfirmation(): Boolean = container.host?.confirmations()?.cancel(CancelCause.USER) == true
         override fun stop() { container.host?.stopRun() }
-        override fun startRun(u: Utterance): Boolean = container.host?.start(u) == true
+        override fun startRun(u: Utterance): Boolean {
+            val host = container.host
+            if (host == null) {
+                // Control is off: the person spoke and nothing could listen. Say what to do (a bare failure tone says nothing).
+                // With the switch on and no service, "turn on control" would point at a switch that is already on.
+                announce(container.overlayStrings().t(if (container.controlSwitchedOn()) "n.run.serviceDown" else "n.run.controlOff"))
+                return false
+            }
+            return host.start(u)
+        }
     }
 
     private val early = EarlyMatcher({ container.host?.instant() ?: fallbackInstant })
@@ -90,7 +99,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
                 WakeSettings(s.wakeWord, s.wakeThreshold, s.wakeScreenOff)
             },
             { ready }, { controller.busy },
-            ListenOpener { main.post { if (ready) { onDevice.prefetch(tag()); controller.start(ListenOrigin.WAKE_WORD) } } },
+            ListenOpener { main.post { if (ready) { prefetchOnDevice(); controller.start(ListenOrigin.WAKE_WORD) } } },
         )
     }
 
@@ -118,6 +127,8 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
         val s = container.settings()
         return VoiceLanguage.settings(s.speechLang, s.uiLocale, deviceTags(), s.networkRecognizer, s.stableMs)
     }
+
+    private fun prefetchOnDevice() { (onDevice as? PlatformSpeechEngine)?.prefetch(tag()) }
 
     fun tag(): String = voiceSettings().tag
     fun grammarLangs(): List<String> = voiceSettings().langs
@@ -209,7 +220,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private fun begin(origin: ListenOrigin): MicOutcome {
         if (container.realtime.active) return MicOutcome.LIVE_BUSY // the microphone is in a live conversation
-        onDevice.prefetch(tag())
+        prefetchOnDevice()
         return when (controller.start(origin)) {
             StartOutcome.STARTED, StartOutcome.ALREADY -> MicOutcome.STARTED
             StartOutcome.LANGUAGE_UNAVAILABLE -> MicOutcome.LANGUAGE_UNAVAILABLE
@@ -236,7 +247,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
     fun serviceUp(on: Boolean) {
         ready = on
         if (on) {
-            onDevice.prefetch(tag())
+            prefetchOnDevice()
             startPump()
             startTicker()
             main.post { answerLive(true) }
@@ -263,7 +274,7 @@ class VoiceRuntime(private val context: Context, private val container: AppConta
 
     private fun startTicker() { main.removeCallbacks(tick); main.postDelayed(tick, TICK_MS) }
 
-    fun shutdown() { if (spokenOnce) tts.shutdown(); earcons.release() }
+    fun shutdown() { if (spokenOnce) (tts as? AndroidTts)?.shutdown(); (earcons as? AndroidEarcons)?.release() }
 
     // ----- VoiceUi: forwarded to the screen that is listening -----
 

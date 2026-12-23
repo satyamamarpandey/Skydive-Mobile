@@ -1,0 +1,24 @@
+Mit Updraft bedienen Sie Ihr Handy per Sprache, und zwar nur in den Apps, die Sie auswählen.
+
+Sagen Sie, was Sie möchten: etwa die Einstellungen öffnen, nach unten scrollen, Nummern einblenden, die Nummer 3 antippen oder zurückgehen. Updraft führt die Berührung aus, die Sie sonst selbst gemacht hätten. Eine Abfolge, die Sie oft brauchen, speichern Sie als Workflow und starten sie über ihren Namen.
+
+Sie entscheiden, was erlaubt ist
+
+• Jede App ist zunächst ausgeschaltet. Sie schalten eine App nach der anderen ein und legen je App fest, was Updraft dort tun darf.
+• Banking-, Zahlungs-, Passwort- und Einstellungs-Apps gelten als sensibel: Sie bleiben aus, bis Sie sie mit Ihrer Bildschirmsperre einschalten, und Updraft fragt dort vor jeder Aktion nach. Updraft liest oder tippt nie ein Passwort und berührt nie die Berechtigungsdialoge des Systems.
+• Vor dem Senden einer Nachricht, dem Bezahlen, Anrufen oder Löschen fragt Updraft nach. Nur eine echte Berührung auf „Erlauben“ oder die auf dem Bildschirm gezeigte Nummer gilt als Ja. Wenn Sie mit Ihrer Bildschirmsperre eine optionale zeitlich begrenzte Freisprech-Sitzung starten, fragt Updraft bis zum Ablauf der Zeit nicht mehr nach Senden, Anrufen und Löschen, aber weiterhin nach Zahlungen und Anmeldungen.
+• Stopp ist immer nur eine Bewegung entfernt: zweimal die Leiser-Taste drücken, „Stopp“ sagen oder die Benachrichtigung bzw. die Schnelleinstellungs-Kachel nutzen.
+• Bei gesperrtem Handy oder ausgeschaltetem Bildschirm handelt Updraft nicht.
+
+Ihre Daten bleiben bei Ihnen
+
+• Kein Konto, keine Werbung, keine Analyse, keine Absturzberichte. Der Entwickler erhält nichts.
+• Sprache wird auf dem Handy erkannt, außer Sie schalten die Netzwerk-Spracherkennung ein.
+• Optionale Funktionen mit einem Modell (Bildschirm erklären, Guide, Live-Sprache) senden Bildschirmtext nur während der Nutzung und mit Ihrem eigenen Schlüssel an den von Ihnen gewählten Anbieter. Wenn Sie es einschalten, kann auch ein Bild des Bildschirms gesendet werden. Live-Sprache überträgt außerdem den Ton Ihres Mikrofons an diesen Anbieter. In dieser Version kann das Modell erklären, zeigen und zeichnen. Es kann nicht für Sie tippen.
+• Ein gespeicherter Schlüssel wird mit dem Android Keystore versiegelt (hardwaregestützt, wenn das Handy das bietet), und kein Backup enthält ihn.
+
+Sie können auch einen Screenshot machen lassen (nachdem Sie die Bildschirmaufnahme in Updraft eingeschaltet haben) oder den Bildschirm bis zu 30 Sekunden aufnehmen. Vor jeder Aufnahme fragt Android nach. Die Datei bleibt privat auf Ihrem Handy, bis Sie sie teilen oder löschen.
+
+Wichtig: Updraft nutzt die Bedienungshilfen-API von Android, um Namen und Text von Bedienelementen in den von Ihnen erlaubten Apps zu lesen und dort auf Ihren Wunsch zu tippen, zu schreiben und zu scrollen. Updraft erklärt das und bittet um Ihre Zustimmung, bevor Sie den Dienst einschalten sollen. Sie können „Jetzt nicht“ wählen und den Rest der App trotzdem nutzen.
+
+Sprachbefehle funktionieren in 14 Sprachen: Englisch, Arabisch, Bengalisch, Deutsch, Spanisch, Französisch, Hindi, Indonesisch, Japanisch, Portugiesisch, Russisch, Türkisch, Urdu und Chinesisch. Begriffe, die es nur in dieser App gibt, erscheinen bis zur Übersetzung auf Englisch, und einige Sprachen sind als Beta markiert. Funktionen mit einem Modell brauchen Ihren eigenen Schlüssel bei einem Modellanbieter Ihrer Wahl.

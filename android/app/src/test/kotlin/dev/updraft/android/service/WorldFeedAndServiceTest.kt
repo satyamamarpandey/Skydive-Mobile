@@ -9,6 +9,7 @@ import dev.updraft.android.UpdraftApplication
 import dev.updraft.core.policy.DevicePolicy
 import dev.updraft.core.policy.DeviceStateCodec
 import dev.updraft.core.policy.Permissions
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -205,5 +206,23 @@ class WorldFeedAndServiceTest {
         c.revokeTap()
         c.revokeTap()
         assertFalse(rig.published.last().second.appEnabled("com.example.music"))
+    }
+
+    @Test fun aLoadThatBeganBeforeThePanelPublishedDoesNotPutTheOldStateBack() = runBlocking {
+        // The service connects and starts reading the stored state while the person changes a permission in the panel: the panel's snapshot is newer.
+        val feed = ServiceFx.feed(null)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : dev.updraft.android.data.AppScanner {
+            override suspend fun scan(): List<dev.updraft.core.policy.InstalledApp> { gate.await(); return ServiceFx.apps }
+        }
+        kotlinx.coroutines.coroutineScope {
+            val load = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { feed.load(slow, MemoryTextStore(null)) } // runs up to the scan
+            val newer = ServiceFx.world(listOf(ServiceFx.chat.pkg))
+            feed.publish(newer.registry, newer.permissions)
+            gate.complete(Unit)
+            load.await()
+        }
+        assertTrue("the person's change is still there", feed.world!!.permitted(ServiceFx.chat.pkg))
+        assertFalse(feed.world!!.permitted(ServiceFx.mail.pkg))
     }
 }

@@ -45,17 +45,31 @@ class WorldFeed(
         listeners.remove(listener)
     }
 
+    private val lock = Any()
+    private var publishes = 0
+
+    /** What the panel holds now. It always wins over a [load] that began before it: that one read the stored state earlier, and would put back what the person just changed. */
     fun publish(registry: DeviceRegistry, permissions: Permissions) {
-        world = if (consented() && safe()) DeviceWorld(registry, permissions, launchers()) else null
+        synchronized(lock) { set(registry, permissions) }
         for (l in listeners) l()
+    }
+
+    private fun set(registry: DeviceRegistry, permissions: Permissions) {
+        publishes++
+        world = if (consented() && safe()) DeviceWorld(registry, permissions, launchers()) else null
     }
 
     /** The stored state and a scan, as the panel would have them. Returns the world it published (null before the disclosure was agreed to). */
     suspend fun load(scanner: AppScanner, store: TextStore): DeviceWorld? {
+        val before = synchronized(lock) { publishes }
         val state = DeviceStateCodec.decode(try { store.read() } catch (_: java.io.IOException) { null })
         val apps = try { scanner.scan() } catch (_: RuntimeException) { emptyList() }
         val registry = DeviceRegistry(apps, rules, ownPackage, state.userSensitive)
-        publish(registry, DevicePolicy(registry).normalize(state.permissions))
+        // The panel published while this was reading (the person changed something): its snapshot is newer than the file this read. Checked and set as one step.
+        val published = synchronized(lock) {
+            if (publishes != before) false else { set(registry, DevicePolicy(registry).normalize(state.permissions)); true }
+        }
+        if (published) for (l in listeners) l()
         return world
     }
 }
