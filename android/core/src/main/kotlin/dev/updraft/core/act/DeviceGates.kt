@@ -80,9 +80,15 @@ class NativeDeviceGate(
     private val modelMayAct: Boolean,
     /** Whether `read` is on for an app (live). When it is off a `sens` row has no name in the model view. */
     private val canRead: (String) -> Boolean = { true },
+    /**
+     * A13: whether the on-device safety self-test passed on this app and OS build (spec 2.5). The default is for the unit tests of this class; the one
+     * production construction (`DeviceSurface`, built by `ServiceHost`) is given the real answer, and `SafetyCheckScansTest` fails if it is not.
+     */
+    private val safetyOk: () -> Boolean = { true },
 ) : DeviceGate {
     override fun judge(cmd: Command, base: Verdict, ctx: DeviceContext): Verdict {
         if (cmd.verb !in MUTATING || base is Verdict.Refuse) return base
+        if (!safetyOk()) return refuse(SAFETY_FAILED, "perm:policy")
         val reg = ctx.registry ?: return refuse("The apps on this phone are not known, so nothing runs.", "perm:policy")
         val a = cmd.args
         val verb = cmd.verb
@@ -187,3 +193,6 @@ class NativeDeviceGate(
         }
     }
 }
+
+/** What the person reads when the on-device self-test failed (spec 2.5). The code is `perm:policy`. */
+const val SAFETY_FAILED: String = "Updraft's safety check failed on this device, so nothing runs."

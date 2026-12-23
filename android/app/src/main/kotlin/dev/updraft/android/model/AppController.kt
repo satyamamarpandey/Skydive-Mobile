@@ -96,6 +96,8 @@ class Env(
     val onModelSource: ((() -> ModelStream?)) -> Unit = {},
     /** The voice stages that have been timed, as "median / slowest ms" per stage id. Numbers only. */
     val voicePerf: () -> List<Pair<String, String>> = { emptyList() },
+    /** The result of the on-device safety self-test in words (spec 2.5): which functions failed, never any text. Null in a build or a test that has none. */
+    val safetySummary: (() -> String)? = null,
     /** The person's workflows (A13); null in a build or a test that has none. */
     val workflows: dev.updraft.core.workflow.WorkflowLibrary? = null,
     /** The system's document pickers for export and import of workflows (A13). */
@@ -1086,7 +1088,7 @@ class AppController(private val env: Env, private val scope: CoroutineScope) {
         "appsEnabled" to policy.enabledIds(permissions).size.toString(),
         "disclosure" to if (hasDisclosureConsent) "v$DISCLOSURE_VERSION" else "not agreed",
         "activityEntries" to env.audit.list(limit = 1000).size.toString(),
-    ) + env.voicePerf().map { (stage, text) -> "perf.$stage" to text }
+    ) + (env.safetySummary?.let { listOf("safety" to it()) } ?: emptyList()) + env.voicePerf().map { (stage, text) -> "perf.$stage" to text }
 
     companion object {
         const val REVOKE_WINDOW_MS = 4000L

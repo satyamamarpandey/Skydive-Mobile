@@ -30,6 +30,36 @@ android {
         create("play") { dimension = "dist" }
     }
 
+    // The owner's release keystore is read from the environment and from nowhere else (docs/NATIVE-APPS-SPEC.md 12.1 A16): the names are
+    // UPDRAFT_KEYSTORE (path), UPDRAFT_KEYSTORE_PASSWORD, UPDRAFT_KEY_ALIAS and UPDRAFT_KEY_PASSWORD. Nothing about a key is in this repository.
+    // Without UPDRAFT_KEYSTORE the release APKs are unsigned (they build, they do not install). UPDRAFT_DEBUG_SIGN_RELEASE=1 signs them with the
+    // debug keystore so a minified build can be tried on a phone; such an APK is never a release.
+    signingConfigs {
+        val keystore = providers.environmentVariable("UPDRAFT_KEYSTORE").orNull?.takeIf { it.isNotBlank() }
+        if (keystore != null) {
+            create("release") {
+                fun need(name: String): String =
+                    providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
+                        ?: throw GradleException("UPDRAFT_KEYSTORE is set, so $name must be set too (see android/release/SIGNING.md).")
+                storeFile = file(keystore)
+                storePassword = need("UPDRAFT_KEYSTORE_PASSWORD")
+                keyAlias = need("UPDRAFT_KEY_ALIAS")
+                keyPassword = need("UPDRAFT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 shrinks and obfuscates; app/proguard-rules.pro keeps only what a reflection or serialization path needs and strips android.util.Log.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+                ?: if (providers.environmentVariable("UPDRAFT_DEBUG_SIGN_RELEASE").orNull == "1") signingConfigs.getByName("debug") else null
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

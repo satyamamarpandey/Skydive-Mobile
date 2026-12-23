@@ -153,6 +153,7 @@ class Rig(
     val forgets: MutableList<String> = ArrayList(),
     val realtime: dev.updraft.android.model.RealtimePort? = null,
     val offline: dev.updraft.android.model.OfflinePort? = null,
+    safetySummary: (() -> String)? = null,
 ) {
     val auditStore = MemoryAuditStore()
     val audit = AuditLog(auditStore, 1000)
@@ -162,7 +163,7 @@ class Rig(
         rules = SensitiveRules.load(), clock = { now }, stopRun = { stops.add("stop") }, revokeAll = { revokes.add("revoke") }, handsFree = handsFree, onWorld = { r, p -> published.add(r to p) },
         startRun = { u -> runs.add(u); runStarts }, voice = voice, capture = capture, runEvents = runEvents, onModelSource = { modelSources.add(it) },
         workflows = workflows, workflowFiles = workflowFiles, startWorkflow = { w, dry -> workflowStarts.add(w to dry); workflowStarts_ok },
-        lastRun = { lastRun }, forgetFollowUp = { forgets.add("forget") }, realtime = realtime, offline = offline,
+        lastRun = { lastRun }, forgetFollowUp = { forgets.add("forget") }, realtime = realtime, offline = offline, safetySummary = safetySummary,
     )
     val controller = AppController(env, scope)
 }

@@ -87,6 +87,10 @@ node scripts/build.mjs --bundle=auto   # bundle with esbuild (fetched by npx at 
 - The service worker installs only files whose SHA-256 matches the list it carries, never caches anything at run time, and waits for you to press **Update now**. `docs/INCIDENT.md` has the runbooks, including the kill switch; `docs/RELEASE.md` the release checklist.
 - Updraft asks at most 3 times per task, shows what will really be sent, and says when the text was written by the model. Touching the practice phone during a run pauses it.
 
+## Native apps
+
+Besides this web app the repository holds a native Android phone controller (`android/`, two flavors: `full` and the Play-friendly `play`; build both APKs and see what each does in `android/README.md`), iOS apps (`ios/`) and ESP32 board firmware (`firmware/`). The Android store texts, signing notes and the invariant-to-test table are in `android/release/`; the architecture is `docs/ARCHITECTURE.md` section 12; what needs a phone is the Android section of `docs/DEVICE-TEST-CHECKLIST.md`.
+
 ## Layout
 
 `js/apps.js` registry, capabilities and catalog · `js/permissions.js` policy model and screen filter · `js/safety.js` the gate · `js/agent.js` planner loop · `js/sandbox.js` practice phone · `js/store.js` settings (schema 6) · `js/i18n.js`, `js/locale-en.js`, `locales/` languages · `js/instant-grammar/` voice commands per language · `js/camera.js`, `js/ondevice.js` camera and on-device translation · `js/vault.js`, `js/idb.js` the encrypted key vault · `js/textnorm.js`, `js/confusables.js`, `js/risk-words.js` the multilingual gate data · `js/dom-safe.js` Trusted Types helper · `js/warmup.js` connection warm-up · `js/origin.js` risky-origin check · `scripts/` headers, build and dev server · `js/audit.js` activity log · `js/guides.js`, `js/lessons.js`, `js/routines.js` saved guides, lessons and routines · `js/extras.js` their sheets, loaded on first use · `js/nano.js`, `js/capture.js`, `js/passkey.js`, `js/notify.js`, `js/perflog.js` the built-in model, window capture, the passkey lock, notifications and the local performance log · `docs/ARCHITECTURE.md` the design and security model.

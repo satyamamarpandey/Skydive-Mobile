@@ -53,6 +53,8 @@ class DeviceSurface(
     inkWindows: () -> Set<Int> = { emptySet() },
     /** The one-a-second budget of the OS, shared by the model's frames and the person's screenshot. */
     private val limiter: ShotLimiter = ShotLimiter(clock),
+    /** A13: the answer of the on-device safety self-test (spec 2.5). While it is false, no acting command runs. */
+    safetyOk: () -> Boolean = { true },
 ) : Surface {
     private val book = ResolutionBook()
     private val actorRef = java.util.concurrent.atomic.AtomicReference<Actor?>()
@@ -83,6 +85,7 @@ class DeviceSurface(
         },
         modelMayAct,
         canRead = { app -> world()?.canRead(app) == true },
+        safetyOk = safetyOk,
     )
 
     /** The apps whose sensitive content has been in the model's view this run. */

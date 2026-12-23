@@ -47,6 +47,10 @@ import dev.updraft.core.i18n.Catalogs
 import dev.updraft.core.i18n.I18n
 import dev.updraft.core.i18n.NativeStrings
 import dev.updraft.core.policy.SensitiveRules
+import dev.updraft.core.selftest.SafetyCheck
+import dev.updraft.core.selftest.SelfTest
+import dev.updraft.android.data.FileSafetyStore
+import dev.updraft.android.data.SafetyKeys
 import dev.updraft.core.settings.SettingsSanitizer
 import java.io.File
 
@@ -68,9 +72,21 @@ class AppContainer(private val context: Context) {
     val scanner: AppScanner by lazy { PackageManagerScanner(context.packageManager) }
     private val rules: SensitiveRules by lazy { SensitiveRules.load() }
 
+    /**
+     * The on-device safety self-test (spec 2.5, A13): 300 golden cases replayed on this phone once per install, app update and OS update. Until it has
+     * passed there is no world for the service and the device gate refuses every acting command with `perm:policy`. Reading [SafetyCheck.actingAllowed]
+     * runs it, so the order in which the application, the panel and the service start does not matter.
+     */
+    val safetyCheck: SafetyCheck by lazy {
+        SafetyCheck(FileSafetyStore(FileTextStore(File(context.noBackupFilesDir, "safety-check.json"))), SelfTest::bundled, SafetyKeys::current)
+    }
+
     /** What the service reads about the phone; the panel publishes to it after every change (spec 3.2). */
     val worldFeed: WorldFeed by lazy {
-        WorldFeed(context.packageName, rules, HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed)
+        WorldFeed(
+            context.packageName, rules, HomeLookup(context.packageManager, context.packageName)::packages, consented = ::disclosureAgreed,
+            safe = safetyCheck::actingAllowed,
+        )
     }
 
     /** The one hands-free session of the process. In memory only: it is never written to a file, so a reboot or a new process ends it (6.3). */
@@ -191,5 +207,6 @@ class AppContainer(private val context: Context) {
         realtime = realtime,
         offline = offline,
         voicePerf = { voice.perf.summary().map { it.stage.id to "${it.medianMs} / ${it.p95Ms} ms" } },
+        safetySummary = { safetyCheck.also { it.ensure() }.summary() },
     )
 }

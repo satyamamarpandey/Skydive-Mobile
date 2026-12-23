@@ -21,11 +21,16 @@ class WorldFeed(
     private val rules: SensitiveRules,
     private val launchers: () -> Set<String>,
     /**
-     * Whether the person agreed to the current text of the prominent disclosure (spec 7.7). Until they have, there is no world: the
+     * Whether the person agreed to the current text of the prominent disclosure (spec 7.7). Until they have (and while the safety self-test has not passed), there is no world: the
      * service reads nothing and asks the OS for no events, also when it was switched on in the system settings without the app's own
      * screen ever being seen, and again after the text changed.
      */
     private val consented: () -> Boolean,
+    /**
+     * Whether the on-device safety self-test passed on this app and OS build (spec 2.5, A13). Until it has, there is no world either. The default is for
+     * the tests of this class; `AppContainer` passes the real answer and `SafetyWiringScansTest` fails if it does not.
+     */
+    private val safe: () -> Boolean = { true },
 ) {
     @Volatile var world: DeviceWorld? = null
         private set
@@ -41,7 +46,7 @@ class WorldFeed(
     }
 
     fun publish(registry: DeviceRegistry, permissions: Permissions) {
-        world = if (consented()) DeviceWorld(registry, permissions, launchers()) else null
+        world = if (consented() && safe()) DeviceWorld(registry, permissions, launchers()) else null
         for (l in listeners) l()
     }
 

@@ -172,7 +172,7 @@ class ServiceHost(private val service: AccessibilityService, private val contain
      */
     internal fun surface(ask: () -> AskLevel, modelMayAct: Boolean): DeviceSurface = DeviceSurface(
         reader, windows, { container.worldFeed.world }, screenState, androidActuators(service, gestures), ask, modelMayAct, secure = secure,
-        shots = screenshots, inkWindows = overlay::inkWindowIds,
+        shots = screenshots, inkWindows = overlay::inkWindowIds, safetyOk = container.safetyCheck::actingAllowed,
     )
 
     /** Pictures of the screen for `DeviceSurface.image` (the model's frame, after its rules) and `userShot` (the person's own command), 4.12. */
