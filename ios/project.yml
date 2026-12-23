@@ -254,6 +254,9 @@ targets:
     dependencies:
       - target: UpdraftController
       - package: ControllerKit
+      # The tests build a FrameStore themselves; a test bundle links what it names (the first Mac build failed to link without it).
+      - package: GuideCore
+      - package: AccountKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(UPDRAFT_BUNDLE_ID).controller.tests
