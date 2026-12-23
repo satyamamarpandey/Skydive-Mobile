@@ -128,3 +128,109 @@ export function parseYaml(text) {
   if (pos < lines.length) throw new Error(`line ${lines[pos].n}: could not parse`);
   return result;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// A strict line check for what GitHub's own YAML parser refuses but a forgiving reader lets through. parseYaml above accepts
+// `name: A (b): c` (it splits at the first colon); YAML 1.2 does not: a plain scalar cannot contain ": " ("mapping values are
+// not allowed in this context"), which made .github/workflows/ios.yml invalid from the day it was written. This returns a list of
+// messages (empty when the text is acceptable). It is deliberately conservative: it knows block mappings and sequences, comments,
+// quoted scalars, flow lists and block scalars, and it reports anything it cannot place rather than guessing.
+export function lintYamlStrict(text) {
+  const problems = [];
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const keysAt = new Map(); // indent -> { parentLine, keys:Set } for the mapping currently open at that indent
+  let blockIndent = null; // inside a | or > block scalar owned by a key at this indent
+  let plainOwner = null; // indent of the key whose plain scalar may continue on the next lines
+  const stack = []; // open mappings: { indent, keys }
+  const indentChars = /^[ ]*/;
+
+  const plainProblem = (v, n, what) => {
+    const s = v.trim();
+    if (s === '') return;
+    const c = s[0];
+    if (c === '"' || c === "'") {
+      // quoted: it must close on this line (a multi-line quoted scalar is not used in workflows) and nothing but a comment may follow
+      const close = (() => { for (let i = 1; i < s.length; i++) { if (s[i] === c) { if (c === "'" && s[i + 1] === "'") { i++; continue; } return i; } if (c === '"' && s[i] === '\\') i++; } return -1; })();
+      if (close < 0) problems.push(`line ${n}: unterminated ${c} quote in ${what}`);
+      else if (s.slice(close + 1).trim() !== '' && !/^\s+#/.test(s.slice(close + 1))) problems.push(`line ${n}: text after the closing quote in ${what}`);
+      return;
+    }
+    if (c === '[' || c === '{') {
+      if (c === '{') { /* flow mapping: accept if brackets balance */ }
+      let depth = 0; let q = null;
+      for (const ch of s) { if (q) { if (ch === q) q = null; continue; } if (ch === '"' || ch === "'") q = ch; else if (ch === '[' || ch === '{') depth++; else if (ch === ']' || ch === '}') depth--; }
+      if (depth !== 0 || q) problems.push(`line ${n}: unbalanced flow collection in ${what} (a flow collection must close on the same line)`);
+      return;
+    }
+    if (c === '|' || c === '>') return; // block scalar header, handled by the caller
+    if ('@`%'.includes(c)) problems.push(`line ${n}: a plain scalar cannot start with "${c}" in ${what}; quote it`);
+    else if ((c === '*' || c === '&' || c === '!') ) problems.push(`line ${n}: "${c}" starts an alias, anchor or tag in ${what}; quote it`);
+    else if (c === ',' || c === ']' || c === '}' || c === '#') problems.push(`line ${n}: a plain scalar cannot start with "${c}" in ${what}`);
+    else if ((c === '?' || c === ':' || c === '-') && /^[?:-](\s|$)/.test(s)) problems.push(`line ${n}: "${c} " starts a nested structure, not a value, in ${what}`);
+    if (/:(\s|$)/.test(s)) problems.push(`line ${n}: a plain scalar in ${what} contains ": " (mapping values are not allowed there); quote the whole value: ${s.slice(0, 70)}`);
+  };
+
+  // Split a content line into [key, rest] using the YAML rule: the key ends at the first colon followed by a space or the end, outside quotes.
+  const keySplit = (content) => {
+    if (content[0] === '"' || content[0] === "'") {
+      const q = content[0];
+      let i = 1;
+      while (i < content.length && content[i] !== q) i++;
+      if (content[i + 1] === ':' && (i + 2 >= content.length || content[i + 2] === ' ')) return [content.slice(1, i), content.slice(i + 2)];
+      return null;
+    }
+    const m = /^([^\s#'"\[\]{},&*!|>%@`][^#]*?|[^\s#][^#]*?):(\s+|$)/.exec(content);
+    if (!m) return null;
+    return [m[1], content.slice(m[0].length)];
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const n = i + 1;
+    const raw = lines[i];
+    const lead = indentChars.exec(raw)[0].length;
+    if (/^[ ]*\t/.test(raw)) { problems.push(`line ${n}: a tab in the indentation`); continue; }
+    if (blockIndent !== null) {
+      if (raw.trim() === '' || lead > blockIndent) continue;
+      blockIndent = null;
+    }
+    const trimmedRaw = raw.trim();
+    if (trimmedRaw === '' || trimmedRaw.startsWith('#') || trimmedRaw === '---' || trimmedRaw === '...') { continue; }
+    const content = stripComment(raw).trimEnd().trim();
+    // continuation of a multi-line plain scalar
+    if (plainOwner !== null && lead > plainOwner && !content.startsWith('- ') && content !== '-') {
+      if (/:(\s|$)/.test(content)) problems.push(`line ${n}: a continuation line of a plain scalar contains ": "; quote the whole value`);
+      continue;
+    }
+    plainOwner = null;
+    let body = content; let ind = lead;
+    // a sequence entry: "- value" or "- key: value" (the key then lives at lead + 2)
+    while (body === '-' || body.startsWith('- ')) {
+      const rest = body.slice(1).trimStart();
+      ind = lead + (body.length - rest.length);
+      body = rest;
+      while (stack.length && stack[stack.length - 1].indent >= ind && stack[stack.length - 1].indent !== ind) stack.pop();
+      if (stack.length && stack[stack.length - 1].indent === ind) stack.pop(); // a new entry opens a new mapping at this indent
+      if (body === '') break;
+    }
+    if (body === '') continue;
+    const ks = keySplit(body);
+    if (!ks) {
+      // a bare scalar: only valid as a sequence item (it started with "- ") or inside a flow/quoted context
+      if (ind === lead) problems.push(`line ${n}: expected "key: value" or a "- " entry: ${body.slice(0, 70)}`);
+      else plainProblem(body, n, 'a list item');
+      if (ind !== lead) plainOwner = lead;
+      continue;
+    }
+    const [key, rest] = ks;
+    while (stack.length && stack[stack.length - 1].indent > ind) stack.pop();
+    let top = stack[stack.length - 1];
+    if (!top || top.indent < ind) { top = { indent: ind, keys: new Set() }; stack.push(top); }
+    if (top.keys.has(key)) problems.push(`line ${n}: duplicate key "${key}"`);
+    top.keys.add(key);
+    const v = rest.trim();
+    if (/^[|>][+-]?\d?$/.test(v)) { blockIndent = ind; continue; }
+    plainProblem(v, n, `the value of "${key}"`);
+    if (v !== '' && !'"\'[{|>'.includes(v[0])) plainOwner = ind;
+  }
+  return problems;
+}

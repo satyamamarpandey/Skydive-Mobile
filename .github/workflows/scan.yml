@@ -4,6 +4,7 @@ on:
   pull_request:
   schedule:
     - cron: '23 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,10 +14,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Build dist (copy mode; the same bytes a host would serve)
@@ -33,11 +34,17 @@ jobs:
           docker run --rm --network host -v "$PWD/.zap:/zap/wrk/rules:ro" -v "$PWD/zap-out:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c zap-baseline.py -t http://127.0.0.1:8080 -c rules/rules.tsv -J report.json -I
       - name: Fail on High or Medium
+        # ZAP writes every alert to the report, including the ones .zap/rules.tsv sets to IGNORE; this step honours that file,
+        # so the list of accepted alerts (each with its written reason) is the only place they are decided.
         run: |
           node -e "
-            const r = JSON.parse(require('fs').readFileSync('zap-out/report.json','utf8'));
-            const bad = (r.site||[]).flatMap(s=>s.alerts||[]).filter(a=>Number(a.riskcode)>=2);
-            for (const a of bad) console.log(a.riskdesc, a.name);
+            const fs = require('fs');
+            const r = JSON.parse(fs.readFileSync('zap-out/report.json', 'utf8'));
+            const ignored = new Set(fs.readFileSync('.zap/rules.tsv', 'utf8').split('\\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\\t')).filter((c) => c[1] === 'IGNORE').map((c) => c[0]));
+            const all = (r.site || []).flatMap((s) => s.alerts || []);
+            const bad = all.filter((a) => Number(a.riskcode) >= 2 && !ignored.has(String(a.pluginid)));
+            console.log(all.length + ' alert(s), ' + bad.length + ' High or Medium and not ignored');
+            for (const a of bad) console.log(a.riskdesc, a.pluginid, a.name);
             process.exit(bad.length ? 1 : 0);"
 
   observatory:
@@ -46,10 +53,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Check every security header of the deployed site

@@ -1,27 +1,59 @@
 name: CodeQL
 
+# Static analysis of the JavaScript. It always analyses and it fails the job on any finding.
+# Uploading the results to the Security tab needs GitHub code scanning, which a private repository has only with GitHub Advanced
+# Security (a public repository has it free). So the upload is off by default and the findings are checked here instead:
+# the SARIF file is read and any result fails the job. When code scanning is available, set the repository variable
+# CODE_SCANNING_UPLOAD to true and the results are uploaded as well.
+
 on:
   push:
-    branches: [main]
+    tags-ignore: ['**']
   pull_request:
   schedule:
     - cron: '23 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   analyze:
+    # A push runs only on the default branch (whatever it is called); pull requests, the schedule and a manual run always run.
+    if: ${{ github.event_name != 'push' || github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
-      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: ${{ vars.CODE_SCANNING_UPLOAD == 'true' && 'always' || 'never' }}
+          output: codeql-results
+      - name: Fail on any finding (the Security tab is not available without code scanning)
+        run: |
+          node -e "
+            const fs = require('fs'), path = require('path');
+            const dir = 'codeql-results';
+            const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sarif'));
+            if (!files.length) { console.log('::error::CodeQL wrote no SARIF file'); process.exit(1); }
+            let n = 0;
+            for (const f of files) {
+              const sarif = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+              for (const run of sarif.runs || []) for (const r of run.results || []) {
+                if ((r.suppressions || []).length) continue;
+                n++;
+                const loc = (r.locations || [])[0]?.physicalLocation;
+                console.log('::error file=' + (loc?.artifactLocation?.uri || '') + ',line=' + (loc?.region?.startLine || 1) + '::' + r.ruleId + ': ' + (r.message?.text || ''));
+              }
+            }
+            console.log(n + ' CodeQL finding(s)');
+            process.exit(n ? 1 : 0);"

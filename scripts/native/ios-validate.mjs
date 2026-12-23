@@ -2,7 +2,7 @@
 //
 //   node scripts/native/ios-validate.mjs            print each check, exit 1 if one fails
 //
-// The six checks:
+// The seven checks:
 //   1 paths      every path ios/project.yml refers to exists (sources, Info.plist, entitlements, local packages)
 //   2 graph      every dependency and scheme entry names a target or package that project.yml defines; no cycles
 //   3 identity   one App Group in every entitlements file; the Keychain group in the app and the share extension; every
@@ -13,11 +13,12 @@
 //   6 submission the guide app is submittable on its own (phase I9): the submission pages exist and quote the purpose strings,
 //                no Bluetooth or controller pieces (GateKit, BridgeKit, ControllerKit, CoreBluetooth, bluetooth modes) in the shipped targets; the test bundle may have them, App Transport Security relaxed only for local networking,
 //                the iOS section of the device checklist exists
+//   7 workflows  every workflow in .github/workflows passes a strict YAML check (the rules GitHub's parser enforces, such as no unquoted ": " in a plain scalar) and has the structure GitHub requires
 
 import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseYaml } from './lib/mini-yaml.mjs';
+import { parseYaml, lintYamlStrict } from './lib/mini-yaml.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const IOS = path.join(ROOT, 'ios');
@@ -163,6 +164,7 @@ export async function check5(workflowText) {
   const file = path.join(ROOT, '.github/workflows/ios.yml');
   const text = workflowText ?? await read(file).catch(() => null);
   if (text === null) return ['.github/workflows/ios.yml is missing'];
+  problems.push(...lintYamlStrict(text).map((m) => `ios.yml is not valid YAML for GitHub: ${m}`));
   const wf = parseYaml(text);
   const keys = Object.keys(wf.permissions ?? {});
   if (keys.length !== 1 || wf.permissions.contents !== 'read') problems.push('permissions must be exactly { contents: read }');
@@ -354,6 +356,45 @@ export async function check6(project) {
   return problems;
 }
 
+/**
+ * Every workflow, as GitHub reads it. The text must pass the strict YAML check (no unquoted ": ", no duplicate keys, no tabs),
+ * then the structure must be one GitHub accepts: an `on`, jobs with `runs-on` and steps, each step either `uses` or `run`,
+ * `needs` naming a job that exists, step ids unique within a job.
+ */
+export function workflowProblems(text, file = 'workflow') {
+  const problems = lintYamlStrict(text).map((m) => `${file}: ${m}`);
+  let wf;
+  try { wf = parseYaml(text); } catch (e) { return [...problems, `${file}: ${e.message}`]; }
+  if (!wf || typeof wf !== 'object') return [...problems, `${file}: not a mapping`];
+  if (!wf.name) problems.push(`${file}: no name`);
+  if (!('on' in wf)) problems.push(`${file}: no "on" trigger`);
+  const jobs = wf.jobs ?? {};
+  if (!Object.keys(jobs).length) problems.push(`${file}: no jobs`);
+  for (const [id, job] of Object.entries(jobs)) {
+    if (!job || typeof job !== 'object') { problems.push(`${file}: job ${id} is not a mapping`); continue; }
+    if (!job['runs-on'] && !job.uses) problems.push(`${file}: job ${id} has no runs-on`);
+    if (!Array.isArray(job.steps) && !job.uses) problems.push(`${file}: job ${id} has no steps`);
+    for (const need of [].concat(job.needs ?? [])) if (!(need in jobs)) problems.push(`${file}: job ${id} needs ${need}, which does not exist`);
+    const ids = new Set();
+    for (const [i, s] of (job.steps ?? []).entries()) {
+      if (!s || typeof s !== 'object') { problems.push(`${file}: job ${id} step ${i + 1} is not a mapping`); continue; }
+      if (!!s.uses === !!s.run) problems.push(`${file}: job ${id} step ${i + 1} must have exactly one of uses and run`);
+      if (s.id) { if (ids.has(s.id)) problems.push(`${file}: job ${id} repeats step id ${s.id}`); ids.add(s.id); }
+    }
+  }
+  return problems;
+}
+
+export async function check7() {
+  const { readdir } = await import('node:fs/promises');
+  const dir = path.join(ROOT, '.github/workflows');
+  const files = (await readdir(dir)).filter((f) => /\.ya?ml$/.test(f)).sort();
+  const problems = [];
+  if (!files.length) problems.push('no workflows found');
+  for (const f of files) problems.push(...workflowProblems(await read(path.join(dir, f)), f));
+  return problems;
+}
+
 export async function validate() {
   const project = await loadProject();
   return [
@@ -363,6 +404,7 @@ export async function validate() {
     { name: '4 privacy: manifest in every bundle, no tracking, no collected data', problems: await check4(project) },
     { name: '5 workflow: ios.yml is pinned, read-only, and consistent with the repository', problems: await check5() },
     { name: '6 submission: the guide app is submittable on its own (pages, permissions, no controller pieces)', problems: await check6(project) },
+    { name: '7 workflows: every file in .github/workflows is strict YAML (no unquoted ": ", duplicate keys, tabs) with the structure GitHub requires', problems: await check7() },
   ];
 }
 

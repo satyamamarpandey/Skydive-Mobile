@@ -6,7 +6,7 @@ name: Android
 
 on:
   push:
-    branches: [main]
+    tags-ignore: ['**']
     paths:
       - 'android/**'
       - 'shared/data/**'
@@ -24,6 +24,7 @@ on:
       - 'js/**'
       - 'locales/**'
       - '.github/workflows/android.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,15 +35,17 @@ concurrency:
 
 jobs:
   build:
+    # A push runs only on the default branch (whatever it is called); pull requests and a manual run always run.
+    if: ${{ github.event_name != 'push' || github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       ANDROID_HOME: ${{ github.workspace }}/.android-sdk
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: The shared data and the golden files are current (no npm install is needed)

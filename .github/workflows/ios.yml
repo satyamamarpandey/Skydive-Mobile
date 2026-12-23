@@ -3,19 +3,11 @@ name: iOS
 # Builds and tests the native iOS guide (docs/NATIVE-APPS-SPEC.md 1.4, 12.2). This is the only compile check before the owner's Mac.
 # GuideCore is tested with `swift test` (the recorded JavaScript calls in shared/golden are replayed through the Swift port),
 # then XcodeGen writes the project and xcodebuild builds every target and runs the app's tests on a simulator.
+# It runs on a pull request and by hand only (a macOS minute costs ten Linux minutes), never on a push.
 # Nothing is signed, nothing is uploaded, and the token can only read the repository.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'ios/**'
-      - 'shared/data/**'
-      - 'shared/golden/**'
-      - 'shared/spec/**'
-      - 'scripts/native/**'
-      - '.github/workflows/ios.yml'
   pull_request:
     paths:
       - 'ios/**'
@@ -41,10 +33,10 @@ jobs:
       XCODEGEN_VERSION: 2.45.4
       XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: The shared data, the golden files and the package resources are current; project.yml is self-consistent

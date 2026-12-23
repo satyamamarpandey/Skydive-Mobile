@@ -83,7 +83,14 @@ test('P2-16: scan.yml runs ZAP on dist for PRs and weekly, observatory only with
   assert.match(scan, /observatory:\n\s+# [^\n]*\n\s+if: \$\{\{ vars\.DEPLOY_URL != '' \}\}/);
   assert.match(scan, /node scripts\/check-headers\.mjs/);
   const rules = await read('.zap/rules.tsv');
-  assert.deepEqual(rules.split('\n').filter((l) => l.trim() && !l.startsWith('#')), [], 'the ignore list starts empty');
+  // every accepted alert carries a written reason (the third column) and is only ever IGNORE with a plugin id
+  for (const l of rules.split('\n').filter((x) => x.trim() && !x.startsWith('#'))) {
+    const c = l.split('\t');
+    assert.match(c[0], /^\d+$/, l);
+    assert.match(c[1], /^(IGNORE|WARN|FAIL)$/, l);
+    assert.ok((c[2] ?? '').length > 60, `a rule needs a written reason: ${l}`);
+  }
+  assert.match(scan, /ignored\.has\(String\(a\.pluginid\)\)/, 'the threshold step honours rules.tsv');
   const sc = await read('.github/workflows/scorecard.yml');
   assert.match(sc, /schedule:/);
   assert.match(sc, /security-events: write/);
@@ -118,4 +125,33 @@ test('P2-16: check-headers accepts the dev server, and reports a missing or chan
   const withHash = new Headers(good);
   withHash.set('Content-Security-Policy', good.get('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='"));
   assert.deepEqual(checkHeaders(withHash), []);
+});
+
+test('CI: Linux workflows run on a push to the default branch (any name) and by hand; the macOS one never on a push; SARIF and code scanning are honest', async () => {
+  const dir = path('.github/workflows');
+  for (const f of ['android.yml', 'ci.yml', 'codeql.yml', 'firmware.yml']) {
+    const y = await readFile(`${dir}/${f}`, 'utf8');
+    assert.doesNotMatch(y, /branches: \[main\]/, `${f} must not name main`);
+    assert.match(y, /^  workflow_dispatch:$/m, f);
+    const jobs = y.split(/\njobs:\n/)[1].split(/^  [a-z-]+:\n/m).slice(1);
+    assert.ok(jobs.length > 0, f);
+    for (const j of jobs) assert.match(j, /if: \$\{\{ github\.event_name != 'push' \|\| github\.ref_name == github\.event\.repository\.default_branch \}\}/, `${f}: every job is limited to the default branch on a push`);
+  }
+  const ios = await readFile(`${dir}/ios.yml`, 'utf8');
+  assert.doesNotMatch(ios.split('\njobs:')[0], /^  push:/m, 'the macOS workflow does not run on a push');
+  assert.match(ios, /^  workflow_dispatch:$/m);
+  assert.match(ios, /^  pull_request:$/m);
+  assert.match(await readFile(`${dir}/scan.yml`, 'utf8'), /^  workflow_dispatch:$/m);
+  assert.match(await readFile(`${dir}/scorecard.yml`, 'utf8'), /-e ENABLE_SARIF=1/);
+  const cq = await readFile(`${dir}/codeql.yml`, 'utf8');
+  assert.match(cq, /^      actions: read$/m);
+  assert.match(cq, /upload: \$\{\{ vars\.CODE_SCANNING_UPLOAD == 'true' && 'always' \|\| 'never' \}\}/);
+  assert.match(cq, /Fail on any finding/);
+  assert.match(await readFile(`${dir}/scorecard.yml`, 'utf8'), /if: \$\{\{ vars\.CODE_SCANNING_UPLOAD == 'true' \}\}/);
+});
+
+test('CI: every workflow passes the strict YAML check (no unquoted ": ", duplicate keys, tabs)', async () => {
+  const { lintYamlStrict } = await import('../../scripts/native/lib/mini-yaml.mjs');
+  const dir = path('.github/workflows');
+  for (const f of (await readdir(dir)).filter((n) => n.endsWith('.yml'))) assert.deepEqual(lintYamlStrict(await readFile(`${dir}/${f}`, 'utf8')), [], f);
 });

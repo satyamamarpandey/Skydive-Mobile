@@ -1,3 +1,4 @@
 # ZAP baseline rules (P2-16). Format: <rule id><TAB>IGNORE|WARN|FAIL<TAB>reason
 # The baseline fails the job on any High or Medium alert that is not listed here.
-# Add a line ONLY with a written reason (what it is, why it does not apply, who decided and when). Start: empty.
+# Add a line ONLY with a written reason (what it is, why it does not apply, who decided and when). The scan.yml step that fails on High or Medium reads the IGNORE lines of this file too.
+10202	IGNORE	Absence of Anti-CSRF Tokens (Medium risk, Low confidence): the only forms are the on-device question box and the settings dialog; they have no action and send nothing to a server, and the app sets no cookie and holds no session, so there is nothing a forged request could change. Decided 2026-12-23 after the scan of run 50796556080.

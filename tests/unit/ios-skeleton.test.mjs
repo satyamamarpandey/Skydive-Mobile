@@ -1,19 +1,19 @@
 // The iOS skeleton (docs/NATIVE-APPS-SPEC.md phase I0): ios/project.yml, the plists, the privacy manifest and
-// .github/workflows/ios.yml are checked without a Mac (scripts/native/ios-validate.mjs, six checks). Offline and fast.
+// .github/workflows/ios.yml are checked without a Mac (scripts/native/ios-validate.mjs, seven checks). Offline and fast.
 // The negative cases mutate the parsed project in memory, so each check is shown to fail when it should.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validate, loadProject, check1, check2, check3, check4, check5, check6, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
+import { validate, loadProject, check1, check2, check3, check4, check5, check6, check7, workflowProblems, referencedPaths, controllerLeakProblems, controllerAppProblems, CONTROLLER_TARGETS } from '../../scripts/native/ios-validate.mjs';
 import { check as checkResources } from '../../scripts/native/ios-sync-resources.mjs';
-import { parseYaml } from '../../scripts/native/lib/mini-yaml.mjs';
+import { parseYaml, lintYamlStrict } from '../../scripts/native/lib/mini-yaml.mjs';
 
 const fresh = async () => structuredClone(await loadProject());
 
-test('ios validate: the six checks pass on the committed project', async () => {
+test('ios validate: the seven checks pass on the committed project', async () => {
   const results = await validate();
-  assert.equal(results.length, 6);
+  assert.equal(results.length, 7);
   for (const r of results) assert.deepEqual(r.problems, [], r.name);
 });
 
@@ -200,7 +200,7 @@ test('ios validate check 5: the workflow runs the BridgeKit tests, from the pack
   assert.deepEqual(await check5(), []);
   const wf = await readFile(new URL('../../.github/workflows/ios.yml', import.meta.url), 'utf8');
   assert.match(wf, /working-directory: ios\/Packages\/BridgeKit\n\s+run: swift test/);
-  assert.equal((wf.match(/- 'shared\/spec\/\*\*'/g) ?? []).length, 2, 'push and pull_request both watch the protocol and its vectors');
+  assert.equal((wf.match(/- 'shared\/spec\/\*\*'/g) ?? []).length, 1, 'the pull_request trigger watches the protocol and its vectors (the macOS job does not run on a push)');
   for (const line of wf.split('\n').filter((l) => /uses:/.test(l))) assert.match(line, /@[0-9a-f]{40}/, line);
 });
 
@@ -259,4 +259,27 @@ test('ios validate check 6 (phase I14): only the controller app has Bluetooth, a
     const t = await readFile(new URL('../../ios/' + f, import.meta.url), 'utf8');
     assert.ok(!t.includes('Bluetooth') && !t.includes('bluetooth'), f);
   }
+});
+
+test('workflow lint (check 7): the line that made ios.yml invalid is rejected, the repaired file and every workflow are accepted', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const old = execFileSync('git', ['show', '0fedb79:.github/workflows/ios.yml'], { cwd: new URL('../..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  assert.match(old, /name: ControllerKit tests \(swift test; the Hands over/);
+  assert.ok(lintYamlStrict(old).some((m) => m.includes('": "')), 'the strict check names the unquoted ": "');
+  assert.ok((await check5(old)).some((m) => m.includes('not valid YAML')), 'check 5 now fails on the old file');
+  assert.deepEqual(await check7(), []);
+});
+
+test('workflow lint: unquoted ": ", tabs, duplicate keys, bad indicators and broken structure are reported; quoted forms pass', () => {
+  const ok = 'name: x\non:\n  push:\n    branches: [a, b]\njobs:\n  j:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: "a: b"\n        run: \'echo "x: y"\'\n      - run: |\n          key: value\n';
+  assert.deepEqual(workflowProblems(ok, 'ok.yml'), []);
+  const bad = (s) => workflowProblems(ok.replace('"a: b"', s), 't.yml');
+  assert.ok(bad('a: b').length, 'plain a: b');
+  assert.ok(bad('@x').length, 'starts with @');
+  assert.ok(bad('"open').length, 'unterminated quote');
+  assert.ok(bad('${{ a ? b : c }}').length, 'expression with " : "');
+  assert.ok(lintYamlStrict('a: 1\na: 2\n').some((m) => m.includes('duplicate')));
+  assert.ok(lintYamlStrict('a:\n\tb: 1\n').some((m) => m.includes('tab')));
+  assert.ok(workflowProblems(ok.replace('    runs-on: ubuntu-24.04\n', ''), 't.yml').some((m) => m.includes('no runs-on')));
+  assert.ok(workflowProblems(ok.replace("run: 'echo \"x: y\"'", 'run: echo\n        uses: a/b@c'), 't.yml').some((m) => m.includes('exactly one')));
 });
