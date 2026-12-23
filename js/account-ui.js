@@ -1,7 +1,7 @@
-// The account dialog and its entry in Settings (docs/ACCOUNTS-SPEC.md 3, 5, 7, 9; phases W3a, W3b, W4): sign-in, sign-up,
+// The account dialog and its entry in Settings (docs/ACCOUNTS-SPEC.md 3, 5, 7, 9): sign-in, sign-up,
 // pending, reset, account, change password, delete, the onboarding choice, the requireSignIn wall, Google (redirect flow),
 // linking and the existing-account notice. Loaded only by js/account-boot.js and only when js/account-config.js holds a
-// configuration and sign-in is offered here (9.2). Without that, none of this exists in the page.
+// configuration and offered here (9.2).
 //
 // Built with createElement and textContent only: no innerHTML anywhere in this file (T16), server text is never shown (every
 // failure is a code mapped to a catalogue string), passwords live in password fields that are replaced when the view changes
@@ -19,6 +19,8 @@ import { openKv } from './idb.js';
 import { originRisk } from './origin.js';
 import * as audit from './audit.js';
 import { t as L, tParts, iso, onLocale, locale } from './i18n.js';
+
+const isGoogle = (p) => p === 'google.com';
 
 const VAULT_AAD = 'updraft.account.v1';
 const VAULT_KEY = 'wrap.account';
@@ -374,7 +376,7 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
     kids.push(flashLine, err);
     const row = [];
     if (s.hasPassword) row.push(h('button', { type: 'button', class: 'pill-btn', id: 'account-change', text: L('account.changePassword'), onclick: () => go(store.hasRecentAuth() ? 'change' : 'reauth-change') }));
-    if (google && !s.providers.includes('google.com')) { const g = googleButton('link', null, err, () => row); g.id = 'account-add-google'; g.textContent = L('account.addGoogle'); row.push(g); }
+    if (google && !s.providers.some(isGoogle)) { const g = googleButton('link', null, err, () => row); g.id = 'account-add-google'; g.textContent = L('account.addGoogle'); row.push(g); }
     if (!s.hasPassword && s.emailVerified) row.push(h('button', { type: 'button', class: 'pill-btn', id: 'account-add-password', text: L('account.addPassword'), onclick: () => { reauthNext = 'addpassword'; go(store.hasRecentAuth() ? 'addpassword' : 'reauth'); } }));
     row.push(h('button', { type: 'button', class: 'pill-btn', id: 'account-signout', text: L('account.signOut'), onclick: () => signOut() }));
     row.push(h('button', { type: 'button', class: 'pill-btn danger', id: 'account-delete', text: L('account.delete.title'), onclick: () => { reauthNext = 'delete'; go('delete'); } }));
@@ -400,7 +402,7 @@ export function mountAccountUi({ store, mount, doc = document, win = window, lat
     } else {
       kids.push(err, statusLine());
     }
-    if (google && s.providers.includes('google.com')) {
+    if (google && s.providers.some(isGoogle)) {
       const g = googleButton('reauth', afterReauth(next), err, () => [back]);
       kids.push(h('div', { class: 'row' }, g, s.hasPassword ? null : back));
     } else if (!s.hasPassword) kids.push(h('div', { class: 'row' }, back));

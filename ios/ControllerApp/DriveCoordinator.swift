@@ -204,7 +204,7 @@ final class DriveCoordinator: ObservableObject {
         let session = DriveSession(actor: actor, env: env, model: model, broker: broker, tracker: tracker, audit: audit, readiness: { [readinessBox] in readinessBox.value },
                                    config: { [languageTag, speechLangTag] in DriveConfig(language: languageTag.value, langs: [speechLangTag.value, languageTag.value]) }, kill: kill)
         session.perf = perf
-        session.onUnexpectedTouch = { [weak self] in self?.clauseDriver?.touch() }
+        session.onUnexpectedTouch = { [weak self] in Task { @MainActor in self?.clauseDriver?.touch() } }
         session.actionHold = actionHold
         let ui = UIBridge(owner: self)
         uiBridges.append(ui)

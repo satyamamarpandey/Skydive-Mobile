@@ -607,7 +607,7 @@ export function createAccountStore({
         const seenBefore = await hasSeen(uid);
         if (epoch !== mine) return gone();
         const isNew = d.isNewUser === true; // absent counts as an existing account
-        if (!providers.includes('google.com')) providers = [...providers, 'google.com'];
+        if (!providers.some((p) => p == 'google.com')) providers = [...providers, 'google.com'];
         setStatusFromFacts();
         recentAuth = { at: now(), uid };
         // 3.4 step 4: stored before the calls below, so a page that goes away cannot lose it (the id counts as seen from here on)
